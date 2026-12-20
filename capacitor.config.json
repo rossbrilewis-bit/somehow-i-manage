@@ -1,0 +1,7 @@
+{
+  "appId": "com.somehowimanage.game",
+  "appName": "Somehow I Manage",
+  "webDir": "dist",
+  "backgroundColor": "#0b1220",
+  "android": { "allowMixedContent": false }
+}

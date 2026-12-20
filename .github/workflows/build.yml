@@ -1,0 +1,119 @@
+# Builds every version of Somehow I Manage on each push to main:
+#   - web:     the single offline HTML file (+ GitHub Pages install-as-app, if Pages is enabled)
+#   - android: an APK you can sideload on your phone
+#   - mac:     an Apple Silicon (M1/M2/M3) app
+# and publishes them all on the "latest" release page of the repository.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with: { name: web, path: dist }
+
+  pages:
+    needs: web
+    runs-on: ubuntu-latest
+    continue-on-error: true   # Pages is optional: needs Settings > Pages > Source = GitHub Actions
+    environment: { name: github-pages }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: dist }
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - uses: actions/deploy-pages@v4
+
+  android:
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: dist }
+      - run: npm ci
+      - run: npm i --no-audit --no-fund -D @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/app@^7 @capacitor/assets@^3
+      - run: npx cap add android
+      - name: App icon and splash
+        continue-on-error: true
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#0b1220' --iconBackgroundColorDark '#0b1220' --splashBackgroundColor '#0b1220' --splashBackgroundColorDark '#0b1220'
+      - name: Signing key
+        env: { KEYSTORE_B64: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sim.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/sim.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::ANDROID_KEYSTORE_B64 secret not set: building a debug APK. Each build gets a new key, so updating means uninstalling (export your saves first)."
+          fi
+      - run: node scripts/android-patch.mjs
+        env: { BUILD_NUMBER: "${{ github.run_number }}" }
+      - run: npx cap sync android
+      - name: Build APK
+        env: { KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" }
+        working-directory: android
+        run: |
+          if [ -n "$KEYSTORE_FILE" ]; then ./gradlew --no-daemon assembleRelease; cp app/build/outputs/apk/release/app-release.apk ../SomehowIManage.apk
+          else ./gradlew --no-daemon assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk ../SomehowIManage.apk; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: SomehowIManage.apk }
+
+  mac:
+    needs: web
+    runs-on: macos-latest   # Apple Silicon runner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/download-artifact@v4
+        with: { name: web, path: dist }
+      - run: npm ci
+      - run: npm i --no-audit --no-fund -D electron@^33 electron-builder@^25
+      - run: npx electron-builder --mac --arm64 --config electron/builder.json --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - name: Ad-hoc sign and zip
+        run: |
+          APP="$(find release -maxdepth 2 -name '*.app' | head -1)"
+          codesign --force --deep --sign - "$APP"
+          ditto -c -k --keepParent "$APP" SomehowIManage-mac-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: SomehowIManage-mac-arm64.zip }
+
+  release:
+    needs: [web, android, mac]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out }
+      - name: Publish "latest" release
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          cp out/web/index.html SomehowIManage.html
+          gh release delete latest --cleanup-tag -y || true
+          gh release create latest --target "${{ github.sha }}" --title "Somehow I Manage (build ${{ github.run_number }})" \
+            --notes "Android: download SomehowIManage.apk on your phone and open it. Mac (M1/M2/M3): download the zip, unzip, move to Applications. Any device: SomehowIManage.html opens in a browser. Saves carry over between builds; you can also move them with Settings > Export." \
+            out/android/SomehowIManage.apk out/mac/SomehowIManage-mac-arm64.zip SomehowIManage.html

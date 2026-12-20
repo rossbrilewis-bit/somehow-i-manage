@@ -1,0 +1,14 @@
+{
+  "appId": "com.somehowimanage.game",
+  "productName": "Somehow I Manage",
+  "directories": { "output": "release" },
+  "files": ["dist/**", "electron/main.cjs", "package.json"],
+  "extraMetadata": { "main": "electron/main.cjs" },
+  "mac": {
+    "category": "public.app-category.sports-games",
+    "icon": "assets/icon-only.png",
+    "target": [{ "target": "dir", "arch": ["arm64"] }],
+    "identity": null
+  },
+  "win": { "icon": "assets/icon-only.png", "target": [{ "target": "portable", "arch": ["x64"] }] }
+}

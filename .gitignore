@@ -1,0 +1,8 @@
+node_modules/
+dist/
+release/
+android/
+*.log
+.DS_Store
+signing/
+SomehowIManage.html

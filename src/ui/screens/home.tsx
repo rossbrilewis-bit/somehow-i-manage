@@ -1,0 +1,190 @@
+import { useState } from 'preact/hooks';
+import { W, fmtDay, fmtDate, clubName, money, seasonLabel, squad } from '../../engine/util';
+import { nextFixture, sortRows } from '../../engine/comps';
+import { leaguePos, objectiveProgress, takeJob, applyForJob } from '../../engine/manager';
+import { userRespond } from '../../engine/transfers';
+import { askingPrice } from '../../engine/transfers';
+import { playerValue } from '../../engine/player';
+import { leagueDef } from '../../engine/world';
+import { nav, refresh, toast, tab, back } from '../store';
+import { Card, Crest, Bar, Form, Empty, Stepper, moneyStep, Tabs } from '../components';
+import type { Fixture, Message } from '../../engine/types';
+
+export function fixtureLabel(f: Fixture, me: number) {
+  const home = f.h === me;
+  const opp = home ? f.a : f.h;
+  return { opp, home, comp: W.g.comps[f.comp]?.short ?? f.comp, name: W.g.comps[f.comp]?.name ?? f.comp };
+}
+export function resultFor(f: Fixture, me: number): string {
+  if (!f.played) return '';
+  const my = f.h === me ? f.hg! : f.ag!, th = f.h === me ? f.ag! : f.hg!;
+  if (my === th && f.pens) { const mp = f.h === me ? f.pens[0] : f.pens[1], tp = f.h === me ? f.pens[1] : f.pens[0]; return mp > tp ? 'W' : 'L'; }
+  return my > th ? 'W' : my < th ? 'L' : 'D';
+}
+export function scoreText(f: Fixture) {
+  if (!f.played) return 'v';
+  return `${f.hg}-${f.ag}${f.et ? ' aet' : ''}${f.pens ? ` (${f.pens[0]}-${f.pens[1]}p)` : ''}`;
+}
+
+export function Home() {
+  const g = W.g, m = g.manager;
+  const uc = g.userClub;
+  const c = uc >= 0 ? g.clubs[uc] : undefined;
+  const unread = g.inbox.filter(x => !x.read).slice(0, 4);
+  const teams = [uc, m.natJob].filter((x): x is number => x !== undefined && x >= 0);
+  return <div class="main">
+    {c ? <ClubHeader /> : <Card title="Unemployed">
+      <p class="muted">You are out of work. Apply for vacancies — your reputation ({Math.round(m.rep)}) decides who will listen.</p>
+      <button class="btn pri" onClick={() => nav('jobs')}>Find a job</button>
+    </Card>}
+    {teams.map(t => <NextMatch club={t} />)}
+    <div class="wide2">
+      <div>
+        {c && <Card title="Confidence" right={<button class="btn sm ghost" onClick={() => nav('club', 'board')}>Board ›</button>}>
+          <Conf label="Board" v={m.confBoard} />
+          <Conf label="Supporters" v={m.confFans} />
+          <Conf label="Dressing room" v={m.confPlayers} />
+        </Card>}
+        {c && m.objectives.length > 0 && <Card title={`Objectives ${seasonLabel(g.season)}`} flush>
+          {m.objectives.map(o => { const pr = objectiveProgress(o); return <div class="row"><span>{pr.met === true ? '✅' : pr.met === false ? '❌' : '⏳'}</span><div class="grow"><div class="nm" style={{ whiteSpace: 'normal' }}>{o.text}</div><div class="sub">{o.importance} · {pr.text}</div></div></div>; })}
+        </Card>}
+      </div>
+      <div>
+        <Card title="Inbox" flush right={<button class="btn sm ghost" onClick={() => tab('inbox')}>All ›</button>}>
+          {!unread.length ? <div class="row muted">No unread messages.</div> : unread.map(x => <MsgRow m={x} />)}
+        </Card>
+        {c && c.league && <MiniTable />}
+        <Card title="News" flush right={<button class="btn sm ghost" onClick={() => nav('world')}>World ›</button>}>
+          {g.news.slice(0, 6).map(n => <div class="row"><div class="grow"><div class="small" style={{ whiteSpace: 'normal' }}>{n.text}</div><div class="sub">{fmtDate(n.day)}</div></div></div>)}
+        </Card>
+      </div>
+    </div>
+  </div>;
+}
+
+function Conf({ label, v }: { label: string; v: number }) {
+  const t = v >= 80 ? 'Delighted' : v >= 65 ? 'Pleased' : v >= 50 ? 'Satisfied' : v >= 35 ? 'Concerned' : v >= 20 ? 'Unhappy' : 'Furious';
+  return <div class="mb"><div class="flex between small"><span>{label}</span><span class="muted">{t} ({Math.round(v)})</span></div><Bar v={v} /></div>;
+}
+
+function ClubHeader() {
+  const g = W.g, c = g.clubs[g.userClub];
+  const pos = leaguePos(c.id);
+  const lg = leagueDef(c.league);
+  return <div class="card"><div class="flex">
+    <Crest c={c} lg />
+    <div class="grow" style={{ flex: 1 }}>
+      <div style={{ fontWeight: 800, fontSize: '18px' }}>{c.name}</div>
+      <div class="muted small">{lg?.name}{pos ? ` · ${pos}${['th', 'st', 'nd', 'rd'][(pos % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][pos % 100] || 'th'}` : ''}</div>
+      <div class="flex mt small"><Form s={c.form} /></div>
+    </div>
+    <div class="right small"><div class="muted">Balance</div><b>{money(c.bal)}</b><div class="muted mt">Transfer budget</div><b>{money(c.tBudget)}</b></div>
+  </div></div>;
+}
+
+function NextMatch({ club }: { club: number }) {
+  const g = W.g;
+  const f = nextFixture(club);
+  const c = g.clubs[club];
+  if (!f) return <Card title={c.isNat ? `${c.name} — next match` : 'Next match'}><div class="muted">No fixtures scheduled.</div></Card>;
+  const { opp, home, name } = fixtureLabel(f, club);
+  const today = f.day === g.day;
+  return <Card title={c.isNat ? `${c.name} — next match` : 'Next match'} right={<span class="tag">{name}</span>}>
+    <div class="flex">
+      <Crest c={g.clubs[opp]} />
+      <div style={{ flex: 1 }}><b>{g.clubs[opp].name}</b> <span class="muted">({home ? 'H' : f.neutral ? 'N' : 'A'})</span><div class="muted small">{fmtDay(f.day)} · {f.stage}</div></div>
+      {today ? <button class="btn warn" onClick={() => nav('prematch', f.id)}>Match day ›</button> : <button class="btn sm" onClick={() => nav('tactics', club)}>Tactics</button>}
+    </div>
+  </Card>;
+}
+
+function MiniTable() {
+  const g = W.g, uc = g.userClub, c = g.clubs[uc];
+  const comp = g.comps[c.league];
+  if (!comp?.table) return null;
+  const rows = sortRows(comp.table.slice());
+  const i = rows.findIndex(r => r.team === uc);
+  const lo = Math.max(0, Math.min(rows.length - 5, i - 2));
+  return <Card title={comp.name} flush right={<button class="btn sm ghost" onClick={() => nav('comp', comp.id)}>Table ›</button>}>
+    <table class="t"><tbody>{rows.slice(lo, lo + 5).map((r, k) => <tr class={r.team === uc ? 'me' : ''}><td>{lo + k + 1}</td><td class="nm">{clubName(r.team)}</td><td class="n">{r.p}</td><td class="n">{r.gf - r.ga > 0 ? '+' : ''}{r.gf - r.ga}</td><td class="n"><b>{r.pts}</b></td></tr>)}</tbody></table>
+  </Card>;
+}
+
+const KIND_ICON: Record<string, string> = { offer: '💰', board: '🏛️', scout: '🔭', media: '📰', job: '💼', loan: '🔁', youth: '🌱', contract: '📝', info: 'ℹ️', match: '⚽', player: '👤' };
+function MsgRow({ m }: { m: Message }) {
+  return <div class={`row tap${m.read ? '' : ' msg-unread'}`} onClick={() => nav('msg', m.id)}>
+    <span>{KIND_ICON[m.kind ?? 'info'] ?? '✉️'}</span>
+    <div class="grow"><div class="nm">{m.subject}</div><div class="sub">{m.from} · {fmtDate(m.day)}</div></div>
+    {m.action && !m.done && <span class="tag y">ACTION</span>}
+  </div>;
+}
+
+export function Inbox() {
+  const g = W.g;
+  const [f, setF] = useState<'all' | 'unread' | 'action'>('all');
+  const list = g.inbox.filter(m => f === 'all' || (f === 'unread' ? !m.read : m.action && !m.done)).slice(0, 150);
+  return <div class="main">
+    <div class="flex between mb">
+      <Tabs tabs={[{ id: 'all', label: 'All' }, { id: 'unread', label: 'Unread' }, { id: 'action', label: 'Needs action' }] as const} on={f} set={setF} />
+      <button class="btn sm" onClick={() => { g.inbox.forEach(m => m.read = true); refresh(); }}>Mark all read</button>
+    </div>
+    <Card flush>{list.length ? list.map(m => <MsgRow m={m} />) : <Empty t="Nothing here." />}</Card>
+  </div>;
+}
+
+export function MsgView({ id }: { id: number }) {
+  const g = W.g;
+  const m = g.inbox.find(x => x.id === id);
+  if (!m) return <div class="main"><Empty t="Message not found." /></div>;
+  if (!m.read) { m.read = true; }
+  return <div class="main">
+    <Card>
+      <div class="muted small">{m.from} · {fmtDay(m.day)}</div>
+      <h2 style={{ margin: '6px 0 12px', fontSize: '18px' }}>{m.subject}</h2>
+      <div class="pre">{m.body}</div>
+    </Card>
+    {m.action === 'offer' && <OfferAction m={m} />}
+    {m.action === 'job' && <JobAction m={m} />}
+    {(m.kind === 'player' || m.kind === 'scout' || m.kind === 'loan') && typeof m.ref === 'number' && g.players[m.ref] && <button class="btn block mb" onClick={() => nav('player', m.ref)}>View player</button>}
+    {m.kind === 'loan' && <button class="btn block mb" onClick={() => nav('transfers', 'Loans')}>Loan tracker</button>}
+    {m.kind === 'scout' && <button class="btn block mb" onClick={() => nav('scouting')}>Scouting centre</button>}
+    {m.kind === 'youth' && <button class="btn block mb" onClick={() => nav('squad', 'Academy')}>View academy</button>}
+    {m.kind === 'board' && <button class="btn block mb" onClick={() => nav('club', 'board')}>Board & objectives</button>}
+    <button class="btn bad block" onClick={() => { g.inbox = g.inbox.filter(x => x !== m); back(); }}>Delete message</button>
+  </div>;
+}
+
+function OfferAction({ m }: { m: Message }) {
+  const g = W.g;
+  const o = g.offers.find(x => x.id === m.ref);
+  const p = o ? g.players[o.player] : undefined;
+  const [counter, setCounter] = useState(o ? Math.round(Math.max(o.fee * 1.2, p ? askingPrice(p) : 0) / 50000) * 50000 : 0);
+  const [res, setRes] = useState('');
+  if (!o || !p) return <Card><div class="muted">This offer has expired.</div></Card>;
+  if (m.done || o.status !== 'pending') return <Card><div class="muted">{res || `Offer ${o.status}.`}</div></Card>;
+  const act = (accept: boolean, cnt?: number) => { const t = userRespond(o, accept, cnt); m.done = true; setRes(t); toast(t); refresh(); };
+  return <Card title="Respond">
+    <div class="kv mb"><span>Player</span><span class="tap" onClick={() => nav('player', p.id)}>{p.fn} {p.ln} ›</span><span>Value</span><span>{money(playerValue(p, g.day))}</span>{!o.loan && <><span>Offer</span><span>{money(o.fee)}</span></>}{o.loan && <><span>Wage contribution</span><span>{o.loanWagePct}%</span></>}</div>
+    <div class="btns mb"><button class="btn pri" onClick={() => act(true)}>Accept</button><button class="btn bad" onClick={() => act(false)}>Reject</button></div>
+    {!o.loan && <><div class="muted small mb">Or ask for more:</div><Stepper v={counter} set={setCounter} step={moneyStep} min={o.fee} fmt={v => money(v)} /><button class="btn block mt" onClick={() => act(false, counter)}>Counter-offer {money(counter)}</button></>}
+  </Card>;
+}
+
+function JobAction({ m }: { m: Message }) {
+  const g = W.g;
+  const c = g.clubs[m.ref];
+  if (m.done) return <Card><div class="muted">You have responded to this approach.</div></Card>;
+  return <Card title="Your decision">
+    <p class="muted small">Accepting means leaving {g.userClub >= 0 ? g.clubs[g.userClub].name : 'unemployment'} immediately.</p>
+    <div class="btns">
+      <button class="btn pri" onClick={() => { m.done = true; takeJob(c.id); toast(`You are the new manager of ${c.name}!`); tab('home'); }}>Take the job</button>
+      <button class="btn" onClick={() => { m.done = true; refresh(); }}>Not interested</button>
+      <button class="btn ghost" onClick={() => nav('clubinfo', c.id)}>About {c.short}</button>
+    </div>
+  </Card>;
+}
+
+export function NewsScreen() {
+  const g = W.g;
+  return <div class="main"><Card flush>{g.news.slice(0, 200).map(n => <div class="row"><div class="grow"><div class="small" style={{ whiteSpace: 'normal' }}>{n.text}</div><div class="sub">{fmtDate(n.day)}</div></div></div>)}</Card></div>;
+}
