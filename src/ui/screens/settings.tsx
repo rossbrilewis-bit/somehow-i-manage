@@ -48,7 +48,7 @@ export function SettingsScreen() {
 
 export function More() {
   const items: [string, string, string, any?][] = [
-    ['📅', 'Fixtures', 'fixtures'], ['🏋️', 'Training', 'training'], ['🔭', 'Scouting', 'scouting'], ['🏟️', 'Club & finances', 'club'],
+    ['📅', 'Fixtures', 'fixtures'], ['🏋️', 'Training', 'training'], ['🌱', 'Youth centre', 'youth'], ['🔭', 'Scouting', 'scouting'], ['🏟️', 'Club & finances', 'club'],
     ['👔', 'Manager & jobs', 'manager'], ['🌍', 'World football', 'world'], ['📰', 'News', 'news'], ['⚙️', 'Settings & saves', 'settings'],
   ];
   return <div class="main"><div class="card flush">{items.map(([ic, l, r, p]) => <div class="row tap" onClick={() => nav(r, p)}><span style={{ fontSize: '20px' }}>{ic}</span><div class="grow nm">{l}</div><span class="dim">›</span></div>)}</div></div>;

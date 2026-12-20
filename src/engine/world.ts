@@ -8,7 +8,7 @@ import { makePlayer, playerValue, marketWage, randomName, potentialFor, randomPo
 import { clamp, dayOf, W, touch, squad } from './util';
 import { chooseFormation } from './team';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export const leagueById = new Map<string, LeagueDef>(LEAGUES.map(l => [l.id, l]));
 export const leagueDef = (id: string) => leagueById.get(id);
@@ -41,13 +41,14 @@ function makeClub(id: number, line: string, lg: LeagueDef | null, nation: string
   const capacity = +cap;
   const wealthy = WEALTHY.has(name);
   const lrep = lg?.rep ?? 50;
-  const fac = (x: number) => clamp(Math.round(x / 5 + gauss(0, 1.5)), 1, 20);
+  // facilities 1-10: elite clubs 8-10, mid-sized 4-6, small clubs 1-3 (league standing nudges them too)
+  const fac = (x: number) => clamp(Math.round((x - 25) / 7 + (lrep - 60) / 25 + gauss(0, 0.8)), 1, 10);
   const comm = commercialValue(r);
   const c: Club = {
     id, name, short: short || name.slice(0, 3).toUpperCase(), nation: nat, league: lg?.id ?? '', rep: r,
     col: ['#' + c1, '#' + c2], stadium: stadium || name + ' Stadium', cap: capacity, fans: fanBase(capacity, r),
     bal: 0, tBudget: 0, wBudget: 0,
-    fac: { train: fac(r + (wealthy ? 10 : 0)), youth: fac(r), recruit: fac(r), medical: fac(r + (wealthy ? 10 : 0)) },
+    fac: { train: fac(r + (wealthy ? 7 : 0)), youth: fac(r), recruit: fac(r), medical: fac(r + (wealthy ? 7 : 0)) },
     ticket: ticketFor(lrep, r), seasonTicket: 0,
     tactic: { formation: '4-3-3', mentality: 2, passing: 1, tempo: 1, width: 1, press: 1, line: 1, counter: false, timeWaste: false },
     fam: {}, wealthy: wealthy || undefined,
@@ -149,7 +150,7 @@ export function createWorld(o: NewGameOpts): Game {
   const g: Game = {
     version: SAVE_VERSION, saveId: 'S' + Date.now().toString(36), created: Date.now(), rng: 0, day, season: 2026,
     settings: o.settings, manager, userClub: -1, players: {}, staff: {}, clubs: [], comps: {}, fixtures: {}, nextId: 1,
-    inbox: [], news: [], offers: [], transferLog: [], scouting: { assignments: [], knowledge: {}, reports: {}, shortlist: [] },
+    inbox: [], news: [], offers: [], transferLog: [], youthFinds: [], scouting: { assignments: [], knowledge: {}, reports: {}, shortlist: [] },
     coef: {}, natElo: {}, champions: [], awards: [], vacancies: [], qualified: {}, training: { focus: 'Balanced', intensity: 1 }, calendar: { intl: [] }, tick: 0,
   };
   W.g = g;

@@ -209,7 +209,9 @@ export function developWeek(p: Player, day: number, ctx: DevContext) {
     rate *= 0.72 + 0.35 * prof + 0.15 * det;
     rate *= 0.82 + 0.3 * ctx.train;
     rate *= 0.85 + 0.25 * (ag < 20 && ctx.youthCoach !== undefined ? Math.max(ctx.coach, ctx.youthCoach) : ctx.coach);
-    rate *= ag < 19 ? 0.85 + 0.25 * Math.min(1, ctx.minutesShare * 2) : 0.62 + 0.48 * Math.min(1, ctx.minutesShare * 1.5);
+    // first-team football matters most for youngsters
+    rate *= ag < 19 ? 0.85 + 0.35 * Math.min(1, ctx.minutesShare * 2) : 0.62 + (ag <= 21 ? 0.58 : 0.48) * Math.min(1, ctx.minutesShare * 1.5);
+    if (p.gem && ag <= 21) rate *= p.ovr < 80 ? 1.25 : p.ovr < 87 ? 1.08 : 1;   // gems race to the top, then grow like anyone else
     rate *= 0.92 + ctx.intensity * 0.06;
     if (p.focus) rate *= 1.05;
     rate *= 0.6 + rand() * 0.8; // weekly noise

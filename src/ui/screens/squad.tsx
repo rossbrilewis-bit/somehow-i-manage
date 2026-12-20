@@ -7,7 +7,11 @@ import { personality, shortPersonalityDesc, playerValue, FOCUS_NAMES } from '../
 import { playerHappiness } from '../../engine/manager';
 import { wageBill, yearsLeft } from '../../engine/transfers';
 import { nationSquad } from '../../engine/team';
-import { userBid, offerTerms, suggestTerms, agreedOffer, recallLoan, toggleListed, toggleLoanListed, release, promoteYouth, demoteYouth, signingOutlook, windowOpen } from '../../engine/actions';
+import { MAX_TALK_ROUNDS } from '../../engine/transfers';
+import { Backups } from './home';
+import { SchoolboyTab } from './youth';
+import { SIGN_AGE } from '../../engine/youth';
+import { talkRound, userBid, offerTerms, suggestTerms, agreedOffer, recallLoan, toggleListed, toggleLoanListed, release, promoteYouth, demoteYouth, signingOutlook, windowOpen } from '../../engine/actions';
 import { nationName } from '../../data/nations';
 import { nav, refresh, toast, back } from '../store';
 import { Card, Tabs, PlayerRow, POvr, Ovr, PosChip, Flag, Crest, Bar, Sheet, Stepper, moneyStep, Seg, Stars, Sparkline, Empty, attrColor, condColor, moraleIcon } from '../components';
@@ -42,6 +46,7 @@ export function Squad({ tab0 }: { tab0?: string }) {
       <span>{list.length} players · avg age {avgAge.toFixed(1)}</span>
       <span>Wages <b class={wageBill(uc) > c.wBudget ? 'bad' : ''}>{money(wageBill(uc))}</b> / {money(c.wBudget)} pw</span>
     </div></div>}
+    {t === 'Academy' && <button class="btn block mb" onClick={() => nav('youth')}>🌱 Open the youth centre (schoolboys, youth scouting)</button>}
     <div class="mb"><Seg opts={[{ v: 'pos', l: 'Pos' }, { v: 'ovr', l: 'OVR' }, { v: 'age', l: 'Age' }, { v: 'cond', l: 'Fitness' }, { v: 'value', l: 'Value' }, { v: 'wage', l: 'Wage' }] as { v: SortKey; l: string }[]} on={sort} set={setSort} /></div>
     <Card flush>
       {!list.length ? <Empty t={t === 'Academy' ? 'No academy players. The youth intake arrives each March.' : 'Nobody here.'} /> :
@@ -78,11 +83,12 @@ export function PlayerView({ id }: { id: number }) {
         <div class="right"><div class="tiny muted">Potential</div><Stars v={stars(paMid)} /><div class="tiny muted">{k >= 60 || own ? pv : '?'}</div></div>
       </div>
       <div class="flex mt tap" onClick={() => c && nav('clubinfo', c.id)} style={{ cursor: c ? 'pointer' : undefined }}>
-        <Crest c={c} /><div style={{ flex: 1 }}><b>{c ? c.name : 'Free agent'}</b>{p.loan && <span class="muted small"> (on loan from {clubName(p.loan.from)})</span>}<div class="muted small">{p.club >= 0 ? <>{p.youth ? 'Academy · ' : ''}{STATUS[p.status]} · Contract to Jun {p.until}</> : 'Looking for a club'}</div></div>
+        <Crest c={c} /><div style={{ flex: 1 }}><b>{c ? c.name : 'Free agent'}</b>{p.loan && <span class="muted small"> (on loan from {clubName(p.loan.from)})</span>}<div class="muted small">{p.school ? `Youth centre · schoolboy (can sign at ${SIGN_AGE})` : p.club >= 0 ? <>{p.youth ? 'Academy · ' : ''}{STATUS[p.status]} · Contract to Jun {p.until}</> : 'Looking for a club'}</div></div>
         {p.inj && <span class="tag r">{p.inj.name} · {p.inj.days}d</span>}
       </div>
     </div>
-    <Tabs tabs={own ? ['Overview', 'Attributes', 'Stats', 'Development', 'Contract'] : ['Overview', 'Attributes', 'Stats', 'Scouting']} on={t} set={setT} />
+    <Tabs tabs={own ? (p.school ? ['Overview', 'Attributes', 'Youth centre'] : ['Overview', 'Attributes', 'Stats', 'Development', 'Contract']) : ['Overview', 'Attributes', 'Stats', 'Scouting']} on={t} set={setT} />
+    {t === 'Youth centre' && p.school && <SchoolboyTab p={p} />}
     {t === 'Overview' && <Overview p={p} own={own} />}
     {t === 'Attributes' && <Attributes p={p} />}
     {t === 'Stats' && <Stats p={p} />}
@@ -215,6 +221,7 @@ function ContractTab({ p, onTerms }: { p: Player; onTerms: () => void }) {
     </div>
       <div class="muted small mt">{windowOpen() ? 'The transfer window is open: listed players attract offers.' : 'The transfer window is closed. Listed players will attract offers when it reopens.'}</div>
     </Card>}
+    {!loanedOutNow && <Backups p={p} />}
   </>;
 }
 
@@ -236,7 +243,8 @@ function BidSheet({ p, loan, onClose, onAgreed }: { p: Player; loan: boolean; on
     if (r.ok) { refresh(); setTimeout(onAgreed, 900); }
   };
   return <Sheet title={loan ? `Loan offer: ${p.ln}` : `Transfer offer: ${p.ln}`} onClose={onClose}>
-    <div class="kv small mb"><span>His club</span><span>{clubName(p.club)}</span><span>Estimated value</span><span>{money(out.value)}</span><span>Transfer budget</span><span>{money(c.tBudget)}</span><span>Interest in joining</span><span class={out.interested ? 'good' : 'bad'}>{out.why}</span></div>
+    <div class="kv small mb"><span>His club</span><span>{clubName(p.club)}</span><span>Estimated value</span><span>{money(out.value)}</span><span>Transfer budget</span><span>{money(c.tBudget)}</span><span>Interest in joining</span><span class={out.interested ? 'good' : out.refuses ? 'bad' : 'warn'}>{out.why}</span></div>
+    {out.refuses && <div class="card small bad mb">He has told his agent he won't join you, so even if his club accepts he won't agree personal terms.</div>}
     {loan ? <>
       <label class="f"><span>Share of his wages you pay: {pct}% ({money(p.wage * pct / 100)}/wk)</span><input type="range" min={0} max={100} step={5} value={pct} onInput={e => setPct(+(e.target as HTMLInputElement).value)} /></label>
       <div class="muted small mb">Loan until the end of the season.</div>
@@ -254,21 +262,23 @@ function TermsSheet({ p, onClose }: { p: Player; onClose: () => void }) {
   const g = W.g;
   const own = p.club === g.userClub;
   const [o, setO] = useState<ContractOffer>(() => suggestTerms(p));
-  const [round, setRound] = useState(0);
+  const [round, setRound] = useState(() => talkRound(p.id));
   const [res, setRes] = useState<{ t: string; cls: string } | null>(null);
   const [demand, setDemand] = useState<ContractOffer | undefined>();
   const agreed = agreedOffer(p.id);
   const c = g.clubs[g.userClub];
   const upd = (x: Partial<ContractOffer>) => setO({ ...o, ...x });
+  const [ended, setEnded] = useState(() => !!(p.talks && p.talks.club === g.userClub && g.day < p.talks.until));
   const go = (offer = o) => {
-    const r = offerTerms(p.id, offer, round);
-    setRound(round + 1);
+    const r = offerTerms(p.id, offer);
+    setRound(talkRound(p.id));
+    if (r.ended) setEnded(true);
     setRes({ t: r.text, cls: r.ok ? 'good' : r.demand ? 'warn' : 'bad' });
     setDemand(r.demand);
     if (r.ok) { refresh(); setTimeout(() => { onClose(); refresh(); }, 1200); }
   };
   return <Sheet title={own ? `New contract: ${p.ln}` : `Personal terms: ${p.ln}`} onClose={onClose}>
-    <div class="kv small mb">{agreed && <><span>Agreed fee</span><span>{money(agreed.fee)}</span></>}<span>Current wage</span><span>{p.club >= 0 ? money(p.wage) + '/wk' : '—'}</span><span>Wage budget left</span><span>{money(c.wBudget - wageBill(g.userClub))}/wk</span><span>Talks</span><span>round {round + 1} of 4</span></div>
+    <div class="kv small mb">{agreed && <><span>Agreed fee</span><span>{money(agreed.fee)}</span></>}<span>Current wage</span><span>{p.club >= 0 ? money(p.wage) + '/wk' : '—'}</span><span>Wage budget left</span><span>{money(c.wBudget - wageBill(g.userClub))}/wk</span>{!own && (() => { const out = signingOutlook(p); return <><span>Interest</span><span class={out.interested ? 'good' : out.refuses ? 'bad' : 'warn'}>{out.why}</span></>; })()}<span>Talks</span><span>{ended ? 'over' : `offer ${Math.min(round + 1, MAX_TALK_ROUNDS)} of ${MAX_TALK_ROUNDS}`}</span></div>
     <label class="f"><span>Weekly wage</span><Stepper v={o.wage} set={v => upd({ wage: v })} step={moneyStep} min={100} fmt={v => money(v)} /></label>
     <label class="f"><span>Length</span><Seg opts={[1, 2, 3, 4, 5].map(v => ({ v, l: v + ' yr' }))} on={o.years} set={v => upd({ years: v })} /></label>
     <label class="f"><span>Squad status promised</span><select value={o.status} onChange={e => upd({ status: +(e.target as HTMLSelectElement).value })}>{STATUS.slice(0, 6).map((s, i) => <option value={i}>{s}</option>)}</select></label>
@@ -276,8 +286,8 @@ function TermsSheet({ p, onClose }: { p: Player; onClose: () => void }) {
     <label class="chk"><input type="checkbox" checked={!!o.rc} onChange={e => upd({ rc: (e.target as HTMLInputElement).checked ? Math.round(playerValue(p, g.day) * 2.5 / 1e5) * 1e5 : undefined })} /> Include a release clause{o.rc ? ` (${money(o.rc)})` : ''}</label>
     {res && <div class={`card small ${res.cls}`}>{res.t}</div>}
     <div class="btns">
-      <button class="btn pri" style={{ flex: 1 }} onClick={() => go()}>Offer terms</button>
-      {demand && <button class="btn warn" style={{ flex: 1 }} onClick={() => { setO(demand); go(demand); }}>Meet demands</button>}
+      <button class="btn pri" style={{ flex: 1 }} disabled={ended} onClick={() => go()}>Offer terms</button>
+      {demand && !ended && <button class="btn warn" style={{ flex: 1 }} onClick={() => { setO(demand); go(demand); }}>Meet demands ({money(demand.wage)})</button>}
     </div>
   </Sheet>;
 }

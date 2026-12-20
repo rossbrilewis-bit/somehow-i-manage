@@ -112,7 +112,7 @@ export function clubStrength(clubId: number): number {
 export function nationPool(code: string): Player[] {
   const out: Player[] = [];
   const ps = W.g.players;
-  for (const k in ps) { const p = ps[k]; if (p.nat === code && p.club >= 0 && !p.retiring) out.push(p); }
+  for (const k in ps) { const p = ps[k]; if (p.nat === code && p.club >= 0 && !p.retiring && !p.school) out.push(p); }
   out.sort((a, b) => b.ovr - a.ovr);
   return out;
 }

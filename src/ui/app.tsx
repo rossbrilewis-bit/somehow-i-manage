@@ -10,13 +10,14 @@ import { PreMatch, LiveMatch, PostMatch } from './screens/match';
 import { Comps, CompView, Fixtures } from './screens/comps';
 import { Transfers, Scouting } from './screens/transfers';
 import { ClubScreen, ClubInfo, Training } from './screens/club';
+import { YouthCentre } from './screens/youth';
 import { ManagerScreen, Jobs } from './screens/manager';
 import { World } from './screens/world';
 import { SettingsScreen, More } from './screens/settings';
 
 const TITLES: Record<string, string> = {
   home: 'Home', inbox: 'Inbox', msg: 'Message', news: 'News', squad: 'Squad', player: 'Player', tactics: 'Tactics', prematch: 'Match preview', match: 'Match', postmatch: 'Match report',
-  comps: 'Competitions', comp: 'Competition', fixtures: 'Fixtures', transfers: 'Transfers', scouting: 'Scouting', club: 'Club', clubinfo: 'Club', training: 'Training',
+  comps: 'Competitions', comp: 'Competition', fixtures: 'Fixtures', transfers: 'Transfers', scouting: 'Scouting', club: 'Club', clubinfo: 'Club', training: 'Training', youth: 'Youth centre',
   manager: 'Manager', jobs: 'Jobs', world: 'World football', settings: 'Settings', more: 'More',
 };
 const NAV: [string, string, string][] = [['home', '🏠', 'Home'], ['squad', '👥', 'Squad'], ['tactics', '📋', 'Tactics'], ['comps', '🏆', 'Comps'], ['transfers', '💱', 'Transfers'], ['more', '☰', 'More']];
@@ -43,6 +44,7 @@ function Screen() {
     case 'club': return <ClubScreen tab0={p} />;
     case 'clubinfo': return <ClubInfo id={p} key={p} />;
     case 'training': return <Training />;
+    case 'youth': return <YouthCentre />;
     case 'manager': return <ManagerScreen />;
     case 'jobs': return <div class="main"><Jobs /></div>;
     case 'world': return <World />;

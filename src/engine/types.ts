@@ -72,6 +72,10 @@ export interface Player {
   happy?: number;         // cached happiness
   promise?: { kind: string; due: number };
   wantsAway?: boolean;
+  talks?: { club: number; until: number };   // contract talks broke down: no new talks with this club until the day given
+  school?: boolean;       // schoolboy in the youth centre: too young for a professional contract, never in the squad
+  signBy?: number;        // schoolboy old enough to sign: day his offer must be made by
+  gem?: boolean;          // generational talent: develops faster while young
   retiring?: boolean;
   lastMatchDay?: number;
 }
@@ -111,7 +115,7 @@ export interface Club {
   stadium: string; cap: number; fans: number; // fans = supporter base
   bal: number;           // bank balance
   tBudget: number; wBudget: number;
-  fac: { train: number; youth: number; recruit: number; medical: number }; // 1-20
+  fac: { train: number; youth: number; recruit: number; medical: number }; // 1-10
   ticket: number; seasonTicket: number;
   tactic: Tactic;
   lineup?: number[];     // user-picked XI (player ids per slot)
@@ -246,6 +250,9 @@ export interface Settings {
 
 export interface NewsItem { day: number; text: string; kind?: string }
 
+/** A schoolboy found by youth scouts, not yet at any club. */
+export interface YouthFind { id: number; fn: string; ln: string; nat: string; age: number; pos: Pos; ovr: number; pa: number; gem: boolean; fee: number; found: number; expires: number }
+
 export interface Game {
   version: number;
   saveId: string;
@@ -266,6 +273,8 @@ export interface Game {
   news: NewsItem[];
   offers: TransferOffer[];
   transferLog: { day: number; player: number; from: number; to: number; fee: number; loan?: boolean }[];
+  youthScout?: { nation: string; done: number };
+  youthFinds: YouthFind[];
   scouting: { assignments: ScoutAssignment[]; knowledge: Record<number, number>; reports: Record<number, ScoutReport>; shortlist: number[] };
   coef: Record<string, number>;   // nation coefficient
   natElo: Record<string, number>;

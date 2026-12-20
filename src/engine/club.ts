@@ -6,6 +6,7 @@ import { clamp, squad, W, touch, money, fullName, dateOf } from './util';
 import { rint, chance, gauss, rand, pick } from './rng';
 import { msg, news, wageBill } from './transfers';
 import { NATION_BY_CODE } from '../data/nations';
+import { worldGems, youthCentreIntake } from './youth';
 
 let staffIdx: Map<number, Staff[]> | null = null, staffTick = -1;
 export function clubStaff(clubId: number): Staff[] {
@@ -47,13 +48,13 @@ export function monthlyFinances() {
     c.bal += sp; c.fin.spons += sp;
     const merch = commercialValue(c.rep) * 0.4 / 12 * (0.7 + 0.6 * c.fanMood / 100) * (1 + c.marketing * 0.06);
     c.bal += merch; c.fin.merch += merch;
-    const facCost = (c.fac.train ** 2 + c.fac.medical ** 2) * 900 + c.cap * 0.6;
+    const facCost = (c.fac.train ** 2 + c.fac.medical ** 2) * 3600 + c.cap * 0.6;
     c.bal -= facCost; c.fin.facilities += facCost;
-    const youthCost = c.fac.youth ** 2 * 1500;
+    const youthCost = c.fac.youth ** 2 * 6000;
     c.bal -= youthCost; c.fin.youth += youthCost;
     const mk = marketingCost(c);
     c.bal -= mk; c.fin.marketing += mk;
-    const sc = c.fac.recruit ** 2 * 800;
+    const sc = c.fac.recruit ** 2 * 3200;
     c.bal -= sc; c.fin.scouting += sc;
     // general operating costs (matchday operations, admin, travel, insurance)
     const ops = estRevenue(c) * 0.22 / 12;
@@ -63,7 +64,7 @@ export function monthlyFinances() {
     // cash-rich AI clubs: debt service, dividends and infrastructure soak up surplus cash
     if (c.id !== g.userClub && c.bal > estRevenue(c) * 0.6) {
       const drain = (c.bal - estRevenue(c) * 0.6) * 0.08 + Math.max(0, c.bal - estRevenue(c) * 1.2) * 0.2; c.bal -= drain; c.fin.other -= drain;
-      if (chance(0.04)) { const k = pick(['train', 'youth', 'medical', 'recruit'] as (keyof Club['fac'])[]); if (c.fac[k] < 20) c.fac[k]++; }
+      if (chance(0.02)) { const k = pick(['train', 'youth', 'medical', 'recruit'] as (keyof Club['fac'])[]); if (c.fac[k] < 10) c.fac[k]++; }
     }
     if (c.id !== g.userClub && c.bal > estRevenue(c) * 1.2) { c.tBudget = Math.max(c.tBudget, c.bal * 0.5); c.wBudget = Math.round(c.wBudget * 1.03); }
     // fan base drift: success, marketing, stadium size
@@ -101,16 +102,20 @@ export function adjustBudgets(c: Club, toWages: number) {
 
 // ---------- facilities & stadium ----------
 export function facilityUpgradeCost(c: Club, key: keyof Club['fac']): number {
+  // Priced so a club can afford the next step at its own size (1→2 ≈ £100k, 5→6 ≈ £4.8m, 9→10 ≈ £19m);
+  // each level costs much more than the last, so climbing well above your size takes years of saving.
   const lvl = c.fac[key];
-  return Math.round(Math.pow(lvl + 1, 2.6) * 25000 / 1e4) * 1e4;
+  return Math.round(Math.pow(lvl, 2.4) * 100000 / 5e4) * 5e4;
 }
+/** Days of building work for the next level. */
+export function facilityUpgradeDays(c: Club, key: keyof Club['fac']): number { return 90 + c.fac[key] * 25; }
 export function startFacilityUpgrade(c: Club, key: keyof Club['fac']): string {
   if (c.build) return 'Building work is already under way.';
-  if (c.fac[key] >= 20) return 'Already at the maximum level.';
+  if (c.fac[key] >= 10) return 'Already at the maximum level.';
   const cost = facilityUpgradeCost(c, key);
   if (c.bal < cost) return `The club can't afford ${money(cost)}.`;
   c.bal -= cost; c.fin.facilities += cost;
-  c.build = { kind: 'facility', what: key, done: W.g.day + 60 + c.fac[key] * 12, cost };
+  c.build = { kind: 'facility', what: key, done: W.g.day + facilityUpgradeDays(c, key), cost };
   return '';
 }
 export function expansionCost(c: Club, seats: number): number { return Math.round(seats * (2200 + c.rep * 45) / 1e5) * 1e5; }
@@ -125,7 +130,7 @@ export function startExpansion(c: Club, seats: number): string {
 function completeBuild(c: Club) {
   const b = c.build!;
   if (b.kind === 'expand') { c.cap += b.seats ?? 0; if (c.id === W.g.userClub) msg('Stadium expansion complete', `${c.stadium} now holds ${c.cap.toLocaleString('en-GB')} fans.`, 'Chairman'); }
-  else { const k = b.what as keyof Club['fac']; c.fac[k] = Math.min(20, c.fac[k] + 1); if (c.id === W.g.userClub) msg('Facilities upgraded', `The ${FAC_NAMES[k].toLowerCase()} have been upgraded to level ${c.fac[k]}.`, 'Chairman'); }
+  else { const k = b.what as keyof Club['fac']; c.fac[k] = Math.min(10, c.fac[k] + 1); if (c.id === W.g.userClub) msg('Facilities upgraded', `The ${FAC_NAMES[k].toLowerCase()} have been upgraded to level ${c.fac[k]}.`, 'Chairman'); }
   c.build = undefined;
 }
 export const FAC_NAMES: Record<keyof Club['fac'], string> = { train: 'Training facilities', youth: 'Youth facilities', recruit: 'Youth recruitment', medical: 'Medical & sports science' };
@@ -173,7 +178,7 @@ export function refreshStaffPool() {
 // ---------- youth intake ----------
 export function youthIntake(c: Club): Player[] {
   const g = W.g;
-  const yq = c.fac.youth, rec = c.fac.recruit, yr = c.youthRating;
+  const yq = c.fac.youth * 2, rec = c.fac.recruit * 2, yr = c.youthRating;   // formulas below work on a 0-20 scale
   const headYouth = c.isNat ? 40 : staffQuality(c.id, 'YTH', 'yth');
   const n = c.virtual ? rint(4, 6) : rint(3, 5) + (rec >= 14 ? 2 : rec >= 9 ? 1 : 0);
   const out: Player[] = [];
@@ -206,16 +211,22 @@ function releaseYouth(p: Player) {
 export function worldYouthIntake() {
   const g = W.g;
   let userKids: Player[] = [];
+  const all: Player[] = [];
   for (const c of g.clubs) {
     if (c.isNat) continue;
     const kids = youthIntake(c);
+    all.push(...kids);
     if (c.id === g.userClub) userKids = kids;
   }
+  worldGems(all);
+  userKids = userKids.map(p => g.players[p.id]).filter(Boolean);
+  const school = g.userClub >= 0 ? youthCentreIntake(g.clubs[g.userClub]) : [];
   if (userKids.length) {
     const best = userKids.slice().sort((a, b) => b.pa - a.pa)[0];
     const hy = staffQuality(g.userClub, 'YTH', 'jP');
     const stars = (p: Player) => '★'.repeat(clamp(Math.round((p.pa - 30 + gauss(0, (100 - hy) / 12)) / 13), 1, 5));
-    msg('Youth intake day', `${userKids.length} youngsters have joined the academy. Your Head of Youth Development picks out ${fullName(best)} (${best.best}) as the standout prospect.\n\n` + userKids.map(p => `• ${fullName(p)} – ${p.best}, ${stars(p)} potential`).join('\n'), 'Head of Youth Development', { kind: 'youth' });
+    msg('Youth intake day', `${userKids.length} youngsters have joined the academy. Your Head of Youth Development picks out ${fullName(best)} (${best.best}) as the standout prospect.${best.gem ? ' He believes the boy is a once-in-a-generation talent.' : ''}\n\n` + userKids.map(p => `• ${fullName(p)} – ${p.best}, ${stars(p)} potential`).join('\n')
+      + (school.length ? `\n\nAlso joining the youth centre (too young to sign yet):\n` + school.map(p => `• ${fullName(p)} (${Math.floor((g.day - p.dob) / 365.25)}) – ${p.best}, ${stars(p)} potential`).join('\n') : ''), 'Head of Youth Development', { kind: 'youth' });
   }
   news('Youth intake day: clubs around the world unveil their new academy talents.', 'club');
 }

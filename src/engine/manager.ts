@@ -1,5 +1,6 @@
 import { seasonPlan } from './calendar';
 // Manager career: objectives, board / fans / players confidence, reputation, sackings and the job market, media.
+import { handOverYouthCentre, seedYouthCentre } from './youth';
 import { Club, Objective } from './types';
 import { leagueDef } from './world';
 import { clubsInLeague, sortRows } from './comps';
@@ -31,7 +32,7 @@ export function clubInterests(c: Club): string[] {
   const out: string[] = [];
   const lg = leagueDef(c.league);
   if (c.wealthy || c.rep >= 86) out.push('Trophies');
-  if (c.fac.youth >= 13 || (c.rep >= 60 && c.rep < 82 && lg && lg.rep < 80)) out.push('Youth development');
+  if (c.fac.youth >= 7 || (c.rep >= 60 && c.rep < 82 && lg && lg.rep < 80)) out.push('Youth development');
   if (c.bal < estRev(c) * 0.05 || (!c.wealthy && c.rep < 70)) out.push('Financial stability');
   if (c.fans < c.cap * 1.0) out.push('Growing the fan base');
   if (!out.length) out.push('Steady progress');
@@ -181,6 +182,7 @@ export function sackUser(reason: string) {
   news(`${m.name} has been sacked by ${c.name}.`, 'manager');
   msg('You have been sacked', `${reason}\n\nYou are now free to apply for other jobs. Your reputation has taken a hit, but a good run elsewhere will repair it.`, 'Chairman', { kind: 'job' });
   c.mgr = { name: randomName(c.nation).join(' '), rep: clamp(c.rep + rint(-8, 4), 5, 99), since: g.day, nat: c.nation };
+  handOverYouthCentre(g.userClub);
   g.userClub = -1; m.unemployedSince = g.day;
 }
 
@@ -292,6 +294,7 @@ export function takeJob(clubId: number) {
     return;
   }
   const prev = g.userClub;
+  if (prev >= 0) handOverYouthCentre(prev);
   if (prev >= 0) { const rec = m.history[m.history.length - 1]; if (rec) rec.to = g.day; const pc = g.clubs[prev]; pc.mgr = { name: randomName(pc.nation).join(' '), rep: clamp(pc.rep, 5, 99), since: g.day, nat: pc.nation }; }
   g.userClub = clubId; m.unemployedSince = undefined;
   g.vacancies = g.vacancies.filter(v => v.club !== clubId);
@@ -302,6 +305,7 @@ export function takeJob(clubId: number) {
   setUserBudgets(c);
   if (g.settings.firstWindowFree && !m.history.slice(0, -1).length) c.tBudget = Math.round(c.tBudget * 1.25 / 1e5) * 1e5;
   setObjectives();
+  seedYouthCentre(c);
   news(`${c.name} appoint ${m.name} as manager.`, 'manager');
 }
 
@@ -356,7 +360,7 @@ export function weeklyMorale() {
   const g = W.g;
   for (const k in g.players) {
     const p = g.players[k];
-    if (p.club < 0) continue;
+    if (p.club < 0 || p.school) continue;
     if (p.club !== g.userClub && rand() > 0.3) continue; // cheaper: AI players updated less often
     const h = playerHappiness(p.id).score;
     p.morale = clamp(p.morale + (h - p.morale) * 0.15, 0, 100);

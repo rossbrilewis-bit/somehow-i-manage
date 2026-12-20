@@ -49,9 +49,10 @@ const INJURIES: [string, number, number, number][] = [
   ['Twisted knee', 7, 21, 6], ['Ankle ligament damage', 21, 60, 6], ['Concussion', 7, 14, 3], ['Broken foot', 42, 84, 2], ['Knee ligament strain', 35, 70, 2],
   ['Torn ACL', 180, 280, 1.5], ['Broken leg', 120, 200, 0.5], ['Ruptured Achilles', 180, 300, 0.5], ['Thigh strain', 7, 18, 8], ['Back spasms', 3, 10, 6],
 ];
-export function rollInjury(medical = 10): { name: string; days: number } {
+/** medical: the club's medical facilities, 1-10. */
+export function rollInjury(medical = 5): { name: string; days: number } {
   const t = weightedPick(INJURIES, i => i[3]);
-  const days = Math.round(rint(t[1], t[2]) * (1.1 - medical * 0.015));
+  const days = Math.round(rint(t[1], t[2]) * (1.1 - medical * 0.03));
   return { name: t[0], days: Math.max(1, days) };
 }
 
@@ -409,7 +410,7 @@ export class Match {
   }
   private injure(mp: MPlayer) {
     const ts = this.T[mp.side];
-    const med = W.g.clubs[ts.t.club]?.fac.medical ?? 10;
+    const med = W.g.clubs[ts.t.club]?.fac.medical ?? 5;
     const inj = rollInjury(med);
     mp.injured = inj;
     mp.rating -= 0.1;

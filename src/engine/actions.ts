@@ -1,9 +1,9 @@
 // User-initiated actions: bids, contracts, loans, squad admin. Thin wrappers that enforce the rules.
 import { ContractOffer, Player, TransferOffer } from './types';
-import { respondToBid, negotiateContract, moveTransfer, moveLoan, endLoan, releasePlayer, canAffordWage, wageBill, wageDemand, askingPrice, interest } from './transfers';
+import { respondToBid, negotiateContract, minStatusAt, moveTransfer, moveLoan, endLoan, releasePlayer, canAffordWage, wageBill, wageDemand, askingPrice, interest } from './transfers';
 import { isTransferWindow } from './calendar';
 import { seasonOfDay, playerValue } from './player';
-import { W, touch, shortName, money, age, clubName } from './util';
+import { W, touch, shortName, money, age, clubName, fmtDate } from './util';
 import { assignStatuses } from './world';
 
 export function windowOpen(): boolean { return isTransferWindow(W.g.day, W.g.season); }
@@ -52,10 +52,14 @@ export function agreedOffer(pid: number): TransferOffer | undefined {
   return W.g.offers.find(o => o.byUser && o.player === pid && o.status === 'agreed');
 }
 
-export interface TermsOutcome { ok: boolean; text: string; demand?: ContractOffer; done?: boolean }
+/** counted: this attempt used up one round of talks. ended: talks are over (deal done or broken down). */
+export interface TermsOutcome { ok: boolean; text: string; demand?: ContractOffer; done?: boolean; counted?: boolean; ended?: boolean }
 
 /** Offer contract terms to a transfer target, a free agent or one of your own players (renewal). */
-export function offerTerms(pid: number, c: ContractOffer, round: number): TermsOutcome {
+/** Offers made so far in the current contract talks, per player (reset when talks end). */
+const talkRounds = new Map<number, number>();
+export function talkRound(pid: number): number { return talkRounds.get(pid) ?? 0; }
+export function offerTerms(pid: number, c: ContractOffer): TermsOutcome {
   const g = W.g, p = g.players[pid];
   const uc = g.userClub;
   if (uc < 0 || !p) return { ok: false, text: 'Not possible.' };
@@ -65,8 +69,15 @@ export function offerTerms(pid: number, c: ContractOffer, round: number): TermsO
   const extra = own ? c.wage - p.wage : c.wage;
   if (extra > 0 && !canAffordWage(uc, extra, wageBill(uc))) return { ok: false, text: `That would take you over your wage budget (${money(g.clubs[uc].wBudget)}/wk; currently ${money(wageBill(uc))}/wk).` };
   if (own && age(p) < 17 && c.years > 3) return { ok: false, text: 'Players under 17 can sign for at most 3 years.' };
+  if (p.talks && p.talks.club === uc && g.day < p.talks.until) return { ok: false, text: `${shortName(p)} isn't ready to talk again until ${fmtDate(p.talks.until)}.`, ended: true };
+  const round = talkRound(pid);
   const r = negotiateContract(p, uc, c, round);
-  if (!r.accepted) return { ok: false, text: r.text, demand: r.demand };
+  if (!r.accepted) {
+    if (r.ended) talkRounds.delete(pid); else talkRounds.set(pid, round + 1);
+    return { ok: false, text: r.text, demand: r.demand, counted: true, ended: r.ended };
+  }
+  talkRounds.delete(pid);
+  p.talks = undefined;
   if (own) {
     p.wage = c.wage; p.until = seasonOfDay(g.day) + c.years; p.status = c.status; p.rc = c.rc; p.morale = Math.min(100, p.morale + 8); p.wantsAway = false;
     if (p.youth && age(p) >= 17 && c.status <= 4) p.youth = false;
@@ -91,7 +102,7 @@ export function suggestTerms(p: Player): ContractOffer {
   const ag = age(p);
   const status = p.club === uc ? p.status : 2;
   const wage = wageDemand(p, uc, Math.min(status, 4));
-  return { wage: Math.round(wage * 0.95 / 50) * 50, years: ag >= 32 ? 1 : ag >= 30 ? 2 : ag <= 21 ? 5 : 3, status: Math.min(status, 4), bonus: Math.round(wage * 2 / 100) * 100 };
+  return { wage: Math.round(wage * 0.85 / 50) * 50, years: ag >= 33 ? 1 : ag >= 30 ? 2 : ag <= 21 ? 5 : 4, status: Math.min(status, minStatusAt(p, uc)), bonus: Math.round(wage * 2 / 100) * 100 };
 }
 
 export function recallLoan(pid: number): string {
@@ -109,14 +120,16 @@ export function release(pid: number): string {
   const cost = releasePlayer(p);
   return `${shortName(p)} has been released. Severance: ${money(cost)}.`;
 }
-export function promoteYouth(pid: number) { const p = W.g.players[pid]; p.youth = false; p.status = Math.min(p.status, 5); touch(); }
+export function promoteYouth(pid: number) { const p = W.g.players[pid]; if (!p || p.school) return; p.youth = false; p.status = Math.min(p.status, 5); touch(); }
 export function demoteYouth(pid: number) { const p = W.g.players[pid]; if (age(p) <= 19) { p.youth = true; p.status = 6; touch(); } }
 
 /** Quick summary shown on a player page for a would-be signing. */
 export function signingOutlook(p: Player) {
   const uc = W.g.userClub;
   const it = interest(p, uc);
-  return { ask: p.club >= 0 ? askingPrice(p, uc) : 0, value: playerValue(p, W.g.day), wage: wageDemand(p, uc, 2), interested: it.ok, why: it.why };
+  // -8 < score: keen; -22 < score <= -8: will listen, but only for a higher wage; below that he won't talk
+  const why = it.ok ? 'Interested' : it.score > -22 ? `Reluctant (${it.why.toLowerCase()}): he would want a higher wage` : `Won't talk: ${it.why.toLowerCase()}`;
+  return { ask: p.club >= 0 ? askingPrice(p, uc) : 0, value: playerValue(p, W.g.day), wage: wageDemand(p, uc, 2), interested: it.ok, refuses: it.score <= -22, why };
 }
 
 /** Ask the board for more money (once a month). */

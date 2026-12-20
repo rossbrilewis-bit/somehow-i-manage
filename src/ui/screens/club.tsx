@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { Club, Staff, StaffRole, Finances } from '../../engine/types';
 import { W, money, squad, seasonLabel, fmtDate, clubName, age, MENTALITY } from '../../engine/util';
 import { leagueDef, estRevenue, STAFF_ROLES } from '../../engine/world';
-import { clubStaff, staffBill, staffPool, hireStaff, fireStaff, facilityUpgradeCost, startFacilityUpgrade, expansionCost, startExpansion, FAC_NAMES, MARKETING, marketingCost, adjustBudgets } from '../../engine/club';
+import { clubStaff, staffBill, staffPool, hireStaff, fireStaff, facilityUpgradeCost, facilityUpgradeDays, startFacilityUpgrade, expansionCost, startExpansion, FAC_NAMES, MARKETING, marketingCost, adjustBudgets } from '../../engine/club';
 import { wageBill } from '../../engine/transfers';
 import { clubInterests, objectiveProgress, leaguePos } from '../../engine/manager';
 import { askBoard } from '../../engine/actions';
@@ -118,11 +118,11 @@ function Facilities({ c }: { c: Club }) {
   const desc: Record<string, string> = { train: 'Faster player development for the whole squad.', youth: 'Better quality youth intakes and faster academy development.', recruit: 'Bigger intakes and more foreign talent in the academy.', medical: 'Fewer and shorter injuries.' };
   return <>
     {c.build && <Card><div>🏗 {c.build.kind === 'expand' ? `Stadium expansion (+${c.build.seats} seats)` : `Upgrading ${FAC_NAMES[c.build.what as keyof Club['fac']]}`} — complete {fmtDate(c.build.done)}</div></Card>}
-    {keys.map(k => <Card title={FAC_NAMES[k]} right={<b>{c.fac[k]}/20</b>}>
-      <Bar v={c.fac[k]} max={20} />
+    {keys.map(k => <Card title={FAC_NAMES[k]} right={<b>{c.fac[k]}/10</b>}>
+      <Bar v={c.fac[k]} max={10} />
       <div class="muted small mt">{desc[k]}</div>
-      <div class="flex between mt"><span class="small">Upgrade: {money(facilityUpgradeCost(c, k))} · {Math.round((60 + c.fac[k] * 12) / 30)} months</span>
-        <button class="btn sm" disabled={!!c.build || c.fac[k] >= 20} onClick={() => { if (!confirm(`Spend ${money(facilityUpgradeCost(c, k))} upgrading ${FAC_NAMES[k].toLowerCase()}?`)) return; const e = startFacilityUpgrade(c, k); toast(e || 'Work has started'); refresh(); }}>Upgrade</button></div>
+      <div class="flex between mt"><span class="small">Upgrade: {money(facilityUpgradeCost(c, k))} · {Math.round(facilityUpgradeDays(c, k) / 30)} months</span>
+        <button class="btn sm" disabled={!!c.build || c.fac[k] >= 10} onClick={() => { if (!confirm(`Spend ${money(facilityUpgradeCost(c, k))} upgrading ${FAC_NAMES[k].toLowerCase()}?`)) return; const e = startFacilityUpgrade(c, k); toast(e || 'Work has started'); refresh(); }}>Upgrade</button></div>
     </Card>)}
   </>;
 }

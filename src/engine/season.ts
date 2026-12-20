@@ -7,6 +7,7 @@ import { seasonPlan } from './calendar';
 import { playAIMatches, isUserFixture, importance } from './matchday';
 import { developWeek, playerValue, seasonOfDay, potentialFor } from './player';
 import { weeklyFinances, monthlyFinances, setUserBudgets, worldYouthIntake, aiSquadTidy, renewSponsors, refreshStaffPool } from './club';
+import { youthCentreDaily, schoolboys } from './youth';
 import { aiMarketWeek, aiInterestInUser, aiContracts, freeAgentUpkeep, msg, news, endLoan } from './transfers';
 import { monthlyBoard, setObjectives, seasonReview, trophyRep, aiManagerChanges, weeklyMorale, takeJob, ensureVacancies, expectedPos } from './manager';
 import { processScouting } from './scouting';
@@ -105,6 +106,7 @@ export function startOfDay() {
   const plan = seasonPlan(g.season);
   dailyPlayers();
   processScouting();
+  youthCentreDaily();
   if (weekday(g.day) === 1) weekly();
   if (d.getUTCDate() === 1) monthly();
   if (g.day === plan.endOfSeason) endSeason();
@@ -155,7 +157,7 @@ function weekly() {
     if (!x) {
       const lg = g.comps[c.league];
       const games = lg?.table?.find(r => r.team === c.id)?.p ?? 0;
-      x = c.virtual ? { train: 0.4, coach: 0.4, youthCoach: 0.4, games: 0 } : { train: c.fac.train / 20, coach: q(c.id, 'COA', 'coa') / 99, youthCoach: q(c.id, 'YTH', 'yth') / 99, games };
+      x = c.virtual ? { train: 0.4, coach: 0.4, youthCoach: 0.4, games: 0 } : { train: c.fac.train / 10, coach: q(c.id, 'COA', 'coa') / 99, youthCoach: q(c.id, 'YTH', 'yth') / 99, games };
       ctxCache.set(c.id, x);
     }
     return x;
@@ -170,7 +172,8 @@ function weekly() {
       if (c.isNat) continue;
       const x = ctxOf(c);
       const share = c.virtual ? 0.6 : x.games >= 4 ? p.st.mins / (x.games * 90 * 1.25) : Math.max(0.1, 0.8 - p.status * 0.12);
-      ctx = { train: x.train, coach: x.coach, youthCoach: x.youthCoach, intensity: p.club === g.userClub ? intensity : 1, minutesShare: p.youth ? 0.35 : share };
+      const train = p.youth ? (c.virtual ? x.train : (c.fac.train + c.fac.youth * 1.5) / 25) : x.train;
+      ctx = { train, coach: x.coach, youthCoach: x.youthCoach, intensity: p.club === g.userClub ? intensity : 1, minutesShare: p.youth ? Math.max(0.35, share) : share };
     }
     const tf = p.club === g.userClub && !p.focus && p.best !== 'GK' ? TEAM_FOCUS[g.training.focus] : undefined;
     if (tf) p.focus = tf;
@@ -180,7 +183,7 @@ function weekly() {
     if (p.club >= 0 && !p.inj) {
       const ti = p.club === g.userClub ? [0.5, 1, 1.8][intensity] : 1;
       if (rand() < 0.0035 * (0.5 + p.h[H.injuryProne] / 66) * ti) {
-        const med = g.clubs[p.club]?.fac.medical ?? 10;
+        const med = g.clubs[p.club]?.fac.medical ?? 5;
         const inj = rollInjury(med);
         inj.days = Math.max(1, Math.round(inj.days * 0.7));
         p.inj = inj;
@@ -218,7 +221,7 @@ function monthly() {
   // monthly snapshot for progress tracking & loan reports
   if (g.userClub >= 0) {
     const loaned = Object.values(g.players).filter(p => p.loan && p.loan.from === g.userClub && p.club !== g.userClub);
-    for (const p of squad(g.userClub).concat(loaned)) { p.prog.push([g.day, p.ovr]); if (p.prog.length > 36) p.prog.shift(); }
+    for (const p of squad(g.userClub).concat(loaned, schoolboys(g.userClub))) { p.prog.push([g.day, p.ovr]); if (p.prog.length > 48) p.prog.shift(); }
     if (loaned.length) {
       msg('Loan report', loaned.map(p => {
         const avg = p.st.apps + p.st.sub ? (p.st.rat / (p.st.apps + p.st.sub) / 10).toFixed(2) : '–';

@@ -158,7 +158,7 @@ function ClubPreview({ id }: { id: number }) {
       <span>Squad strength</span><span>{clubStrength(id).toFixed(1)}</span>
       <span>Transfer budget</span><span>{money(c.tBudget)}</span>
       <span>Wage budget</span><span>{money(c.wBudget)}/wk</span>
-      <span>Facilities (train / youth)</span><span>{c.fac.train} / {c.fac.youth}</span>
+      <span>Facilities (training / youth)</span><span>{c.fac.train}/10 · {c.fac.youth}/10</span>
       <span>Key players</span><span class="small">{ps.slice(0, 3).map(p => `${p.ln} (${p.ovr})`).join(', ')}</span>
     </div>
   </>;

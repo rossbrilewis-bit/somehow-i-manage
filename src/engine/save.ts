@@ -96,6 +96,7 @@ export async function importCode(code: string): Promise<Game> {
 /** MIGRATIONS[n] upgrades a save from version n to n+1. Never remove entries: old codes must keep loading. */
 const MIGRATIONS: ((g: any) => void)[] = [
   /* 0 -> 1 */ g => { g.version = 1; },
+  /* 1 -> 2 */ g => { for (const c of g.clubs) if (c?.fac) for (const k in c.fac) c.fac[k] = Math.max(1, Math.min(10, Math.round(c.fac[k] / 2))); g.version = 2; },
 ];
 export function prepare(g: any): Game {
   if (g.packed) g = unpack(g);
@@ -103,6 +104,7 @@ export function prepare(g: any): Game {
   if (g.version > SAVE_VERSION) throw new Error(`This save was made by a newer version of the game (save v${g.version}, game v${SAVE_VERSION}). Please update the app.`);
   while (g.version < SAVE_VERSION) { MIGRATIONS[g.version](g); }
   // defensive defaults for fields added later
+  g.youthFinds ??= [];
   g.scouting ??= { assignments: [], knowledge: {}, reports: {}, shortlist: [] };
   g.vacancies ??= []; g.awards ??= []; g.champions ??= []; g.news ??= []; g.offers ??= []; g.qualified ??= {}; g.calendar ??= { intl: [] };
   g.training ??= { focus: 'Balanced', intensity: 1 };
@@ -126,7 +128,8 @@ const AOFF = 35;
 const enc = (a: number[]) => String.fromCharCode(...a.map(v => AOFF + Math.round(v)));
 const dec = (s: string) => Array.from(s, ch => ch.charCodeAt(0) - AOFF);
 const r1 = (v: number) => Math.round(v * 10) / 10;
-const EXTRA_KEYS = ['rc', 'inj', 'loan', 'youth', 'listed', 'loanListed', 'focus', 'posTrain', 'real', 'happy', 'promise', 'wantsAway', 'retiring', 'lastMatchDay', 'sellOn'];
+// optional player fields that survive saving: ADD EVERY NEW OPTIONAL PLAYER FIELD HERE
+const EXTRA_KEYS = ['rc', 'inj', 'loan', 'youth', 'listed', 'loanListed', 'focus', 'posTrain', 'real', 'happy', 'promise', 'wantsAway', 'retiring', 'lastMatchDay', 'sellOn', 'talks', 'school', 'signBy', 'gem'];
 function packPlayer(p: Player): any[] {
   const st = p.st; const sArr = [st.apps, st.sub, st.gls, st.ast, st.rat, st.mom, st.yc, st.rc, st.cs, st.mins];
   const ex: any = {}; let has = false;

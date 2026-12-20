@@ -4,7 +4,7 @@ import { H } from './types';
 import { playerValue, marketWage, seasonOfDay } from './player';
 import { isTransferWindow } from './calendar';
 import { leagueDef, assignStatuses } from './world';
-import { clamp, squad, W, touch, shortName, fullName, clubName, money, age, loanedOut, relocate } from './util';
+import { clamp, squad, W, touch, shortName, fullName, clubName, money, age, loanedOut, relocate, STATUS } from './util';
 import { rand, chance, rint, pick, shuffle, gauss } from './rng';
 import { clubStrength } from './team';
 import { ratingAt } from './positions';
@@ -51,10 +51,14 @@ export function clubWageLevel(clubId: number, ovr: number): number {
 
 /** Wage a player will ask from a club. */
 export function wageDemand(p: Player, clubId: number, status = 2): number {
-  const level = clubWageLevel(clubId, p.ovr) * (1 + (2 - status) * 0.08);
-  const cur = p.club >= 0 ? p.wage : marketWage(p, W.g.day) * 0.35;
+  const mkt = marketWage(p, W.g.day);
+  const roleF = 1 + (2 - status) * 0.08;
+  // what this club pays players of his level, but never far beyond what the market pays him
+  const level = Math.min(clubWageLevel(clubId, p.ovr), mkt * 1.25) * roleF;
+  const cur = p.club >= 0 ? p.wage : mkt * 0.35;
   const amb = 0.9 + (p.h[H.ambition] / 99) * 0.25;
   let d = Math.max(cur * 1.1, level) * amb;
+  if (p.club < 0) d = Math.min(d, mkt * roleF * amb);   // a free agent can't hold out for more than the market pays
   if (p.club === clubId) d = Math.max(cur * (1.05 + Math.max(0, p.ovr - 70) * 0.004), level * 0.95);
   if (clubId === W.g.userClub) d *= diffMult();
   const rep = W.g.manager.rep;
@@ -75,7 +79,11 @@ export function interest(p: Player, clubId: number): { ok: boolean; why: string;
   const sq = squad(clubId).filter(x => x.best === p.best || ratingAt(x, p.best) > p.ovr - 3);
   const better = sq.filter(x => x.ovr > p.ovr + 2).length;
   s -= better * 3 * (ag < 30 ? 1 : 0.6);
+  // a player stuck on the bench values a club where he would start
+  if (from && from.id !== clubId && better <= 1 && p.status >= 3) s += p.status >= 4 ? 10 : 6;
   if (p.wantsAway) s += 10;
+  // a player his club is happy to sell, or who isn't playing, is far more open to a move
+  if (from && from.id !== clubId) { if (p.listed) s += 12; else if (p.status === 4) s += 5; }
   if (to.virtual) s -= 30;
   const lg = leagueDef(to.league), lgFrom = from ? leagueDef(from.league) : undefined;
   if (lg && lgFrom) s += (lg.rep - lgFrom.rep) * 0.3;
@@ -188,20 +196,49 @@ export function respondToBid(o: TransferOffer): BidResult {
   return { status: 'rejected', text: `${seller.name} consider the offer far too low. They value him at around ${money(ask)}.` };
 }
 
-export interface ContractResult { accepted: boolean; text: string; demand?: ContractOffer }
+export interface ContractResult { accepted: boolean; text: string; demand?: ContractOffer; ended?: boolean }
+export const MAX_TALK_ROUNDS = 4;
+/** Worst squad role a player will accept at a club (0 = key player … 4 = rotation). */
+export function minStatusAt(p: Player, clubId: number): number {
+  const avg = clubAvg(clubId);
+  const s = p.ovr >= avg + 4 ? 1 : p.ovr >= avg ? 2 : p.ovr >= avg - 5 ? 3 : 4;
+  return s >= 3 && age(p) <= 20 ? 6 : s;   // youngsters who aren't yet first-teamers accept prospect status
+}
+/**
+ * One round of contract talks. A player asks for a wage that fits the role he is offered; meeting his
+ * stated demand always gets a deal. He walks away after MAX_TALK_ROUNDS offers that fall short.
+ */
 export function negotiateContract(p: Player, clubId: number, c: ContractOffer, round = 0): ContractResult {
-  const want = wageDemand(p, clubId, c.status);
+  const own = p.club === clubId;
   const ag = age(p);
-  const wantYears = ag >= 32 ? 1 : ag >= 30 ? 2 : ag <= 21 ? 5 : 4;
-  const int = interest(p, clubId);
-  if (!int.ok && p.club !== clubId) return { accepted: false, text: `${shortName(p)}: ${int.why}.` };
-  const statusOk = c.status <= (p.ovr >= clubAvg(clubId) + 4 ? 1 : p.ovr >= clubAvg(clubId) ? 2 : 4);
-  let score = c.wage / want + (c.bonus > 0 ? 0.03 : 0) + (Math.abs(c.years - wantYears) <= 1 ? 0.02 : -0.04) + (statusOk ? 0 : -0.15) + (c.rc ? (c.rc > playerValue(p, W.g.day) * 2 ? 0 : 0.06) : -0.02);
-  score += int.score / 200;
-  if (score >= 0.97) return { accepted: true, text: `${shortName(p)} is happy with the terms.` };
-  if (round >= 3) return { accepted: false, text: `${shortName(p)}'s agent has walked away from talks.` };
-  const demand: ContractOffer = { wage: Math.round(want * (1.02 - round * 0.02) / 50) * 50, years: wantYears, status: statusOk ? c.status : Math.max(0, c.status - 1), bonus: Math.round(want * 0.5 / 50) * 50, rc: c.rc };
-  return { accepted: false, text: `${shortName(p)}'s agent asks for ${money(demand.wage)} a week over ${demand.years} years${statusOk ? '' : ' and a bigger role in the squad'}.`, demand };
+  const wantYears = ag >= 33 ? 1 : ag >= 30 ? 2 : ag <= 21 ? 5 : 4;
+  let premium = 1;
+  if (!own) {
+    const int = interest(p, clubId);
+    if (int.score <= -22) return { accepted: false, text: `${shortName(p)} isn't willing to talk: ${int.why.toLowerCase()}.`, ended: true };
+    // a reluctant player can be persuaded with money; a keen one takes a little less
+    premium = int.ok ? 1 - Math.min(0.08, Math.max(0, int.score) / 300) : 1.1 + (-8 - int.score) * 0.02;
+  }
+  const maxStatus = minStatusAt(p, clubId);
+  const reqStatus = Math.min(c.status, maxStatus);
+  const want = wageDemand(p, clubId, reqStatus) * premium;
+  const roundW = (w: number) => w > 10000 ? Math.round(w / 500) * 500 : Math.round(w / 50) * 50;
+  const demand: ContractOffer = { wage: roundW(want), years: wantYears, status: reqStatus, bonus: roundW(want * 2), rc: c.rc };
+  let score = c.wage / want;
+  score += Math.min(0.06, (c.bonus || 0) / want / 40);                 // signing-on fee: up to +6%
+  score += Math.abs(c.years - wantYears) <= 1 ? 0.02 : -0.05 * (Math.abs(c.years - wantYears) - 1);
+  if (c.status > maxStatus) score -= 0.12 * (c.status - maxStatus);   // promised too small a role
+  if (c.rc) score += c.rc > playerValue(p, W.g.day) * 2 ? 0.01 : 0.05;
+  const metDemand = c.wage >= demand.wage && c.status <= reqStatus && Math.abs(c.years - wantYears) <= 1;
+  if (metDemand || score >= 0.97) return { accepted: true, text: `${shortName(p)} is happy with the terms.` };
+  if (round >= MAX_TALK_ROUNDS - 1) {
+    p.talks = { club: clubId, until: W.g.day + 30 };
+    return { accepted: false, text: `${shortName(p)}'s agent has walked away. He won't talk to you again for a month.`, ended: true };
+  }
+  const short = c.wage < demand.wage ? `${money(demand.wage)} a week` : 'better terms';
+  const role = c.status > maxStatus ? ` and a bigger role (${STATUS[reqStatus].toLowerCase()})` : '';
+  const yrs = Math.abs(c.years - wantYears) > 1 ? ` over ${wantYears} year${wantYears > 1 ? 's' : ''}` : '';
+  return { accepted: false, text: `${shortName(p)}'s agent wants ${short}${role}${yrs}. ${MAX_TALK_ROUNDS - 1 - round} more offer${MAX_TALK_ROUNDS - 1 - round === 1 ? '' : 's'} before he walks away.`, demand };
 }
 function clubAvg(clubId: number): number {
   const ps = squad(clubId).slice().sort((a, b) => b.ovr - a.ovr).slice(0, 14);
@@ -362,7 +399,10 @@ export function aiInterestInUser() {
     if (!chance(pBid)) continue;
     const buyers = g.clubs.filter(c => !c.isNat && !c.virtual && c.league && c.id !== g.userClub && (loanL ? clubStrengthApprox(c) >= p.ovr - 8 && clubStrengthApprox(c) <= p.ovr + 4 : c.tBudget >= playerValue(p, g.day) * 0.7 && clubStrengthApprox(c) <= p.ovr + 6 && clubStrengthApprox(c) >= p.ovr - 10));
     if (!buyers.length) continue;
-    const b = pick(buyers);
+    // clubs sound the player out first: most bids come from clubs he'd consider (a few still fall through)
+    const keen = shuffle(buyers).slice(0, 14).filter(c => loanL || interest(p, c.id).score > -4);
+    const b = keen.length ? (chance(0.1) ? pick(buyers) : pick(keen)) : chance(0.15) ? pick(buyers) : undefined;
+    if (!b) continue;
     if (loanL) aiBidForUser(b, p, 0, true);
     else aiBidForUser(b, p, Math.round(playerValue(p, g.day) * rfl(listed ? 0.6 : 0.85, listed ? 1.0 : 1.3) / 50000) * 50000);
   }

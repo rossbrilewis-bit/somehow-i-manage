@@ -1,14 +1,16 @@
 import { useState } from 'preact/hooks';
-import { W, fmtDay, fmtDate, clubName, money, seasonLabel, squad } from '../../engine/util';
+import { W, fmtDay, fmtDate, clubName, money, seasonLabel, squad, age, STATUS } from '../../engine/util';
+import { ratingAt } from '../../engine/positions';
+import { signSchoolboy, releaseSchoolboy } from '../../engine/youth';
 import { nextFixture, sortRows } from '../../engine/comps';
 import { leaguePos, objectiveProgress, takeJob, applyForJob } from '../../engine/manager';
 import { userRespond } from '../../engine/transfers';
-import { askingPrice } from '../../engine/transfers';
+import { askingPrice, yearsLeft } from '../../engine/transfers';
 import { playerValue } from '../../engine/player';
 import { leagueDef } from '../../engine/world';
 import { nav, refresh, toast, tab, back } from '../store';
-import { Card, Crest, Bar, Form, Empty, Stepper, moneyStep, Tabs } from '../components';
-import type { Fixture, Message } from '../../engine/types';
+import { Card, Crest, Bar, Form, Empty, Stepper, moneyStep, Tabs, PosChip, Ovr } from '../components';
+import type { Fixture, Message, Player } from '../../engine/types';
 
 export function fixtureLabel(f: Fixture, me: number) {
   const home = f.h === me;
@@ -145,6 +147,7 @@ export function MsgView({ id }: { id: number }) {
     </Card>
     {m.action === 'offer' && <OfferAction m={m} />}
     {m.action === 'job' && <JobAction m={m} />}
+    {m.action === 'youthsign' && <YouthSignAction m={m} />}
     {(m.kind === 'player' || m.kind === 'scout' || m.kind === 'loan') && typeof m.ref === 'number' && g.players[m.ref] && <button class="btn block mb" onClick={() => nav('player', m.ref)}>View player</button>}
     {m.kind === 'loan' && <button class="btn block mb" onClick={() => nav('transfers', 'Loans')}>Loan tracker</button>}
     {m.kind === 'scout' && <button class="btn block mb" onClick={() => nav('scouting')}>Scouting centre</button>}
@@ -163,10 +166,46 @@ function OfferAction({ m }: { m: Message }) {
   if (!o || !p) return <Card><div class="muted">This offer has expired.</div></Card>;
   if (m.done || o.status !== 'pending') return <Card><div class="muted">{res || `Offer ${o.status}.`}</div></Card>;
   const act = (accept: boolean, cnt?: number) => { const t = userRespond(o, accept, cnt); m.done = true; setRes(t); toast(t); refresh(); };
-  return <Card title="Respond">
-    <div class="kv mb"><span>Player</span><span class="tap" onClick={() => nav('player', p.id)}>{p.fn} {p.ln} ›</span><span>Value</span><span>{money(playerValue(p, g.day))}</span>{!o.loan && <><span>Offer</span><span>{money(o.fee)}</span></>}{o.loan && <><span>Wage contribution</span><span>{o.loanWagePct}%</span></>}</div>
+  const buyer = g.clubs[o.from];
+  const yl = yearsLeft(p);
+  return <><Card title={o.loan ? 'Loan offer' : 'Transfer offer'}>
+    <div class="row tap" style={{ padding: '0 0 10px' }} onClick={() => nav('player', p.id)}>
+      <PosChip p={p.best} /><div class="grow"><div class="nm">{p.fn} {p.ln} ›</div><div class="sub">{age(p)} yrs · {STATUS[p.status]} · {p.st.apps + p.st.sub} app{p.st.apps + p.st.sub === 1 ? '' : 's'}, {p.st.gls} goal{p.st.gls === 1 ? '' : 's'} this season</div></div><Ovr v={p.ovr} lg />
+    </div>
+    <div class="kv mb">
+      <span>Bidder</span><span class="tap" onClick={() => nav('clubinfo', buyer.id)}>{buyer.name} ›</span>
+      <span>Value</span><span>{money(playerValue(p, g.day))}</span>
+      {!o.loan && <><span>Offer</span><span><b>{money(o.fee)}</b> ({Math.round(o.fee / Math.max(1, playerValue(p, g.day)) * 100)}% of value)</span></>}
+      {o.loan && <><span>Wage contribution</span><span>{o.loanWagePct}%</span></>}
+      <span>Contract</span><span>{yl <= 0 ? 'expires this season' : `${yl} more season${yl > 1 ? 's' : ''}`} · {money(p.wage)}/wk</span>
+      <span>Potential</span><span>{age(p) <= 23 ? `${Math.round(p.pa)} (ceiling)` : 'peaked'}</span>
+    </div>
     <div class="btns mb"><button class="btn pri" onClick={() => act(true)}>Accept</button><button class="btn bad" onClick={() => act(false)}>Reject</button></div>
     {!o.loan && <><div class="muted small mb">Or ask for more:</div><Stepper v={counter} set={setCounter} step={moneyStep} min={o.fee} fmt={v => money(v)} /><button class="btn block mt" onClick={() => act(false, counter)}>Counter-offer {money(counter)}</button></>}
+  </Card><Backups p={p} /></>;
+}
+
+/** Who would play in his position if he left: best alternatives by rating in that role. */
+export function Backups({ p }: { p: Player }) {
+  const g = W.g;
+  const alts = squad(g.userClub).filter(x => x.id !== p.id && !x.inj?.days && !(x.loan && x.loan.from === g.userClub))
+    .map(x => ({ x, r: Math.round(ratingAt(x, p.best)) })).sort((a, b) => b.r - a.r).slice(0, 3);
+  const drop = alts.length ? p.ovr - alts[0].r : p.ovr;
+  return <Card title={`If he leaves: cover at ${p.best}`}>
+    {alts.length ? alts.map(({ x, r }) => <div class="row tap" onClick={() => nav('player', x.id)}><PosChip p={x.best} /><div class="grow"><div class="nm">{x.fn[0]}. {x.ln}</div><div class="sub">{age(x)} yrs · natural {x.best}{x.best !== p.best ? ` · plays ${p.best} at ${r}` : ''}</div></div><Ovr v={r} /></div>) : <Empty t="Nobody else can play there." />}
+    <div class="small mt" style={{ color: drop >= 6 ? 'var(--bad)' : drop >= 3 ? 'var(--warn)' : 'var(--acc)' }}>
+      {drop <= 0 ? 'You already have cover as good as him.' : `Your best replacement is ${drop} point${drop === 1 ? '' : 's'} weaker${drop >= 6 ? ': you would need to sign someone.' : '.'}`}
+    </div>
+  </Card>;
+}
+
+function YouthSignAction({ m }: { m: Message }) {
+  const p = W.g.players[m.ref];
+  const [res, setRes] = useState('');
+  if (!p || !p.school || m.done) return <Card><div class="muted">{res || 'Dealt with.'}</div></Card>;
+  const act = (sign: boolean) => { const t = sign ? signSchoolboy(p.id) : releaseSchoolboy(p.id); m.done = true; setRes(t); toast(t); refresh(); };
+  return <Card title="Your decision">
+    <div class="btns"><button class="btn pri" onClick={() => act(true)}>Sign him</button><button class="btn" onClick={() => nav('player', p.id)}>View player</button><button class="btn bad" onClick={() => act(false)}>Let him go</button></div>
   </Card>;
 }
 

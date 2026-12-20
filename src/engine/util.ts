@@ -65,6 +65,7 @@ function buildSquadIdx() {
   const ps = W.g.players;
   for (const k in ps) {
     const p = ps[k];
+    if (p.school) continue;   // schoolboys live in the youth centre, not the squad
     let arr = idx.get(p.club);
     if (!arr) { arr = []; idx.set(p.club, arr); }
     arr.push(p);
