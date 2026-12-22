@@ -1,0 +1,52 @@
+# Builds Game Night (game-night/) as an Android APK and publishes it at a fixed address, on its own release page.
+name: Game Night
+
+on:
+  push:
+    branches: [main, claude/bold-cray-qwirsd]
+    paths: ['game-night/**', .github/workflows/game-night.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: game-night
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Game code, from its own branch until that is merged
+        run: |
+          [ -d game-night ] && exit 0
+          git fetch --depth 1 origin claude/zealous-planck-6vul17
+          git checkout FETCH_HEAD -- game-night
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Tests
+        working-directory: game-night
+        run: node test/sim.mjs 100
+      - name: Build APK
+        working-directory: game-night
+        env:
+          KEYSTORE_B64: "${{ secrets.ANDROID_KEYSTORE_B64 }}"
+          KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}"
+          BUILD_NUMBER: "${{ github.run_number }}"
+        run: |
+          # Without the saved key, every build would need an uninstall first, so stop instead.
+          [ -n "$KEYSTORE_B64" ] || { echo "::error::ANDROID_KEYSTORE_B64 secret not set"; exit 1; }
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/sim.jks"
+          KEYSTORE_FILE="$RUNNER_TEMP/sim.jks" bash scripts/build-apk.sh
+      - name: Release
+        working-directory: game-night
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release delete game-night --cleanup-tag -y || true
+          gh release create game-night --latest=false --target "${{ github.sha }}" --title "Game Night (build ${{ github.run_number }})" \
+            --notes "Android: download GameNight.apk on your phone and open it. It works offline." GameNight.apk
