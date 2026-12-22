@@ -178,6 +178,15 @@
     return { start() { cancelAnimationFrame(raf); st.setup(3, 24); if (st.w) frame(); else raf = requestAnimationFrame(() => { st.size(); frame(); }); }, stop() { cancelAnimationFrame(raf); } };
   })();
 
+  // Android app: the back button steps back through the game before it leaves
+  const app = window.Capacitor?.Plugins?.App;
+  if (app) app.addListener('backButton', () => {
+    const d = document.querySelector('dialog[open]');
+    if (!$('busy').hidden) return;
+    if (!$('game').hidden) { if (play.over || !$('paused').hidden) leave(); else if (!play.paused) pause(); }
+    else if (!$('editor').hidden) $('ed-back').click(); else if (d) d.close(); else app.exitApp();
+  });
+
   async function boot() {
     list(); demo.start();
     const g = k => Store.get('kv', k).catch(() => null); Object.assign(cfg, await g('cfg')); mine = await g('mine') || []; charts = await g('charts') || []; scores = await g('scores') || {}; showCfg(); list(); showDraft();
