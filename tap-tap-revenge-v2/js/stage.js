@@ -1,6 +1,6 @@
 // Draws the highway, orbs, discs and gauges.
 const LANES = { 3: ['#ff3131', '#2fe03a', '#2aa6ff'], 4: ['#ff3131', '#2fe03a', '#2aa6ff', '#ffc91f'], 5: ['#ff3131', '#2fe03a', '#ffc91f', '#2aa6ff', '#e34dff'] };
-const GENRE_HUE = { 'House': 24, 'Deep house': 190, 'Tech house': 330, 'Techno': 0, 'Trance': 205, 'Drum & bass': 90, 'UK garage': 285, 'Disco & funk': 45, 'Synthwave': 315, 'Chiptune': 140, 'Hip hop': 35, 'Rock': 8, 'My music': 55 };
+const GENRE_HUE = { 'Internet famous': 50, 'House & dance': 24, 'Techno & trance': 205, 'Classics remade': 345, 'Games': 265, 'Hip hop & chill': 180, 'House': 24, 'Deep house': 190, 'Tech house': 330, 'Techno': 0, 'Trance': 205, 'Drum & bass': 90, 'UK garage': 285, 'Disco & funk': 45, 'Synthwave': 315, 'Chiptune': 140, 'Hip hop': 35, 'Rock': 8, 'My music': 55 };
 const hueOf = s => GENRE_HUE[s.mine ? 'My music' : s.genre] ?? Core.hash(s.genre || '') % 360;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 class Stage {

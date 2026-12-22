@@ -3,9 +3,10 @@
   const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const cfg = { speed: 1, music: 0.9, tap: 0.25, off: 0, strict: true };
   let mine = [], charts = [], scores = {}, genre = 'All', picked = null, play = null;
-  const shipped = [...window.SONGS, ...Synth.songs], all = () => [...mine, ...shipped], find = id => all().find(s => s.id === id);
+  const shipped = [...window.SONGS, ...Synth.songs], group = s => s.mine ? 'My music' : s.gen ? 'Generated' : s.genre, all = () => [...mine, ...shipped], find = id => all().find(s => s.id === id);
   const save = (k, v) => Store.set('kv', k, v).catch(() => toast('Could not save. This browser is out of storage or has it switched off.'));
-  function toast(m) { $('toast').textContent = m; clearTimeout(toast.t); toast.t = setTimeout(() => { $('toast').textContent = ''; }, 4500); const d = document.querySelector('dialog[open]'); (d || document.body).append($('toast')); }
+  const note = $('toast'), lift2top = () => (document.querySelector('dialog[open]') || document.body).append(note); // dialogs cover everything outside them
+  function toast(m) { note.textContent = m; clearTimeout(toast.t); toast.t = setTimeout(() => { note.textContent = ''; }, 4500); lift2top(); }
   const busy = m => { $('busy').hidden = !m; $('busy-text').textContent = m || ''; };
   const KEYS = { 3: [['KeyA', 'KeyJ', 'ArrowLeft'], ['KeyS', 'KeyK', 'ArrowDown'], ['KeyD', 'KeyL', 'ArrowRight']], 4: [['KeyD', 'ArrowLeft'], ['KeyF', 'ArrowDown'], ['KeyJ', 'ArrowUp'], ['KeyK', 'ArrowRight']], 5: [['KeyD'], ['KeyF'], ['Space'], ['KeyJ'], ['KeyK']] };
   const laneOf = (e, n) => KEYS[n].findIndex(k => k.includes(e.code));
@@ -13,16 +14,16 @@
   // ---------- library ----------
   const bestOf = id => { let b = null; for (const k in scores) if (k.startsWith(id + '|') && (!b || scores[k].acc > b.acc)) b = scores[k]; return b; };
   function list() {
-    const names = ['All', ...(mine.length ? ['My music'] : []), ...new Set(shipped.map(s => s.genre))]; if (!names.includes(genre)) genre = 'All';
+    const names = ['All', ...(mine.length ? ['My music'] : []), ...new Set(shipped.map(group))]; if (!names.includes(genre)) genre = 'All';
     $('genres').innerHTML = names.map(n => `<button data-g="${esc(n)}" aria-pressed="${n === genre}">${esc(n)}</button>`).join('');
-    const q = $('search').value.trim().toLowerCase(), rows = all().filter(s => (genre === 'All' || (genre === 'My music' ? s.mine : s.genre === genre && !s.mine)) && (!q || `${s.title} ${s.artist} ${s.genre}`.toLowerCase().includes(q)));
+    const q = $('search').value.trim().toLowerCase(), rows = all().filter(s => (genre === 'All' || group(s) === genre) && (!q || `${s.title} ${s.artist} ${s.genre}`.toLowerCase().includes(q)));
     $('list').innerHTML = rows.map(s => { const b = bestOf(s.id); return `<li><button data-id="${esc(s.id)}"><span class="disc" style="--h:${hueOf(s)}"></span><span><b>${esc(s.title)}</b><small>${esc([s.artist, s.mine ? 'My music' : s.genre, s.bpm ? Math.round(s.bpm) + ' BPM' : ''].filter(Boolean).join(' · '))}</small></span><span class="grade">${b ? b.grade : ''}</span></button></li>`; }).join('');
     $('none').hidden = rows.length > 0;
   }
   $('search').oninput = list;
   $('genres').onclick = e => { const b = e.target.closest('button'); if (b) { genre = b.dataset.g; list(); } };
   $('list').onclick = e => { const b = e.target.closest('button'); if (b) openSong(find(b.dataset.id)); };
-  $('random').onclick = () => { const a = shipped, s = a[Math.floor(Math.random() * a.length)]; openSong(s); };
+  $('random').onclick = () => { const a = window.SONGS.length ? window.SONGS : shipped, s = a[Math.floor(Math.random() * a.length)]; openSong(s); };
 
   let prev = null;
   function hush() { if (prev) { prev.stop(); prev = null; const b = $('pv'); if (b) b.textContent = 'Listen'; } }
@@ -32,9 +33,9 @@
       <div class="diffs">${Object.entries(Core.DIFFS).map(([k, D]) => { const b = scores[s.id + '|' + k]; return `<button data-play="${k}" ${k === 'medium' ? 'class="go"' : ''}><span>${D.name}</span><span class="grade" ${k === 'medium' ? 'style="color:inherit"' : ''}>${b ? b.grade : ''}</span></button>`; }).join('')}</div>
       <div class="row"><button id="pv">Listen</button><button id="mk">Make your own chart</button></div>
       ${own.length ? `<h3>Your charts</h3><ul class="mine">${own.map(c => { const b = scores[s.id + '|' + c.id]; return `<li data-c="${esc(c.id)}"><span>${esc(c.name)}<small>${c.notes.length} orbs${b ? ', best ' + b.score.toLocaleString() : ''}</small></span><button data-a="play" class="go">Play</button><button data-a="edit">Edit</button><button data-a="copy">Copy code</button><button data-a="del">Delete</button></li>`; }).join('')}</ul>` : ''}
-      ${s.licence ? `<p class="credit">${esc(s.title)} by ${esc(s.artist)}, ${s.licenceUrl ? `<a href="${esc(s.licenceUrl)}" target="_blank" rel="noopener">${esc(s.licence)}</a>` : esc(s.licence)}${s.page ? `, <a href="${esc(s.page)}" target="_blank" rel="noopener">source</a>` : ''}.</p>` : s.gen ? '<p class="credit">Composed by the game itself, so it is free of copyright.</p>' : ''}
+      ${s.licence ? `<p class="credit">${esc(s.title)} by ${esc(s.artist)}, ${s.licenceUrl ? `<a href="${esc(s.licenceUrl)}" target="_blank" rel="noopener">${esc(s.licence)}</a>` : esc(s.licence)}${s.page ? `, <a href="${esc(s.page)}" target="_blank" rel="noopener">source</a>` : ''}. The game's copy is ${esc(s.edited)}.</p>` : s.gen ? '<p class="credit">Composed by the game itself, so it is free of copyright.</p>' : ''}
       <div class="row" style="margin-top:14px"><button data-close>Close</button>${s.mine ? '<button id="rm">Remove from library</button>' : ''}</div>`;
-    if (!d.open) d.showModal();
+    if (!d.open) d.showModal(); lift2top();
   }
   $('song').addEventListener('close', hush);
   $('song').onclick = async e => {
@@ -98,7 +99,7 @@
   function stopCal() { if (!cal) return; clearTimeout(cal.end); cal.osc.forEach(o => { try { o.stop(); } catch (e) {} }); cal = null; $('cal').textContent = 'Tap along to set timing'; }
   function calTap(e) { const x = Sound.ctx, t = x.currentTime - (x.outputLatency || x.baseLatency || 0) - Math.max(0, performance.now() - e.timeStamp) / 1000 - cal.t0, i = Math.round(t / cal.P - 0.15), d = t - i * cal.P; if (i >= 3 && i < cal.n) { cal.d.push(d); $('cal-text').textContent = `${cal.d.length} taps`; } }
   $('settings').addEventListener('close', stopCal);
-  for (const [b, d] of [['settings-open', 'settings'], ['add-open', 'add'], ['help-open', 'help']]) $(b).onclick = () => { $(d).showModal(); if (d === 'settings') showCfg(); };
+  for (const [b, d] of [['settings-open', 'settings'], ['add-open', 'add'], ['help-open', 'help']]) $(b).onclick = () => { $(d).showModal(); lift2top(); if (d === 'settings') showCfg(); };
   document.addEventListener('click', e => { if (e.target.closest('[data-close]')) e.target.closest('dialog').close(); });
   $('tiers').innerHTML = [...Core.TIERS].reverse().map(([s, m], i) => `<div style="height:${36 + i * 16}%">x${m}<small>${s ? s + ' streak' : 'start'}</small></div>`).join('');
 
