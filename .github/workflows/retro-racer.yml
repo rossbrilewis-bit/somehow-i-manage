@@ -1,0 +1,79 @@
+# Builds the Redline '93 racing game (retro-racer/) as an Android APK and a single offline HTML file.
+# Separate from build.yml, which is for Somehow I Manage.
+name: Retro racer
+
+on:
+  push:
+    branches: [main, claude/amazing-ritchie-elyipm]
+    paths: ['retro-racer/**', '.github/workflows/retro-racer.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: retro-racer-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run: { working-directory: retro-racer }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: retro-racer/package-lock.json }
+      - run: npm ci
+      - run: npm test
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: retro-racer/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run build
+      - run: npm i --no-audit --no-fund --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/app@^7 @capacitor/assets@^3
+      - run: npx cap add android
+      - name: App icon and splash
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#2f9bf0' --iconBackgroundColorDark '#2f9bf0' --splashBackgroundColor '#17131a' --splashBackgroundColorDark '#17131a'
+      - name: Signing key
+        env: { KEYSTORE_B64: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/key.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/key.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key set: building a debug APK. Updating means uninstalling first (copy your save code in Settings)."
+          fi
+      - run: node scripts/android-patch.mjs
+        env: { BUILD_NUMBER: "${{ github.run_number }}" }
+      - run: npx cap sync android
+      - name: Build APK
+        env: { KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" }
+        run: |
+          cd android
+          if [ -n "$KEYSTORE_FILE" ]; then ./gradlew --no-daemon assembleRelease; cp app/build/outputs/apk/release/app-release.apk ../Redline93.apk
+          else ./gradlew --no-daemon assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk ../Redline93.apk; fi
+          cp ../dist/index.html ../Redline93.html
+      - uses: actions/upload-artifact@v4
+        with: { name: redline93, path: "retro-racer/Redline93.*" }
+
+  release:
+    # From main only: a pre-release of its own, so the Somehow I Manage "latest" page is left alone.
+    if: github.ref == 'refs/heads/main'
+    needs: [test, android]
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: . } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: redline93 }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          gh release delete redline93 --cleanup-tag -y || true
+          gh release create redline93 --prerelease --target "${{ github.sha }}" --title "Redline '93 (build ${{ github.run_number }})" --notes "Download Redline93.apk on your Android phone and open it. Redline93.html plays in any browser." Redline93.apk Redline93.html

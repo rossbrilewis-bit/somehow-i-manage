@@ -1,0 +1,5 @@
+// Runs every check in parallel: npm test
+import { spawn } from 'node:child_process'; import { cpus } from 'node:os'; import { TRACKS } from '../src/sim/trackdefs'; import { LEVELS } from '../src/sim/stuntlevels';
+const jobs: string[][] = [['tracks'], ['dd'], ['driftfeel'], ['lazy'], ['fair'], ['career'], ...['kart', 'ekart', 'f4', 'f2', 'f1', 'bbanger'].map(s => ['racefeel', s]), ...TRACKS.filter(t => t.kind !== 'drift').map(t => ['race', t.id]), ...LEVELS.map(l => ['stunts', l.id])]; let bad = 0;
+const next = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) { const [f, ...a] = j; await new Promise<void>(r => { let o = ''; const p = spawn('npx', ['vite-node', `test/${f}.ts`, ...a]); p.stdout.on('data', d => (o += d)); p.stderr.on('data', d => (o += d)); p.on('close', c => { if (c) bad++; console.log(c ? 'FAIL' : 'ok  ', f, ...a); if (c || process.env.V) console.log(o); r(); }); }); } };
+await Promise.all(Array.from({ length: Math.max(2, cpus().length) }, next)); console.log(bad ? `${bad} failed` : 'All passed'); process.exitCode = bad ? 1 : 0;
