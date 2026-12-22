@@ -4,6 +4,8 @@ An offline football management game for Android phones and Apple Silicon Macs. I
 
 The whole game builds to one HTML file, `dist/index.html`. The Android and Mac apps are thin shells around that same file, so all three play the same.
 
+**[All my games: download page](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/tag/games)**
+
 ## Play it
 
 | Where | How |
