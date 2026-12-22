@@ -1,0 +1,1573 @@
+<!DOCTYPE html>
+<html lang="en-NZ"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Game Night</title>
+<meta name="claude:search" content="A game night app with scorecards for 500, Coon-Can, Dumble and Yahtzee, plus three playable games: Quarter Acre, a New Zealand property trading board game; Backblocks, a hex island settling game; and On Ya Noggin, a hold-it-to-your-forehead word guessing party game. Players pass one phone around or add computer opponents.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+/* Layout: a hub of game cards opens onto one scoreboard per game, routed by hash */
+:root{
+  --bg:#eef2ec;
+  --surface:#ffffff;
+  --surface-2:#e3ebe1;
+  --felt:#1f4a39;
+  --felt-strong:#153226;
+  --ink:#16211c;
+  --ink-soft:#56655c;
+  --line:#ccd6c7;
+  --accent:#2f6f4f;
+  --accent-ink:#f4f8f3;
+  --gold:#a8762a;
+  --red-suit:#a1432b;
+  --black-suit:#16211c;
+  --danger:#a1432b;
+  --good:#2f6f4f;
+  --shadow:0 1px 2px rgba(20,30,24,.06), 0 8px 24px -12px rgba(20,30,24,.18);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1a15; --surface:#16241d; --surface-2:#1c2e25; --felt:#163024; --felt-strong:#0e2219;
+    --ink:#e9f1e8; --ink-soft:#9cb2a4; --line:#2b3d32; --accent:#58b687; --accent-ink:#0b1510;
+    --gold:#d2a248; --red-suit:#e2876a; --black-suit:#e9f1e8; --danger:#e2876a; --good:#58b687;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1a15; --surface:#16241d; --surface-2:#1c2e25; --felt:#163024; --felt-strong:#0e2219;
+  --ink:#e9f1e8; --ink-soft:#9cb2a4; --line:#2b3d32; --accent:#58b687; --accent-ink:#0b1510;
+  --gold:#d2a248; --red-suit:#e2876a; --black-suit:#e9f1e8; --danger:#e2876a; --good:#58b687;
+  --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box;}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--ink);
+  font-family:'Inter',system-ui,sans-serif;
+  padding-left:max(16px, env(safe-area-inset-left,0px));
+  padding-right:max(16px, env(safe-area-inset-right,0px));
+  padding-top:calc(24px + env(safe-area-inset-top,0px));
+  padding-bottom:calc(56px + env(safe-area-inset-bottom,0px));
+}
+.page{max-width:720px;margin:0 auto;}
+h1,h2,h3{font-family:'Fraunces',serif;margin:0;}
+.focus-ring:focus-visible{outline:3px solid var(--gold);outline-offset:2px;}
+[hidden]{display:none!important;}
+
+/* ---------- hub ---------- */
+.hub-header{text-align:center;margin-bottom:26px;}
+.suit-row{font-size:15px;letter-spacing:.3em;color:var(--ink-soft);margin-bottom:6px;}
+.suit-row .r{color:var(--red-suit);}
+.suit-row .b{color:var(--black-suit);}
+.hub-header h1{font-size:clamp(40px,10vw,56px);font-weight:700;color:var(--ink);line-height:1;text-wrap:balance;}
+.hub-header p{margin:6px 0 0;color:var(--ink-soft);font-size:14px;}
+.hub-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.hub-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;
+  text-align:left;cursor:pointer;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:6px;
+  min-width:0;text-decoration:none;color:inherit;
+}
+.hub-card .icon{font-size:24px;line-height:1;}
+.hub-card .t{font-family:'Fraunces',serif;font-weight:700;font-size:18px;}
+.hub-card .d{font-size:12.5px;color:var(--ink-soft);line-height:1.4;}
+@media (max-width:460px){ .hub-grid{grid-template-columns:1fr;} }
+
+/* ---------- per-screen chrome ---------- */
+.back-link{
+  display:inline-flex;align-items:center;gap:6px;background:transparent;border:1px solid var(--line);
+  color:var(--ink);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;
+  margin-bottom:16px;text-decoration:none;
+}
+.screen-header{margin-bottom:18px;}
+.screen-header h1{font-size:clamp(28px,7vw,36px);}
+.screen-header p{color:var(--ink-soft);font-size:13px;margin-top:4px;}
+
+/* ---------- shared card ---------- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow);margin-bottom:18px;min-width:0;}
+.card h2{font-size:16px;margin-bottom:4px;}
+.card .sub{color:var(--ink-soft);font-size:13px;margin-bottom:16px;}
+.field-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:8px;display:block;}
+.error-text{color:var(--danger);font-size:13px;margin:4px 0 0;min-height:1.2em;}
+
+.btn{font-family:'Inter',sans-serif;font-weight:600;font-size:14px;border-radius:12px;border:1px solid transparent;padding:11px 18px;cursor:pointer;}
+.btn-primary{background:var(--accent);color:var(--accent-ink);width:100%;}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed;}
+.btn-ghost{background:transparent;border-color:var(--line);color:var(--ink);}
+.btn-danger{background:transparent;border-color:var(--danger);color:var(--danger);}
+.btn-small{padding:7px 10px;font-size:13px;border-radius:9px;}
+
+/* ---------- player setup (shared by every game) ---------- */
+.player-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.player-input{
+  flex:1 1 auto;min-width:0;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;
+  padding:10px 12px;color:var(--ink);font-family:'Inter',sans-serif;font-size:15px;
+}
+.team-toggle{display:flex;gap:4px;flex:none;}
+.team-btn{
+  width:34px;height:38px;border-radius:9px;border:1px solid var(--line);background:var(--surface-2);
+  color:var(--ink-soft);font-family:'Space Grotesk',monospace;font-weight:700;cursor:pointer;font-size:13px;
+}
+.team-btn[aria-pressed="true"].a{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+.team-btn[aria-pressed="true"].b{background:var(--felt);border-color:var(--felt);color:var(--accent-ink);}
+.remove-btn{width:34px;height:38px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink-soft);cursor:pointer;flex:none;font-size:16px;}
+.remove-btn:disabled{opacity:.3;cursor:not-allowed;}
+.add-player{margin:6px 0 18px;}
+
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+.mode-card{
+  text-align:left;border:1px solid var(--line);background:var(--surface-2);border-radius:14px;padding:12px;cursor:pointer;min-width:0;
+}
+.mode-card[aria-pressed="true"]{border-color:var(--accent);border-width:2px;background:var(--surface);}
+.mode-card .t{font-family:'Fraunces',serif;font-weight:600;font-size:15px;margin-bottom:3px;}
+.mode-card .d{font-size:12px;color:var(--ink-soft);line-height:1.4;}
+
+.team-names{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.team-names input{
+  background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;
+  font-family:'Fraunces',serif;font-weight:600;color:var(--ink);font-size:14px;min-width:0;width:100%;
+}
+
+@media (max-width:460px){
+  .mode-grid{grid-template-columns:1fr;}
+  .team-names{grid-template-columns:1fr;}
+}
+
+/* ---------- game-over banner (500) ---------- */
+.banner{display:none;background:var(--felt);color:var(--accent-ink);border-radius:16px;padding:16px 20px;margin-bottom:18px;text-align:center;box-shadow:var(--shadow);}
+.banner.show{display:block;}
+.banner strong{font-family:'Fraunces',serif;font-size:20px;display:block;margin-bottom:4px;}
+.banner button{margin-top:10px;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.4);color:inherit;}
+
+/* ---------- team pods (500 fixed-teams) ---------- */
+.scoreboard{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;}
+.pod{
+  background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;cursor:pointer;text-align:left;
+  display:flex;flex-direction:column;gap:6px;box-shadow:var(--shadow);position:relative;min-width:0;
+  transition:border-color .15s, transform .1s;
+}
+.pod[aria-pressed="true"]{border-color:var(--accent);border-width:2px;}
+.pod:active{transform:scale(.99);}
+.pod-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);padding-right:52px;}
+.pod-name{font-family:'Fraunces',serif;font-weight:600;font-size:17px;color:var(--ink);}
+.pod-members{font-size:12px;color:var(--ink-soft);}
+.pod-score{font-family:'Space Grotesk',monospace;font-variant-numeric:tabular-nums;font-weight:700;font-size:clamp(32px,8vw,42px);line-height:1;color:var(--ink);}
+.pod-score.neg{color:var(--danger);}
+.pod-badge{position:absolute;top:12px;right:12px;background:var(--gold);color:var(--felt-strong);font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px;}
+.pod-hint{font-size:12px;color:var(--ink-soft);}
+
+/* ---------- player grid (500 call-in) ---------- */
+.player-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:18px;}
+.player-tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;box-shadow:var(--shadow);min-width:0;}
+.player-tile .role{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-soft);height:14px;}
+.player-tile.is-bidder{border-color:var(--accent);border-width:2px;}
+.player-tile.is-partner{border-color:var(--gold);border-width:2px;}
+.player-tile .nm{font-family:'Fraunces',serif;font-weight:600;font-size:14px;margin-bottom:2px;overflow-wrap:anywhere;}
+.player-tile .sc{font-family:'Space Grotesk',monospace;font-variant-numeric:tabular-nums;font-weight:700;font-size:26px;}
+.player-tile .sc.neg{color:var(--danger);}
+
+/* ---------- bid console (500) ---------- */
+.chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+.chip{border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:12px;padding:8px 12px;font-family:'Inter',sans-serif;font-size:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:54px;}
+.chip .sym{font-size:17px;line-height:1;}
+.chip .val{font-size:10px;color:var(--ink-soft);font-variant-numeric:tabular-nums;}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+.chip[aria-pressed="true"] .val{color:var(--accent-ink);opacity:.85;}
+.chip.red[aria-pressed="false"] .sym{color:var(--red-suit);}
+.chip.black[aria-pressed="false"] .sym{color:var(--black-suit);}
+.chip.person[aria-pressed="true"]{background:var(--felt);border-color:var(--felt);}
+
+.level-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+.level-chip{border:1px solid var(--line);background:var(--surface-2);color:var(--ink);border-radius:10px;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-family:'Space Grotesk',monospace;font-weight:600;cursor:pointer;}
+.level-chip[aria-pressed="true"]{background:var(--felt);border-color:var(--felt);color:var(--accent-ink);}
+
+.tricks-row{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap;}
+.stepper-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font-size:18px;cursor:pointer;flex:none;}
+.tricks-value{font-family:'Space Grotesk',monospace;font-variant-numeric:tabular-nums;font-size:22px;font-weight:700;min-width:2ch;text-align:center;}
+.tricks-sub{font-size:12px;color:var(--ink-soft);}
+
+.preview{background:var(--surface-2);border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:14px;display:flex;flex-direction:column;gap:4px;min-width:0;}
+.preview .outcome{font-weight:700;}
+.preview .outcome.made{color:var(--good);}
+.preview .outcome.broke{color:var(--danger);}
+.preview .deltas{font-family:'Space Grotesk',monospace;font-variant-numeric:tabular-nums;color:var(--ink-soft);}
+
+/* ---------- history (500) ---------- */
+.history-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px;flex-wrap:wrap;}
+.history-head h2{font-size:15px;}
+.history-actions{display:flex;gap:8px;}
+.rounds{display:flex;flex-direction:column;gap:8px;}
+.round-row{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 14px;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;min-width:0;}
+.round-num{font-family:'Space Grotesk',monospace;color:var(--ink-soft);font-size:13px;}
+.round-desc{min-width:0;display:flex;flex-direction:column;gap:2px;}
+.round-desc .bid{font-size:14px;font-weight:600;overflow-wrap:anywhere;}
+.round-desc .meta{font-size:12px;color:var(--ink-soft);overflow-wrap:anywhere;}
+.round-totals{font-family:'Space Grotesk',monospace;font-variant-numeric:tabular-nums;font-size:13px;text-align:right;white-space:nowrap;}
+.round-totals .made{color:var(--good);}
+.round-totals .broke{color:var(--danger);}
+.empty-hint{color:var(--ink-soft);font-size:14px;text-align:center;padding:18px 0;}
+
+details.rules{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:18px;}
+details.rules summary{cursor:pointer;font-weight:600;font-size:14px;}
+.rules-table{width:100%;overflow-x:auto;display:block;margin-top:10px;}
+.rules-table table{width:100%;border-collapse:collapse;font-size:13px;}
+.rules-table th,.rules-table td{padding:5px 8px;text-align:center;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;}
+.rules-table th{color:var(--ink-soft);font-weight:600;}
+.rules-table td:first-child,.rules-table th:first-child{text-align:left;}
+.rules p{font-size:13px;color:var(--ink-soft);margin:10px 0 0;}
+
+@media (max-width:460px){
+  .round-row{grid-template-columns:1fr;}
+  .round-totals{text-align:left;}
+}
+
+/* ---------- score tables (Coon-Can, Dumble, Yahtzee) ---------- */
+.score-table-wrap{overflow-x:auto;border-radius:14px;border:1px solid var(--line);}
+.score-table{border-collapse:collapse;width:100%;min-width:max-content;}
+.score-table th,.score-table td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;background:var(--surface);}
+.score-table thead th{color:var(--ink-soft);font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;white-space:nowrap;}
+.score-table th:first-child,.score-table td:first-child{text-align:left;position:sticky;left:0;min-width:130px;z-index:1;}
+.score-table tr.computed td{font-weight:700;background:var(--surface-2);}
+.score-table tfoot td{font-weight:700;background:var(--surface-2);font-family:'Space Grotesk',monospace;font-variant-numeric:tabular-nums;}
+.score-input{width:62px;padding:6px 4px;text-align:center;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--ink);font-family:'Space Grotesk',monospace;font-variant-numeric:tabular-nums;font-size:14px;}
+.score-input:focus-visible{outline:2px solid var(--gold);}
+.cat-hint{font-size:10px;color:var(--ink-soft);display:block;font-weight:400;text-transform:none;letter-spacing:0;}
+.leader-name{color:var(--good);}
+.round-del-btn{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink-soft);cursor:pointer;font-size:14px;}
+
+/* ---------- dice roller (Yahtzee) ---------- */
+.dice-turn{font-family:'Fraunces',serif;font-weight:600;font-size:16px;margin-bottom:14px;}
+.dice-turn strong{color:var(--accent);}
+.dice-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;}
+.die{
+  width:52px;height:52px;border-radius:12px;border:2px solid var(--line);background:var(--surface-2);
+  display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:8px;
+  cursor:pointer;flex:none;
+}
+.die.held{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset;}
+.die.unrolled{opacity:.35;cursor:default;}
+.die .pip{border-radius:50%;background:var(--ink);justify-self:center;align-self:center;width:100%;height:100%;transform:scale(.5);}
+.die .pip.empty{background:transparent;}
+.dice-actions{display:flex;gap:10px;flex-wrap:wrap;}
+.cell-stack{display:flex;flex-direction:column;align-items:center;gap:4px;}
+.quickfill-btn{font-size:11px;padding:3px 8px;border-radius:8px;border:1px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer;font-weight:600;white-space:nowrap;}
+.def-row{margin-bottom:8px;gap:10px;flex-wrap:nowrap;}
+.def-name{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere;}
+.stepper-btn:disabled{opacity:.35;}
+#defSub{margin:4px 0 16px;}
+</style>
+<link rel="stylesheet" href="games.css">
+</head><body>
+
+<div class="page">
+
+  <!-- ============ HUB ============ -->
+  <div id="screen-hub" class="app-screen">
+    <div class="hub-header">
+      <div class="suit-row"><span class="b">&spades;</span> <span class="r">&hearts;</span> <span class="b">&clubs;</span> <span class="r">&diams;</span></div>
+      <h1>Game Night</h1>
+      <p>Play a board game, start a party round or keep score.</p>
+    </div>
+    <h2 class="hub-h">Play</h2>
+    <div class="hub-grid hub-play">
+      <a class="hub-card art acre focus-ring" href="#acre">
+        <svg viewBox="0 0 160 70" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d="M0 52 34 26 60 44 96 14 160 54V70H0Z" fill="#2f6b52"/><path d="M96 14 82 26l9 2 6-3 7 5 5-4Z" fill="#fff"/><path d="M0 58h160v12H0Z" fill="#e7b84b"/><path d="M56 38 76 25l20 13v21H56Z" fill="#fdf6e6"/><path d="M52 40 76 23l24 17-3 3-21-14-21 14Z" fill="#c4412d"/><path d="M71 45h10v14H71Z" fill="#1f5f78"/></svg>
+        <span class="t">Quarter Acre</span>
+        <span class="d">Buy up New Zealand, build baches, charge rent. 2&ndash;6 players.</span>
+      </a>
+      <a class="hub-card art back focus-ring" href="#backblocks">
+        <svg viewBox="0 0 160 70" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g stroke="#f3e3bd" stroke-width="3"><path d="M50 6 74 20v27L50 61 26 47V20Z" fill="#2c6e49"/><path d="M98 6l24 14v27L98 61 74 47V20Z" fill="#d98a2b"/></g><path d="m50 18 10 16h-6l8 13H38l8-13h-6Z" fill="#a9d18e"/><path d="M84 42h28M84 34h28M84 26h28" stroke="#7a3d12" stroke-width="4" stroke-linecap="round"/></svg>
+        <span class="t">Backblocks</span>
+        <span class="d">Cut tracks, raise huts and trade across a wild island. 2&ndash;4 players.</span>
+      </a>
+      <a class="hub-card art nog focus-ring" href="#noggin">
+        <svg viewBox="0 0 160 70" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="80" cy="62" r="34" fill="#ffd6a8"/><path d="M46 58c0-46 68-46 68 0-10-14-58-14-68 0Z" fill="#4a2413"/><rect x="50" y="14" width="60" height="28" rx="5" fill="#16211c"/><rect x="54" y="18" width="52" height="20" rx="2" fill="#ffe45c"/><path d="M64 28h32" stroke="#16211c" stroke-width="5" stroke-linecap="round"/><circle cx="69" cy="55" r="3"/><circle cx="91" cy="55" r="3"/></svg>
+        <span class="t">On Ya Noggin</span>
+        <span class="d">Phone on your forehead, mates give clues, tilt when you get it.</span>
+      </a>
+    </div>
+    <h2 class="hub-h">Keep score</h2>
+    <div class="hub-grid">
+      <a class="hub-card focus-ring" href="#g500">
+        <span class="icon">&spades;&hearts;</span>
+        <span class="t">500</span>
+        <span class="d">Bid, make your contract, race to 500. Fixed teams or call-in partners.</span>
+      </a>
+      <a class="hub-card focus-ring" href="#coonkan">
+        <span class="icon">&clubs;&diams;</span>
+        <span class="t">Coon-Can</span>
+        <span class="d">Names in, a score each round, a running tally.</span>
+      </a>
+      <a class="hub-card focus-ring" href="#dumble">
+        <span class="icon">&diams;&clubs;</span>
+        <span class="t">Dumble</span>
+        <span class="d">Names in, a score each round, a running tally.</span>
+      </a>
+      <a class="hub-card focus-ring" href="#yahtzee">
+        <span class="icon">&#9860;&#9859;</span>
+        <span class="t">Yahtzee</span>
+        <span class="d">Full scorecard &mdash; upper and lower sections, bonuses included.</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- ============ 500 ============ -->
+  <div id="screen-g500" class="app-screen" hidden>
+    <a class="back-link focus-ring" href="#hub">&larr; All games</a>
+    <div class="screen-header"><h1>500</h1><p>Classic partnership card game</p></div>
+
+    <div id="setupScreen">
+      <div class="card">
+        <h2>Players</h2>
+        <p class="sub">Name everyone at the table, 2&ndash;6 players.</p>
+        <div id="playerRows"></div>
+        <button class="btn btn-ghost btn-small add-player focus-ring" id="addPlayerBtn">+ Add player</button>
+      </div>
+
+      <div class="card">
+        <h2>How are teams decided?</h2>
+        <p class="sub">Pick fixed partnerships, or call a partner in fresh each round.</p>
+        <div class="mode-grid">
+          <button class="mode-card focus-ring" id="modeTeams" aria-pressed="true">
+            <div class="t">Fixed teams</div>
+            <div class="d">Teams are set once, before round 1, and stay that way all game.</div>
+          </button>
+          <button class="mode-card focus-ring" id="modeCallin" aria-pressed="false">
+            <div class="t">Call-in</div>
+            <div class="d">No fixed teams. Each round the bidder calls in a partner (or plays alone); everyone else defends.</div>
+          </button>
+        </div>
+
+        <div id="teamAssignBlock">
+          <div class="team-names">
+            <input class="focus-ring" id="teamNameA" maxlength="18" aria-label="Team A name">
+            <input class="focus-ring" id="teamNameB" maxlength="18" aria-label="Team B name">
+          </div>
+          <span class="field-label">Tap A or B next to each player</span>
+          <div id="teamAssignRows"></div>
+        </div>
+
+        <p class="error-text" id="setupError"></p>
+        <button class="btn btn-primary focus-ring" id="startGameBtn" style="margin-top:8px;">Start game</button>
+      </div>
+    </div>
+
+    <div id="gameScreen" hidden>
+      <div class="banner" id="banner">
+        <strong id="bannerText">Game over</strong>
+        <span id="bannerSub"></span>
+        <div><button class="btn focus-ring" id="newGameFromBanner">Start new game</button></div>
+      </div>
+
+      <div class="scoreboard" id="teamPods" hidden>
+        <button class="pod focus-ring" id="pod0" aria-pressed="false">
+          <span class="pod-badge" id="badge0" hidden>Leading</span>
+          <span class="pod-label">Tap to bid</span>
+          <span class="pod-name" id="podName0">Us</span>
+          <span class="pod-members" id="podMembers0"></span>
+          <span class="pod-score" id="score0">0</span>
+          <span class="pod-hint" id="hint0"></span>
+        </button>
+        <button class="pod focus-ring" id="pod1" aria-pressed="false">
+          <span class="pod-badge" id="badge1" hidden>Leading</span>
+          <span class="pod-label">Tap to bid</span>
+          <span class="pod-name" id="podName1">Them</span>
+          <span class="pod-members" id="podMembers1"></span>
+          <span class="pod-score" id="score1">0</span>
+          <span class="pod-hint" id="hint1"></span>
+        </button>
+      </div>
+
+      <div class="player-grid" id="playerGrid" hidden></div>
+
+      <div class="card">
+        <h2 id="consoleTitle">New round</h2>
+
+        <div id="callinSelect" hidden>
+          <span class="field-label">Who's bidding?</span>
+          <div class="chip-row" id="bidderChips"></div>
+          <div id="partnerBlock">
+            <span class="field-label">Partner called in</span>
+            <div class="chip-row" id="partnerChips"></div>
+          </div>
+          <p class="tricks-sub" id="soloNote" hidden>Mis&egrave;re is played alone. Only the bidder wins or loses points.</p>
+        </div>
+
+        <span class="field-label">Bid</span>
+        <div class="chip-row" id="suitChips">
+          <button class="chip black focus-ring" data-suit="spades" aria-pressed="false"><span class="sym">&spades;</span><span class="val">40s</span></button>
+          <button class="chip black focus-ring" data-suit="clubs" aria-pressed="false"><span class="sym">&clubs;</span><span class="val">60s</span></button>
+          <button class="chip red focus-ring" data-suit="diamonds" aria-pressed="false"><span class="sym">&diams;</span><span class="val">80s</span></button>
+          <button class="chip red focus-ring" data-suit="hearts" aria-pressed="false"><span class="sym">&hearts;</span><span class="val">100s</span></button>
+          <button class="chip black focus-ring" data-suit="notrump" aria-pressed="false"><span class="sym">NT</span><span class="val">120s</span></button>
+          <button class="chip black focus-ring" data-suit="misere" aria-pressed="false"><span class="sym">Mis&egrave;re</span><span class="val">250</span></button>
+          <button class="chip black focus-ring" data-suit="openmisere" aria-pressed="false"><span class="sym">Open Mis&egrave;re</span><span class="val">500</span></button>
+        </div>
+
+        <div id="levelBlock">
+          <span class="field-label">Tricks bid</span>
+          <div class="level-row" id="levelChips">
+            <button class="level-chip focus-ring" data-level="6" aria-pressed="false">6</button>
+            <button class="level-chip focus-ring" data-level="7" aria-pressed="false">7</button>
+            <button class="level-chip focus-ring" data-level="8" aria-pressed="false">8</button>
+            <button class="level-chip focus-ring" data-level="9" aria-pressed="false">9</button>
+            <button class="level-chip focus-ring" data-level="10" aria-pressed="false">10</button>
+          </div>
+        </div>
+
+        <span class="field-label" id="tricksLabel">Tricks actually won by bidder</span>
+        <div class="tricks-row">
+          <button class="stepper-btn focus-ring" id="tricksDown" aria-label="Decrease tricks">&minus;</button>
+          <span class="tricks-value" id="tricksValue">6</span>
+          <button class="stepper-btn focus-ring" id="tricksUp" aria-label="Increase tricks">&plus;</button>
+          <span class="tricks-sub" id="tricksSub">out of 10 tricks played</span>
+        </div>
+
+        <div id="defBlock" hidden>
+          <span class="field-label">Tricks each defender won</span>
+          <div id="defRows"></div>
+          <p class="tricks-sub" id="defSub" role="status"></p>
+        </div>
+
+        <div class="preview" id="preview"><span>Pick a bid to see the stakes.</span></div>
+
+        <button class="btn btn-primary focus-ring" id="addRound" disabled>Add this round</button>
+      </div>
+
+      <div class="history-head">
+        <h2>Rounds played</h2>
+        <div class="history-actions">
+          <button class="btn btn-ghost btn-small focus-ring" id="undoBtn" disabled>Undo last</button>
+          <button class="btn btn-danger btn-small focus-ring" id="resetBtn">New game</button>
+        </div>
+      </div>
+      <div class="rounds" id="rounds"></div>
+      <p class="empty-hint" id="emptyHint">No rounds yet &mdash; the first bid starts the tally.</p>
+
+      <details class="rules">
+        <summary>Bid values &amp; how scoring works</summary>
+        <div class="rules-table">
+          <table>
+            <tr><th>Bid</th><th>6</th><th>7</th><th>8</th><th>9</th><th>10</th></tr>
+            <tr><td>&spades; Spades</td><td>40</td><td>140</td><td>240</td><td>340</td><td>440</td></tr>
+            <tr><td>&clubs; Clubs</td><td>60</td><td>160</td><td>260</td><td>360</td><td>460</td></tr>
+            <tr><td>&diams; Diamonds</td><td>80</td><td>180</td><td>280</td><td>380</td><td>480</td></tr>
+            <tr><td>&hearts; Hearts</td><td>100</td><td>200</td><td>300</td><td>400</td><td>500</td></tr>
+            <tr><td>No Trumps</td><td>120</td><td>220</td><td>320</td><td>420</td><td>520</td></tr>
+            <tr><td>Mis&egrave;re</td><td colspan="5">250, flat</td></tr>
+            <tr><td>Open Mis&egrave;re</td><td colspan="5">500, flat</td></tr>
+          </table>
+        </div>
+        <p>Making the bid scores the bidding side that value, in full, for every player on it; breaking it loses it the same way. With fixed teams, the defending team scores 10 points per trick it takes, win or lose. In call-in, each defender scores 10 points for each trick they win themselves. Mis&egrave;re and open mis&egrave;re are won only by taking zero tricks. The bidder gains or loses the bid and nobody else scores. In call-in the bidder plays them alone. First to 500 wins.</p>
+      </details>
+    </div>
+  </div>
+
+  <!-- ============ Coon-Can ============ -->
+  <div id="screen-coonkan" class="app-screen" hidden>
+    <a class="back-link focus-ring" href="#hub">&larr; All games</a>
+    <div class="screen-header"><h1>Coon-Can</h1><p>Running score tally</p></div>
+    <div id="coonkan-setup">
+      <div class="card">
+        <h2>Players</h2>
+        <p class="sub">Name everyone playing, 2 or more.</p>
+        <div id="coonkan-playerRows"></div>
+        <button class="btn btn-ghost btn-small add-player focus-ring" id="coonkan-addPlayerBtn">+ Add player</button>
+        <p class="error-text" id="coonkan-setupError"></p>
+        <button class="btn btn-primary focus-ring" id="coonkan-startBtn" style="margin-top:8px;">Start game</button>
+      </div>
+    </div>
+    <div id="coonkan-game" hidden>
+      <div class="card">
+        <div class="history-head">
+          <h2>Scores</h2>
+          <div class="history-actions">
+            <button class="btn btn-ghost btn-small focus-ring" id="coonkan-addRoundBtn">+ Add round</button>
+            <button class="btn btn-danger btn-small focus-ring" id="coonkan-resetBtn">New game</button>
+          </div>
+        </div>
+        <div class="score-table-wrap">
+          <table class="score-table">
+            <thead><tr id="coonkan-headRow"></tr></thead>
+            <tbody id="coonkan-tbody"></tbody>
+            <tfoot><tr id="coonkan-totalRow"></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Dumble ============ -->
+  <div id="screen-dumble" class="app-screen" hidden>
+    <a class="back-link focus-ring" href="#hub">&larr; All games</a>
+    <div class="screen-header"><h1>Dumble</h1><p>Running score tally</p></div>
+    <div id="dumble-setup">
+      <div class="card">
+        <h2>Players</h2>
+        <p class="sub">Name everyone playing, 2 or more.</p>
+        <div id="dumble-playerRows"></div>
+        <button class="btn btn-ghost btn-small add-player focus-ring" id="dumble-addPlayerBtn">+ Add player</button>
+        <p class="error-text" id="dumble-setupError"></p>
+        <button class="btn btn-primary focus-ring" id="dumble-startBtn" style="margin-top:8px;">Start game</button>
+      </div>
+    </div>
+    <div id="dumble-game" hidden>
+      <div class="card">
+        <div class="history-head">
+          <h2>Scores</h2>
+          <div class="history-actions">
+            <button class="btn btn-ghost btn-small focus-ring" id="dumble-addRoundBtn">+ Add round</button>
+            <button class="btn btn-danger btn-small focus-ring" id="dumble-resetBtn">New game</button>
+          </div>
+        </div>
+        <div class="score-table-wrap">
+          <table class="score-table">
+            <thead><tr id="dumble-headRow"></tr></thead>
+            <tbody id="dumble-tbody"></tbody>
+            <tfoot><tr id="dumble-totalRow"></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Yahtzee ============ -->
+  <div id="screen-yahtzee" class="app-screen" hidden>
+    <a class="back-link focus-ring" href="#hub">&larr; All games</a>
+    <div class="screen-header"><h1>Yahtzee</h1><p>Full scorecard for every player</p></div>
+    <div id="yz-setup">
+      <div class="card">
+        <h2>Players</h2>
+        <p class="sub">Name everyone playing, 1 or more.</p>
+        <div id="yz-playerRows"></div>
+        <button class="btn btn-ghost btn-small add-player focus-ring" id="yz-addPlayerBtn">+ Add player</button>
+        <p class="error-text" id="yz-setupError"></p>
+        <button class="btn btn-primary focus-ring" id="yz-startBtn" style="margin-top:8px;">Start game</button>
+      </div>
+    </div>
+    <div id="yz-game" hidden>
+      <div class="history-head">
+        <h2>Scorecard</h2>
+        <div class="history-actions">
+          <button class="btn btn-danger btn-small focus-ring" id="yz-resetBtn">New game</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="dice-turn" id="yz-turnIndicator"></div>
+        <div class="dice-row" id="yz-diceRow"></div>
+        <div class="dice-actions">
+          <button class="btn btn-primary focus-ring" id="yz-rollBtn" style="width:auto;">Roll dice</button>
+          <button class="btn btn-ghost focus-ring" id="yz-nextTurnBtn">Next turn &rarr;</button>
+        </div>
+        <p class="sub" style="margin:10px 0 0;">Roll up to 3 times a turn &mdash; tap a die to hold it before rerolling. A &ldquo;Use&rdquo; button appears on categories the current roll can score.</p>
+      </div>
+      <div class="score-table-wrap">
+        <table class="score-table" id="yz-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-acre" class="app-screen" hidden></div>
+  <div id="screen-backblocks" class="app-screen" hidden></div>
+  <div id="screen-noggin" class="app-screen" hidden></div>
+
+</div>
+
+<script src="shared.js"></script>
+<script src="acre-engine.js"></script>
+<script src="acre-ui.js"></script>
+<script src="backblocks-engine.js"></script>
+<script src="backblocks-ui.js"></script>
+<script src="noggin.js"></script>
+<script>
+(function(){
+  "use strict";
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(ch){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch];
+    });
+  }
+
+  // ---------------- router ----------------
+  var ROUTES = ["hub","g500","coonkan","dumble","yahtzee","acre","backblocks","noggin"];
+  function applyRoute(){
+    var h = (location.hash || "").slice(1);
+    if(ROUTES.indexOf(h) === -1) h = "hub";
+    ROUTES.forEach(function(r){
+      var el = document.getElementById("screen-"+r);
+      if(el) el.hidden = (r !== h);
+    });
+    document.dispatchEvent(new CustomEvent("gn:route", {detail:h}));
+  }
+  window.addEventListener("hashchange", applyRoute);
+  applyRoute();
+
+  // ================= GAME 1: 500 =================
+  (function(){
+    var STORAGE_KEY = "500-scoreboard-v2";
+
+    var BID_VALUES = {
+      spades:   [40,140,240,340,440],
+      clubs:    [60,160,260,360,460],
+      diamonds: [80,180,280,380,480],
+      hearts:   [100,200,300,400,500],
+      notrump:  [120,220,320,420,520]
+    };
+    var SUIT_LABEL = {
+      spades:"&spades; Spades", clubs:"&clubs; Clubs", diamonds:"&diams; Diamonds",
+      hearts:"&hearts; Hearts", notrump:"No Trumps", misere:"Mis&egrave;re", openmisere:"Open Mis&egrave;re"
+    };
+
+    function defaultState(){
+      return {
+        setup: false,
+        mode: "teams",
+        players: ["Player 1","Player 2","Player 3","Player 4"],
+        teamOf: [0,0,1,1],
+        teamNames: ["Us","Them"],
+        biddingTeam: 0,
+        bidder: 0,
+        partner: "alone",
+        suit: null,
+        level: 6,
+        tricks: 6,
+        defTricks: {},
+        rounds: []
+      };
+    }
+
+    var state = loadState();
+
+    function loadState(){
+      try{
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return defaultState();
+        var parsed = JSON.parse(raw);
+        if(!parsed || !Array.isArray(parsed.players) || !Array.isArray(parsed.rounds)) return defaultState();
+        return Object.assign(defaultState(), parsed);
+      }catch(e){ return defaultState(); }
+    }
+    function saveState(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){} }
+
+    function isMisereMode(suit){ return suit === "misere" || suit === "openmisere"; }
+    function bidValue(suit, level){
+      if(suit === "misere") return 250;
+      if(suit === "openmisere") return 500;
+      if(!suit) return 0;
+      return BID_VALUES[suit][level - 6];
+    }
+    function describeBid(suit, level){
+      if(isMisereMode(suit)) return SUIT_LABEL[suit];
+      return SUIT_LABEL[suit] + " · " + level;
+    }
+
+    function currentSides(){
+      if(state.mode === "teams"){
+        var biddingSide = [], defendingSide = [];
+        state.players.forEach(function(_, i){
+          (state.teamOf[i] === state.biddingTeam ? biddingSide : defendingSide).push(i);
+        });
+        return { biddingSide: biddingSide, defendingSide: defendingSide };
+      }
+      var bidding = [state.bidder];
+      // Misère is always played alone: only the bidder can win or lose points.
+      if(!isMisereMode(state.suit) && state.partner !== "alone" && state.partner !== state.bidder) bidding.push(state.partner);
+      var defending = [];
+      state.players.forEach(function(_, i){ if(bidding.indexOf(i) === -1) defending.push(i); });
+      return { biddingSide: bidding, defendingSide: defending };
+    }
+
+    // Rounds saved before individual call-in scoring have one defDelta for every defender.
+    function defenderDelta(r, k){ return Array.isArray(r.defDeltas) ? r.defDeltas[k] : r.defDelta; }
+    function applyRound(totals, r){
+      r.biddingSide.forEach(function(i){ totals[i] += r.sideDelta; });
+      r.defendingSide.forEach(function(i, k){ totals[i] += defenderDelta(r, k); });
+    }
+    function playerScores(){
+      var s = state.players.map(function(){ return 0; });
+      state.rounds.forEach(function(r){ applyRound(s, r); });
+      return s;
+    }
+
+    // Call-in: each defender keeps their own tricks, so they are entered one by one.
+    function needsSplit(){ return state.mode === "callin" && !!state.suit && !isMisereMode(state.suit); }
+    function defenderTricks(sides){
+      var left = 10 - state.tricks;
+      if(sides.defendingSide.length === 1) return [left];
+      return sides.defendingSide.map(function(i){ return Math.min(left, Number(state.defTricks[i]) || 0); });
+    }
+    function tricksUnassigned(sides){
+      return 10 - state.tricks - defenderTricks(sides).reduce(function(a,b){ return a+b; }, 0);
+    }
+    function scoreRound(sides){
+      var misere = isMisereMode(state.suit);
+      var value = bidValue(state.suit, state.level);
+      var success = misere ? state.tricks === 0 : state.tricks >= state.level;
+      var defDeltas;
+      if(misere) defDeltas = sides.defendingSide.map(function(){ return 0; });
+      else if(state.mode === "callin") defDeltas = defenderTricks(sides).map(function(t){ return t*10; });
+      else defDeltas = sides.defendingSide.map(function(){ return (10 - state.tricks) * 10; });
+      return { value:value, success:success, sideDelta: success ? value : -value, defDeltas:defDeltas };
+    }
+    function signed(n){ return (n > 0 ? "+" : "") + n; }
+
+    function teamScores(scores){
+      var t = [null, null];
+      state.players.forEach(function(_, i){
+        var team = state.teamOf[i];
+        if(t[team] === null) t[team] = scores[i];
+      });
+      return [t[0] || 0, t[1] || 0];
+    }
+
+    function sideLabel(indices){
+      if(state.mode === "teams") return escapeHtml(state.teamNames[state.teamOf[indices[0]]]);
+      if(indices.length === 1) return escapeHtml(state.players[indices[0]]) + " (solo)";
+      return indices.map(function(i){ return escapeHtml(state.players[i]); }).join(" & ");
+    }
+    function otherLabel(indices){
+      if(state.mode === "teams") return escapeHtml(state.teamNames[state.teamOf[indices[0]]]);
+      return indices.map(function(i){ return escapeHtml(state.players[i]); }).join(", ");
+    }
+
+    function gameStatus(){
+      var scores = playerScores();
+      if(state.mode === "teams"){
+        var t = teamScores(scores);
+        if(t[0] <= -500 && t[1] <= -500) return { over:true, winnerLabel: state.teamNames[t[0] >= t[1] ? 0 : 1], finalLine: t[0] + " – " + t[1] };
+        if(t[0] <= -500) return { over:true, winnerLabel: state.teamNames[1], finalLine: t[0] + " – " + t[1] };
+        if(t[1] <= -500) return { over:true, winnerLabel: state.teamNames[0], finalLine: t[0] + " – " + t[1] };
+        if(t[0] >= 500 || t[1] >= 500) return { over:true, winnerLabel: state.teamNames[t[0] >= t[1] ? 0 : 1], finalLine: t[0] + " – " + t[1] };
+        return { over:false };
+      }
+      var max = Math.max.apply(null, scores);
+      if(max >= 500){
+        var winners = [];
+        scores.forEach(function(s, i){ if(s === max) winners.push(state.players[i]); });
+        return { over:true, winnerLabel: winners.join(" & "), finalLine: scores.join(" · ") };
+      }
+      return { over:false };
+    }
+
+    var el = {};
+    ["setupScreen","gameScreen","playerRows","addPlayerBtn","modeTeams","modeCallin","teamAssignBlock",
+     "teamAssignRows","teamNameA","teamNameB","setupError","startGameBtn",
+     "banner","bannerText","bannerSub","newGameFromBanner",
+     "teamPods","pod0","pod1","podName0","podName1","podMembers0","podMembers1","score0","score1","badge0","badge1","hint0","hint1",
+     "playerGrid","consoleTitle","callinSelect","bidderChips","partnerChips",
+     "suitChips","levelBlock","levelChips","tricksValue","tricksSub","tricksLabel","tricksDown","tricksUp","partnerBlock","soloNote","defBlock","defRows","defSub",
+     "preview","addRound","rounds","emptyHint","undoBtn","resetBtn"].forEach(function(id){ el[id] = document.getElementById(id); });
+
+    function renderSetup(){
+      el.playerRows.innerHTML = "";
+      state.players.forEach(function(name, i){
+        var row = document.createElement("div");
+        row.className = "player-row";
+        var teamToggle = state.mode === "teams"
+          ? '<div class="team-toggle">' +
+              '<button type="button" class="team-btn a focus-ring" data-i="' + i + '" data-team="0" aria-pressed="' + (state.teamOf[i]===0) + '"></button>' +
+              '<button type="button" class="team-btn b focus-ring" data-i="' + i + '" data-team="1" aria-pressed="' + (state.teamOf[i]===1) + '"></button>' +
+            '</div>'
+          : "";
+        row.innerHTML =
+          '<input class="player-input focus-ring" data-i="' + i + '" maxlength="20" placeholder="Player ' + (i+1) + ' name" aria-label="Player ' + (i+1) + ' name">' +
+          teamToggle +
+          '<button type="button" class="remove-btn focus-ring" data-i="' + i + '" aria-label="Remove player" ' + (state.players.length<=2?'disabled':'') + '>&times;</button>';
+        el.playerRows.appendChild(row);
+        row.querySelector(".player-input").value = name;
+      });
+
+      el.modeTeams.setAttribute("aria-pressed", state.mode === "teams");
+      el.modeCallin.setAttribute("aria-pressed", state.mode === "callin");
+      el.teamAssignBlock.hidden = state.mode !== "teams";
+      if(document.activeElement !== el.teamNameA) el.teamNameA.value = state.teamNames[0];
+      if(document.activeElement !== el.teamNameB) el.teamNameB.value = state.teamNames[1];
+      var initialA = (state.teamNames[0] || "").trim().charAt(0).toUpperCase() || "A";
+      var initialB = (state.teamNames[1] || "").trim().charAt(0).toUpperCase() || "B";
+      document.querySelectorAll(".team-btn.a").forEach(function(b){ b.textContent = initialA; });
+      document.querySelectorAll(".team-btn.b").forEach(function(b){ b.textContent = initialB; });
+
+      el.addPlayerBtn.disabled = state.players.length >= 6;
+    }
+
+    el.playerRows.addEventListener("input", function(e){
+      if(!e.target.classList.contains("player-input")) return;
+      state.players[Number(e.target.dataset.i)] = e.target.value;
+    });
+    el.playerRows.addEventListener("click", function(e){
+      var teamBtn = e.target.closest(".team-btn");
+      if(teamBtn){
+        state.teamOf[Number(teamBtn.dataset.i)] = Number(teamBtn.dataset.team);
+        renderSetup();
+        return;
+      }
+      var rmBtn = e.target.closest(".remove-btn");
+      if(rmBtn && state.players.length > 2){
+        var i = Number(rmBtn.dataset.i);
+        state.players.splice(i,1);
+        state.teamOf.splice(i,1);
+        renderSetup();
+      }
+    });
+    el.addPlayerBtn.addEventListener("click", function(){
+      if(state.players.length >= 6) return;
+      state.players.push("");
+      state.teamOf.push(state.players.length % 2 === 0 ? 1 : 0);
+      renderSetup();
+    });
+    el.modeTeams.addEventListener("click", function(){ state.mode = "teams"; renderSetup(); });
+    el.modeCallin.addEventListener("click", function(){ state.mode = "callin"; renderSetup(); });
+    el.teamNameA.addEventListener("input", function(){ state.teamNames[0] = el.teamNameA.value; renderSetup(); });
+    el.teamNameB.addEventListener("input", function(){ state.teamNames[1] = el.teamNameB.value; renderSetup(); });
+
+    el.startGameBtn.addEventListener("click", function(){
+      var names = state.players.map(function(n){ return n.trim(); });
+      if(names.some(function(n){ return !n; })){
+        el.setupError.textContent = "Give every player a name.";
+        return;
+      }
+      if(state.mode === "teams"){
+        var countA = state.teamOf.filter(function(t){ return t === 0; }).length;
+        var countB = state.teamOf.filter(function(t){ return t === 1; }).length;
+        if(countA === 0 || countB === 0){
+          el.setupError.textContent = "Each team needs at least one player.";
+          return;
+        }
+      } else if(state.players.length < 3){
+        el.setupError.textContent = "Call-in needs at least 3 players.";
+        return;
+      }
+      el.setupError.textContent = "";
+      state.players = names;
+      state.teamNames[0] = (state.teamNames[0] || "").trim() || "Team A";
+      state.teamNames[1] = (state.teamNames[1] || "").trim() || "Team B";
+      state.rounds = [];
+      state.bidder = 0;
+      state.partner = "alone";
+      state.biddingTeam = 0;
+      state.suit = null;
+      state.level = 6;
+      state.tricks = 6;
+      state.defTricks = {};
+      state.setup = true;
+      render();
+    });
+
+    function render(){
+      if(!state.setup){
+        el.setupScreen.hidden = false;
+        el.gameScreen.hidden = true;
+        renderSetup();
+        saveState();
+        return;
+      }
+      el.setupScreen.hidden = true;
+      el.gameScreen.hidden = false;
+
+      var scores = playerScores();
+      var status = gameStatus();
+      var sides = currentSides();
+
+      el.teamPods.hidden = state.mode !== "teams";
+      el.playerGrid.hidden = state.mode !== "callin";
+      el.callinSelect.hidden = state.mode !== "callin";
+
+      if(state.mode === "teams"){
+        var t = teamScores(scores);
+        [0,1].forEach(function(team){
+          var members = state.players.filter(function(_, i){ return state.teamOf[i] === team; });
+          el["podName"+team].textContent = state.teamNames[team];
+          el["podMembers"+team].textContent = members.join(" & ");
+          el["score"+team].textContent = t[team];
+          el["score"+team].classList.toggle("neg", t[team] < 0);
+          el["pod"+team].setAttribute("aria-pressed", state.biddingTeam === team ? "true" : "false");
+          el["hint"+team].textContent = state.biddingTeam === team ? "Bidding this round" : "";
+        });
+        var leaderShown = !status.over && t[0] !== t[1] && state.rounds.length > 0;
+        el.badge0.hidden = !(leaderShown && t[0] > t[1]);
+        el.badge1.hidden = !(leaderShown && t[1] > t[0]);
+      } else {
+        el.playerGrid.innerHTML = "";
+        state.players.forEach(function(name, i){
+          var isPartner = sides.biddingSide.indexOf(i) > 0;
+          var tile = document.createElement("div");
+          tile.className = "player-tile" + (state.bidder===i ? " is-bidder" : "") + (isPartner ? " is-partner" : "");
+          var role = state.bidder === i ? "Bidding" : (isPartner ? "Called in" : "Defending");
+          tile.innerHTML =
+            '<div class="role">' + role + '</div>' +
+            '<div class="nm">' + escapeHtml(name) + '</div>' +
+            '<div class="sc' + (scores[i]<0?' neg':'') + '">' + scores[i] + '</div>';
+          el.playerGrid.appendChild(tile);
+        });
+
+        el.bidderChips.innerHTML = state.players.map(function(name, i){
+          return '<button type="button" class="chip person focus-ring" data-bidder="' + i + '" aria-pressed="' + (state.bidder===i) + '"><span class="sym">' + escapeHtml(name) + '</span></button>';
+        }).join("");
+        el.partnerChips.innerHTML =
+          '<button type="button" class="chip person focus-ring" data-partner="alone" aria-pressed="' + (state.partner==="alone") + '"><span class="sym">Playing alone</span></button>' +
+          state.players.map(function(name, i){
+            if(i === state.bidder) return "";
+            return '<button type="button" class="chip person focus-ring" data-partner="' + i + '" aria-pressed="' + (state.partner===i) + '"><span class="sym">' + escapeHtml(name) + '</span></button>';
+          }).join("");
+      }
+
+      if(status.over){
+        el.banner.classList.add("show");
+        el.bannerText.textContent = status.winnerLabel + (status.winnerLabel.indexOf("&")>-1 ? " win" : " wins") + " the game";
+        el.bannerSub.textContent = "Final: " + status.finalLine + ". Start a new game to keep playing.";
+        el.addRound.disabled = true;
+      } else {
+        el.banner.classList.remove("show");
+      }
+
+      el.suitChips.querySelectorAll(".chip").forEach(function(c){ c.setAttribute("aria-pressed", c.dataset.suit === state.suit ? "true" : "false"); });
+      var misereMode = isMisereMode(state.suit);
+      el.levelBlock.style.display = misereMode ? "none" : "";
+      el.levelChips.querySelectorAll(".level-chip").forEach(function(c){ c.setAttribute("aria-pressed", Number(c.dataset.level) === state.level ? "true" : "false"); });
+
+      el.tricksValue.textContent = state.tricks;
+      if(misereMode){
+        el.tricksLabel.textContent = "Tricks won by the bidder";
+        el.tricksSub.textContent = "0 tricks = misère made";
+      } else {
+        el.tricksLabel.textContent = "Tricks actually won by the bidding side";
+        el.tricksSub.textContent = "out of 10 tricks played";
+      }
+
+      var split = needsSplit() && sides.defendingSide.length > 1;
+      var unassigned = needsSplit() ? tricksUnassigned(sides) : 0;
+      el.partnerBlock.hidden = misereMode;
+      el.soloNote.hidden = !misereMode;
+      el.defBlock.hidden = !split;
+      if(split){
+        var dt = defenderTricks(sides);
+        el.defRows.innerHTML = sides.defendingSide.map(function(i, k){
+          var nm = escapeHtml(state.players[i]);
+          return '<div class="tricks-row def-row"><span class="def-name">' + nm + '</span>' +
+            '<button type="button" class="stepper-btn focus-ring" data-def="' + i + '" data-step="-1" aria-label="Fewer tricks for ' + nm + '"' + (dt[k] <= 0 ? ' disabled' : '') + '>&minus;</button>' +
+            '<span class="tricks-value">' + dt[k] + '</span>' +
+            '<button type="button" class="stepper-btn focus-ring" data-def="' + i + '" data-step="1" aria-label="More tricks for ' + nm + '"' + (unassigned <= 0 ? ' disabled' : '') + '>&plus;</button></div>';
+        }).join("");
+        el.defSub.textContent = unassigned > 0 ? unassigned + (unassigned === 1 ? " trick" : " tricks") + " still to hand out" :
+          unassigned < 0 ? "That's " + (-unassigned) + " too many. Take some off." : "All 10 tricks accounted for";
+      }
+
+      el.addRound.disabled = !state.suit || status.over || unassigned !== 0;
+      if(!state.suit){
+        el.preview.innerHTML = "<span>Pick a bid to see the stakes.</span>";
+      } else {
+        var res = scoreRound(sides);
+        var deltas = [sideLabel(sides.biddingSide) + ' ' + signed(res.sideDelta)];
+        if(!misereMode){
+          if(state.mode === "callin") sides.defendingSide.forEach(function(i, k){ deltas.push(escapeHtml(state.players[i]) + ' ' + signed(res.defDeltas[k])); });
+          else deltas.push(otherLabel(sides.defendingSide) + ' ' + signed(res.defDeltas[0]));
+        }
+        el.preview.innerHTML =
+          '<span>' + sideLabel(sides.biddingSide) + ' bid ' + describeBid(state.suit, state.level) + ' (' + res.value + ' pts)</span>' +
+          '<span class="outcome ' + (res.success ? 'made':'broke') + '">' + (res.success ? 'Bid made' : 'Bid broken') + '</span>' +
+          '<span class="deltas">' + deltas.join('  ·  ') + '</span>' +
+          (misereMode ? '<span class="deltas">Nobody else scores</span>' : '');
+      }
+
+      el.consoleTitle.textContent = status.over ? "Game over" : (state.mode==="teams" ? state.teamNames[state.biddingTeam] + " is bidding" : (sides.biddingSide.length > 1 ? sides.biddingSide.map(function(i){ return state.players[i]; }).join(" & ") + " are bidding" : state.players[state.bidder] + " is bidding alone"));
+
+      el.rounds.innerHTML = "";
+      el.emptyHint.style.display = state.rounds.length ? "none" : "";
+      el.undoBtn.disabled = state.rounds.length === 0;
+      var running = state.players.map(function(){ return 0; });
+      state.rounds.forEach(function(r, idx){
+        applyRound(running, r);
+        var row = document.createElement("div");
+        row.className = "round-row";
+        var bidderLbl = r.sideLabel, oppLbl = r.oppLabel;
+        var bidderTotal = running[r.biddingSide[0]];
+        var oppLines;
+        if(isMisereMode(r.suit) && r.defDeltas) oppLines = 'No points for anyone else';
+        else if(r.defNames) oppLines = r.defendingSide.map(function(i, k){
+          return r.defNames[k] + ' ' + signed(defenderDelta(r, k)) + ' → ' + running[i];
+        }).join('<br>');
+        else oppLines = oppLbl + ' ' + signed(defenderDelta(r, 0)) + ' → ' + (r.defendingSide.length ? running[r.defendingSide[0]] : 0);
+        row.innerHTML =
+          '<span class="round-num">#' + (idx+1) + '</span>' +
+          '<span class="round-desc">' +
+            '<span class="bid">' + bidderLbl + ' — ' + describeBid(r.suit, r.level) + '</span>' +
+            '<span class="meta">Won ' + r.tricksWon + ' tricks · <span class="' + (r.success ? 'made':'broke') + '">' + (r.success ? 'MADE':'BROKEN') + '</span></span>' +
+          '</span>' +
+          '<span class="round-totals">' +
+            bidderLbl + ' ' + (r.sideDelta>=0?'+':'') + r.sideDelta + ' → ' + bidderTotal + '<br>' +
+            oppLines +
+          '</span>';
+        el.rounds.appendChild(row);
+      });
+
+      saveState();
+    }
+
+    [0,1].forEach(function(i){
+      el["pod"+i].addEventListener("click", function(){
+        if(gameStatus().over) return;
+        state.biddingTeam = i;
+        render();
+      });
+    });
+
+    el.bidderChips.addEventListener("click", function(e){
+      var btn = e.target.closest(".chip");
+      if(!btn) return;
+      state.bidder = Number(btn.dataset.bidder);
+      if(state.partner === state.bidder) state.partner = "alone";
+      render();
+    });
+    el.partnerChips.addEventListener("click", function(e){
+      var btn = e.target.closest(".chip");
+      if(!btn) return;
+      state.partner = btn.dataset.partner === "alone" ? "alone" : Number(btn.dataset.partner);
+      render();
+    });
+
+    el.suitChips.addEventListener("click", function(e){
+      var btn = e.target.closest(".chip");
+      if(!btn) return;
+      var wasMisere = isMisereMode(state.suit);
+      state.suit = btn.dataset.suit;
+      if(isMisereMode(state.suit) !== wasMisere) state.tricks = wasMisere ? state.level : 0;
+      render();
+    });
+    el.levelChips.addEventListener("click", function(e){
+      var btn = e.target.closest(".level-chip");
+      if(!btn) return;
+      state.level = Number(btn.dataset.level);
+      render();
+    });
+    el.tricksDown.addEventListener("click", function(){ state.tricks = Math.max(0, state.tricks - 1); render(); });
+    el.tricksUp.addEventListener("click", function(){ state.tricks = Math.min(10, state.tricks + 1); render(); });
+
+    el.defRows.addEventListener("click", function(e){
+      var btn = e.target.closest("[data-def]");
+      if(!btn) return;
+      var i = btn.dataset.def, step = btn.dataset.step;
+      state.defTricks[i] = Math.max(0, Math.min(10, (Number(state.defTricks[i]) || 0) + Number(step)));
+      render();
+      var again = el.defRows.querySelector('[data-def="' + i + '"][data-step="' + step + '"]');
+      if(again) again.focus();
+    });
+
+    el.addRound.addEventListener("click", function(){
+      if(!state.suit || gameStatus().over) return;
+      var sides = currentSides();
+      if(needsSplit() && tricksUnassigned(sides) !== 0) return;
+      var res = scoreRound(sides);
+      state.rounds.push({
+        biddingSide: sides.biddingSide,
+        defendingSide: sides.defendingSide,
+        sideLabel: sideLabel(sides.biddingSide),
+        oppLabel: otherLabel(sides.defendingSide),
+        suit: state.suit,
+        level: state.level,
+        tricksWon: state.tricks,
+        success: res.success,
+        sideDelta: res.sideDelta,
+        defDeltas: res.defDeltas,
+        defNames: state.mode === "callin" ? sides.defendingSide.map(function(i){ return escapeHtml(state.players[i]); }) : null
+      });
+      if(state.mode === "teams"){
+        state.biddingTeam = 1 - state.biddingTeam;
+      } else {
+        state.bidder = (state.bidder + 1) % state.players.length;
+        state.partner = "alone";
+      }
+      state.suit = null;
+      state.level = 6;
+      state.tricks = 6;
+      state.defTricks = {};
+      render();
+    });
+
+    el.undoBtn.addEventListener("click", function(){ state.rounds.pop(); render(); });
+
+    function backToSetup(){
+      state.setup = false;
+      state.rounds = [];
+      render();
+    }
+    var resetArmed = false, resetTimer = null;
+    el.resetBtn.addEventListener("click", function(){
+      if(resetArmed){ clearTimeout(resetTimer); backToSetup(); resetArmed=false; el.resetBtn.textContent="New game"; return; }
+      resetArmed = true;
+      el.resetBtn.textContent = "Confirm?";
+      resetTimer = setTimeout(function(){ resetArmed=false; el.resetBtn.textContent="New game"; }, 3000);
+    });
+    el.newGameFromBanner.addEventListener("click", backToSetup);
+
+    render();
+  })();
+
+  // ================= GAMES 2 & 3: simple tally (Coon-Can, Dumble) =================
+  function createTallyGame(key){
+    var STORAGE_KEY = "scoreboard-" + key + "-v1";
+
+    function defaultState(){ return { setup:false, players:["Player 1","Player 2"], rounds:[] }; }
+    var state = loadState();
+    function loadState(){
+      try{
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return defaultState();
+        var p = JSON.parse(raw);
+        if(!p || !Array.isArray(p.players) || !Array.isArray(p.rounds)) return defaultState();
+        return Object.assign(defaultState(), p);
+      }catch(e){ return defaultState(); }
+    }
+    function saveState(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){} }
+
+    var ids = {
+      setupWrap: key+"-setup", gameWrap: key+"-game",
+      playerRows: key+"-playerRows", addPlayerBtn: key+"-addPlayerBtn",
+      setupError: key+"-setupError", startBtn: key+"-startBtn",
+      headRow: key+"-headRow", tbody: key+"-tbody", totalRow: key+"-totalRow",
+      addRoundBtn: key+"-addRoundBtn", resetBtn: key+"-resetBtn"
+    };
+    var el = {};
+    Object.keys(ids).forEach(function(k){ el[k] = document.getElementById(ids[k]); });
+
+    function renderSetup(){
+      el.playerRows.innerHTML = "";
+      state.players.forEach(function(name, i){
+        var row = document.createElement("div");
+        row.className = "player-row";
+        row.innerHTML =
+          '<input class="player-input focus-ring" data-i="' + i + '" maxlength="20" placeholder="Player ' + (i+1) + ' name" aria-label="Player ' + (i+1) + ' name">' +
+          '<button type="button" class="remove-btn focus-ring" data-i="' + i + '" aria-label="Remove player" ' + (state.players.length<=2?'disabled':'') + '>&times;</button>';
+        el.playerRows.appendChild(row);
+        row.querySelector(".player-input").value = name;
+      });
+      el.addPlayerBtn.disabled = state.players.length >= 8;
+    }
+
+    el.playerRows.addEventListener("input", function(e){
+      if(!e.target.classList.contains("player-input")) return;
+      state.players[Number(e.target.dataset.i)] = e.target.value;
+    });
+    el.playerRows.addEventListener("click", function(e){
+      var rm = e.target.closest(".remove-btn");
+      if(rm && state.players.length > 2){
+        state.players.splice(Number(rm.dataset.i), 1);
+        renderSetup();
+      }
+    });
+    el.addPlayerBtn.addEventListener("click", function(){
+      if(state.players.length >= 8) return;
+      state.players.push("");
+      renderSetup();
+    });
+
+    el.startBtn.addEventListener("click", function(){
+      var names = state.players.map(function(n){ return n.trim(); });
+      if(names.length < 2){ el.setupError.textContent = "Add at least 2 players."; return; }
+      if(names.some(function(n){ return !n; })){ el.setupError.textContent = "Give every player a name."; return; }
+      el.setupError.textContent = "";
+      state.players = names;
+      state.rounds = [];
+      state.setup = true;
+      render();
+    });
+
+    function totals(){
+      var t = state.players.map(function(){ return 0; });
+      state.rounds.forEach(function(r){ r.forEach(function(v, i){ t[i] += (Number(v) || 0); }); });
+      return t;
+    }
+
+    function updateTotalsOnly(){
+      var t = totals();
+      var max = Math.max.apply(null, t);
+      var uniqueLeader = state.rounds.length > 0 && t.filter(function(v){ return v === max; }).length === 1;
+      var cells = el.totalRow.querySelectorAll("td");
+      t.forEach(function(v, i){
+        var cell = cells[i+1];
+        if(cell){ cell.textContent = v; cell.classList.toggle("leader-name", uniqueLeader && v === max); }
+      });
+      saveState();
+    }
+
+    function render(){
+      if(!state.setup){
+        el.setupWrap.hidden = false;
+        el.gameWrap.hidden = true;
+        renderSetup();
+        saveState();
+        return;
+      }
+      el.setupWrap.hidden = true;
+      el.gameWrap.hidden = false;
+
+      el.headRow.innerHTML = '<th>Round</th>' + state.players.map(function(n){ return '<th>' + escapeHtml(n) + '</th>'; }).join('') + '<th></th>';
+
+      el.tbody.innerHTML = "";
+      state.rounds.forEach(function(round, ri){
+        var tr = document.createElement("tr");
+        var cells = '<td>' + (ri+1) + '</td>';
+        state.players.forEach(function(_, pi){
+          cells += '<td><input class="score-input focus-ring" type="number" inputmode="numeric" data-round="' + ri + '" data-player="' + pi + '" value="' + (round[pi] !== undefined ? round[pi] : "") + '"></td>';
+        });
+        cells += '<td><button type="button" class="round-del-btn focus-ring" data-round="' + ri + '" aria-label="Delete round">&times;</button></td>';
+        tr.innerHTML = cells;
+        el.tbody.appendChild(tr);
+      });
+
+      el.totalRow.innerHTML = '<td>Total</td>' + state.players.map(function(){ return '<td></td>'; }).join('') + '<td></td>';
+      updateTotalsOnly();
+    }
+
+    el.tbody.addEventListener("input", function(e){
+      if(!e.target.classList.contains("score-input")) return;
+      var ri = Number(e.target.dataset.round), pi = Number(e.target.dataset.player);
+      if(!state.rounds[ri]) state.rounds[ri] = [];
+      state.rounds[ri][pi] = e.target.value === "" ? "" : Number(e.target.value);
+      updateTotalsOnly();
+    });
+    el.tbody.addEventListener("click", function(e){
+      var del = e.target.closest(".round-del-btn");
+      if(del){ state.rounds.splice(Number(del.dataset.round), 1); render(); }
+    });
+    el.addRoundBtn.addEventListener("click", function(){
+      state.rounds.push(state.players.map(function(){ return ""; }));
+      render();
+    });
+
+    var resetArmed = false, resetTimer = null;
+    el.resetBtn.addEventListener("click", function(){
+      if(resetArmed){ clearTimeout(resetTimer); state.setup=false; state.rounds=[]; render(); resetArmed=false; el.resetBtn.textContent="New game"; return; }
+      resetArmed = true;
+      el.resetBtn.textContent = "Confirm?";
+      resetTimer = setTimeout(function(){ resetArmed=false; el.resetBtn.textContent="New game"; }, 3000);
+    });
+
+    render();
+  }
+  createTallyGame("coonkan");
+  createTallyGame("dumble");
+
+  // ================= GAME 4: Yahtzee =================
+  (function(){
+    var STORAGE_KEY = "scoreboard-yahtzee-v1";
+    var UPPER = [
+      {key:"ones", label:"Ones", hint:"Sum of 1s"},
+      {key:"twos", label:"Twos", hint:"Sum of 2s"},
+      {key:"threes", label:"Threes", hint:"Sum of 3s"},
+      {key:"fours", label:"Fours", hint:"Sum of 4s"},
+      {key:"fives", label:"Fives", hint:"Sum of 5s"},
+      {key:"sixes", label:"Sixes", hint:"Sum of 6s"}
+    ];
+    var LOWER = [
+      {key:"threeKind", label:"Three of a Kind", hint:"Sum of all dice"},
+      {key:"fourKind", label:"Four of a Kind", hint:"Sum of all dice"},
+      {key:"fullHouse", label:"Full House", hint:"25"},
+      {key:"smallStraight", label:"Small Straight", hint:"30"},
+      {key:"largeStraight", label:"Large Straight", hint:"40"},
+      {key:"yahtzee", label:"Yahtzee", hint:"50"},
+      {key:"chance", label:"Chance", hint:"Sum of all dice"}
+    ];
+    var DIE_PIPS = {
+      1:[4], 2:[0,8], 3:[0,4,8], 4:[0,2,6,8], 5:[0,2,4,6,8], 6:[0,2,3,5,6,8]
+    };
+
+    function freshTurn(){ return { current:0, dice:[1,1,1,1,1], held:[false,false,false,false,false], rolled:false, rollsLeft:3 }; }
+    function diceCounts(dice){ var c=[0,0,0,0,0,0]; dice.forEach(function(d){ c[d-1]++; }); return c; }
+    function sumDice(dice){ return dice.reduce(function(a,b){ return a+b; }, 0); }
+    function scoreFor(key, dice){
+      var counts = diceCounts(dice);
+      if(key==="ones") return counts[0]*1;
+      if(key==="twos") return counts[1]*2;
+      if(key==="threes") return counts[2]*3;
+      if(key==="fours") return counts[3]*4;
+      if(key==="fives") return counts[4]*5;
+      if(key==="sixes") return counts[5]*6;
+      if(key==="threeKind") return counts.some(function(c){ return c>=3; }) ? sumDice(dice) : 0;
+      if(key==="fourKind") return counts.some(function(c){ return c>=4; }) ? sumDice(dice) : 0;
+      if(key==="fullHouse") return (counts.some(function(c){return c===3;}) && counts.some(function(c){return c===2;})) ? 25 : 0;
+      if(key==="smallStraight"){
+        var present = counts.map(function(c){ return c>0; });
+        var runs = [[0,1,2,3],[1,2,3,4],[2,3,4,5]];
+        return runs.some(function(r){ return r.every(function(i){ return present[i]; }); }) ? 30 : 0;
+      }
+      if(key==="largeStraight"){
+        var p = counts.map(function(c){ return c>0; });
+        return ((p[0]&&p[1]&&p[2]&&p[3]&&p[4]) || (p[1]&&p[2]&&p[3]&&p[4]&&p[5])) ? 40 : 0;
+      }
+      if(key==="yahtzee") return counts.some(function(c){ return c===5; }) ? 50 : 0;
+      if(key==="chance") return sumDice(dice);
+      return 0;
+    }
+
+    function defaultState(){ return { setup:false, players:["Player 1","Player 2"], scores:{}, bonus:{}, turn: freshTurn() }; }
+    var state = loadState();
+    function loadState(){
+      try{
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return defaultState();
+        var p = JSON.parse(raw);
+        if(!p || !Array.isArray(p.players)) return defaultState();
+        return Object.assign(defaultState(), p);
+      }catch(e){ return defaultState(); }
+    }
+    function saveState(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){} }
+
+    var el = {};
+    ["yz-setup","yz-game","yz-playerRows","yz-addPlayerBtn","yz-setupError","yz-startBtn","yz-table","yz-resetBtn",
+     "yz-turnIndicator","yz-diceRow","yz-rollBtn","yz-nextTurnBtn"]
+      .forEach(function(id){ el[id] = document.getElementById(id); });
+
+    function renderSetup(){
+      el["yz-playerRows"].innerHTML = "";
+      state.players.forEach(function(name, i){
+        var row = document.createElement("div");
+        row.className = "player-row";
+        row.innerHTML =
+          '<input class="player-input focus-ring" data-i="' + i + '" maxlength="20" placeholder="Player ' + (i+1) + ' name" aria-label="Player ' + (i+1) + ' name">' +
+          '<button type="button" class="remove-btn focus-ring" data-i="' + i + '" aria-label="Remove player" ' + (state.players.length<=1?'disabled':'') + '>&times;</button>';
+        el["yz-playerRows"].appendChild(row);
+        row.querySelector(".player-input").value = name;
+      });
+      el["yz-addPlayerBtn"].disabled = state.players.length >= 6;
+    }
+
+    el["yz-playerRows"].addEventListener("input", function(e){
+      if(!e.target.classList.contains("player-input")) return;
+      state.players[Number(e.target.dataset.i)] = e.target.value;
+    });
+    el["yz-playerRows"].addEventListener("click", function(e){
+      var rm = e.target.closest(".remove-btn");
+      if(rm && state.players.length > 1){
+        state.players.splice(Number(rm.dataset.i), 1);
+        renderSetup();
+      }
+    });
+    el["yz-addPlayerBtn"].addEventListener("click", function(){
+      if(state.players.length >= 6) return;
+      state.players.push("");
+      renderSetup();
+    });
+
+    el["yz-startBtn"].addEventListener("click", function(){
+      var names = state.players.map(function(n){ return n.trim(); });
+      if(names.length < 1 || names.some(function(n){ return !n; })){
+        el["yz-setupError"].textContent = "Give every player a name.";
+        return;
+      }
+      el["yz-setupError"].textContent = "";
+      state.players = names;
+      state.scores = {}; state.bonus = {};
+      names.forEach(function(_, i){ state.scores[i] = {}; state.bonus[i] = 0; });
+      state.turn = freshTurn();
+      state.setup = true;
+      refreshGame();
+    });
+
+    function catValue(i, key){
+      var v = state.scores[i] && state.scores[i][key];
+      return (v === undefined || v === null) ? "" : v;
+    }
+    function numOr0(v){ return v === "" || v === undefined || v === null ? 0 : (Number(v) || 0); }
+
+    function computeFor(i){
+      var upperSum = 0; UPPER.forEach(function(c){ upperSum += numOr0(catValue(i, c.key)); });
+      var bonus = upperSum >= 63 ? 35 : 0;
+      var upperTotal = upperSum + bonus;
+      var lowerSum = 0; LOWER.forEach(function(c){ lowerSum += numOr0(catValue(i, c.key)); });
+      var bonusPts = (Number(state.bonus[i]) || 0) * 100;
+      var lowerTotal = lowerSum + bonusPts;
+      var grand = upperTotal + lowerTotal;
+      return { upperSum:upperSum, bonus:bonus, upperTotal:upperTotal, lowerTotal:lowerTotal, grand:grand };
+    }
+
+    function buildTable(){
+      var table = el["yz-table"];
+      var head = '<thead><tr><th>Category</th>' + state.players.map(function(n){ return '<th>' + escapeHtml(n) + '</th>'; }).join('') + '</tr></thead>';
+      function catRow(c){
+        return '<tr><td>' + c.label + '<span class="cat-hint">' + c.hint + '</span></td>' +
+          state.players.map(function(_, i){
+            var val = catValue(i, c.key);
+            var input = '<input class="score-input focus-ring" type="number" inputmode="numeric" data-cat="' + c.key + '" data-player="' + i + '" value="' + val + '">';
+            var fillBtn = "";
+            if(i === state.turn.current && state.turn.rolled && val === ""){
+              var suggestion = scoreFor(c.key, state.turn.dice);
+              fillBtn = '<button type="button" class="quickfill-btn focus-ring" data-fill-cat="' + c.key + '" data-fill-player="' + i + '" data-fill-value="' + suggestion + '">Use ' + suggestion + '</button>';
+            }
+            return '<td><div class="cell-stack">' + input + fillBtn + '</div></td>';
+          }).join('') + '</tr>';
+      }
+      function computedRow(id, label){
+        return '<tr class="computed" id="' + id + '"><td>' + label + '</td>' + state.players.map(function(){ return '<td></td>'; }).join('') + '</tr>';
+      }
+      var body = '<tbody>' +
+        UPPER.map(catRow).join('') +
+        computedRow("yz-row-uppersum", "Upper Subtotal") +
+        computedRow("yz-row-bonus", "Bonus (63+)") +
+        computedRow("yz-row-uppertotal", "Upper Total") +
+        LOWER.map(catRow).join('') +
+        '<tr><td>Yahtzee Bonus<span class="cat-hint">extra Yahtzees &times;100</span></td>' +
+          state.players.map(function(_, i){
+            return '<td><div class="cell-stack"><input class="score-input focus-ring" type="number" inputmode="numeric" min="0" data-bonus-player="' + i + '" value="' + (state.bonus[i] || 0) + '"></div></td>';
+          }).join('') +
+        '</tr>' +
+        computedRow("yz-row-lowertotal", "Lower Total") +
+        computedRow("yz-row-grand", "Grand Total") +
+        '</tbody>';
+      table.innerHTML = head + body;
+    }
+
+    function setCellFor(rowId, playerIndex, value){
+      var row = document.getElementById(rowId);
+      if(!row) return;
+      var cell = row.children[playerIndex+1];
+      if(cell) cell.textContent = value;
+    }
+
+    function updateComputedRows(){
+      var grands = [];
+      state.players.forEach(function(_, i){
+        var c = computeFor(i);
+        grands.push(c.grand);
+        setCellFor("yz-row-uppersum", i, c.upperSum);
+        setCellFor("yz-row-bonus", i, c.bonus);
+        setCellFor("yz-row-uppertotal", i, c.upperTotal);
+        setCellFor("yz-row-lowertotal", i, c.lowerTotal);
+        setCellFor("yz-row-grand", i, c.grand);
+      });
+      var max = Math.max.apply(null, grands);
+      var uniqueLeader = max > 0 && grands.filter(function(g){ return g === max; }).length === 1;
+      var row = document.getElementById("yz-row-grand");
+      if(row){
+        state.players.forEach(function(_, i){
+          var cell = row.children[i+1];
+          if(cell) cell.classList.toggle("leader-name", uniqueLeader && grands[i] === max);
+        });
+      }
+      saveState();
+    }
+
+    el["yz-table"].addEventListener("input", function(e){
+      var t = e.target;
+      if(t.classList.contains("score-input") && t.dataset.cat){
+        var i = Number(t.dataset.player), key = t.dataset.cat;
+        state.scores[i] = state.scores[i] || {};
+        state.scores[i][key] = t.value;
+        var stack = t.closest(".cell-stack");
+        if(stack){
+          var existingBtn = stack.querySelector(".quickfill-btn");
+          if(t.value !== "" && existingBtn) existingBtn.remove();
+          if(t.value === "" && !existingBtn && i === state.turn.current && state.turn.rolled){
+            var suggestion = scoreFor(key, state.turn.dice);
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "quickfill-btn focus-ring";
+            btn.dataset.fillCat = key; btn.dataset.fillPlayer = i; btn.dataset.fillValue = suggestion;
+            btn.textContent = "Use " + suggestion;
+            stack.appendChild(btn);
+          }
+        }
+        updateComputedRows();
+      } else if(t.dataset.bonusPlayer !== undefined){
+        var pi = Number(t.dataset.bonusPlayer);
+        state.bonus[pi] = t.value === "" ? 0 : Math.max(0, Number(t.value) || 0);
+        updateComputedRows();
+      }
+    });
+
+    el["yz-table"].addEventListener("click", function(e){
+      var btn = e.target.closest(".quickfill-btn");
+      if(!btn) return;
+      var i = Number(btn.dataset.fillPlayer), key = btn.dataset.fillCat, val = Number(btn.dataset.fillValue);
+      state.scores[i] = state.scores[i] || {};
+      state.scores[i][key] = val;
+      advanceTurn();
+      refreshGame();
+    });
+
+    function dieFaceHTML(i){
+      var value = state.turn.dice[i];
+      var held = state.turn.held[i];
+      var rolled = state.turn.rolled;
+      var active = rolled ? DIE_PIPS[value] : [];
+      var pips = "";
+      for(var c = 0; c < 9; c++){
+        pips += '<span class="pip' + (active.indexOf(c) > -1 ? '' : ' empty') + '"></span>';
+      }
+      var label = rolled ? ('showing ' + value + (held ? ', held' : ', tap to hold')) : 'not yet rolled';
+      return '<button type="button" class="die focus-ring' + (held ? ' held' : '') + (rolled ? '' : ' unrolled') +
+        '" data-die="' + i + '" aria-pressed="' + held + '" aria-label="Die ' + (i+1) + ', ' + label + '">' + pips + '</button>';
+    }
+
+    function renderDicePanel(){
+      var name = escapeHtml(state.players[state.turn.current] || "");
+      el["yz-turnIndicator"].innerHTML = "It&rsquo;s <strong>" + name + "</strong>&rsquo;s turn";
+      el["yz-diceRow"].innerHTML = [0,1,2,3,4].map(dieFaceHTML).join("");
+      el["yz-rollBtn"].disabled = state.turn.rollsLeft <= 0;
+      el["yz-rollBtn"].textContent = state.turn.rolled ? ("Roll again (" + state.turn.rollsLeft + " left)") : "Roll dice";
+    }
+
+    function advanceTurn(){
+      state.turn.current = (state.turn.current + 1) % state.players.length;
+      state.turn.dice = [1,1,1,1,1];
+      state.turn.held = [false,false,false,false,false];
+      state.turn.rolled = false;
+      state.turn.rollsLeft = 3;
+    }
+
+    function refreshGame(){
+      buildTable();
+      render();
+    }
+
+    el["yz-diceRow"].addEventListener("click", function(e){
+      var btn = e.target.closest(".die");
+      if(!btn || !state.turn.rolled) return;
+      var i = Number(btn.dataset.die);
+      state.turn.held[i] = !state.turn.held[i];
+      renderDicePanel();
+      saveState();
+    });
+
+    el["yz-rollBtn"].addEventListener("click", function(){
+      if(state.turn.rollsLeft <= 0) return;
+      for(var i = 0; i < 5; i++){
+        if(!state.turn.held[i]) state.turn.dice[i] = 1 + Math.floor(Math.random() * 6);
+      }
+      state.turn.rolled = true;
+      state.turn.rollsLeft -= 1;
+      refreshGame();
+    });
+
+    el["yz-nextTurnBtn"].addEventListener("click", function(){
+      advanceTurn();
+      refreshGame();
+    });
+
+    function render(){
+      el["yz-setup"].hidden = state.setup;
+      el["yz-game"].hidden = !state.setup;
+      if(!state.setup){ renderSetup(); saveState(); return; }
+      updateComputedRows();
+      renderDicePanel();
+    }
+
+    var resetArmed = false, resetTimer = null;
+    el["yz-resetBtn"].addEventListener("click", function(){
+      if(resetArmed){ clearTimeout(resetTimer); state.setup=false; state.turn=freshTurn(); render(); resetArmed=false; el["yz-resetBtn"].textContent="New game"; return; }
+      resetArmed = true;
+      el["yz-resetBtn"].textContent = "Confirm?";
+      resetTimer = setTimeout(function(){ resetArmed=false; el["yz-resetBtn"].textContent="New game"; }, 3000);
+    });
+
+    if(state.setup) buildTable();
+    render();
+  })();
+
+})();
+</script>
+
+</body></html>

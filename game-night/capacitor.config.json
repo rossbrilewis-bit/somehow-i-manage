@@ -1,0 +1,7 @@
+{
+  "appId": "nz.gamenight.app",
+  "appName": "Game Night",
+  "webDir": "www",
+  "backgroundColor": "#153226",
+  "android": { "allowMixedContent": false, "adjustMarginsForEdgeToEdge": "auto" }
+}
