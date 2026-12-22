@@ -1,3 +1,5 @@
+# My games
+
 **On your Android phone, tap a game to download it, then open the file.**
 
 | Game | What it is | Download |
@@ -9,5 +11,3 @@
 **First time installing?** Android will ask you to allow "install unknown apps" for your browser or Files app. Play Protect may also warn you, because these games don't come from the Play Store.
 
 All of them work offline. They are Android apps, so they won't install on an iPhone.
-
-_Ignore the "Source code" files below. You don't need them to play._

@@ -1,12 +1,12 @@
-# Publishes GAMES.md as the "games" release: one shareable page linking to every game's APK.
+# Publishes games/README.md as the "games" release: one shareable page linking to every game's APK.
 # Each game's own workflow replaces its APK at a fixed address, so the links always give the newest build.
-# To add a game, add a row to GAMES.md.
+# To add a game, add a folder under games/ and a row to games/README.md.
 name: Games page
 
 on:
   push:
     branches: [main, claude/bold-cray-qwirsd]
-    paths: [GAMES.md, .github/workflows/games-page.yml]
+    paths: [games/README.md, .github/workflows/games-page.yml]
   workflow_dispatch:
 
 permissions:
@@ -32,5 +32,6 @@ jobs:
             --notes "Download Redline93.apk on your Android phone and open it. Redline93.html plays in any browser." redline/Redline93.apk redline/Redline93.html
       - name: Games page
         run: |
-          if gh release view games >/dev/null 2>&1; then gh release edit games --title "All my games" --notes-file GAMES.md
-          else gh release create games --latest=false --target "$GITHUB_SHA" --title "All my games" --notes-file GAMES.md; fi
+          { tail -n +3 games/README.md; printf '\n_Ignore the "Source code" files below. You do not need them to play._\n'; } > notes.md
+          if gh release view games >/dev/null 2>&1; then gh release edit games --title "All my games" --notes-file notes.md
+          else gh release create games --latest=false --target "$GITHUB_SHA" --title "All my games" --notes-file notes.md; fi
