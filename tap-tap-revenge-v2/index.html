@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tap Tap Revenge v2</title>
+<meta name="claude:search" content="A rhythm game played in the browser by tap, touch or keyboard. Coloured orbs run down a neon highway in time with the music; hit them on the beat, hold the long ones, and build streaks for x2, x4, x8 and x16 multipliers. Includes 100 tracks, import of your own music files, automatic charts at four difficulties and a chart editor. Similar to Guitar Hero and the original Tap Tap Revenge.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="library">
+  <section class="hero">
+    <canvas id="attract" aria-hidden="true"></canvas>
+    <div class="brand">
+      <h1>Tap Tap Revenge v2</h1>
+      <p>Hit the orbs on the beat. Long streaks pay up to x16.</p>
+      <div class="row"><button id="random" class="go">Play a random track</button><button id="help-open">How to play</button></div>
+    </div>
+  </section>
+  <section class="songs">
+    <div class="bar">
+      <input id="search" type="search" placeholder="Search tracks" aria-label="Search tracks" autocomplete="off">
+      <button id="add-open">Add your music</button>
+      <button id="settings-open">Settings</button>
+    </div>
+    <div id="draft" class="note" hidden></div>
+    <div id="genres" class="chips scroll" role="group" aria-label="Genre"></div>
+    <ul id="list"></ul>
+    <p id="none" hidden>No tracks match. Clear the search or pick another genre.</p>
+  </section>
+</main>
+
+<div id="game" class="screen" hidden>
+  <canvas id="stage"></canvas>
+  <div class="hud"><div><b id="h-streak">0</b><span>Streak</span></div><div class="big"><b id="h-score">0</b></div><div><b id="h-acc">100</b><span>Hit %</span></div></div>
+  <div class="prog"><i id="h-prog"></i></div>
+  <button id="pause" aria-label="Pause">II</button>
+  <div id="count" aria-live="assertive"></div>
+  <div id="paused" class="panel" hidden><h2>Paused</h2><button id="resume" class="go">Resume</button><button id="restart">Restart</button><button id="quit">Quit to tracks</button></div>
+  <div id="result" class="panel" hidden></div>
+</div>
+
+<div id="editor" class="screen" hidden>
+  <header>
+    <button id="ed-back">Back</button>
+    <input id="ed-name" aria-label="Chart name" maxlength="60" autocomplete="off">
+    <button id="ed-test">Test play</button>
+    <button id="ed-save" class="go">Save</button>
+  </header>
+  <div class="ed-body">
+    <div class="ed-canvas"><canvas id="ed-view" aria-label="Chart timeline"></canvas></div>
+    <aside>
+      <p id="ed-hint">Press Play and tap along to record. Pause to edit: tap a gap to add an orb, drag up to make a hold, tap an orb to remove it.</p>
+      <div class="row"><button id="ed-play" class="go">Play</button><button id="ed-prev" aria-label="Back one bar">&minus;1 bar</button><button id="ed-next" aria-label="Forward one bar">+1 bar</button></div>
+      <label>Position <output id="ed-pos"></output><input id="ed-seek" type="range" min="0" max="1000" value="0"></label>
+      <div class="row"><button id="ed-undo">Undo</button><button id="ed-redo">Redo</button><button id="ed-clear">Clear</button></div>
+      <div class="cols">
+        <label>Snap<select id="ed-snap"><option value="1">Beat</option><option value="2" selected>1/2 beat</option><option value="3">1/3 beat</option><option value="4">1/4 beat</option><option value="0">Off</option></select></label>
+        <label>Playback<select id="ed-rate"><option value="1">Full speed</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
+        <label>Lanes<select id="ed-lanes"><option>3</option><option>4</option><option>5</option></select></label>
+        <label>Zoom<select id="ed-zoom"><option value="110">Far</option><option value="190" selected>Normal</option><option value="320">Close</option></select></label>
+      </div>
+      <div class="cols">
+        <label>Tempo (BPM)<input id="ed-bpm" type="number" min="40" max="260" step="0.01" inputmode="decimal"></label>
+        <label>First beat (ms)<input id="ed-off" type="number" min="0" max="5000" step="1" inputmode="numeric"></label>
+      </div>
+      <label>Fill automatically<span class="row"><select id="ed-auto"></select><button id="ed-fill">Fill</button></span></label>
+      <p id="ed-count"></p>
+    </aside>
+  </div>
+</div>
+
+<div id="busy" hidden><div class="disc spin"></div><p id="busy-text"></p></div>
+<div id="toast" role="status"></div>
+
+<dialog id="song"></dialog>
+<dialog id="add">
+  <h2>Add your music</h2>
+  <p>Choose audio files from this device: MP3, WAV, OGG, FLAC and unprotected M4A. The game finds the beat and builds charts at all four difficulties. Files stay in this browser and are never uploaded.</p>
+  <label class="drop" id="drop">Choose files, or drop them here<input id="files" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac" multiple></label>
+  <label class="link" id="folder-label">Add a whole folder<input id="folder" type="file" webkitdirectory multiple></label>
+  <h3>Got a chart from a friend?</h3>
+  <label>Chart code<textarea id="code" rows="3" placeholder="TTR2:…" spellcheck="false"></textarea></label>
+  <div class="row"><button id="code-go">Add chart</button><button data-close>Close</button></div>
+</dialog>
+<dialog id="settings">
+  <h2>Settings</h2>
+  <label>Orb speed <output></output><input id="s-speed" type="range" min="0.6" max="2" step="0.1"></label>
+  <label>Music volume <output></output><input id="s-music" type="range" min="0" max="1" step="0.05"></label>
+  <label>Tap sound <output></output><input id="s-tap" type="range" min="0" max="1" step="0.05"></label>
+  <label>Timing offset <output></output><input id="s-off" type="range" min="-200" max="350" step="1"></label>
+  <p>If good taps keep reading early or late, common on Bluetooth headphones, let the game measure the delay.</p>
+  <button id="cal">Tap along to set timing</button>
+  <p id="cal-text" role="status"></p>
+  <label class="check"><input id="s-strict" type="checkbox"> Tapping an empty lane breaks the streak</label>
+  <div class="row"><button data-close class="go">Done</button></div>
+</dialog>
+<dialog id="help">
+  <h2>How to play</h2>
+  <p>Tap a lane as its orb lands on the disc. Keep holding the ones with a tail until the tail runs out.</p>
+  <div class="steps" id="tiers"></div>
+  <p>A dead-on tap is worth 100, falling to 40 at the edge of the window, then times your multiplier. A miss drops you back to x1. Letting go of a hold early loses the rest of its points but keeps your streak.</p>
+  <h3>Keyboard</h3>
+  <p>Three lanes: A S D, J K L or the left, down and right arrows. Four lanes: D F J K. Five: D F Space J K. Esc pauses.</p>
+  <div class="row"><button data-close class="go">Got it</button></div>
+</dialog>
+
+<script src="js/core.js"></script>
+<script src="js/synth.js"></script>
+<script src="js/songs.js"></script>
+<script src="js/store.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

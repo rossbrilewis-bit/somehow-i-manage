@@ -1,0 +1,1 @@
+{ "name": "tap-tap-revenge-v2", "private": true, "type": "commonjs", "scripts": { "test": "node --test test/*.test.js", "start": "npx --yes serve ." } }
