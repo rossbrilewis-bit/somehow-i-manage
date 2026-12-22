@@ -4,7 +4,7 @@ import { Club, Player, Pos, YouthFind } from './types';
 import { makePlayer, randomPosition, seasonOfDay } from './player';
 import { staffQuality } from './club';
 import { pickNationality } from './world';
-import { W, clamp, touch, money, fullName, shortName, age, fmtDate, squad } from './util';
+import { W, clamp, touch, money, fullName, shortName, age, fmtDate, squad, isUserClub } from './util';
 import { rint, chance, gauss, pick, rand } from './rng';
 import { msg, news } from './transfers';
 import { NATION_BY_CODE } from '../data/nations';
@@ -134,7 +134,7 @@ export function recruitFind(id: number): string {
 // ---------- signing and releasing ----------
 export function signSchoolboy(pid: number): string {
   const g = W.g, p = g.players[pid];
-  if (!p?.school || p.club !== g.userClub) return 'Not possible.';
+  if (!p?.school || !isUserClub(p.club)) return 'Not possible.';
   if (age(p) < SIGN_AGE) return `${shortName(p)} can sign a professional contract once he turns ${SIGN_AGE}.`;
   const c = g.clubs[g.userClub];
   p.school = false; p.youth = true; p.signBy = undefined;
@@ -147,7 +147,7 @@ export function signSchoolboy(pid: number): string {
 }
 export function releaseSchoolboy(pid: number): string {
   const g = W.g, p = g.players[pid];
-  if (!p?.school || p.club !== g.userClub) return 'Not possible.';
+  if (!p?.school || !isUserClub(p.club)) return 'Not possible.';
   for (const m of g.inbox) if (m.action === 'youthsign' && m.ref === pid) m.done = true;
   const name = fullName(p);
   delete g.players[pid];

@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Icon } from '../icons';
 import { W, fmtDay, fmtDate, clubName, money, seasonLabel, squad, age, STATUS } from '../../engine/util';
 import { ratingAt } from '../../engine/positions';
 import { signSchoolboy, releaseSchoolboy } from '../../engine/youth';
@@ -48,7 +49,7 @@ export function Home() {
           <Conf label="Dressing room" v={m.confPlayers} />
         </Card>}
         {c && m.objectives.length > 0 && <Card title={`Objectives ${seasonLabel(g.season)}`} flush>
-          {m.objectives.map(o => { const pr = objectiveProgress(o); return <div class="row"><span>{pr.met === true ? '✅' : pr.met === false ? '❌' : '⏳'}</span><div class="grow"><div class="nm" style={{ whiteSpace: 'normal' }}>{o.text}</div><div class="sub">{o.importance} · {pr.text}</div></div></div>; })}
+          {m.objectives.map(o => { const pr = objectiveProgress(o); return <div class="row"><span>{pr.met === true ? '✅' : pr.met === false ? '❌' : pr.behind ? '⚠️' : '⏳'}</span><div class="grow"><div class="nm" style={{ whiteSpace: 'normal' }}>{o.text}</div><div class="sub">{o.importance} · {pr.text}</div></div></div>; })}
         </Card>}
       </div>
       <div>
@@ -112,10 +113,10 @@ function MiniTable() {
   </Card>;
 }
 
-const KIND_ICON: Record<string, string> = { offer: '💰', board: '🏛️', scout: '🔭', media: '📰', job: '💼', loan: '🔁', youth: '🌱', contract: '📝', info: 'ℹ️', match: '⚽', player: '👤' };
+const KIND_ICON: Record<string, string> = { offer: 'money', board: 'board', scout: 'scouting', media: 'news', job: 'briefcase', loan: 'loan', youth: 'youth', contract: 'contract', info: 'info', match: 'ball', player: 'player' };
 function MsgRow({ m }: { m: Message }) {
   return <div class={`row tap${m.read ? '' : ' msg-unread'}`} onClick={() => nav('msg', m.id)}>
-    <span>{KIND_ICON[m.kind ?? 'info'] ?? '✉️'}</span>
+    <span class={'icbox k-' + (m.kind ?? 'info')}><Icon n={KIND_ICON[m.kind ?? 'info'] ?? 'inbox'} size={18} /></span>
     <div class="grow"><div class="nm">{m.subject}</div><div class="sub">{m.from} · {fmtDate(m.day)}</div></div>
     {m.action && !m.done && <span class="tag y">ACTION</span>}
   </div>;

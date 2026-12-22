@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Icon } from '../icons';
 import { W, DIFFICULTY } from '../../engine/util';
 import { exportCode, downloadText } from '../../engine/save';
 import { busy, toast, refresh, nav } from '../store';
@@ -47,9 +48,11 @@ export function SettingsScreen() {
 }
 
 export function More() {
-  const items: [string, string, string, any?][] = [
-    ['📅', 'Fixtures', 'fixtures'], ['🏋️', 'Training', 'training'], ['🌱', 'Youth centre', 'youth'], ['🔭', 'Scouting', 'scouting'], ['🏟️', 'Club & finances', 'club'],
-    ['👔', 'Manager & jobs', 'manager'], ['🌍', 'World football', 'world'], ['📰', 'News', 'news'], ['⚙️', 'Settings & saves', 'settings'],
+  const items: [string, string, string, string][] = [
+    ['fixtures', 'Fixtures', 'fixtures', 'Your calendar and results'], ['training', 'Training', 'training', 'Schedule, intensity and individual focus'], ['youth', 'Youth centre', 'youth', 'Schoolboys, academy and wonderkids'],
+    ['scouting', 'Scouting', 'scouting', 'Scouts, assignments and reports'], ['club', 'Club & finances', 'club', 'Board, money, stadium, facilities, staff'],
+    ['manager', 'Manager & jobs', 'manager', 'Your reputation, history and vacancies'], ['world', 'World football', 'world', 'Leagues, champions and records worldwide'],
+    ['news', 'News', 'news', 'Headlines from around the game'], ['settings', 'Settings & saves', 'settings', 'Export, import and game options'],
   ];
-  return <div class="main"><div class="card flush">{items.map(([ic, l, r, p]) => <div class="row tap" onClick={() => nav(r, p)}><span style={{ fontSize: '20px' }}>{ic}</span><div class="grow nm">{l}</div><span class="dim">›</span></div>)}</div></div>;
+  return <div class="main"><div class="card flush">{items.map(([ic, l, r, sub]) => <div class="row tap" onClick={() => nav(r)}><span class="icbox"><Icon n={ic} size={20} /></span><div class="grow"><div class="nm">{l}</div><div class="sub">{sub}</div></div><span class="dim">›</span></div>)}</div></div>;
 }

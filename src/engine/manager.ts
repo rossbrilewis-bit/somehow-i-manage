@@ -5,7 +5,7 @@ import { Club, Objective } from './types';
 import { leagueDef } from './world';
 import { clubsInLeague, sortRows } from './comps';
 import { clubStrength } from './team';
-import { clamp, squad, W, fullName, money, seasonLabel } from './util';
+import { clamp, squad, W, fullName, money, seasonLabel, isUserClub } from './util';
 import { chance, pick, rint, rand, gauss } from './rng';
 import { msg, news, wageBill } from './transfers';
 import { setUserBudgets } from './club';
@@ -85,20 +85,27 @@ export function setObjectives() {
   msg(`Board objectives ${seasonLabel(g.season)}`, `The board has set out its expectations for the season. Club priorities: ${ints.join(', ')}.\n\n` + objs.map(o => `• ${o.text} (${o.importance})`).join('\n') + `\n\nTransfer budget: ${money(c.tBudget)} · Wage budget: ${money(c.wBudget)}/week`, 'Chairman', { kind: 'board' });
 }
 
-export function objectiveProgress(o: Objective): { met: boolean | undefined; text: string } {
+/** met: true = achieved, false = failed for good, undefined = still open (behind = currently off target). */
+export function objectiveProgress(o: Objective): { met: boolean | undefined; text: string; behind?: boolean } {
   const g = W.g, c = g.clubs[g.userClub];
   if (!c) return { met: undefined, text: '' };
   switch (o.kind) {
-    case 'league': { const p = leaguePos(c.id); const pl = g.comps[c.league]?.table?.find(r => r.team === c.id)?.p ?? 0; return { met: pl > 0 ? p <= o.target : undefined, text: pl ? `Currently ${ordinal(p)}` : 'Season not started' }; }
+    case 'league': {
+      const p = leaguePos(c.id); const pl = g.comps[c.league]?.table?.find(r => r.team === c.id)?.p ?? 0;
+      const done = !!g.comps[c.league]?.done || seasonOver();
+      return { met: done && pl > 0 ? p <= o.target : undefined, behind: pl > 0 && p > o.target, text: pl ? `${done ? 'Finished' : 'Currently'} ${ordinal(p)}${!done ? (p <= o.target ? ' · on track' : ' · behind') : ''}` : 'Season not started' };
+    }
     case 'cup': {
       const id = o.id.slice(4), comp = g.comps[id];
       if (!comp) return { met: undefined, text: '' };
       const reached = cupReach(id, c.id);
-      return { met: reached >= o.target ? true : comp.done || eliminated(id, c.id) ? false : undefined, text: reached === 1.5 ? 'Knockout play-offs' : ['Early rounds', comp.kind === 'cup' ? 'Round 3+' : 'Group/league phase', 'Round of 16', 'Quarter-finals', 'Semi-finals', 'Final', 'Winners'][Math.floor(reached)] ?? '' };
+      const out = reached < o.target && (comp.done || eliminated(id, c.id));
+      const stage = reached === 1.5 ? 'Knockout play-offs' : ['Early rounds', comp.kind === 'cup' ? 'Round 3+' : 'Group/league phase', 'Round of 16', 'Quarter-finals', 'Semi-finals', 'Final', 'Winners'][Math.floor(reached)] ?? '';
+      return { met: reached >= o.target ? true : out ? false : undefined, text: out ? `Knocked out (${stage.toLowerCase()})` : reached >= o.target ? `Reached: ${stage}` : `Still in: ${stage.toLowerCase()}` };
     }
-    case 'finance': if (o.id === 'wages') { const w = wageBill(c.id); return { met: w <= c.wBudget * 1.01, text: `${money(w)}/wk of ${money(c.wBudget)}` }; } return { met: seasonOver() ? c.bal >= o.target : undefined, text: `${money(c.bal)} vs ${money(o.target)} at the start${c.bal >= o.target ? ' · on track' : ' · behind'}` };
+    case 'finance': if (o.id === 'wages') { const w = wageBill(c.id); const okW = w <= c.wBudget * 1.01; return { met: seasonOver() ? okW : undefined, behind: !okW, text: `${money(w)}/wk of ${money(c.wBudget)}${okW ? ' · on track' : ' · over budget'}` }; } return { met: seasonOver() ? c.bal >= o.target : undefined, behind: c.bal < o.target, text: `${money(c.bal)} vs ${money(o.target)} at the start${c.bal >= o.target ? ' · on track' : ' · behind'}` };
     case 'development': { const n = squad(c.id).filter(p => Math.floor((g.day - p.dob) / 365.25) <= 21 && p.st.apps + p.st.sub >= 10).length; return { met: n >= o.target ? true : seasonOver() ? false : undefined, text: `${n} of ${o.target}` }; }
-    case 'fans': { const fx = Object.values(g.fixtures).filter(f => f.h === c.id && f.played && f.att && g.comps[f.comp]?.kind === 'league'); const avg = fx.length ? fx.reduce((s, f) => s + f.att!, 0) / fx.length : 0; const pc = Math.round(avg / c.cap * 100); return { met: fx.length ? pc >= o.target : undefined, text: fx.length ? `${pc}% so far` : 'No home games yet' }; }
+    case 'fans': { const fx = Object.values(g.fixtures).filter(f => f.h === c.id && f.played && f.att && g.comps[f.comp]?.kind === 'league'); const avg = fx.length ? fx.reduce((s, f) => s + f.att!, 0) / fx.length : 0; const pc = Math.round(avg / c.cap * 100); return { met: seasonOver() && fx.length ? pc >= o.target : undefined, behind: fx.length > 0 && pc < o.target, text: fx.length ? `${pc}% so far (target ${o.target}%)` : 'No home games yet' }; }
     case 'trophy': { const t = c.trophies.filter(t => t.season === g.season).length; return { met: t >= 1 ? true : seasonOver() ? false : undefined, text: `${t} won` }; }
   }
   return { met: undefined, text: '' };
@@ -361,11 +368,11 @@ export function weeklyMorale() {
   for (const k in g.players) {
     const p = g.players[k];
     if (p.club < 0 || p.school) continue;
-    if (p.club !== g.userClub && rand() > 0.3) continue; // cheaper: AI players updated less often
+    if (!isUserClub(p.club) && rand() > 0.3) continue; // cheaper: AI players updated less often
     const h = playerHappiness(p.id).score;
     p.morale = clamp(p.morale + (h - p.morale) * 0.15, 0, 100);
     p.happy = h;
-    if (p.club === g.userClub && p.morale < 25 && !p.wantsAway && p.h[7] < 60 && chance(0.15)) {
+    if (isUserClub(p.club) && p.morale < 25 && !p.wantsAway && p.h[7] < 60 && chance(0.15)) {
       p.wantsAway = true;
       msg(`${fullName(p)} unhappy`, `${fullName(p)} has told the media he is unhappy at the club and would welcome a move.`, 'Assistant Manager', { kind: 'player', ref: p.id });
     }

@@ -1,9 +1,10 @@
 import { useState } from 'preact/hooks';
 import { A, ATTR_GROUPS, ATTRS, POSITIONS, Player, Pos, ContractOffer } from '../../engine/types';
-import { W, age, squad, fullName, money, clubName, fmtDate, seasonLabel, STATUS, loanedOut } from '../../engine/util';
+import { W, age, squad, fullName, money, clubName, fmtDate, seasonLabel, STATUS, loanedOut, isUserClub, dayOf } from '../../engine/util';
+import { forecast, seasonStartOvr } from '../../engine/forecast';
 import { attrView, paView, stars, assignScout, knowledge } from '../../engine/scouting';
 import { keyAttrs, ratingAt, familiarity, famLabel, TRAITS } from '../../engine/positions';
-import { personality, shortPersonalityDesc, playerValue, FOCUS_NAMES } from '../../engine/player';
+import { personality, shortPersonalityDesc, playerValue, FOCUS_NAMES, seasonOfDay } from '../../engine/player';
 import { playerHappiness } from '../../engine/manager';
 import { wageBill, yearsLeft } from '../../engine/transfers';
 import { nationSquad } from '../../engine/team';
@@ -11,22 +12,35 @@ import { MAX_TALK_ROUNDS } from '../../engine/transfers';
 import { Backups } from './home';
 import { SchoolboyTab } from './youth';
 import { SIGN_AGE } from '../../engine/youth';
-import { talkRound, userBid, offerTerms, suggestTerms, agreedOffer, recallLoan, toggleListed, toggleLoanListed, release, promoteYouth, demoteYouth, signingOutlook, windowOpen } from '../../engine/actions';
+import { talkRound, userBid, offerTerms, suggestTerms, agreedOffer, recallLoan, toggleListed, toggleLoanListed, release, promoteYouth, demoteYouth, signingOutlook, windowOpen, setListing } from '../../engine/actions';
 import { nationName } from '../../data/nations';
-import { nav, refresh, toast, back } from '../store';
+import { nav, refresh, toast, back, route } from '../store';
 import { Card, Tabs, PlayerRow, POvr, Ovr, PosChip, Flag, Crest, Bar, Sheet, Stepper, moneyStep, Seg, Stars, Sparkline, Empty, attrColor, condColor, moraleIcon } from '../components';
 
 const POS_ORDER = (p: Pos) => POSITIONS.indexOf(p);
-type SortKey = 'pos' | 'ovr' | 'age' | 'cond' | 'value' | 'wage';
+type SortKey = 'pos' | 'ovr' | 'age' | 'cond' | 'value' | 'wage' | 'con';
+// Remembered while the app is open, so going into a player and back keeps your view.
+const SQ = { t: '', sort: 'pos' as SortKey, dev: 'season' as 'season' | 'year' };
+
+/** Contract end, coloured red if it ends within a year and amber within two. */
+export function ContractEnd({ p }: { p: Player }) {
+  const yl = yearsLeft(p);
+  return <span class={yl <= 0 ? 'bad' : yl === 1 ? 'warn' : ''}>{yl <= 0 ? `ends 30 Jun ${p.until}` : `until ${p.until}`}</span>;
+}
 
 export function Squad({ tab0 }: { tab0?: string }) {
   const g = W.g;
   const uc = g.userClub;
   const natC = g.manager.natJob !== undefined ? g.clubs[g.manager.natJob] : undefined;
-  const tabs = ['First team', 'Academy', 'Out on loan', ...(natC ? ['National'] : [])];
-  const [t, setT] = useState(tab0 && tabs.includes(tab0) ? tab0 : uc >= 0 ? 'First team' : tabs[tabs.length - 1]);
-  const [sort, setSort] = useState<SortKey>('pos');
+  const tabs = ['First team', 'Academy', 'Development', 'Out on loan', ...(natC ? ['National'] : [])];
+  const pick0 = tab0 && tabs.includes(tab0) ? tab0 : SQ.t && tabs.includes(SQ.t) ? SQ.t : uc >= 0 ? 'First team' : tabs[tabs.length - 1];
+  const [t, setTs] = useState<string>(pick0);
+  const [sort, setSortS] = useState<SortKey>(SQ.sort);
+  const [sel, setSel] = useState<Set<number> | null>(null);
+  const setT = (v: string) => { SQ.t = v; const r = route(); if (r.name === 'squad') r.p = v; setTs(v); setSel(null); };
+  const setSort = (v: SortKey) => { SQ.sort = v; setSortS(v); };
   if (uc < 0 && !natC) return <div class="main"><Empty t="You are not managing a team." /></div>;
+  if (t === 'Development') return <div class="main"><Tabs tabs={tabs} on={t as string} set={setT} /><DevelopmentList /></div>;
   let list: Player[] = [];
   if (t === 'First team') list = squad(uc).filter(p => !p.youth);
   else if (t === 'Academy') list = squad(uc).filter(p => p.youth);
@@ -36,27 +50,74 @@ export function Squad({ tab0 }: { tab0?: string }) {
     pos: (a, b) => POS_ORDER(a.best) - POS_ORDER(b.best) || b.ovr - a.ovr,
     ovr: (a, b) => b.ovr - a.ovr, age: (a, b) => a.dob - b.dob, cond: (a, b) => a.cond - b.cond,
     value: (a, b) => playerValue(b, g.day) - playerValue(a, g.day), wage: (a, b) => b.wage - a.wage,
+    con: (a, b) => a.until - b.until || b.ovr - a.ovr,
   };
   list = list.slice().sort(sorters[sort]);
   const c = uc >= 0 ? g.clubs[uc] : undefined;
   const avgAge = list.length ? list.reduce((s, p) => s + age(p), 0) / list.length : 0;
+  const canSelect = t === 'First team' || t === 'Academy';
+  const mine = (p: Player) => !p.loan;   // loanees from other clubs can't be listed
+  const toggle = (id: number) => { const n = new Set(sel ?? []); if (n.has(id)) n.delete(id); else n.add(id); setSel(n); };
+  const bulk = (mode: 'transfer' | 'loan' | 'none') => { if (!sel?.size) return; toast(setListing([...sel], mode)); setSel(null); refresh(); };
+  const expiring = list.filter(p => !p.loan && yearsLeft(p) <= 0).length;
+  const sub = (p: Player) => t === 'Out on loan' && p.loan ? <>{clubName(p.club)} · {p.loan.apps} apps · {p.loan.prevOvr}→{p.ovr}</>
+    : t === 'National' ? <>{age(p)} yrs · {clubName(p.club)} · {p.caps} caps</>
+    : sort === 'con' ? <>{age(p)} yrs · {p.loan ? `on loan from ${clubName(p.loan.from)}` : <><ContractEnd p={p} /> · {money(p.wage)}/wk</>}</>
+    : sort === 'value' ? <>{age(p)} yrs · {money(playerValue(p, g.day))}</>
+    : sort === 'wage' ? <>{age(p)} yrs · {money(p.wage)}/wk · <ContractEnd p={p} /></> : undefined;
   return <div class="main">
     <Tabs tabs={tabs} on={t} set={setT} />
     {c && t !== 'National' && <div class="card small"><div class="flex between wrap">
-      <span>{list.length} players · avg age {avgAge.toFixed(1)}</span>
-      <span>Wages <b class={wageBill(uc) > c.wBudget ? 'bad' : ''}>{money(wageBill(uc))}</b> / {money(c.wBudget)} pw</span>
-    </div></div>}
-    {t === 'Academy' && <button class="btn block mb" onClick={() => nav('youth')}>🌱 Open the youth centre (schoolboys, youth scouting)</button>}
-    <div class="mb"><Seg opts={[{ v: 'pos', l: 'Pos' }, { v: 'ovr', l: 'OVR' }, { v: 'age', l: 'Age' }, { v: 'cond', l: 'Fitness' }, { v: 'value', l: 'Value' }, { v: 'wage', l: 'Wage' }] as { v: SortKey; l: string }[]} on={sort} set={setSort} /></div>
+      <span>{list.length} players · avg age {avgAge.toFixed(1)}<br /><span class="muted">Wages <b class={wageBill(uc) > c.wBudget ? 'bad' : 'tx'}>{money(wageBill(uc))}</b> / {money(c.wBudget)} pw</span></span>
+      {canSelect && list.length > 0 && sel === null && <button class="btn sm" onClick={() => setSel(new Set())} title="Select several players to transfer-list or loan-list">☑ Select</button>}
+    </div>{expiring > 0 && t !== 'Out on loan' && <div class="small mt"><span class="bad">● {expiring} contract{expiring > 1 ? 's' : ''} end{expiring > 1 ? '' : 's'} on 30 June {seasonOfDay(g.day) + 1}.</span> <a class="link" onClick={() => setSort('con')}>Sort by contract</a></div>}</div>}
+    {t === 'Academy' && <button class="btn block mb" onClick={() => nav('youth')}>Open the youth centre (schoolboys, youth scouting) ›</button>}
+    <div class="mb"><Seg opts={[{ v: 'pos', l: 'Pos' }, { v: 'ovr', l: 'OVR' }, { v: 'age', l: 'Age' }, { v: 'cond', l: 'Fitness' }, { v: 'value', l: 'Value' }, { v: 'con', l: 'Contract' }] as { v: SortKey; l: string }[]} on={sort} set={setSort} /></div>
+    {canSelect && list.length > 0 && (sel === null ? null
+      : <div class="card selbar">
+          <div class="flex between"><b>{sel.size} selected</b><span class="btns">
+            <button class="btn sm" onClick={() => setSel(new Set(list.filter(mine).map(p => p.id)))}>All</button>
+            <button class="btn sm" onClick={() => setSel(null)}>Cancel</button></span></div>
+          <div class="btns mt">
+            <button class="btn sm pri" disabled={!sel.size} onClick={() => bulk('transfer')}>Transfer list</button>
+            <button class="btn sm" disabled={!sel.size} onClick={() => bulk('loan')}>Loan list</button>
+            <button class="btn sm" disabled={!sel.size} onClick={() => bulk('none')}>Take off lists</button>
+          </div>
+          <div class="muted small mt">{windowOpen() ? 'Listed players attract offers while the window is open.' : 'The window is closed: offers come when it reopens.'}</div>
+        </div>)}
     <Card flush>
       {!list.length ? <Empty t={t === 'Academy' ? 'No academy players. The youth intake arrives each March.' : 'Nobody here.'} /> :
-        list.map(p => <PlayerRow p={p} showClub={t === 'Out on loan' || t === 'National'}
-          sub={t === 'Out on loan' && p.loan ? <>{clubName(p.club)} · {p.loan.apps} apps · {p.loan.prevOvr}→{p.ovr}</> : t === 'National' ? <>{age(p)} yrs · {clubName(p.club)} · {p.caps} caps</> : sort === 'value' ? <>{age(p)} yrs · {money(playerValue(p, g.day))}</> : sort === 'wage' ? <>{age(p)} yrs · {money(p.wage)}/wk · until {p.until}</> : undefined} />)}
+        list.map(p => sel !== null && canSelect
+          ? <PlayerRow p={p} sub={sub(p)} onClick={() => mine(p) ? toggle(p.id) : toast('He is on loan from another club.')}
+              right={<span class={'selbox' + (sel.has(p.id) ? ' on' : '') + (mine(p) ? '' : ' off')}>{sel.has(p.id) ? '✓' : ''}</span>} />
+          : <PlayerRow p={p} showClub={t === 'Out on loan' || t === 'National'} sub={sub(p)} />)}
     </Card>
   </div>;
 }
 
-// ---------------- player profile ----------------
+/** Everyone's development this season (or the last 12 months), biggest risers first, with a forecast for next summer. */
+function DevelopmentList() {
+  const g = W.g, uc = g.userClub;
+  const [win, setWinS] = useState(SQ.dev);
+  const setWin = (v: 'season' | 'year') => { SQ.dev = v; setWinS(v); };
+  const since = win === 'season' ? dayOf(seasonOfDay(g.day), 7, 1) : g.day - 365;
+  const ps = squad(uc).filter(p => !p.loan || isUserClub(p.loan.from)).concat(loanedOut(uc));
+  const rows = ps.map(p => {
+    const base = seasonStartOvr(p, since);
+    const fc = forecast(p, 1).rows[0];
+    return { p, base, d: base ? p.ovr - base.ovr : 0, next: fc?.mid ?? p.ovr };
+  }).sort((a, b) => b.d - a.d || (b.next - b.p.ovr) - (a.next - a.p.ovr));
+  const up = rows.filter(r => r.d > 0).length, down = rows.filter(r => r.d < 0).length;
+  return <>
+    <div class="mb"><Seg opts={[{ v: 'season', l: `This season (since 1 Jul)` }, { v: 'year', l: 'Last 12 months' }]} on={win} set={setWin} /></div>
+    <div class="card small">{up} improved · {down} declined · {rows.length - up - down} unchanged. <span class="muted">Ratings are recorded monthly. "Next summer" is the coaches' forecast if his playing time stays the same.</span></div>
+    <Card flush>{!rows.length ? <Empty t="Nobody here." /> : rows.map(({ p, base, d, next }) =>
+      <PlayerRow p={p} sub={<>{age(p)} yrs{p.youth ? ' · academy' : ''}{p.loan && !isUserClub(p.club) ? ` · on loan at ${clubName(p.club)}` : ''} · {base ? <>{base.ovr} → {p.ovr}{base.from > since + 31 ? ` (since ${fmtDate(base.from, false)})` : ''}</> : 'no record yet'} · next summer ~{next}</>}
+        right={<div class="center" style={{ minWidth: '44px' }}><b class={d > 0 ? 'good' : d < 0 ? 'bad' : 'muted'}>{d > 0 ? '+' + d : d === 0 ? '0' : d}</b><div class="tiny muted">{p.ovr}</div></div>} />)}
+    </Card>
+  </>;
+}
+
 export function PlayerView({ id }: { id: number }) {
   const g = W.g;
   const p = g.players[id];
@@ -138,12 +199,37 @@ function Overview({ p, own }: { p: Player; own: boolean }) {
     </div>
     <div>
       <Card title="Position ratings">{allPos.map(x => <div class="flex small" style={{ padding: '3px 0' }}><PosChip p={x.ps} /><span style={{ flex: 1 }} class="muted">{famLabel(x.f)}</span><Ovr v={x.r} text={known ? String(x.r) : '?'} /></div>)}</Card>
+      {known ? <ForecastCard p={p} own={own} /> : <Card title="Forecast"><div class="muted small">Scout him to see how he is expected to develop.</div></Card>}
       {known && <Card title="Traits & personality">
         <div class="flex wrap" style={{ gap: '5px' }}>{p.traits.map(t => <span class="tag b">{TRAITS[t]}</span>)}{!p.traits.length && <span class="muted small">No notable playing traits.</span>}</div>
         <div class="flex wrap mt" style={{ gap: '5px' }}>{shortPersonalityDesc(p).map(t => <span class="tag">{t}</span>)}</div>
       </Card>}
     </div>
   </div>;
+}
+
+/** How the coaches (or scouts) expect him to develop over the next few seasons. */
+export function ForecastCard({ p, own }: { p: Player; own: boolean }) {
+  const f = forecast(p, 5);
+  const ag = age(p);
+  const who = own ? 'Coaches' : 'Scouts';
+  const pot = f.ceiling[0] === f.ceiling[1] ? `${f.ceiling[0]}` : `${f.ceiling[0]}–${f.ceiling[1]}`;
+  const sh = f.share;
+  const role = p.club < 0 ? 'no club, so no first-team football' : sh >= 0.75 ? 'a regular starter' : sh >= 0.45 ? 'in and out of the side' : sh >= 0.2 ? 'a fringe player' : 'rarely playing';
+  const last = f.rows[f.rows.length - 1];
+  const reg = f.regular?.[Math.min(2, f.regular.length - 1)], cur = f.rows[Math.min(2, f.rows.length - 1)];
+  return <Card title="Forecast">
+    <div class="small mb">{who} rate his potential at <b>{pot}</b>. He is currently {role}{p.club >= 0 && !p.school ? ` (${Math.round(Math.min(1, sh) * 100)}% of minutes)` : ''}.</div>
+    <Sparkline pts={[p.ovr, ...f.rows.map(r => r.mid)]} h={46} />
+    <div class="kv mt">
+      <span class="muted">Now (age {ag})</span><span><b>{p.ovr}</b></span>
+      {f.rows.map(r => <><span class="muted">Summer {r.season + 1} (age {r.age})</span>
+        <span><b class={r.mid > p.ovr ? 'good' : r.mid < p.ovr ? 'bad' : ''}>{r.mid}</b>{r.hi - r.lo >= 2 ? <span class="muted small"> ({r.lo}–{r.hi})</span> : null}</span></>)}
+    </div>
+    <div class="small mt">{f.peak.ovr > p.ovr + 1 ? <>Expected to peak around <b>{f.peak.ovr}</b>{f.peak.age > ag ? ` by age ${f.peak.age}` : ''}.</> : ag >= 29 ? (last.mid < p.ovr - 1 ? `Past his peak: expect a gradual decline to about ${last.mid} by ${last.age}.` : 'At his peak: expect him to hold his level for now.') : 'Close to his ceiling: little growth expected.'}</div>
+    {reg && cur && reg.ovr > cur.mid && <div class="small mt good">If he played regularly: about <b>{reg.ovr}</b> by summer {reg.season + 1} (+{reg.ovr - cur.mid} on his current path).</div>}
+    <div class="muted tiny mt">Based on age, potential, personality, training facilities, coaches and playing time. Injuries and form can change it.</div>
+  </Card>;
 }
 
 function Attributes({ p }: { p: Player }) {
@@ -179,7 +265,7 @@ function Stats({ p }: { p: Player }) {
 function Development({ p }: { p: Player }) {
   const g = W.g;
   const pts = p.prog.map(x => x[1]).concat([p.ovr]);
-  const loanHere = p.loan && p.loan.from === g.userClub && p.club !== g.userClub;
+  const loanHere = p.loan && p.loan.from === g.userClub && !isUserClub(p.club);
   return <>
     {loanHere && p.loan && <Card title={`On loan at ${clubName(p.club)}`}><div class="kv">
       <span>Until</span><span>end of {seasonLabel(p.loan.until - 1)}</span>
@@ -190,6 +276,7 @@ function Development({ p }: { p: Player }) {
     </div><button class="btn mt" onClick={() => { toast(recallLoan(p.id)); refresh(); }}>Recall from loan</button></Card>}
     <Card title="Progress (overall)"><Sparkline pts={pts} />
       <div class="muted small">{p.prog.length ? `Since ${fmtDate(p.prog[0][0])}: ${p.prog[0][1]} → ${p.ovr}` : 'Monthly snapshots will appear here.'}</div></Card>
+    <ForecastCard p={p} own />
     {!loanHere && <Card title="Individual training">
       <label class="f"><span>Focus (boosts these attributes, slightly slows others)</span>
         <select value={p.focus ?? ''} onChange={e => { p.focus = (e.target as HTMLSelectElement).value || undefined; refresh(); }}><option value="">None — general development</option>{FOCUS_NAMES.map(f => <option>{f}</option>)}</select></label>
@@ -202,7 +289,7 @@ function Development({ p }: { p: Player }) {
 
 function ContractTab({ p, onTerms }: { p: Player; onTerms: () => void }) {
   const g = W.g;
-  const loanedOutNow = p.loan && p.club !== g.userClub;
+  const loanedOutNow = p.loan && !isUserClub(p.club);
   const yl = yearsLeft(p);
   return <>
     <Card title="Contract"><div class="kv">
@@ -260,7 +347,7 @@ function BidSheet({ p, loan, onClose, onAgreed }: { p: Player; loan: boolean; on
 
 function TermsSheet({ p, onClose }: { p: Player; onClose: () => void }) {
   const g = W.g;
-  const own = p.club === g.userClub;
+  const own = isUserClub(p.club);
   const [o, setO] = useState<ContractOffer>(() => suggestTerms(p));
   const [round, setRound] = useState(() => talkRound(p.id));
   const [res, setRes] = useState<{ t: string; cls: string } | null>(null);

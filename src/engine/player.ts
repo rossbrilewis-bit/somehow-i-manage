@@ -194,30 +194,40 @@ function growthPerYear(ag: number): number {
   return ag < 15 ? 7 : ag > 34 ? -4.6 : t[ag];
 }
 
+export function growthPerYearAt(ag: number): number { return growthPerYear(ag); }
+/** How fast a growing player develops (1 = average), shared by real development and forecasts. */
+export function growthFactor(p: Player, ag: number, ovr: number, ctx: DevContext): number {
+  const prof = p.h[H.professionalism] / 99, det = p.a[A.det] / 99;
+  let f = 0.72 + 0.35 * prof + 0.15 * det;
+  f *= 0.82 + 0.3 * ctx.train;
+  f *= 0.85 + 0.25 * (ag < 20 && ctx.youthCoach !== undefined ? Math.max(ctx.coach, ctx.youthCoach) : ctx.coach);
+  // first-team football matters most for youngsters
+  f *= ag < 19 ? 0.85 + 0.35 * Math.min(1, ctx.minutesShare * 2) : 0.62 + (ag <= 21 ? 0.58 : 0.48) * Math.min(1, ctx.minutesShare * 1.5);
+  if (p.gem && ag <= 21) f *= ovr < 80 ? 1.25 : ovr < 87 ? 1.08 : 1;   // gems race to the top, then grow like anyone else
+  f *= 0.92 + ctx.intensity * 0.06;
+  if (p.focus) f *= 1.05;
+  return f;
+}
+/** How fast an ageing player declines (multiplies a negative rate). */
+export function declineFactor(p: Player): number {
+  return (1.42 - 0.6 * (p.a[A.nat] / 99)) * (1.18 - 0.3 * (p.h[H.professionalism] / 99));
+}
+
 export interface DevContext { train: number; coach: number; intensity: number; minutesShare: number; youthCoach?: number }
 
 /** Weekly development for one player. ctx values: train/coach 0..1, intensity 0..2 */
 export function developWeek(p: Player, day: number, ctx: DevContext) {
   const ag = Math.floor((day - p.dob) / 365.25);
   let rate = growthPerYear(ag) / 52;
-  const prof = p.h[H.professionalism] / 99, det = p.a[A.det] / 99;
   if (p.inj && p.inj.days > 14) rate = Math.min(rate, 0) - 0.01;
   if (rate > 0) {
     const gap = p.pa - p.ovr;
     if (gap <= 0) { p.gp = 0; return finishDev(p, ag); }
     rate *= Math.min(1, gap / 8);
-    rate *= 0.72 + 0.35 * prof + 0.15 * det;
-    rate *= 0.82 + 0.3 * ctx.train;
-    rate *= 0.85 + 0.25 * (ag < 20 && ctx.youthCoach !== undefined ? Math.max(ctx.coach, ctx.youthCoach) : ctx.coach);
-    // first-team football matters most for youngsters
-    rate *= ag < 19 ? 0.85 + 0.35 * Math.min(1, ctx.minutesShare * 2) : 0.62 + (ag <= 21 ? 0.58 : 0.48) * Math.min(1, ctx.minutesShare * 1.5);
-    if (p.gem && ag <= 21) rate *= p.ovr < 80 ? 1.25 : p.ovr < 87 ? 1.08 : 1;   // gems race to the top, then grow like anyone else
-    rate *= 0.92 + ctx.intensity * 0.06;
-    if (p.focus) rate *= 1.05;
-    rate *= 0.6 + rand() * 0.8; // weekly noise
+    rate *= growthFactor(p, ag, p.ovr, ctx);
+    rate *= 0.6 + rand() * 0.8; // weekly noise (averages 1)
   } else {
-    rate *= 1.42 - 0.6 * (p.a[A.nat] / 99);
-    rate *= 1.18 - 0.3 * prof;
+    rate *= declineFactor(p);
   }
   p.gp += rate;
   if (Math.abs(p.gp) <= 0.04) return finishDev(p, ag);

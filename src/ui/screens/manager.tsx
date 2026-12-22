@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Icon } from '../icons';
 import { W, clubName, seasonLabel, fmtDate, money, squad } from '../../engine/util';
 import { applyForJob, takeJob, ensureVacancies } from '../../engine/manager';
 import { leagueDef } from '../../engine/world';
@@ -28,7 +29,7 @@ export function ManagerScreen() {
     {t === 'Jobs' && <Jobs />}
     {t === 'Career' && <>
       <Card title="Clubs managed" flush>{m.history.slice().reverse().map(h => <div class="row"><Crest c={g.clubs[h.club]} /><div class="grow"><div class="nm">{clubName(h.club)}</div><div class="sub">{fmtDate(h.from)} – {h.to ? fmtDate(h.to) : 'present'} · P{h.p} W{h.w} D{h.d} L{h.l}</div></div></div>)}{!m.history.length && <Empty t="No clubs yet." />}</Card>
-      <Card title="Trophies" flush>{m.trophies.slice().reverse().map(t => <div class="row"><span>🏆</span><div class="grow nm">{W.g.comps[t.comp]?.name ?? t.comp}</div><span class="muted">{seasonLabel(t.season)} · {clubName(t.club)}</span></div>)}{!m.trophies.length && <Empty t="Your trophy cabinet awaits." />}</Card>
+      <Card title="Trophies" flush>{m.trophies.slice().reverse().map(t => <div class="row"><span class="icbox gold"><Icon n="trophy" size={18} /></span><div class="grow nm">{W.g.comps[t.comp]?.name ?? t.comp}</div><span class="muted">{seasonLabel(t.season)} · {clubName(t.club)}</span></div>)}{!m.trophies.length && <Empty t="Your trophy cabinet awaits." />}</Card>
     </>}
   </div>;
 }

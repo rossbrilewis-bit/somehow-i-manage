@@ -2,7 +2,8 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { Club, Player, Pos } from '../engine/types';
-import { W, age, shortName, fullName, clamp } from '../engine/util';
+import { W, age, shortName, fullName, clamp, isUserClub } from '../engine/util';
+import { yearsLeft } from '../engine/transfers';
 import { posColor } from '../engine/positions';
 import { flag } from '../data/nations';
 import { knowledge, ovrView } from '../engine/scouting';
@@ -85,12 +86,12 @@ export function moraleIcon(m: number) { return m >= 80 ? '😄' : m >= 62 ? '�
 
 /** Standard player list row. */
 export function PlayerRow({ p, right, sub, onClick, showClub }: { p: Player; right?: ComponentChildren; sub?: ComponentChildren; onClick?: () => void; showClub?: boolean }) {
-  const own = p.club === W.g.userClub && W.g.userClub >= 0;
+  const own = isUserClub(p.club) && W.g.userClub >= 0;
   const inj = p.inj ? <span class="tag r">INJ {p.inj.days}d</span> : p.ban > 0 ? <span class="tag r">BAN {p.ban}</span> : null;
   return <div class="row tap" onClick={onClick ?? (() => nav('player', p.id))}>
     <PosChip p={p.best} />
     <div class="grow">
-      <div class="nm"><Flag n={p.nat} /> {shortName(p)} {inj} {p.listed ? <span class="tag y">LIST</span> : null}{p.loanListed ? <span class="tag y">LOAN</span> : null}{p.wantsAway ? <span class="tag r">UNHAPPY</span> : null}</div>
+      <div class="nm"><Flag n={p.nat} /> {shortName(p)} {inj} {p.listed ? <span class="tag y">LIST</span> : null}{p.loanListed ? <span class="tag y">LOAN</span> : null}{p.wantsAway ? <span class="tag r">UNHAPPY</span> : null}{own && !p.loan && !p.school && yearsLeft(p) <= 0 ? <span class="tag r" title="Contract ends this summer">EXPIRING</span> : null}</div>
       <div class="sub">{sub ?? <>{age(p)} yrs{showClub ? <> · {p.club >= 0 ? W.g.clubs[p.club].name : 'Free agent'}</> : null}{own ? <> · <span style={{ color: condColor(p.cond) }}>{Math.round(p.cond)}%</span> {moraleIcon(p.morale)}</> : null}</>}</div>
     </div>
     {right ?? <POvr p={p} />}

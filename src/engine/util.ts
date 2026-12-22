@@ -46,6 +46,8 @@ export function money(v: number, short = true): string {
 export const currencyRate = () => CUR[W.g?.settings.currency ?? 'GBP'][1];
 export const currencySym = () => CUR[W.g?.settings.currency ?? 'GBP'][0];
 
+/** True only for the club the user manages: free agents (club -1) never count, even when the user is unemployed. */
+export function isUserClub(clubId: number | undefined): boolean { return clubId !== undefined && clubId >= 0 && clubId === W.g.userClub; }
 export function nextId(): number { return W.g.nextId++; }
 
 export function clubPlayers(clubId: number): Player[] {
@@ -74,6 +76,7 @@ function buildSquadIdx() {
   idxTick = W.g.tick ?? 0;
 }
 export function squad(clubId: number): Player[] {
+  if (clubId < 0) return [];   // free agents are not a squad (and an unemployed user has none)
   if (!idx || idxTick !== (W.g.tick ?? 0)) buildSquadIdx();
   return idx!.get(clubId) ?? [];
 }

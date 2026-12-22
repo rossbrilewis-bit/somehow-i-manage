@@ -4,7 +4,7 @@ import { H } from './types';
 import { playerValue, marketWage, seasonOfDay } from './player';
 import { isTransferWindow } from './calendar';
 import { leagueDef, assignStatuses } from './world';
-import { clamp, squad, W, touch, shortName, fullName, clubName, money, age, loanedOut, relocate, STATUS } from './util';
+import { clamp, squad, W, touch, shortName, fullName, clubName, money, age, loanedOut, relocate, STATUS, isUserClub } from './util';
 import { rand, chance, rint, pick, shuffle, gauss } from './rng';
 import { clubStrength } from './team';
 import { ratingAt } from './positions';
@@ -313,7 +313,7 @@ function aiTryBuy(c: Club, pool: Player[]) {
   const p = best;
   if (!interest(p, c.id).ok) return;
   const fee = p.club < 0 ? 0 : askingPrice(p, c.id);
-  if (p.club === g.userClub) { aiBidForUser(c, p, Math.round(fee * rfl(0.75, 1.0) / 50000) * 50000); return; }
+  if (isUserClub(p.club)) { aiBidForUser(c, p, Math.round(fee * rfl(0.75, 1.0) / 50000) * 50000); return; }
   const ag = age(p);
   moveTransfer(p, c.id, fee, { wage: wageDemand(p, c.id, 2), years: ag > 30 ? 2 : rint(3, 5), status: 2, bonus: 0 });
 }
@@ -333,7 +333,7 @@ export function aiBidForUser(buyer: Club, p: Player, fee: number, loan = false) 
 export function userRespond(o: TransferOffer, accept: boolean, counter?: number): string {
   const g = W.g;
   const p = g.players[o.player], buyer = g.clubs[o.from];
-  if (!p || p.club !== g.userClub) { o.status = 'withdrawn'; return 'Offer no longer valid.'; }
+  if (!p || !isUserClub(p.club)) { o.status = 'withdrawn'; return 'Offer no longer valid.'; }
   if (counter && !accept) {
     o.rounds++;
     if (counter <= o.fee * 1.25 || (counter <= askingPrice(p, o.from) * 1.1 && chance(0.6))) {
@@ -413,7 +413,7 @@ export function aiContracts() {
   const g = W.g, season = seasonOfDay(g.day);
   for (const k in g.players) {
     const p = g.players[k];
-    if (p.club < 0 || p.club === g.userClub || p.loan) continue;
+    if (p.club < 0 || isUserClub(p.club) || p.loan) continue;
     const c = g.clubs[p.club];
     if (c.isNat) continue;
     if (p.until <= season + 1 && !p.retiring) {

@@ -5,7 +5,7 @@ import { bestXI, clubStrength, nationSquad } from './team';
 import { staffQuality, clubStaff } from './club';
 import { askingPrice, wageDemand, interest, msg } from './transfers';
 import { personality, shortPersonalityDesc } from './player';
-import { clamp, squad, W, shortName, fullName, money, age } from './util';
+import { clamp, squad, W, shortName, fullName, money, age, isUserClub } from './util';
 import { gauss, rint, pick, weightedPick, rand } from './rng';
 import { STYLES } from './matchday';
 import { NATION_BY_CODE } from '../data/nations';
@@ -13,7 +13,7 @@ import { NATION_BY_CODE } from '../data/nations';
 export function knowledge(pid: number): number {
   const g = W.g, p = g.players[pid];
   if (!p) return 0;
-  if (p.club === g.userClub && g.userClub >= 0) return 100;
+  if (isUserClub(p.club) && g.userClub >= 0) return 100;
   if (p.loan && p.loan.from === g.userClub) return 100;
   const k = g.scouting.knowledge[pid] ?? 0;
   const c = g.userClub >= 0 ? g.clubs[g.userClub] : undefined;
@@ -105,7 +105,7 @@ export function processScouting() {
       msg(`Scout report: ${fullName(p)}`, `Grade ${r.grade}. Current ability ${r.ovrLo}-${r.ovrHi}, potential ${r.paLo}-${r.paHi}.\n${r.notes.join(' ')}\nEstimated fee ${money(r.fee)}, wage ~${money(r.wage)}/wk.`, 'Chief Scout', { kind: 'scout', ref: p.id });
     } else if (a.kind === 'region') {
       const [nat, maxAge] = String(a.target).split('|');
-      const cands = Object.values(g.players).filter(p => p.nat === nat && age(p) <= +maxAge && p.club !== g.userClub && !W.g.clubs[p.club]?.isNat);
+      const cands = Object.values(g.players).filter(p => p.nat === nat && age(p) <= +maxAge && !isUserClub(p.club) && !W.g.clubs[p.club]?.isNat);
       const picks: Player[] = [];
       for (let i = 0; i < 8 && cands.length; i++) {
         const p = weightedPick(cands, x => Math.pow(Math.max(1, x.pa - 40), 2) * (picks.includes(x) ? 0 : 1));

@@ -24,9 +24,8 @@ a { color: var(--info); }
 .main { padding: 10px 10px calc(var(--nav) + 20px + env(safe-area-inset-bottom)); }
 .nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20; height: calc(var(--nav) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: flex; background: rgba(17, 26, 46, .97); border-top: 1px solid var(--line); max-width: 980px; margin: 0 auto; }
 .nav button { flex: 1; border: 0; background: none; color: var(--tx3); font-size: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; position: relative; }
-.nav button .ic { font-size: 20px; line-height: 1; filter: grayscale(1) opacity(.7); }
+.nav button .ic { width: 22px; height: 22px; }
 .nav button.on { color: var(--acc); }
-.nav button.on .ic { filter: none; }
 .nav .dot { position: absolute; top: 8px; right: calc(50% - 18px); background: var(--bad); color: #fff; font-size: 10px; border-radius: 9px; min-width: 16px; height: 16px; padding: 0 4px; display: flex; align-items: center; justify-content: center; }
 
 /* ---------- cards & rows ---------- */
@@ -180,3 +179,44 @@ table.t td.nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .spark { width: 100%; height: 60px; }
 .msg-unread .nm { color: var(--tx); }
 .msg-unread::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--acc); flex-shrink: 0; }
+/* multi-select and links */
+.link { color: var(--acc); text-decoration: underline; cursor: pointer; }
+.selbar { position: sticky; top: calc(var(--hdr) + env(safe-area-inset-top) + 6px); z-index: 10; border-color: rgba(46, 229, 157, .45); box-shadow: 0 6px 18px rgba(0, 0, 0, .35); }
+.selbox { width: 26px; height: 26px; flex: none; border-radius: 8px; border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--bg); }
+.selbox.on { background: var(--acc); border-color: var(--acc); }
+.selbox.off { opacity: .3; }
+/* attacking moments */
+
+/* attacking moment */
+.moment { position: fixed; inset: 0; z-index: 70; background: rgba(3, 7, 15, .86); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 8px; animation: mfade .18s ease-out; }
+@keyframes mfade { from { opacity: 0; } to { opacity: 1; } }
+.moment-card { width: 100%; max-width: 620px; background: var(--bg2); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.mhud { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: linear-gradient(90deg, #10213a, #0f1a2c); }
+.mtag { font-weight: 800; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--acc); }
+.mscore { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--tx); }
+.mmin { margin-left: 8px; padding: 2px 6px; border-radius: 6px; background: var(--acc); color: #04150d; font-weight: 800; font-size: 12px; }
+.mstage { position: relative; }
+.mpitch { display: block; width: 100%; height: min(62vh, 460px); touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.mtimer { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: rgba(0,0,0,.35); }
+.mtimer i { display: block; height: 100%; transition: width .1s linear; }
+.mintent { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 14px; background: rgba(6,12,24,.8); color: #fff; white-space: nowrap; pointer-events: none; }
+.mintent.shot { color: #ffd166; }
+.mintent.wild { color: #ff8a8a; }
+.mbanner { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: 40px; font-weight: 900; font-style: italic; letter-spacing: .02em; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.45), 0 0 24px rgba(0,0,0,.5); pointer-events: none; animation: mpop .35s cubic-bezier(.2,1.6,.4,1); }
+.mbanner.good { color: #2ee59d; font-size: 54px; }
+@keyframes mpop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.mfoot { padding: 10px 14px 12px; }
+.kitdot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-left: 3px; border: 1px solid rgba(255,255,255,.4); }
+
+/* icons */
+.ico { display: block; flex: none; }
+.hdr .back { display: flex; align-items: center; justify-content: center; color: var(--tx); position: relative; }
+.badge { position: absolute; top: -5px; right: -5px; background: var(--bad); color: #fff; font-size: 10px; font-weight: 700; border-radius: 9px; min-width: 17px; height: 17px; padding: 0 4px; display: flex; align-items: center; justify-content: center; border: 2px solid var(--bg); }
+.icbox { width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--card2); color: var(--acc); display: flex; align-items: center; justify-content: center; }
+.icbox.gold { color: #f5c542; }
+.icbox.k-offer, .icbox.k-job { color: #f5c542; }
+.icbox.k-player, .icbox.k-contract { color: #7ab8ff; }
+.icbox.k-board, .icbox.k-media { color: #c9a7ff; }
+.ctlrow { display: grid; grid-template-columns: 1.3fr 1fr 1fr .9fr; gap: 8px; }
+.ctlrow .btn { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+.tx { color: var(--tx); }

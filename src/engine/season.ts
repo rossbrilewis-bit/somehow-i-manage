@@ -13,7 +13,8 @@ import { monthlyBoard, setObjectives, seasonReview, trophyRep, aiManagerChanges,
 import { processScouting } from './scouting';
 import { chooseFormation, nationSquad } from './team';
 import { LEAGUES } from '../data/leagues';
-import { clamp, dateOf, squad, W, touch, weekday, fullName, shortName, clubName, seasonLabel, money, age, dayOf } from './util';
+import { clubDev, playerDev, type ClubDev } from './forecast';
+import { clamp, dateOf, squad, W, touch, weekday, fullName, shortName, clubName, seasonLabel, money, age, dayOf, isUserClub } from './util';
 import { chance, getRngState, seedRng, rint, gauss, rand } from './rng';
 import { H, A } from './types';
 import { rollInjury } from './match';
@@ -112,8 +113,8 @@ export function startOfDay() {
   if (g.day === plan.endOfSeason) endSeason();
   if (d.getUTCMonth() === 6 && d.getUTCDate() === 1 && seasonOfDay(g.day) !== g.season) newSeason(seasonOfDay(g.day));
   if (d.getUTCMonth() === 2 && d.getUTCDate() === 15) { worldYouthIntake(); retirementDecisions(); }
-  if (g.day === plan.summerClose || g.day === plan.winterClose) msg('Transfer deadline day', 'The transfer window closes today. Any deals must be completed now.', 'Director of Football', { kind: 'info' });
-  if (g.day === plan.winterOpen) msg('January transfer window', 'The winter transfer window is now open until early February.', 'Director of Football');
+  if (g.userClub >= 0 && (g.day === plan.summerClose || g.day === plan.winterClose)) msg('Transfer deadline day', 'The transfer window closes today. Any deals must be completed now.', 'Director of Football', { kind: 'info' });
+  if (g.userClub >= 0 && g.day === plan.winterOpen) msg('January transfer window', 'The winter transfer window is now open until early February.', 'Director of Football');
   // international call-ups
   for (const w of plan.intl) if (g.day === w[0] - 3) callUps();
 }
@@ -126,7 +127,7 @@ function dailyPlayers() {
     const sta = p.a[A.sta], nat = p.a[A.nat];
     let rec = 4 + nat * 0.06 + sta * 0.02;
     if (p.jaded > 60) rec *= 0.7;
-    if (p.club === g.userClub) rec *= [1.15, 1, 0.85][userInt] ?? 1;
+    if (isUserClub(p.club)) rec *= [1.15, 1, 0.85][userInt] ?? 1;
     p.cond = Math.min(100, p.cond + rec);
     p.jaded = Math.max(0, p.jaded - (0.9 + nat / 100));
     if (p.lastMatchDay !== undefined && g.day - p.lastMatchDay > 5) p.sharp = Math.max(20, p.sharp - 0.6);
@@ -134,12 +135,13 @@ function dailyPlayers() {
       p.inj.days--;
       if (p.inj.days <= 0) {
         p.inj = undefined; p.sharp = Math.max(20, p.sharp - 15); p.cond = Math.min(p.cond, 85);
-        if (p.club === g.userClub) msg(`${shortName(p)} back in training`, `${fullName(p)} has recovered from injury and is available again (match sharpness ${Math.round(p.sharp)}%).`, 'Medical Team', { kind: 'player', ref: p.id });
+        if (isUserClub(p.club)) msg(`${shortName(p)} back in training`, `${fullName(p)} has recovered from injury and is available again (match sharpness ${Math.round(p.sharp)}%).`, 'Medical Team', { kind: 'player', ref: p.id });
       }
     }
   }
 }
 
+const FREE_DEV: ClubDev = { train: 0.25, coach: 0.25, youthCoach: 0.25, games: 0 };
 function weekly() {
   const g = W.g;
   // staff quality per club, computed once
@@ -151,46 +153,34 @@ function weekly() {
     const v = arr.map(s => s[key] as number).sort((a, b) => b - a).slice(0, 3);
     return v.reduce((a, b) => a + b, 0) / v.length;
   };
-  const ctxCache = new Map<number, { train: number; coach: number; youthCoach: number; games: number }>();
-  const ctxOf = (c: Club) => {
-    let x = ctxCache.get(c.id);
-    if (!x) {
-      const lg = g.comps[c.league];
-      const games = lg?.table?.find(r => r.team === c.id)?.p ?? 0;
-      x = c.virtual ? { train: 0.4, coach: 0.4, youthCoach: 0.4, games: 0 } : { train: c.fac.train / 10, coach: q(c.id, 'COA', 'coa') / 99, youthCoach: q(c.id, 'YTH', 'yth') / 99, games };
-      ctxCache.set(c.id, x);
-    }
-    return x;
-  };
   const intensity = g.training.intensity;
+  const ctxCache = new Map<number, ClubDev>();
+  const ctxOf = (c: Club) => { let x = ctxCache.get(c.id); if (!x) { x = clubDev(c, q); ctxCache.set(c.id, x); } return x; };
   for (const k in g.players) {
     const p = g.players[k];
     let ctx;
-    if (p.club < 0) ctx = { train: 0.25, coach: 0.25, intensity: 1, minutesShare: 0 };
+    if (p.club < 0) ctx = playerDev(p, FREE_DEV);
     else {
       const c = g.clubs[p.club];
       if (c.isNat) continue;
-      const x = ctxOf(c);
-      const share = c.virtual ? 0.6 : x.games >= 4 ? p.st.mins / (x.games * 90 * 1.25) : Math.max(0.1, 0.8 - p.status * 0.12);
-      const train = p.youth ? (c.virtual ? x.train : (c.fac.train + c.fac.youth * 1.5) / 25) : x.train;
-      ctx = { train, coach: x.coach, youthCoach: x.youthCoach, intensity: p.club === g.userClub ? intensity : 1, minutesShare: p.youth ? Math.max(0.35, share) : share };
+      ctx = playerDev(p, ctxOf(c));
     }
-    const tf = p.club === g.userClub && !p.focus && p.best !== 'GK' ? TEAM_FOCUS[g.training.focus] : undefined;
+    const tf = isUserClub(p.club) && !p.focus && p.best !== 'GK' ? TEAM_FOCUS[g.training.focus] : undefined;
     if (tf) p.focus = tf;
     developWeek(p, g.day, ctx);
     if (tf) p.focus = undefined;
     // training injuries
     if (p.club >= 0 && !p.inj) {
-      const ti = p.club === g.userClub ? [0.5, 1, 1.8][intensity] : 1;
+      const ti = isUserClub(p.club) ? [0.5, 1, 1.8][intensity] : 1;
       if (rand() < 0.0035 * (0.5 + p.h[H.injuryProne] / 66) * ti) {
         const med = g.clubs[p.club]?.fac.medical ?? 5;
         const inj = rollInjury(med);
         inj.days = Math.max(1, Math.round(inj.days * 0.7));
         p.inj = inj;
-        if (p.club === g.userClub) msg(`${shortName(p)} injured in training`, `${fullName(p)} picked up a ${inj.name.toLowerCase()} in training and will miss around ${inj.days} days.`, 'Medical Team', { kind: 'player', ref: p.id });
+        if (isUserClub(p.club)) msg(`${shortName(p)} injured in training`, `${fullName(p)} picked up a ${inj.name.toLowerCase()} in training and will miss around ${inj.days} days.`, 'Medical Team', { kind: 'player', ref: p.id });
       }
     }
-    if (p.club === g.userClub) p.cond = Math.max(40, p.cond - [0, 2, 5][intensity]);
+    if (isUserClub(p.club)) p.cond = Math.max(40, p.cond - [0, 2, 5][intensity]);
   }
   // user tactical familiarity from training
   if (g.userClub >= 0) {
@@ -220,7 +210,7 @@ function monthly() {
   for (const k in g.players) { const p = g.players[k]; p.value = playerValue(p, g.day); }
   // monthly snapshot for progress tracking & loan reports
   if (g.userClub >= 0) {
-    const loaned = Object.values(g.players).filter(p => p.loan && p.loan.from === g.userClub && p.club !== g.userClub);
+    const loaned = Object.values(g.players).filter(p => p.loan && p.loan.from === g.userClub && !isUserClub(p.club));
     for (const p of squad(g.userClub).concat(loaned, schoolboys(g.userClub))) { p.prog.push([g.day, p.ovr]); if (p.prog.length > 48) p.prog.shift(); }
     if (loaned.length) {
       msg('Loan report', loaned.map(p => {
@@ -241,7 +231,7 @@ function callUps() {
   const mine = squad(g.userClub);
   const nats = new Set(mine.map(p => p.nat));
   const called: Player[] = [];
-  for (const n of nats) { const sq = nationSquad(n); for (const p of sq) if (p.club === g.userClub) called.push(p); }
+  for (const n of nats) { const sq = nationSquad(n); for (const p of sq) if (isUserClub(p.club)) called.push(p); }
   if (called.length) msg('International call-ups', `${called.length} of your players have been called up for the international break:\n` + called.map(p => `• ${fullName(p)} (${p.nat})`).join('\n'), 'Assistant Manager', { kind: 'player' });
 }
 
@@ -255,7 +245,7 @@ function retirementDecisions() {
     const f = p.club < 0 ? 1.6 : p.ovr < 55 ? 1.3 : 1;
     if (rand() < pr * f) {
       p.retiring = true;
-      if (p.club === g.userClub) msg(`${shortName(p)} to retire`, `${fullName(p)} has announced he will retire at the end of the season.`, 'Assistant Manager', { kind: 'player', ref: p.id });
+      if (isUserClub(p.club)) msg(`${shortName(p)} to retire`, `${fullName(p)} has announced he will retire at the end of the season.`, 'Assistant Manager', { kind: 'player', ref: p.id });
       else if (p.rep > 75) news(`${fullName(p)} announces he will retire at the end of the season.`, 'player');
     }
   }
@@ -391,7 +381,7 @@ export function newSeason(s: number) {
     if (p.retiring) { if (p.club >= 0) removeLU(p); delete g.players[+k]; continue; }
     if (p.loan && p.loan.until <= s) endLoan(p);
     if (p.club >= 0 && !p.loan && p.until <= s && !g.clubs[p.club].virtual) {
-      if (p.club === g.userClub) userExpired.push(p);
+      if (isUserClub(p.club)) userExpired.push(p);
       removeLU(p);
       p.club = -1; p.wage = 0; p.until = 0; p.youth = false; p.joined = g.day;
     } else if (p.club >= 0 && g.clubs[p.club].virtual && p.until <= s) p.until = s + 2;

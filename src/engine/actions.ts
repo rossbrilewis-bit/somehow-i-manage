@@ -3,7 +3,7 @@ import { ContractOffer, Player, TransferOffer } from './types';
 import { respondToBid, negotiateContract, minStatusAt, moveTransfer, moveLoan, endLoan, releasePlayer, canAffordWage, wageBill, wageDemand, askingPrice, interest } from './transfers';
 import { isTransferWindow } from './calendar';
 import { seasonOfDay, playerValue } from './player';
-import { W, touch, shortName, money, age, clubName, fmtDate } from './util';
+import { W, touch, shortName, money, age, clubName, fmtDate, isUserClub } from './util';
 import { assignStatuses } from './world';
 
 export function windowOpen(): boolean { return isTransferWindow(W.g.day, W.g.season); }
@@ -17,7 +17,7 @@ export function userBid(pid: number, fee: number, o: BidOpts = {}): BidOutcome {
   if (g.userClub < 0) return { ok: false, status: 'error', text: 'You are not managing a club.' };
   const me = g.clubs[g.userClub];
   if (!p || p.club < 0) return { ok: false, status: 'error', text: 'That player is a free agent — offer him a contract instead.' };
-  if (p.club === g.userClub) return { ok: false, status: 'error', text: 'He already plays for you.' };
+  if (isUserClub(p.club)) return { ok: false, status: 'error', text: 'He already plays for you.' };
   if (p.loan) return { ok: false, status: 'error', text: `${shortName(p)} is on loan at ${clubName(p.club)} and cannot be signed right now.` };
   if (g.clubs[p.club].isNat) return { ok: false, status: 'error', text: 'Not possible.' };
   if (!windowOpen()) return { ok: false, status: 'error', text: 'The transfer window is closed. You can still sign free agents.' };
@@ -115,6 +115,21 @@ export function recallLoan(pid: number): string {
 
 export function toggleListed(pid: number) { const p = W.g.players[pid]; p.listed = !p.listed; if (p.listed) p.loanListed = false; p.morale = Math.max(0, p.morale - (p.listed && p.status <= 2 ? 10 : 0)); }
 export function toggleLoanListed(pid: number) { const p = W.g.players[pid]; p.loanListed = !p.loanListed; if (p.loanListed) p.listed = false; }
+/** Bulk listing for several of the user's players at once. Returns a summary line. */
+export function setListing(ids: number[], mode: 'transfer' | 'loan' | 'none'): string {
+  let n = 0;
+  for (const id of ids) {
+    const p = W.g.players[id];
+    if (!p || !isUserClub(p.club) || p.loan || p.school) continue;
+    const was = p.listed;
+    p.listed = mode === 'transfer'; p.loanListed = mode === 'loan';
+    if (p.listed && !was && p.status <= 2) p.morale = Math.max(0, p.morale - 10);
+    n++;
+  }
+  touch();
+  const who = n === 1 ? '1 player' : `${n} players`;
+  return mode === 'transfer' ? `${who} added to the transfer list.` : mode === 'loan' ? `${who} made available for loan.` : `${who} taken off the lists.`;
+}
 export function release(pid: number): string {
   const p = W.g.players[pid];
   const cost = releasePlayer(p);

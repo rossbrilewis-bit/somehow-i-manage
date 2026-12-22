@@ -1,4 +1,5 @@
 import { W, fmtDay } from '../engine/util';
+import { Icon } from './icons';
 import { userFixtureToday } from '../engine/season';
 import { ui, useStore, route, back, tab, nav } from './store';
 import { continueGame } from './game';
@@ -20,7 +21,7 @@ const TITLES: Record<string, string> = {
   comps: 'Competitions', comp: 'Competition', fixtures: 'Fixtures', transfers: 'Transfers', scouting: 'Scouting', club: 'Club', clubinfo: 'Club', training: 'Training', youth: 'Youth centre',
   manager: 'Manager', jobs: 'Jobs', world: 'World football', settings: 'Settings', more: 'More',
 };
-const NAV: [string, string, string][] = [['home', '🏠', 'Home'], ['squad', '👥', 'Squad'], ['tactics', '📋', 'Tactics'], ['comps', '🏆', 'Comps'], ['transfers', '💱', 'Transfers'], ['more', '☰', 'More']];
+const NAV: [string, string, string][] = [['home', 'home', 'Home'], ['squad', 'squad', 'Squad'], ['tactics', 'tactics', 'Tactics'], ['comps', 'comps', 'Comps'], ['transfers', 'transfers', 'Transfers'], ['more', 'more', 'More']];
 
 function Screen() {
   const r = route();
@@ -73,11 +74,11 @@ export function App() {
     <div class="hdr">
       {ui.stack.length > 1 && !inMatch ? <button class="back" onClick={back}>‹</button> : null}
       <div class="ttl"><b>{TITLES[r.name] ?? ''}</b><small>{fmtDay(g.day)}</small></div>
-      {!inMatch && <button class="back" style={{ position: 'relative' }} onClick={() => tab('inbox')}>✉️{unread > 0 && <span class="dot" style={{ position: 'absolute', top: '-4px', right: '-4px', background: 'var(--bad)', color: '#fff', fontSize: '10px', borderRadius: '9px', minWidth: '16px', height: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px' }}>{unread > 99 ? '99+' : unread}</span>}</button>}
+      {!inMatch && <button class="back" style={{ position: 'relative' }} onClick={() => tab('inbox')} aria-label="Inbox"><Icon n="inbox" size={20} />{unread > 0 && <span class="badge">{unread > 99 ? '99+' : unread}</span>}</button>}
       {!inMatch && <button class={`cont${matchToday ? ' match' : ''}`} onClick={continueGame}>{matchToday ? 'Match day ›' : 'Continue ›'}</button>}
     </div>
     <Screen />
-    {!inMatch && <nav class="nav">{NAV.map(([id, ic, l]) => <button class={root === id ? 'on' : ''} onClick={() => tab(id)}><span class="ic">{ic}</span>{l}{id === 'home' && unread > 0 ? null : null}</button>)}</nav>}
+    {!inMatch && <nav class="nav">{NAV.map(([id, ic, l]) => <button class={root === id ? 'on' : ''} onClick={() => tab(id)}><Icon n={ic} cls="ic" />{l}</button>)}</nav>}
     {ui.busy && <div class="busy"><div class="spin" /><div>{ui.busy}</div></div>}
     {ui.toast && <div class="toast">{ui.toast}</div>}
   </>;

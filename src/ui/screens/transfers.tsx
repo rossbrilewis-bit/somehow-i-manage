@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Player, POSITIONS } from '../../engine/types';
-import { W, age, money, clubName, fmtDate, shortName, squad, loanedOut, fullName } from '../../engine/util';
+import { W, age, money, clubName, fmtDate, shortName, squad, loanedOut, fullName, isUserClub } from '../../engine/util';
 import { playerValue } from '../../engine/player';
 import { askingPrice, yearsLeft, interest } from '../../engine/transfers';
 import { seasonPlan } from '../../engine/calendar';
@@ -14,7 +14,8 @@ import { Card, Tabs, PlayerRow, Empty, Seg, POvr } from '../components';
 
 export function Transfers({ tab0 }: { tab0?: string }) {
   const g = W.g;
-  const [t, setT] = useState(tab0 ?? 'Search');
+  const [t, setTs] = useState(tab0 ?? lastTab);
+  const setT = (v: string) => { lastTab = v; setTs(v); };
   const plan = seasonPlan(g.season), nxt = seasonPlan(g.season + 1);
   const open = windowOpen();
   const closeDay = g.day < plan.winterOpen ? plan.summerClose : g.day <= plan.winterClose ? plan.winterClose : nxt.summerClose;
@@ -43,6 +44,8 @@ const DEF: Filt = { name: '', pos: '', nat: '', league: '', only: 'all', minAge:
 let lastFilt: Filt = { ...DEF };
 let lastRes: number[] = [];
 let lastSearched = false;
+let lastMore = false;
+let lastTab = 'Search';
 type SortKey = 'ovr' | 'pot' | 'val' | 'age' | 'con';
 let lastSort: SortKey = 'ovr';
 const potHi = (p: Player) => { const v = paView(p); return +(v.includes('-') ? v.split('-')[1] : v); };
@@ -52,16 +55,17 @@ function Search() {
   const [f, setF] = useState<Filt>(lastFilt);
   const [res, setRes] = useState<number[]>(lastRes);
   const [sort, setSortS] = useState<SortKey>(lastSort);
-  const [more, setMore] = useState(false);
+  const [more, setMoreS] = useState(lastMore);
+  const setMore = (v: boolean) => { lastMore = v; setMoreS(v); };
   const [searched, setSearched] = useState(lastSearched);
   const setSort = (k: SortKey) => { lastSort = k; setSortS(k); };
-  const upd = (p: Partial<Filt>) => setF({ ...f, ...p });
+  const upd = (p: Partial<Filt>) => { const n = { ...f, ...p }; lastFilt = n; setF(n); };
   const run = () => {
     const nm = f.name.trim().toLowerCase();
     const out: Player[] = [];
     for (const k in g.players) {
       const p = g.players[k];
-      if (p.club === g.userClub || p.retiring) continue;
+      if (isUserClub(p.club) || p.retiring) continue;
       const cl = p.club >= 0 ? g.clubs[p.club] : undefined;
       if (cl?.isNat) continue;
       if (f.only === 'free' && p.club !== -1) continue;
@@ -125,11 +129,11 @@ function Search() {
         </div>
         <label class="chk mt"><input type="checkbox" checked={f.keen} onChange={e => upd({ keen: (e.target as HTMLInputElement).checked })} /> Only players interested in joining you</label>
       </>}
-      <div class="btns mt"><button class="btn pri" style={{ flex: 1 }} onClick={run}>Search</button><button class="btn" onClick={() => setF({ ...DEF })}>Reset</button></div>
+      <div class="btns mt"><button class="btn pri" style={{ flex: 1 }} onClick={run}>Search</button><button class="btn" onClick={() => { lastFilt = { ...DEF }; setF({ ...DEF }); }}>Reset</button></div>
     </Card>
     {res.length > 0 && <div class="mb"><Seg opts={[{ v: 'ovr', l: 'Best' }, { v: 'pot', l: 'Potential' }, { v: 'val', l: 'Cheapest' }, { v: 'age', l: 'Youngest' }, { v: 'con', l: 'Contract' }]} on={sort} set={setSort} /></div>}
     {res.length > 0 && <div class="muted small mb">{res.length >= 200 ? 'Showing the best 200 matches: narrow the filters to see more.' : `${res.length} players found.`}</div>}
-    <Card flush>{list.map(p => <PlayerRow p={p} showClub sub={<>{age(p)} · {p.club >= 0 ? clubName(p.club) : 'Free agent'} · {knowledge(p.id) >= 55 ? money(playerValue(p, g.day)) : '?'} · {conLabel(p)}</>} />)}{!list.length && <Empty t={searched ? 'No players match. Try widening the filters.' : 'Set filters and search.'} />}</Card>
+    <Card flush>{list.map(p => <PlayerRow p={p} showClub sub={<>{age(p)} · {p.club >= 0 ? clubName(p.club) : 'Free agent'} · {knowledge(p.id) >= 55 ? money(playerValue(p, g.day)) : '?'} · <span class={p.club >= 0 && yearsLeft(p) <= 0 ? 'bad' : p.club >= 0 && yearsLeft(p) === 1 ? 'warn' : ''}>{conLabel(p)}</span></>} />)}{!list.length && <Empty t={searched ? 'No players match. Try widening the filters.' : 'Set filters and search.'} />}</Card>
   </>;
 }
 const VALS = [0, ...Array.from({ length: 30 }, (_, i) => Math.round(Math.pow(10, 5 + i * 3.4 / 29) / 1e4) * 1e4)];

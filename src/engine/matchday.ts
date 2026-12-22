@@ -5,7 +5,7 @@ import { applyResult, firstLegFor, needsWinner, fixturesOn, progressComps, CompE
 import { bestXI, available, nationSquad, natFormation, clubStrength, condFactor } from './team';
 import { updateElo } from './intl';
 import { leagueDef } from './world';
-import { clamp, squad, W, touch, shortName, clubName } from './util';
+import { clamp, squad, W, touch, shortName, clubName, isUserClub } from './util';
 import { gauss, rint, chance } from './rng';
 import { FORMATIONS, ratingAt } from './positions';
 
@@ -197,7 +197,7 @@ export function finishMatch(m: Match): void {
       if (mp.rc) p.ban = Math.max(p.ban, mp.yc >= 2 ? 1 : rint(2, 3));
       if (mp.injured && mp.injured.days > 0 && (!p.inj || p.inj.days < mp.injured.days)) {
         if (!(mp.injured.days <= 6 && mp.on)) p.inj = { ...mp.injured };
-        if (p.club === g.userClub && p.inj) inboxInjury(p);
+        if (isUserClub(p.club) && p.inj) inboxInjury(p);
       }
       // morale from result & personal performance
       const gd = ts === m.T[0] ? m.score[0] - m.score[1] : m.score[1] - m.score[0];

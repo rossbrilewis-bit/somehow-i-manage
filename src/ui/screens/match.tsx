@@ -13,9 +13,19 @@ import { save } from '../game';
 import { Card, Crest, Seg, Ovr, Sheet, Bar, PosChip, condColor, Empty, Tabs } from '../components';
 import { ensureLineup } from './tactics';
 import { resultFor, scoreText } from './home';
+import { MomentGame } from './moment';
+import { momentsFor } from '../../engine/chance';
 
 const SPEEDS = [{ v: 0, l: 'Instant' }, { v: 1, l: '10 sec' }, { v: 2, l: '1 min' }, { v: 3, l: '3 min' }];
 const TICK_MS = [0, 100, 620, 1870];
+
+/** Playable attacking moments: only at the 1-minute and 3-minute speeds, one plus one per two points of strength advantage. */
+export function momentBudget(f: Fixture): number {
+  const g = W.g, side = userSideOf(f);
+  const me = side === 0 ? f.h : f.a, opp = side === 0 ? f.a : f.h;
+  const home = f.neutral ? 0 : side === 0 ? 2 : -2;
+  return momentsFor(clubStrength(me) - clubStrength(opp) + home);
+}
 
 function userSideOf(f: Fixture): 0 | 1 {
   const g = W.g;
@@ -93,6 +103,7 @@ export function PreMatch({ fid }: { fid: number }) {
         {today && <Card title="Match speed">
           <Seg opts={SPEEDS} on={speed} set={setSpeed} />
           <div class="muted small mt">{speed <= 1 ? 'Your assistant will make substitutions.' : 'You make the substitutions and tactical changes as the match unfolds.'}</div>
+          {(() => { const n = momentBudget(f); return <div class="small mt">⚡ {speed >= 2 ? (n ? <>You'll get <b>{n} attacking moment{n > 1 ? 's' : ''}</b> to play: swipe to pass or shoot.</> : <>No attacking moments: you need to be stronger than {oc.short} to earn them.</>) : <span class="muted">Attacking moments ({n}) are available at the 1 min and 3 min speeds.</span>} <span class="muted">One in an even game, plus one for every 2 points of strength advantage (max 6).</span></div>; })()}
         </Card>}
         {today && !pressDone.has(fid) && !c.isNat && <button class="btn block mb" onClick={() => setPress(true)}>🎙 Pre-match press conference</button>}
         {today ? <button class="btn pri block" style={{ padding: '14px', fontSize: '16px' }} onClick={kickOff}>Kick off ›</button> : <div class="muted center small">This match is on {fmtDay(f.day)}.</div>}
@@ -125,6 +136,7 @@ function startLive(fid: number, speed: number): Live {
   seedRng(g.rng);
   const side = userSideOf(f);
   const m = createMatch(f, true, side, speed <= 1);
+  if (speed >= 2) m.planMoments(side, momentBudget(f));
   live = { m, fid, speed, side, paused: false, finished: false, lastEv: 0 };
   return live;
 }
@@ -163,6 +175,7 @@ export function LiveMatch({ fid, speed }: { fid: number; speed: number }) {
       const cont = m.step();
       const newEv = m.events.slice(before);
       if (m.halfBreak && L.speed >= 2) L.paused = true;
+      if (m.pending) L.paused = true;   // an attacking moment for the user to play
       if (L.speed >= 2 && newEv.some(e => e.side === L.side && ((e.kind === 'inj' && e.big) || e.kind === 'red'))) L.paused = true;
       if (!cont || m.done) endLive();
       setT(x => x + 1);
@@ -170,6 +183,8 @@ export function LiveMatch({ fid, speed }: { fid: number; speed: number }) {
     L.timer = setInterval(run, TICK_MS[L.speed]);
     return () => clearInterval(L.timer);
   }, [L]);
+  /** Skip to full time: no more moments, no more pauses. */
+  const skipToEnd = () => { m.skipMoments(); m.runToEnd(); endLive(); setT(x => x + 1); };
   const f = g.fixtures[fid];
   const T = m.T;
   const userTs = T[L.side];
@@ -185,13 +200,15 @@ export function LiveMatch({ fid, speed }: { fid: number; speed: number }) {
       <Momentum m={m} />
       <div class="flex small muted between"><span>{scorerList(m, 0)}</span><span class="right">{scorerList(m, 1)}</span></div>
     </div>
-    {!L.finished && L.speed > 0 && <div class="btns mb">
-      <button class="btn" style={{ flex: 1 }} onClick={() => { L.paused = !L.paused; setT(x => x + 1); }}>{pausedNow ? '▶ Resume' : '⏸ Pause'}</button>
+    {!L.finished && L.speed > 0 && <div class="ctlrow mb">
+      <button class={'btn' + (pausedNow ? ' pri' : '')} onClick={() => { L.paused = !L.paused; setT(x => x + 1); }}>{pausedNow ? '▶ Resume' : '❚❚ Pause'}</button>
       <button class="btn" onClick={() => { L.paused = true; setSheet('subs'); }}>Subs ({userTs.maxSubs - userTs.subs})</button>
       <button class="btn" onClick={() => { L.paused = true; setSheet('tactics'); }}>Tactics</button>
-      <button class="btn ghost" onClick={() => { m.runToEnd(); endLive(); setT(x => x + 1); }}>⏭</button>
+      <button class="btn ghost" onClick={() => skipToEnd()} title="Skip to full time">Skip ⏭</button>
     </div>}
     {pausedNow && m.halfBreak && <div class="card small warn">Half-time. Make changes, then resume.</div>}
+    {m.moments && m.moments.total > 0 && <div class="small muted mb">⚡ Attacking moments: {m.moments.played} of {m.moments.total} played{m.moments.goals ? ` · ${m.moments.goals} scored` : ''}</div>}
+    {m.pending && !L.finished && <MomentGame key={m.pending.minute + ':' + m.moments?.played} m={m} onSkip={skipToEnd} onDone={r => { m.resolveMoment(r); L.paused = m.halfBreak; setT(x => x + 1); }} />}
     {L.finished && <button class="btn pri block mb" onClick={() => { ui.stack.pop(); live = null; nav('postmatch', fid); }}>Continue to match report ›</button>}
     <Tabs tabs={['Commentary', 'Stats', 'Players']} on={view} set={setView} />
     {view === 'Commentary' && <div class="card flush feed">{m.events.slice().reverse().filter(e => e.kind !== 'foul' || e.big).map(e => <div class={`ev ${e.kind === 'goal' ? 'goal' : e.kind === 'red' ? 'red' : ''} ${e.big && e.kind !== 'goal' ? 'big' : ''}`}><span class="m">{e.min}</span><span>{evIcon(e.kind)} {e.text}</span></div>)}</div>}

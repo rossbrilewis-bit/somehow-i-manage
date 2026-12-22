@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Icon } from '../icons';
 import { Club, Staff, StaffRole, Finances } from '../../engine/types';
 import { W, money, squad, seasonLabel, fmtDate, clubName, age, MENTALITY } from '../../engine/util';
 import { leagueDef, estRevenue, STAFF_ROLES } from '../../engine/world';
@@ -36,7 +37,7 @@ function Board({ c }: { c: Club }) {
   return <>
     <Card title="Club vision"><div class="flex wrap" style={{ gap: '6px' }}>{clubInterests(c).map(i => <span class="tag b">{i}</span>)}</div>
       <div class="muted small mt">The board judge you on the objectives below. Confidence also reacts to individual results relative to expectations.</div></Card>
-    <Card title="Objectives" flush>{m.objectives.map(o => { const p = objectiveProgress(o); return <div class="row"><span>{p.met === true ? '✅' : p.met === false ? '❌' : '⏳'}</span><div class="grow"><div class="nm" style={{ whiteSpace: 'normal' }}>{o.text}</div><div class="sub">{o.importance} · {p.text}</div></div></div>; })}</Card>
+    <Card title="Objectives" flush>{m.objectives.map(o => { const p = objectiveProgress(o); return <div class="row"><span>{p.met === true ? '✅' : p.met === false ? '❌' : p.behind ? '⚠️' : '⏳'}</span><div class="grow"><div class="nm" style={{ whiteSpace: 'normal' }}>{o.text}</div><div class="sub">{o.importance} · {p.text}</div></div></div>; })}</Card>
     <Card title="Confidence">
       {[['Board', m.confBoard], ['Supporters', m.confFans], ['Players', m.confPlayers]].map(([l, v]) => <div class="mb"><div class="flex between small"><span>{l}</span><b>{Math.round(v as number)}</b></div><Bar v={v as number} /></div>)}
     </Card>
@@ -164,7 +165,7 @@ function Commercial({ c }: { c: Club }) {
 
 function ClubHistory({ c }: { c: Club }) {
   return <>
-    <Card title={`Trophies (${c.trophies.length})`} flush>{c.trophies.slice().reverse().map(t => <div class="row"><span>🏆</span><div class="grow nm">{t.comp}</div><span class="muted">{seasonLabel(t.season)}</span></div>)}{!c.trophies.length && <Empty t="No trophies won since the game began." />}</Card>
+    <Card title={`Trophies (${c.trophies.length})`} flush>{c.trophies.slice().reverse().map(t => <div class="row"><span class="icbox gold"><Icon n="trophy" size={18} /></span><div class="grow nm">{t.comp}</div><span class="muted">{seasonLabel(t.season)}</span></div>)}{!c.trophies.length && <Empty t="No trophies won since the game began." />}</Card>
     <Card title="League finishes" flush>{c.history.slice().reverse().map(h => <div class="row"><span class="muted">{seasonLabel(h.season)}</span><div class="grow">{leagueDef(h.league)?.name ?? h.league}</div><b>{h.pos}</b></div>)}{!c.history.length && <Empty t="History builds up as seasons finish." />}</Card>
   </>;
 }

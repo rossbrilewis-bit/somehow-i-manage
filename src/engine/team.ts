@@ -1,7 +1,7 @@
 // Team selection: best XI for a formation, benches, formation choice, team strength summaries.
 import { A, Player, Pos } from './types';
 import { FORMATIONS, FORMATION_NAMES, ratingAt, Slot } from './positions';
-import { squad, W, clamp } from './util';
+import { squad, W, clamp, isUserClub } from './util';
 
 export function available(p: Player): boolean {
   return !p.inj && p.ban <= 0 && !p.retiring;
@@ -29,7 +29,7 @@ export function bestXI(players: Player[], formation: string, rotate = true, benc
     if (v === undefined) {
       v = ratingAt(p, pos);
       if (rotate) v *= condFactor(p.cond) * (p.cond < 72 ? 0.9 : 1) * (0.96 + 0.04 * p.sharp / 100);
-      if (p.loan && p.loan.from === W.g.userClub && p.club !== W.g.userClub) v *= 1; // loanee at another club plays normally
+      if (p.loan && p.loan.from === W.g.userClub && !isUserClub(p.club)) v *= 1; // loanee at another club plays normally
       m[pos] = v;
     }
     return v;

@@ -5,6 +5,7 @@ import { FORMATIONS, ratingAt, Slot, abilityAt } from './positions';
 import { chance, gauss, rand, rint, weightedPick, pick } from './rng';
 import { clamp, shortName, W } from './util';
 import { condFactor } from './team';
+import { buildScene, sceneKind, type Actor, type Scene } from './chance';
 
 export interface TeamIn {
   club: number; xi: number[]; bench: number[]; tactic: Tactic; fam: number; chem: number;
@@ -58,6 +59,14 @@ export function rollInjury(medical = 5): { name: string; days: number } {
 
 const at = (mp: MPlayer, k: keyof typeof A) => mp.p.a[A[k]];
 
+/** A playable attacking moment handed to the user (see chance.ts). */
+export interface PendingMoment { side: 0 | 1; type: string; minute: number; ids: number[]; ratio: number; poss: number }
+export interface MomentResult {
+  kind: 'goal' | 'saved' | 'wide' | 'over' | 'post' | 'blocked' | 'lost' | 'auto';
+  shooter?: number; assister?: number; xg?: number; header?: boolean; passes?: number;
+  why?: 'cut' | 'tackled' | 'wild' | 'misplaced' | 'time';
+}
+
 export interface MatchOpts { needWinner?: boolean; firstLeg?: [number, number]; neutral?: boolean; importance?: number; verbose?: boolean; maxSubs?: number; userSide?: -1 | 0 | 1; autoSubsUser?: boolean }
 
 export class Match {
@@ -65,6 +74,9 @@ export class Match {
   phase = 1; pm = 0; extra = 0; stoppage: number[]; done = false; halfBreak = false;
   opts: MatchOpts; et = false; pens?: [number, number]; momentum: number[] = [];
   scorers: [number, number, number][] = [];
+  /** Playable moments for one side: minutes from which the next natural attack is handed over. */
+  moments?: { side: 0 | 1; due: number[]; total: number; played: number; goals: number };
+  pending?: PendingMoment;
   constructor(fx: Fixture, h: TeamIn, a: TeamIn, opts: MatchOpts = {}) {
     this.fx = fx; this.opts = opts;
     this.T = [this.mkTeam(h, 0), this.mkTeam(a, 1)];
@@ -147,6 +159,7 @@ export class Match {
   /** Advance one minute. Returns false when the match is over. */
   step(): boolean {
     if (this.done) return false;
+    if (this.pending) this.resolveMoment({ kind: 'auto' });   // skipped or fast-forwarded: play it out normally
     this.halfBreak = false;
     this.pm++;
     const len = this.phase <= 2 ? 45 : 15;
@@ -235,7 +248,7 @@ export class Match {
       if (me.t.tactic.counter && poss < 0.47) rate *= 1.12;
       if (me.on.length < 11) rate *= 0.85; if (op.on.length < 11) rate *= 1.15;
       rate = clamp(rate, 0.01, 0.45);
-      if (rand() < rate) this.shot(s, ratio, poss);
+      if (rand() < rate) { if (!this.offerMoment(s, ratio, poss)) this.shot(s, ratio, poss); }
       else if (rand() < 0.0014 * ratio * 2 * poss) this.penalty(s);
       else if (rand() < 0.05 * poss * ratio) { me.st.corners++; if (this.opts.verbose && chance(0.25)) this.ev(s, 'corner', `Corner to ${me.t.short}.`); }
       // fouls by s's opponents while s attacks
@@ -289,7 +302,7 @@ export class Match {
     });
   }
 
-  private shot(s: 0 | 1, ratio: number, poss: number) {
+  private shotType(s: 0 | 1, poss: number): string {
     const me = this.T[s], op = this.T[1 - s];
     const t = me.t.tactic;
     const paceEdge = clamp((me.pace - op.defPace) / 20, -0.6, 0.8);
@@ -304,7 +317,12 @@ export class Match {
       ['counter', 0.06 * (t.counter ? 2.2 : 1) * (poss < 0.45 ? 1.5 : 0.7) * (1 + paceEdge)],
       ['dfk', 0.02],
     ];
-    const type = weightedPick(types, x => x[1])[0];
+    return weightedPick(types, x => x[1])[0];
+  }
+
+  private shot(s: 0 | 1, ratio: number, poss: number, forced?: string) {
+    const me = this.T[s], op = this.T[1 - s];
+    const type = forced ?? this.shotType(s, poss);
     const shooter = type === 'dfk' ? (me.on.find(x => x.id === me.t.fk) ?? this.pickShooter(me, 'long')) : this.pickShooter(me, type);
     if (!shooter) return;
     let xg = BASE_XG[type] * XG_SCALE * Math.pow(clamp(ratio, 0.4, 2.2), 0.5);
@@ -559,6 +577,92 @@ export class Match {
       }
     }
     this.pens = pens;
+  }
+
+  // ---------- playable attacking moments ----------
+  /** Give `side` n playable moments, spread across the match. */
+  planMoments(side: 0 | 1, n: number) {
+    const due: number[] = [];
+    for (let i = 0; i < n; i++) due.push(Math.round(6 + 82 * (i + 0.15 + rand() * 0.7) / Math.max(1, n)));
+    this.moments = { side, due, total: n, played: 0, goals: 0 };
+  }
+  /** Turn one of `side`'s natural attacks into a moment for the user to play. */
+  private offerMoment(s: 0 | 1, ratio: number, poss: number): boolean {
+    const M = this.moments;
+    if (!M || M.side !== s || this.pending || !M.due.length || this.minute < M.due[0]) return false;
+    const type = this.shotType(s, poss);
+    if (type === 'setpiece' || type === 'dfk') { this.shot(s, ratio, poss, type); return true; }   // set pieces stay automatic
+    const me = this.T[s];
+    const runner = this.pickShooter(me, type);
+    if (!runner) return false;
+    const carrier = this.pickAssister(me, runner, type === 'long' ? 'through' : type);
+    if (!carrier) return false;
+    const rest = me.on.filter(x => x !== runner && x !== carrier && x.pos !== 'GK');
+    const third = rest.length ? weightedPick(rest, x => W_ATT(x.y, x.x) + 0.15) : undefined;
+    if (!third) return false;
+    M.due.shift();
+    this.pending = { side: s, type, minute: this.minute, ids: [carrier.id, runner.id, third.id], ratio, poss };
+    return true;
+  }
+  /** The scene for the pending moment. */
+  momentScene(rnd: () => number): Scene | undefined {
+    const P = this.pending;
+    if (!P) return undefined;
+    const me = this.T[P.side], op = this.T[1 - P.side];
+    const actors: Actor[] = P.ids.map(id => me.all.find(x => x.id === id)!).filter(Boolean).map(mp => {
+      const cf = condFactor(mp.cond);
+      const v = (k: keyof typeof A) => Math.round(at(mp, k) * cf);
+      return { id: mp.id, name: shortName(mp.p), x: 0, y: 0, fin: v('fin'), pas: v('pas'), cmp: v('cmp'), tec: v('tec'), hea: v('hea'), pace: v('acc') };
+    });
+    if (actors.length < 3) return undefined;
+    return buildScene(sceneKind(P.type), actors, op.gk, op.def, me.att, P.type === 'counter', rnd);
+  }
+  /** Feed the result of a played moment back into the match. */
+  resolveMoment(r: MomentResult) {
+    const P = this.pending;
+    if (!P) return;
+    this.pending = undefined;
+    const M = this.moments;
+    if (M) M.played++;
+    if (r.kind === 'auto') { this.shot(P.side, P.ratio, P.poss, P.type); return; }
+    const me = this.T[P.side], op = this.T[1 - P.side];
+    const find = (id?: number) => id === undefined ? undefined : me.on.find(x => x.id === id);
+    const sh = find(r.shooter), as = r.assister !== r.shooter ? find(r.assister) : undefined;
+    if (r.kind === 'lost' || !sh) {
+      const c = find(r.assister) ?? find(P.ids[0]);
+      if (c) c.rating -= 0.05;
+      const n = c ? shortName(c.p) : me.t.short;
+      const txt = r.why === 'cut' ? `${n}'s pass is cut out. The chance is gone.` : r.why === 'tackled' ? `${n} is closed down and loses the ball.`
+        : r.why === 'time' ? `${me.t.short} take too long and ${op.t.short} get men back.` : `${n} gives the ball away.`;
+      if (this.opts.verbose) this.ev(P.side, 'chance', txt, c?.id);
+      return;
+    }
+    const xg = clamp(r.xg ?? 0.1, 0.01, 0.7);
+    const big = xg > 0.19;
+    me.st.shots++; me.st.xg += xg; sh.sh++; sh.xg += xg;
+    if (big) me.st.bigCh++;
+    const style = r.header ? 'cross' : P.type === 'long' && !r.passes ? 'long' : (r.passes ?? 0) > 0 ? (P.type === 'cutback' ? 'cutback' : P.type === 'counter' ? 'counter' : 'through') : 'scramble';
+    const gk = op.on.find(x => x.pos === 'GK');
+    if (r.kind === 'goal') { me.st.sot++; sh.sot++; if (M) M.goals++; this.goal(P.side, sh, as, style, gk); return; }
+    if (as) { as.kp++; as.rating += 0.12; }
+    const n = shortName(sh.p);
+    if (r.kind === 'saved') {
+      me.st.sot++; sh.sot++; sh.rating += 0.08;
+      if (gk) { gk.sv++; gk.rating += 0.16 + (big ? 0.15 : 0); }
+      if (chance(0.3)) me.st.corners++;
+      if (this.opts.verbose) this.ev(P.side, 'save', this.txtSave(sh, gk, style, big), sh.id, big);
+      return;
+    }
+    sh.rating -= big ? 0.25 : 0.03;
+    const txt = r.kind === 'post' ? `${n} hits the post!` : r.kind === 'blocked' ? `${n}'s shot is blocked.` : r.kind === 'over' ? (r.header ? `${n} heads over.` : `${n} blazes it over the bar.`) : (r.header ? `${n} heads wide.` : `${n} drags it wide.`);
+    if (this.opts.verbose) this.ev(P.side, big ? 'chance' : 'miss', txt, sh.id, big);
+    if (chance(r.kind === 'blocked' ? 0.4 : 0.15)) me.st.corners++;
+  }
+
+  /** Give up any remaining moments: the one on screen (if any) is played out automatically. */
+  skipMoments() {
+    if (this.pending) this.resolveMoment({ kind: 'auto' });
+    if (this.moments) this.moments.due = [];
   }
 
   runToEnd() { let g = 0; while (!this.done && g++ < 400) this.step(); }

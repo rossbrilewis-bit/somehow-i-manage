@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { Icon } from '../icons';
 import { Comp, Fixture, TableRow } from '../../engine/types';
 import { W, clubName, fmtDate, squad, shortName, seasonLabel } from '../../engine/util';
 import { compFixtures, sortRows, clubFixtures } from '../../engine/comps';
@@ -29,7 +30,7 @@ export function Comps() {
     <Tabs tabs={[...(mine.length ? ['Mine'] : []), 'Domestic', 'Continental', 'International']} on={t} set={setT} />
     {t === 'Domestic' && <div class="mb"><select value={nat} onChange={e => setNat((e.target as HTMLSelectElement).value)}>{nations.map(n => <option value={n}>{flag(n)} {nationName(n)}</option>)}</select></div>}
     <Card flush>{list.length ? list.map(c => <div class="row tap" onClick={() => nav('comp', c.id)}>
-      <span style={{ fontSize: '20px' }}>{c.kind === 'league' ? '🏆' : c.kind === 'cup' ? '🥇' : c.kind === 'cont' ? '⭐' : c.kind === 'intl' ? '🌍' : c.kind === 'playoff' ? '🔀' : '🤝'}</span>
+      <span class="icbox"><Icon n={c.kind === 'league' ? 'trophy' : c.kind === 'cup' ? 'cup' : c.kind === 'cont' ? 'star' : c.kind === 'intl' ? 'world' : c.kind === 'playoff' ? 'swap' : 'handshake'} size={20} /></span>
       <div class="grow"><div class="nm">{c.name}</div><div class="sub">{c.done ? `Winner: ${c.winner !== undefined ? clubName(c.winner) : '—'}` : c.stages[c.stages.length - 1]?.name ?? ''} · {c.teams.length} teams</div></div>
       <span class="dim">›</span>
     </div>) : <Empty t="No competitions." />}</Card>

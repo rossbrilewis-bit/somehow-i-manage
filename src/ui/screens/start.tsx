@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { Crest as GameCrest } from '../icons';
 import { listSlots, deleteSlot, SlotMeta } from '../../engine/save';
 import { NATIONS, flag, nationName } from '../../data/nations';
 import { LEAGUES } from '../../data/leagues';
@@ -25,7 +26,7 @@ export function Start() {
   };
   return <div class="main" style={{ paddingBottom: '30px' }}>
     <div class="hero">
-      <div style={{ fontSize: '46px' }}>⚽</div>
+      <div style={{ display: 'flex', justifyContent: 'center' }}><GameCrest size={72} /></div>
       <h1>Somehow I <em>Manage</em></h1>
       <p>The football management sim that never ends.</p>
     </div>
@@ -136,7 +137,7 @@ function ClubPicker({ g, onBack }: { g: Game; onBack: () => void }) {
         const s = clubStrength(c.id);
         return <div class={`row tap`} style={sel === c.id ? { background: 'var(--card2)' } : {}} onClick={() => setSel(c.id)}>
           <Crest c={c} />
-          <div class="grow"><div class="nm">{c.name} {!realistic(c.rep) && <span class="tag y">BIG JOB</span>}</div><div class="sub">Rep {c.rep} · {c.stadium} ({c.cap.toLocaleString()}) · budget {money(c.tBudget)} · balance {money(c.bal)}</div></div>
+          <div class="grow"><div class="nm">{c.name} {!realistic(c.rep) && <span class="tag y">BIG JOB</span>}</div><div class="sub">{c.stadium} · {c.cap.toLocaleString()} seats</div><div class="sub">Transfer budget <b class="tx">{money(c.tBudget)}</b> · Rep {c.rep}</div></div>
           <Ovr v={Math.round(s)} />
         </div>;
       })}
