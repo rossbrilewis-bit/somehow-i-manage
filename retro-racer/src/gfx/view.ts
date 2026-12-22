@@ -34,7 +34,7 @@ export class View {
     this.fx.skids.geometry.getAttribute('position').array.fill(0 as never); this.fx.skids.geometry.getAttribute('position').needsUpdate = true;
   }
   setCars(cars: Car[], player: Car | null) {
-    for (const c of this.cvs) { this.scene.remove(c.root, c.shadow); c.body.geometry.dispose(); } if (this.wheels) { this.scene.remove(this.wheels); this.wheels.geometry.dispose(); this.wheels.dispose(); }
+    for (const c of this.cvs) { this.scene.remove(c.root, c.shadow); c.body.geometry.dispose(); c.shadow.geometry.dispose(); } if (this.wheels) { this.scene.remove(this.wheels); this.wheels.geometry.dispose(); this.wheels.dispose(); }
     this.cvs = cars.map((car, i) => { const root = new THREE.Group(), tilt = new THREE.Group(), geo = carGeo(car.spec.model, car.livery), body = new THREE.Mesh(geo, this.carMat); tilt.add(body); root.add(tilt); this.scene.add(root); const shadow = new THREE.Mesh(shadowGeo(geo, WHEELS[car.spec.model]), this.shMat); shadow.renderOrder = 2; this.scene.add(shadow); return { car, body, tilt, root, wheels: i * 4, spin: 0, shadow, smokeT: 0, bob: Math.random() * 9 }; });
     this.wheels = new THREE.InstancedMesh(wheelGeo(), this.carMat, cars.length * 4); this.wheels.frustumCulled = false; this.wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(this.wheels); this.snap = true; void player;
   }
