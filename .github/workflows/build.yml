@@ -83,6 +83,8 @@ jobs:
         with: { name: android, path: SomehowIManage.apk }
 
   mac:
+    # Turned off for now (Android only). To build the Mac app again, delete the next line and add mac back to the release job's needs.
+    if: false
     needs: web
     runs-on: macos-latest   # Apple Silicon runner
     steps:
@@ -105,7 +107,7 @@ jobs:
 
   release:
     # The APK is the priority: publish as soon as Android succeeds, with the Mac zip only if that build worked.
-    needs: [web, android, mac]
+    needs: [web, android]
     if: always() && needs.web.result == 'success' && needs.android.result == 'success'
     runs-on: ubuntu-latest
     steps:
@@ -117,5 +119,5 @@ jobs:
           cp out/web/index.html SomehowIManage.html
           gh release delete latest --cleanup-tag -y || true
           gh release create latest --target "${{ github.sha }}" --title "Somehow I Manage (build ${{ github.run_number }})" \
-            --notes "Android: download SomehowIManage.apk on your phone and open it. Mac (M1/M2/M3): download the zip, unzip, move to Applications. Any device: SomehowIManage.html opens in a browser. Saves carry over between builds; you can also move them with Settings > Export." \
+            --notes "Android: download SomehowIManage.apk on your phone and open it. Any device: SomehowIManage.html opens in a browser. Saves carry over between builds; you can also move them with Settings > Export." \
             out/android/SomehowIManage.apk SomehowIManage.html $(ls out/mac/*.zip 2>/dev/null)

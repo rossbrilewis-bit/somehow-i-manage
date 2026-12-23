@@ -67,11 +67,7 @@ function FinancesTab({ c }: { c: Club }) {
       <span>Staff wages</span><span>{money(sb)}/wk</span>
       <span>Projected revenue</span><span>{money(estRevenue(c))}/yr</span>
     </div></Card>
-    <Card title="Adjust budgets">
-      <div class="muted small mb">Move money between the transfer budget and the weekly wage budget (£1 a week costs £52 of transfer budget).</div>
-      <Stepper v={shift} set={setShift} step={v => Math.abs(v) >= 20000 ? 5000 : Math.abs(v) >= 2000 ? 500 : 100} min={-Math.max(0, c.wBudget - wb)} max={Math.floor(c.tBudget / 52)} fmt={v => `${v >= 0 ? '+' : ''}${money(v)}/wk to wages`} />
-      <button class="btn block mt" disabled={!shift} onClick={() => { if (adjustBudgets(c, shift)) { toast('Budgets adjusted'); setShift(0); } else toast('Not possible'); refresh(); }}>Apply ({shift >= 0 ? '−' : '+'}{money(Math.abs(shift * 52))} transfer budget)</button>
-    </Card>
+    <BudgetSlider c={c} wb={wb} shift={shift} setShift={setShift} />
     <div class="wide2">
       <Card title={`Income ${seasonLabel(g.season)}`}>{INC.map(([k, l]) => <div class="flex between small" style={{ padding: '3px 0' }}><span class="muted">{l}</span><b>{money(Math.max(0, f[k]))}</b></div>)}<hr /><div class="flex between"><b>Total</b><b class="good">{money(inc)}</b></div></Card>
       <Card title="Expenditure">{EXP.map(([k, l]) => <div class="flex between small" style={{ padding: '3px 0' }}><span class="muted">{l}</span><b>{money(f[k])}</b></div>)}{f.other < 0 && <div class="flex between small"><span class="muted">Operating costs</span><b>{money(-f.other)}</b></div>}<hr /><div class="flex between"><b>Total</b><b class="bad">{money(exp)}</b></div></Card>
@@ -209,3 +205,38 @@ export function Training() {
   </div>;
 }
 export { age };
+
+/** Slide money between the transfer budget and the weekly wage budget (£1 a week = £52 of transfer budget). */
+function BudgetSlider({ c, wb, shift, setShift }: { c: Club; wb: number; shift: number; setShift: (v: number) => void }) {
+  const min = -Math.max(0, c.wBudget - wb);          // can't cut the wage budget below what you already pay
+  const max = Math.floor(c.tBudget / 52);            // can't spend more transfer budget than you have
+  const span = max - min;
+  const step = span > 200000 ? 1000 : span > 40000 ? 500 : span > 8000 ? 100 : 10;
+  const snap = (raw: number) => raw >= max ? max : raw <= min ? min : Math.max(min, Math.min(max, Math.round(raw / step) * step));
+  const v = snap(shift);
+  const t2 = c.tBudget - v * 52, w2 = c.wBudget + v;
+  const room = w2 - wb;
+  // the bar shows each budget as a share of the total spending power for one season (wages over 52 weeks)
+  const tShare = t2 / Math.max(1, t2 + w2 * 52) * 100;
+  return <Card title="Transfer ↔ wage budget">
+    <div class="flex between small"><span class="muted"><i class="kitdot" style={{ background: 'var(--acc)' }} /> Transfer budget</span><span class="muted">Wage budget <i class="kitdot" style={{ background: '#7ab8ff' }} /></span></div>
+    <div class="flex between"><b class="big2">{money(t2)}</b><b class="big2">{money(w2)}<span class="muted small">/wk</span></b></div>
+    <div class="splitbar mt"><i style={{ width: tShare + '%' }} /></div>
+    <div class="flex" style={{ gap: '8px', alignItems: 'center' }}>
+      <button class="btn sm fine" disabled={snap(v - step) === v} onClick={() => setShift(snap(v - step))} aria-label="Fine-tune toward transfers">−</button>
+      <input class="budget-range grow" type="range" min={min} max={max} step={1} value={v} disabled={span <= 0}
+        onInput={e => setShift(snap(+(e.target as HTMLInputElement).value))} aria-label="Move money between transfer and wage budget" />
+      <button class="btn sm fine" disabled={snap(v + step) === v} onClick={() => setShift(snap(v + step))} aria-label="Fine-tune toward wages">+</button>
+    </div>
+    <div class="flex between tiny muted"><span>◀ more for transfers</span><span>more for wages ▶</span></div>
+    <div class="small mt">{v === 0 ? <span class="muted">Slide to move money between the two budgets.</span>
+      : v > 0 ? <>Moving <b>{money(v * 52)}</b> of transfer budget into wages (<b>+{money(v)}/wk</b>).</>
+      : <>Moving <b>{money(-v)}/wk</b> of wage budget into transfers (<b>+{money(-v * 52)}</b>).</>}</div>
+    <div class={`small ${room < c.wBudget * 0.03 ? 'warn' : 'muted'}`}>Room for new wages after this: {money(Math.max(0, room))}/wk (you pay {money(wb)}/wk now).</div>
+    <div class="btns mt">
+      <button class="btn pri" style={{ flex: 1 }} disabled={!v} onClick={() => { if (adjustBudgets(c, v)) { toast('Budgets updated'); setShift(0); } else toast('Not possible'); refresh(); }}>Apply</button>
+      <button class="btn" disabled={!v} onClick={() => setShift(0)}>Reset</button>
+    </div>
+    <div class="tiny muted mt">Use − and + to fine-tune in steps of {money(step)}/wk ({money(step * 52)} of transfer budget). £1 a week of wages costs £52 of transfer budget over a season. You can't cut the wage budget below what you already pay your squad.</div>
+  </Card>;
+}
