@@ -190,22 +190,26 @@ table.t td.nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 /* attacking moment */
 .moment { position: fixed; inset: 0; z-index: 70; background: rgba(3, 7, 15, .86); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 8px; animation: mfade .18s ease-out; }
 @keyframes mfade { from { opacity: 0; } to { opacity: 1; } }
-.moment-card { width: 100%; max-width: 620px; background: var(--bg2); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
-.mhud { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: linear-gradient(90deg, #10213a, #0f1a2c); }
+.moment.full { padding: 0; background: #0b1424; display: block; }
+.moment.full .mpitch { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mpitch { display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+.mtop { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 10px; background: linear-gradient(180deg, rgba(6,12,24,.85), rgba(6,12,24,0)); pointer-events: none; }
 .mtag { font-weight: 800; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--acc); }
-.mscore { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--tx); }
+.mscore { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--tx); white-space: nowrap; }
 .mmin { margin-left: 8px; padding: 2px 6px; border-radius: 6px; background: var(--acc); color: #04150d; font-weight: 800; font-size: 12px; }
-.mstage { position: relative; }
-.mpitch { display: block; width: 100%; height: min(62vh, 460px); touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
-.mtimer { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: rgba(0,0,0,.35); }
-.mtimer i { display: block; height: 100%; transition: width .1s linear; }
-.mintent { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; font-weight: 800; font-size: 14px; background: rgba(6,12,24,.8); color: #fff; white-space: nowrap; pointer-events: none; }
+.mhint { position: absolute; left: 14px; right: 14px; top: calc(env(safe-area-inset-top, 0px) + 44px); display: flex; justify-content: space-between; pointer-events: none; }
+.mhint .tag { background: rgba(6,12,24,.9); }
+.mstat i { font-style: normal; color: var(--tx2); font-size: 11px; margin-left: 5px; font-variant-numeric: tabular-nums; }
+.mintent { margin: 0 auto; padding: 6px 16px; border-radius: 999px; font-weight: 800; font-size: 15px; background: rgba(6,12,24,.9); color: #fff; white-space: nowrap; }
 .mintent.shot { color: #ffd166; }
 .mintent.wild { color: #ff8a8a; }
-.mbanner { position: absolute; left: 0; right: 0; top: 38%; text-align: center; font-size: 40px; font-weight: 900; font-style: italic; letter-spacing: .02em; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.45), 0 0 24px rgba(0,0,0,.5); pointer-events: none; animation: mpop .35s cubic-bezier(.2,1.6,.4,1); }
-.mbanner.good { color: #2ee59d; font-size: 54px; }
+.mintent.soft { color: var(--tx2); font-weight: 700; font-style: italic; }
+.mbanner { position: absolute; left: 0; right: 0; top: 34%; text-align: center; font-size: 44px; font-weight: 900; font-style: italic; letter-spacing: .02em; color: #fff; text-shadow: 0 3px 0 rgba(0,0,0,.45), 0 0 24px rgba(0,0,0,.5); pointer-events: none; animation: mpop .35s cubic-bezier(.2,1.6,.4,1); }
+.mbanner.good { color: #2ee59d; font-size: 60px; }
 @keyframes mpop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-.mfoot { padding: 10px 14px 12px; }
+.mbot { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px calc(env(safe-area-inset-bottom, 0px) + 12px); background: linear-gradient(0deg, rgba(6,12,24,.88), rgba(6,12,24,0)); pointer-events: none; }
+.mbot .btns { pointer-events: auto; }
+.mhelp { font-size: 13px; color: var(--tx2); margin-bottom: 10px; line-height: 1.4; }
 .kitdot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-left: 3px; border: 1px solid rgba(255,255,255,.4); }
 
 /* icons */

@@ -2,32 +2,71 @@
 // World: x 0..100 across the pitch, y 0 at the goal line growing toward the camera, z up. 1 unit ≈ 0.68 m.
 import { GOAL } from '../../engine/chance';
 
-export interface View { W: number; H: number; F: number; K: number; cx: number; yc: number; horizon: number }
+export interface View { W: number; H: number; F: number; K: number; cx: number; yc: number; horizon: number; rot?: number }
+/** The camera can swing round the goal: world → camera ground coordinates (rotated about the goal's centre). */
+export function camPt(rot: number | undefined, x: number, y: number) {
+  if (!rot) return { x, y };
+  const c = Math.cos(rot), s = Math.sin(rot), dx = x - 50;
+  return { x: 50 + dx * c - y * s, y: dx * s + y * c };
+}
+function worldPt(rot: number | undefined, x: number, y: number) {
+  if (!rot) return { x, y };
+  const c = Math.cos(rot), s = Math.sin(rot), dx = x - 50;
+  return { x: 50 + dx * c + y * s, y: -dx * s + y * c };
+}
+/** How far to swing the camera so it looks from behind the ball towards the goal (most of the way, up to ~50°). */
+export const camAngle = (p: { x: number; y: number }) => Math.max(-0.85, Math.min(0.85, Math.atan2(p.x - 50, Math.max(4, p.y)) * 0.9));
 export interface Kit { shirt: string; trim: string; shorts: string; socks: string }
 
-/** Fit a camera behind the attack so everything in [minX..maxX] × [goal..maxY] is on screen. */
-export function makeView(W: number, H: number, minX: number, maxX: number, maxY: number): View {
+/**
+ * A TV-style camera behind the attack. Zooms in as far as it can (up to the point where the camera would
+ * sit no higher than maxCamH) while every point in `keep` stays on screen at its own depth, and centres
+ * the shot as close to focusX as that allows.
+ */
+export function frameView(W: number, H: number, o: { maxY: number; keep: { x: number; y: number; k?: number }[]; minWidth?: number; maxCamH?: number; focusX?: number; persp?: number; topPad?: number; margin?: number; rot?: number }): View {
+  // keep points and focus are given in world coordinates; maxY in camera coordinates
+  const keep = o.keep.map(p => ({ ...camPt(o.rot, p.x, p.y), k: p.k ?? 1 }));   // k < 1: keep it nearer the middle
   const back = -12;                      // stands behind the goal
-  const span = maxY + 2.5 - back;
-  const r = 1.55;                        // how much bigger the near edge looks than the far edge
+  const span = o.maxY + 2.5 - back;
+  const r = o.persp ?? 1.55;             // how much bigger the near edge looks than the far edge
   const D = span * r / (r - 1);
   const yc = back + D;
-  const widthFar = Math.max(46, maxX - minX + 16);
-  const F = W * D / widthFar;
-  const top = H * 0.02, bottom = H * 0.99;
+  const top = H * (o.topPad ?? 0.02), bottom = H * 0.99;
   const K = (bottom - top) / (1 / (D - span) - 1 / D);
-  return { W, H, F, K, cx: (minX + maxX) / 2, yc, horizon: top - K / D };
+  const half = W / 2 - (o.margin ?? 4);
+  const xs = keep.map(p => p.x);
+  const fitF = W * D / Math.max(o.minWidth ?? 46, Math.max(...xs) - Math.min(...xs) + 16);
+  // for a zoom F, the camera centre has to lie inside every point's window
+  const window = (F: number) => {
+    let lo = -1e9, hi = 1e9;
+    for (const p of keep) { const w = half * p.k * Math.max(1, yc - p.y) / F; lo = Math.max(lo, p.x - w); hi = Math.min(hi, p.x + w); }
+    return [lo, hi] as const;
+  };
+  let F = Math.max(fitF, o.maxCamH ? K / o.maxCamH : 0);
+  if (window(F)[0] > window(F)[1]) {
+    let a = 1, b = F;                     // largest zoom that still fits everything
+    for (let i = 0; i < 30; i++) { const m = (a + b) / 2; const [lo, hi] = window(m); if (lo <= hi) a = m; else b = m; }
+    F = a;
+  }
+  const [lo, hi] = window(F);
+  const want = o.focusX !== undefined ? camPt(o.rot, o.focusX, Math.max(0, o.maxY - 6)).x : (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cx = lo <= hi ? Math.max(lo, Math.min(hi, want)) : (lo + hi) / 2;
+  return { W, H, F, K, cx, yc, horizon: top - K / D, rot: o.rot };
 }
 /** Screen point → ground point. */
 export function unproject(v: View, sx: number, sy: number) {
   const d = v.K / Math.max(1e-3, sy - v.horizon);
-  return { x: v.cx + (sx - v.W / 2) * d / v.F, y: v.yc - d };
+  return worldPt(v.rot, v.cx + (sx - v.W / 2) * d / v.F, v.yc - d);
 }
 // vertical pixels per unit of height at depth d: the camera looks down, so height is foreshortened a little
 const zPx = (v: View, d: number) => v.F / d * 0.92;
 /** World point → screen pixels. */
 export const toScreen = (v: View, x: number, y: number, z = 0) => P(v, x, y, z);
-const P = (v: View, x: number, y: number, z = 0) => { const d = Math.max(1, v.yc - y); const s = v.F / d; return [v.W / 2 + (x - v.cx) * s, v.horizon + v.K / d - z * zPx(v, d)] as const; };
+/** Camera-space projection (no swing): used for the backdrop, which always faces the camera. */
+const Pc = (v: View, x: number, y: number, z = 0) => { const d = Math.max(1, v.yc - y); const s = v.F / d; return [v.W / 2 + (x - v.cx) * s, v.horizon + v.K / d - z * zPx(v, d)] as const; };
+const P = (v: View, x: number, y: number, z = 0) => { const q = camPt(v.rot, x, y); return Pc(v, q.x, q.y, z); };
+/** Distance from the camera along its view (sets how big things look). */
+const depth = (v: View, x: number, y: number) => Math.max(1, v.yc - camPt(v.rot, x, y).y);
 
 export function drawPitch(c: CanvasRenderingContext2D, v: View, maxY: number) {
   // sky / stands
@@ -36,30 +75,47 @@ export function drawPitch(c: CanvasRenderingContext2D, v: View, maxY: number) {
   c.fillStyle = g0; c.fillRect(0, 0, v.W, v.H);
   stands(c, v);
   // grass in mown bands
-  const y0 = -6, y1 = maxY + 30;
+  const y0 = v.rot ? -12 : -6, y1 = maxY + 30;
   for (let y = y0, i = 0; y < y1; y += 5, i++) {
-    const [ax, ay] = P(v, -40, y), [bx] = P(v, 140, y), [, by] = P(v, 140, Math.min(y1, y + 5));
+    const [ax, ay] = Pc(v, -40, y), [bx] = Pc(v, 140, y), [, by] = Pc(v, 140, Math.min(y1, y + 5));
     c.fillStyle = i % 2 ? '#2f8a4c' : '#2a8045';
     c.fillRect(Math.min(ax, 0), ay, Math.max(bx, v.W) - Math.min(ax, 0), by - ay + 1);
   }
   // soft light toward the goal, darker toward the camera
-  const g1 = c.createLinearGradient(0, P(v, 50, 0)[1], 0, v.H);
+  const g1 = c.createLinearGradient(0, Pc(v, 50, 0)[1], 0, v.H);
   g1.addColorStop(0, 'rgba(255,255,255,0.06)'); g1.addColorStop(1, 'rgba(0,0,0,0.22)');
-  c.fillStyle = g1; c.fillRect(0, P(v, 50, -6)[1], v.W, v.H);
-  // markings
+  c.fillStyle = g1; c.fillRect(0, Pc(v, 50, y0)[1], v.W, v.H);
+  // markings (never over the stands)
+  c.save(); c.beginPath(); c.rect(0, Pc(v, 50, y0 - 0.5)[1], v.W, v.H); c.clip();
   c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineCap = 'round';
-  const line = (pts: [number, number][]) => { c.beginPath(); pts.forEach(([x, y], i) => { const [sx, sy] = P(v, x, y); const w = Math.max(1, 0.22 * v.F / (v.yc - y)); c.lineWidth = w; if (i) c.lineTo(sx, sy); else c.moveTo(sx, sy); }); c.stroke(); };
+  // drawn in short pieces, each as wide as its distance says, and nothing too close to (or behind) the camera
+  const line = (pts: [number, number][]) => {
+    for (let i = 1; i < pts.length; i++) {
+      const [x0, y0p] = pts[i - 1], [x1, y1p] = pts[i];
+      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1p - y0p) / 3));
+      for (let k = 0; k < n; k++) {
+        const ax = x0 + (x1 - x0) * k / n, ay = y0p + (y1p - y0p) * k / n, bx = x0 + (x1 - x0) * (k + 1) / n, by = y0p + (y1p - y0p) * (k + 1) / n;
+        const da = v.yc - camPt(v.rot, ax, ay).y, db = v.yc - camPt(v.rot, bx, by).y;
+        if (da < 6 || db < 6) continue;
+        c.lineWidth = Math.min(4, Math.max(1, 0.44 * v.F / (da + db)));
+        const [sx, sy] = P(v, ax, ay), [ex, ey] = P(v, bx, by);
+        c.beginPath(); c.moveTo(sx, sy); c.lineTo(ex, ey); c.stroke();
+      }
+    }
+  };
   line([[0, 0], [100, 0]]);
   line([[21, 0], [21, 24], [79, 24], [79, 0]]);
   line([[37, 0], [37, 8], [63, 8], [63, 0]]);
   line([[0, 0], [0, maxY + 30]]); line([[100, 0], [100, maxY + 30]]);
   const arc: [number, number][] = []; for (let a = 0; a <= 1; a += 0.05) { const t = Math.PI * (0.2 + 0.6 * a); arc.push([50 + Math.cos(t) * 13.5, 16 + Math.sin(t) * 13.5]); }
   line(arc.filter(p => p[1] >= 24));
-  const [px, py] = P(v, 50, 16); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(px, py, 0.35 * v.F / (v.yc - 16), 0.25 * v.F / (v.yc - 16), 0, 0, 7); c.fill();
+  const [px, py] = P(v, 50, 16); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(px, py, 0.35 * v.F / depth(v, 50, 16), 0.25 * v.F / depth(v, 50, 16), 0, 0, 7); c.fill();
+  c.restore();
 }
 
 function stands(c: CanvasRenderingContext2D, v: View) {
-  const [, boardTop] = P(v, 50, -7, 1.3), [, boardBot] = P(v, 50, -7, 0);
+  const by = v.rot ? -12.5 : -7;
+  const [, boardTop] = Pc(v, 50, by, 1.3), [, boardBot] = Pc(v, 50, by, 0);
   // crowd
   const g = c.createLinearGradient(0, 0, 0, boardTop);
   g.addColorStop(0, '#111b2e'); g.addColorStop(1, '#1b2a44');
@@ -115,7 +171,7 @@ export interface Fig { x: number; y: number; kit: Kit; skin: string; hair: strin
 
 /** A stylised player standing on (x, y): shadow, legs, shorts, shirt, arms, head. */
 export function drawPlayer(c: CanvasRenderingContext2D, v: View, f: Fig) {
-  const d = Math.max(1, v.yc - f.y), s = v.F / d * FIG, zs = zPx(v, d) * FIG;
+  const d = depth(v, f.x, f.y), s = v.F / d * FIG, zs = zPx(v, d) * FIG;
   const [gx, gy] = P(v, f.x, f.y);
   const lean = f.dive ?? 0;               // -1..1 sideways dive for keepers
   c.save();
@@ -171,7 +227,7 @@ export function drawPlayer(c: CanvasRenderingContext2D, v: View, f: Fig) {
 }
 
 export function drawBall(c: CanvasRenderingContext2D, v: View, x: number, y: number, z: number, spin: number) {
-  const d = Math.max(1, v.yc - y), s = v.F / d;
+  const d = depth(v, x, y), s = v.F / d;
   const [gx, gy] = P(v, x, y);
   c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(gx, gy, 0.36 * s, 0.13 * s, 0, 0, 7); c.fill();
   const [bx, by] = P(v, x, y, z + 0.3);
