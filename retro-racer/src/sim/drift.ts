@@ -3,10 +3,10 @@ import { STEP, Track } from './track';
 import { Car, stepCar, type Input, type Surface } from './car';
 import type { Entrant } from './race';
 import type { Spec } from './car';
-import type { Ev, Sim } from './sim';
+import type { Ev, Sim } from './sim'; import { glide } from './remote';
 
 export interface Clip { i: number; side: number; r: number; hit: number }
-export interface DriftOpts { track: Track; spec: Spec; player: Entrant; rival?: Entrant; /** score the rival will reach */ rivalScore?: number; seed: number }
+export interface DriftOpts { track: Track; spec: Spec; player: Entrant; rival?: Entrant; /** score the rival will reach */ rivalScore?: number; seed: number; /** WiFi: everyone on track at once, in grid order, player included */ field?: Entrant[] }
 
 /** One lap for points: angle, speed and a multiplier for keeping the slide alive, with clipping points in every corner. */
 export class DriftSim implements Sim {
@@ -17,7 +17,8 @@ export class DriftSim implements Sim {
   constructor(public o: DriftOpts) {
     this.track = o.track; const t = o.track, r = rng(o.seed);
     const mk = (e: Entrant, s: number, d: number) => { const c = new Car(o.spec, e.livery, e.name); c.mods = { ...e.mods }; const q = t.at(s, d); c.place3(q.x, q.y, q.z, q.yaw); t.locate(c.x, c.z, -1, c.loc); this.cars.push(c); return c; };
-    this.player = mk(o.player, -18, o.rival ? 2.6 : 0); this.player.isPlayer = true; this.player.prog = -18; this.player.nerve = 0.4;
+    if (o.field) { o.field.forEach((e, i) => { const c = mk(e, -8 - i * 9, i % 2 ? 2.6 : -2.6); c.prog = -8 - i * 9; c.remote = !!e.remote; c.human = !!e.human; }); this.player = this.cars[o.field.findIndex(e => e.player)]; } else { this.player = mk(o.player, -18, o.rival ? 2.6 : 0); this.player.prog = -18; }
+    this.player.isPlayer = true; this.player.nerve = 0.4;
     if (o.rival) { this.rival = mk(o.rival, -8, -2.6); this.rs = -8; }
     // Clipping points at each corner's tightest spot.
     const w = 6; for (let i = 10; i < t.n - 10; i++) {
@@ -32,7 +33,7 @@ export class DriftSim implements Sim {
     if (this.countdown > 0) { this.countdown -= dt; const n = Math.ceil(this.countdown); if (n !== this.lastCount) { this.lastCount = n; this.ev.push({ t: 'count', n }); } this.player.gas = inp.gas; if (this.countdown > 0) return; }
     this.time += dt;
     const c = this.player, t = this.track;
-    if (c.finished) { this.endT += dt; if (this.endT > 2.6) this.over = true; inp = { steer: 0, gas: 0, brake: 0.4, hand: false, boost: false }; }
+    if (c.finished) { this.endT += dt; if (this.endT > 2.6 && !this.o.field) this.over = true; inp = { steer: 0, gas: 0, brake: 0.4, hand: false, boost: false }; }
     const off = Math.abs(c.loc.d) > t.hw + 0.5;
     this.surf.grip = off ? 0.7 : 1; this.surf.drag = off ? 3 : 0; this.surf.top = off ? 0.6 : 1;
     stepCar(c, inp, dt, this.surf); if (this.assist && !c.finished) this.guide(c, inp, dt);
@@ -48,7 +49,8 @@ export class DriftSim implements Sim {
     c.nerve = Math.min(1, c.nerve + dt * (c.driftDir ? 0.055 : 0.005) * c.mods.nerve);
     if (!c.finished && c.prog >= t.len) { this.bank(); c.finished = this.time; this.ev.push({ t: 'done' }); }
     c.stuckT = c.speed < 3 ? c.stuckT + dt : 0; if (c.stuckT > 2.2 && c.gas > 0 && !c.finished) this.reset(c);
-    if (this.rival) this.puppet(this.rival, dt);
+    c.score = this.score; if (this.rival) this.puppet(this.rival, dt);
+    if (this.o.field) { this.rivalScore = 0; for (const q of this.cars) if (q.remote) { glide(q, dt); const l = t.locate(q.x, q.z, q.loc.i, q.loc); q.y = l.y; q.pitch = -Math.atan(l.slope); this.rivalScore = Math.max(this.rivalScore, q.score); } }
   }
   /** Steering help: bends the slide towards the road ahead, harder near the walls and at speed, so big power stays drivable with a thumb. */
   assist = true;
@@ -93,6 +95,8 @@ export class DriftSim implements Sim {
     if (d < R && d > 0.01) { p.x += (dx / d) * (R - d); p.z += (dz / d) * (R - d); const rel = (c.vx - p.vx) * dx / d + (c.vz - p.vz) * dz / d; if (rel > 0) { p.vx += dx / d * rel; p.vz += dz / d * rel; if (rel > 2) this.ev.push({ t: 'hit', x: (p.x + c.x) / 2, y: p.y + 0.5, z: (p.z + c.z) / 2, f: rel * 0.6, a: p, b: c }); } }
   }
 }
+/** WiFi drift classification: most points wins. */
+export const driftResults = (s: DriftSim) => s.cars.map((car, i) => ({ car, e: s.o.field![i], time: car.finished, best: 0, out: car.out })).sort((a, b) => b.car.score - a.car.score);
 /** A solid score for this course. Rivals are pitched around it. */
 export const parOf = (t: Track, sp: Spec) => Math.round(t.len * (sp.vmax < 30 ? 2 : 1.4)) * 10;
 /** A simple driver used to test courses and to run the attract mode. */

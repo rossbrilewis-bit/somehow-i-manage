@@ -63,6 +63,28 @@ jobs:
           cp ../dist/index.html ../Redline93.html
       - uses: actions/upload-artifact@v4
         with: { name: redline93, path: "retro-racer/Redline93.*" }
+      # The real app on an Android emulator: it has to start, host a WiFi race and join one over actual sockets.
+      - name: Test build
+        run: cd android && ./gradlew --no-daemon assembleDebug
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          mkdir -p hub && javac -d hub native/android/LanHub.java native/test/HubCli.java
+      - name: Run on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          working-directory: retro-racer
+          script: node test/android.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: emulator, path: "retro-racer/emulator*", if-no-files-found: ignore }
 
   release:
     # From main only: a pre-release of its own, so the Somehow I Manage "latest" page is left alone.

@@ -1,13 +1,13 @@
 import { clamp, lerp, range, rng, wrap, type Rng } from './util';
 import { STEP, Track } from './track';
 import { Car, collide, noInput, stepCar, zoneOf, type Hit, type Input, type Livery, type Mods, type Spec, type Surface } from './car';
-import type { Ev, Sim } from './sim';
+import type { Ev, Sim } from './sim'; import { glide } from './remote';
 
-export interface Entrant { name: string; livery: Livery; mods: Mods; /** 0..1 how quick the driver is */ skill: number; aggr: number; player?: boolean; id?: string }
+export interface Entrant { name: string; livery: Livery; mods: Mods; /** 0..1 how quick the driver is */ skill: number; aggr: number; player?: boolean; id?: string; /** WiFi: driven on another phone, by a person */ remote?: boolean; human?: boolean }
 export interface RaceOpts {
   track: Track; spec: Spec; grid: Entrant[]; laps: number; seed: number;
   /** 0 easy .. 1 hard */ difficulty: number;
-  mode: 'race' | 'quali' | 'trial' | 'attract'; damage: number; banger?: boolean;
+  mode: 'race' | 'quali' | 'trial' | 'attract'; damage: number; banger?: boolean; /** WiFi race: the room decides when it is over */ net?: boolean;
 }
 interface Mind { e: Entrant; pace: number; off: number; offT: number; wob: number; boostT: number; slow: number }
 
@@ -23,7 +23,7 @@ export class RaceSim implements Sim {
     this.track = o.track; this.r = rng(o.seed);
     const p = o.track.profile(o.spec); this.prof = p.v; this.ideal = p.lap;
     o.grid.forEach((e, i) => {
-      const c = new Car(o.spec, e.livery, e.name); c.mods = { ...e.mods }; c.isPlayer = !!e.player;
+      const c = new Car(o.spec, e.livery, e.name); c.mods = { ...e.mods }; c.isPlayer = !!e.player; c.remote = !!e.remote; c.human = !!e.human;
       const rolling = o.mode === 'quali' || o.mode === 'trial';
       const gap = o.spec.halfL * 2 + 3.2, s = rolling ? -160 : -(10 + i * gap), q = o.track.at(s, rolling ? 0 : (i % 2 ? 1 : -1) * o.track.hw * 0.36);
       c.place3(q.x, q.y, q.z, q.yaw); o.track.locate(c.x, c.z, -1, c.loc); c.prog = s; c.lap = 0;
@@ -42,7 +42,7 @@ export class RaceSim implements Sim {
     const d = this.o.difficulty, spread = lerp(0.12, 0.07, d);
     let p = lerp(0.845, 0.965, d) + (m.e.skill - 0.5) * spread;
     if (this.o.mode === 'race' && !c.isPlayer) { // light elastic so races stay close
-      const gap = c.prog - this.player.prog;
+      let gap = c.prog - this.player.prog; if (this.o.net) for (const h of this.cars) if (h.human && Math.abs(c.prog - h.prog) < Math.abs(gap)) gap = c.prog - h.prog;
       p -= clamp(gap / 400, -1, 1) * lerp(0.05, 0.022, d);
     }
     return p + Math.sin(this.time * 0.35 + m.wob) * 0.008;
@@ -94,7 +94,7 @@ export class RaceSim implements Sim {
     this.time += dt;
     const t = this.track, racing = this.o.mode !== 'attract';
     for (let i = 0; i < this.cars.length; i++) {
-      const c = this.cars[i], m = this.minds[i]; let use = inp;
+      const c = this.cars[i], m = this.minds[i]; let use = inp; if (c.remote) { this.follow(c, dt); continue; }
       if (!c.isPlayer || c.finished || !racing) { use = this.ai; this.think(c, m, use, dt); if (c.finished) { use.gas *= 0.7; use.boost = false; } }
       if (c.out) { use = noInput(); }
       if (c.isPlayer && this.jump && this.time < 1.6) c.nerve = Math.max(c.nerve, 0.4);
@@ -109,6 +109,12 @@ export class RaceSim implements Sim {
     for (const h of this.hits) this.onHit(h);
     this.drafts(dt); this.rank();
     if (racing && this.started) this.playerStuff(dt);
+  }
+  /** A car driven on another phone: place it on the road, and notice when it is wrecked. */
+  private follow(c: Car, dt: number) {
+    glide(c, dt); const L = this.track.locate(c.x, c.z, c.loc.i, c.loc); c.y = L.y; c.pitch = -Math.atan(L.slope) * Math.cos(wrap(c.yaw - Math.atan2(L.tx, L.tz))); const s = c.ghost?.last; if (!s) return;
+    if (s.hp < c.hp - 0.015) this.ev.push({ t: 'hit', x: c.x + Math.sin(c.yaw) * c.spec.halfL, y: c.y + 0.6, z: c.z + Math.cos(c.yaw) * c.spec.halfL, f: 6, a: c }); c.hp = s.hp;
+    if (s.out && !c.out) { c.out = true; this.ev.push({ t: 'wreck', car: c }); }
   }
   private track3(c: Car, dt: number) {
     const t = this.track, prev = c.loc.s, L = t.locate(c.x, c.z, c.loc.i, c.loc), w = t.wall - c.spec.halfW;
@@ -157,7 +163,7 @@ export class RaceSim implements Sim {
     if (c.isPlayer) { this.ev.push({ t: 'done' }); }
   }
   private hurt(c: Car, amt: number, zone: number) {
-    amt *= this.o.damage / (c.spec.tough * c.mods.tough); if (!amt) return;
+    if (c.remote) return; amt *= this.o.damage / (c.spec.tough * c.mods.tough); if (!amt) return;
     c.zones[zone] = Math.max(0, c.zones[zone] - amt * 2); c.hp = Math.max(this.o.banger ? 0 : 0.15, c.hp - amt);
     c.mods.top = Math.min(c.mods.top, 0.9 + 0.12 * Math.min(1, c.hp + 0.2)); // a battered car loses a little speed, never the race
     if (this.o.banger && c.hp <= 0 && !c.out) { c.out = true; this.ev.push({ t: 'wreck', car: c }); if (c.isPlayer) { this.ev.push({ t: 'msg', text: 'Wrecked', tone: 'bad' }, { t: 'done' }); c.finished = this.time + 999; } }
@@ -188,7 +194,7 @@ export class RaceSim implements Sim {
   }
   private playerStuff(dt: number) {
     const p = this.player;
-    if (p.finished) { this.overT += dt; if (this.overT > 3.2) this.over = true; return; }
+    if (p.finished) { this.overT += dt; if (this.overT > 3.2 && !this.o.net) this.over = true; return; }
     if (p.place < this.lastPlace && this.time > 4) { this.overtakes += this.lastPlace - p.place; p.nerve = Math.min(1, p.nerve + 0.14 * p.mods.nerve); this.ev.push({ t: 'pass' }, { t: 'nerve', text: 'Overtake' }); }
     this.lastPlace = p.place;
     // Door to door
