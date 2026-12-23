@@ -15,7 +15,7 @@ class Map:
     def __init__(s, name, **meta):
         s.name = name; s.meta = meta; s.patches = []; s.solids = []; s.col = []; s.props = []; s.cards = []; s.ladders = []; s.mats = {}; s.lamps = []; s.spawns = {'a': [], 'b': [], 'f': []}; s.marks = {}; s.rng = np.random.default_rng(meta.get('seed', 1)); s.xf = [np.eye(4)]
     # ---- materials: tex = Poly Haven id, m = metres per tile
-    def mat(s, key, tex, m=2.0, tint=(1, 1, 1), rough=1.0, metal=0.0, spec=1.0, bump=1.0, emit=None, res=1024, var=1.0, collide=True, snow=0.0, wet=0.0): s.mats[key] = dict(tex=tex, m=m, tint=list(tint), rough=rough, metal=metal, spec=spec, bump=bump, emit=emit, res=res, var=var, snow=snow, wet=wet); return key
+    def mat(s, key, tex, m=2.0, tint=(1, 1, 1), rough=1.0, metal=0.0, spec=1.0, bump=1.0, emit=None, water=0, res=1024, var=1.0, collide=True, snow=0.0, wet=0.0): s.mats[key] = dict(tex=tex, m=m, tint=list(tint), rough=rough, metal=metal, spec=spec, bump=bump, emit=emit, res=res, var=var, snow=snow, wet=wet, water=water); return key
     # ---- transform stack, for rotated buildings
     def push(s, x=0, y=0, z=0, rot=0): c, n = math.cos(math.radians(rot)), math.sin(math.radians(rot)); s.xf.append(s.xf[-1] @ np.array([[c, -n, 0, x], [n, c, 0, y], [0, 0, 1, z], [0, 0, 0, 1]])); return s
     def pop(s): s.xf.pop()
@@ -120,9 +120,13 @@ class Map:
         nx, ny = max(1, round((x1 - x0) / step)), max(1, round((y1 - y0) / step)); g = np.array([[[x, y, fn(x, y)] for x in np.linspace(x0, x1, nx + 1)] for y in np.linspace(y0, y1, ny + 1)]); e = .25
         n = np.array([[V(fn(p[0] - e, p[1]) - fn(p[0] + e, p[1]), fn(p[0], p[1] - e) - fn(p[0], p[1] + e), 2 * e) for p in r] for r in g]); n /= np.linalg.norm(n, axis=2, keepdims=True); s.patch(g, mat, nrm=n, dens=dens, solid=solid)
     # ---- scanned props. col: 'box' | 'hull' (box shrunk a touch) | None
-    def prop(s, pid, x, y, z=0, rot=0, sc=1.0, col='box', tris=700, tex=512, tilt=(0, 0), pick='', tint=(1, 1, 1), origin='base'): s.props.append(dict(id=pid, m=s.xf[-1] @ np.array(Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(rot), 4, 'Z') @ Matrix.Rotation(math.radians(tilt[0]), 4, 'X') @ Matrix.Rotation(math.radians(tilt[1]), 4, 'Y') @ Matrix.Scale(sc, 4)), col=col, tris=tris, tex=tex, pick=pick, tint=tint, origin=origin))
+    def prop(s, pid, x, y, z=0, rot=0, sc=1.0, col='box', tris=700, tex=512, tilt=(0, 0), pick='', tint=(1, 1, 1), origin='base'):
+        q = s.P((x, y, z)); b = s.meta['bounds']
+        if pid.startswith('g_') and not (b[0] - 9 < q[0] < b[3] + 9 and b[1] - 9 < q[1] < b[4] + 9): pid += ':lo'
+        s.props.append(dict(id=pid, m=s.xf[-1] @ np.array(Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(rot), 4, 'Z') @ Matrix.Rotation(math.radians(tilt[0]), 4, 'X') @ Matrix.Rotation(math.radians(tilt[1]), 4, 'Y') @ Matrix.Scale(sc, 4)), col=col, tris=tris, tex=tex, pick=pick, tint=tint, origin=origin))
     def lamp(s, x, y, z, color, power, r=.15, spot=None, aim=None): s.lamps.append((s.P((x, y, z)), color, power, r, spot, aim))
     def spawn(s, team, x, y, z=0, yaw=0): p = s.P((x, y, z)); s.spawns[team].append([p[0], p[2], -p[1], math.radians(yaw)])
+    def seat(s, x, y, z=0, yaw=0): p = s.P((x, y, z)); a = math.degrees(math.atan2(s.xf[-1][1, 0], s.xf[-1][0, 0])); s.marks.setdefault('sit', []).append([float(p[0]), float(p[2]), float(-p[1]), math.radians(yaw + a)])
     def mark(s, k, *pts): s.marks.setdefault(k, []).extend([[float(q[0]), float(q[2]), float(-q[1])] for q in (s.P(p) for p in pts)])
 
     # =================================================================== build
@@ -181,7 +185,8 @@ class Map:
 
 # ------------------------------------------------------------------ props library: gltf -> decimated arrays, cached
 def load_prop(pid, tris, tex, pick, origin):
-    key = hashlib.md5(f'{pid}|{tris}|{pick}|{origin}|v4'.encode()).hexdigest()[:10]; f = f'{CACHE}/cache/{pid}_{key}.npz'; os.makedirs(CACHE + '/cache', exist_ok=True)
+    if pid.startswith('g_'): import foliage; return foliage.make(pid)
+    key = hashlib.md5(f'{pid}|{tris}|{pick}|{origin}|v5'.encode()).hexdigest()[:10]; f = f'{CACHE}/cache/{pid}_{key}.npz'; os.makedirs(CACHE + '/cache', exist_ok=True)
     if os.path.exists(f): return dict(np.load(f, allow_pickle=True))
     before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{PH}/models/{pid}/{pid}.gltf'); new = [o for o in bpy.data.objects if o not in before]; me = [o for o in new if o.type == 'MESH' and pick in o.name and not any(f'LOD{k}' in o.name for k in (1, 2, 3))]; 
     if not me: raise SystemExit(f'prop {pid}/{pick}: nothing matches')
@@ -189,6 +194,7 @@ def load_prop(pid, tris, tex, pick, origin):
     for o in me:
         n = sum(len(p.vertices) - 2 for p in o.data.polygons); r = tris / tot
         if r < 1 and n > 30: d = o.modifiers.new('d', 'DECIMATE'); d.ratio = max(r, 12 / n); d.use_collapse_triangulate = True
+        if r < 1 and n > 30 and len(o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.polygons) > 1.5 * max(12, n * r): o.modifiers.clear(); o.modifiers.new('w', 'WELD').merge_threshold = 2e-4 * max(o.dimensions); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = max(r, 12 / n); d.use_collapse_triangulate = True
         e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = e.to_mesh(); m.calc_loop_triangles(); W = np.array(o.matrix_world); NW = np.linalg.inv(W[:3, :3]).T
         li = np.array([t.loops[:] for t in m.loop_triangles]).ravel(); vi = np.array([t.vertices[:] for t in m.loop_triangles]).ravel(); co = np.array([v.co[:] for v in m.vertices]); cn = np.array([c.vector[:] for c in m.corner_normals]); u = np.array([x.uv[:] for x in m.uv_layers[0].data])
         pos.append(co[vi] @ W[:3, :3].T + W[:3, 3]); q = cn[li] @ NW.T; nrm.append(q / np.linalg.norm(q, axis=1, keepdims=True)); uv.append(u[li]); 
@@ -214,12 +220,13 @@ def pack_tex(key, col, nrm, rough, ao, res, metal=None, alpha=None):
     if ao: a = np.asarray(I(ao, 'L'), float)[..., None] / 255; c = Image.fromarray((np.asarray(c, float) * (.35 + .65 * a)).clip(0, 255).astype('uint8'))
     if alpha: c = c.convert('RGBA'); c.putalpha(I(alpha, 'RGBA').split()[3])
     webp(c, f'{d}/{key}_c.webp', 82)
-    n = np.asarray(I(nrm) if nrm else Image.new('RGB', (res, res), (128, 128, 255))).copy(); r = np.asarray(I(rough)); n[..., 2] = (r[..., 1] if metal else r[..., 0]) if rough else 170; webp(Image.fromarray(n), f'{d}/{key}_n.webp', 84)
+    n = np.asarray(I(nrm) if nrm else Image.new('RGB', (res, res), (128, 128, 255))).copy(); r = np.asarray(I(rough)) if rough else None; n[..., 2] = 170 if r is None else r[..., 1] if metal else r[..., 0]; webp(Image.fromarray(n), f'{d}/{key}_n.webp', 84)
 
 def bake(M, size=4096, spp=96, sunspp=12, quick=False):
     """everything from here on is Cycles"""
     if quick: size, spp, sunspp = size // 2, max(16, spp // 6), 6
     pad = 4 if size >= 4096 else 2; name = M.name; mt = M.meta
+    if 'skylum' in mt: mt['skypower'] = mt['skylum'] / (sum(json.load(open(f"{OUT}/sky/{mt['sky']}.json"))['avg']) / 3)
     bpy.ops.wm.read_factory_settings(use_empty=True); M.cull(); dens = M.pack(size, pad); P, N, U, L, Tr, Mi = M.mesh(size, pad); keys = list(M.mats); log('static tris', len(Tr))
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.use_denoising = False; sc.cycles.max_bounces = 6; sc.cycles.diffuse_bounces = 5; sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False; sc.cycles.sample_clamp_indirect = 8; sc.cycles.use_adaptive_sampling = False
     # ---- props
@@ -227,11 +234,12 @@ def bake(M, size=4096, spp=96, sunspp=12, quick=False):
     for p in M.props:
         d = load_prop(p['id'], p['tris'], p['tex'], p['pick'], p['origin']); m = p['m']; pos = d['pos'] @ m[:3, :3].T + m[:3, 3]; nn = d['nrm'] @ np.linalg.inv(m[:3, :3]); nn /= np.linalg.norm(nn, axis=1, keepdims=True); im = json.loads(str(d['imgs']))
         for k, nm in enumerate(d['names']):
+            if str(nm) not in im: nm = next(iter(im))
             sel = np.repeat(d['mi'] == k, 3); mk = (p['id'], str(nm), tuple(p['tint'])); 
+            c, n, r, al = im[str(nm)]; key = f"p_g_{nm}" if p['id'].startswith('g_') else f"p_{p['id']}_{nm}"[:60]; mk = ('g', str(nm), tuple(p['tint'])) if p['id'].startswith('g_') else mk
             if mk not in pm:
-                c, n, r, al = im[str(nm)]; key = f"p_{p['id']}_{nm}"[:60]
                 if c is None: continue
-                q = f"{PH}/models/{p['id']}/"; pack_tex(key, q + c, n and q + n, r and q + r, None, p['tex'], metal=True, alpha=(q + c) if al != 'OPAQUE' else None); av = np.asarray(Image.open(q + c).convert('RGB').resize((1, 1), Image.BOX), float)[0, 0] / 255; pm[mk] = dict(key=key, avg=(av ** 2.2) * np.array(p['tint']), a=al != 'OPAQUE', tint=list(p['tint']), parts=[])
+                q = f"{PH}/models/{p['id']}/"; q = f'{PH}/models/g_tex/' if p['id'].startswith('g_') else q; pack_tex(key, q + c, n and q + n, r and q + r, None, p['tex'], metal=not (r or '').endswith('r.jpg'), alpha=(q + c) if al != 'OPAQUE' else None); av = np.asarray(Image.open(q + c).convert('RGB').resize((1, 1), Image.BOX), float)[0, 0] / 255; pm[mk] = dict(key=key, avg=(av ** 2.2) * np.array(p['tint']), a=al != 'OPAQUE', tint=list(p['tint']), parts=[], img=(q + c) if al != 'OPAQUE' else None)
             pm[mk]['parts'].append((pos[sel], nn[sel], d['uv'][sel]))
         lo, hi = d['pos'].min(0), d['pos'].max(0)
         if p['col']:
@@ -261,7 +269,11 @@ def bake(M, size=4096, spp=96, sunspp=12, quick=False):
     prs = []
     for mk, q in pm.items():
         p, n, u = (np.concatenate([x[i] for x in q['parts']]) for i in range(3)); r, inv = np.unique(np.round(np.concatenate([p, n, u], 1), 4), axis=0, return_inverse=True); inv = inv.ravel(); q['P'], q['N'], q['U'], q['T'] = r[:, :3], r[:, 3:6], r[:, 6:], inv.reshape(-1, 3); m = bpy.data.materials.new('p'); m.use_nodes = True; bs = next(x for x in m.node_tree.nodes if x.type == 'BSDF_PRINCIPLED'); bs.inputs['Base Color'].default_value = (*np.clip(q['avg'], 0, .9), 1); bs.inputs['Roughness'].default_value = 1; bs.inputs['Specular IOR Level'].default_value = 0
-        ob = mkobj('prop', q['P'], q['T'], q['N'], {}, [m]); q['ob'] = ob; prs.append(ob)
+        ob = mkobj('prop', q['P'], q['T'], q['N'], {'uv0': q['U']}, [m]); q['ob'] = ob; prs.append(ob)
+        if q['img']: nt = m.node_tree; ti = nt.nodes.new('ShaderNodeTexImage'); ti.image = bpy.data.images.load(q['img']); nt.links.new(ti.outputs['Alpha'], bs.inputs['Alpha'])
+        if q['img']:  # cards are see-through at their corners, so light is read by tiny tiles floating at each vertex
+            n = q['N'] / (np.linalg.norm(q['N'], axis=1, keepdims=True) + 1e-9); a = np.cross(n, np.where(np.abs(n[:, 2:]) < .9, [[0, 0, 1.]], [[1., 0, 0]])); a /= np.linalg.norm(a, axis=1, keepdims=True); bb = np.cross(n, a); c = q['P'] + n * .06; w3 = .01; k = np.arange(len(c) * 3).reshape(-1, 3); px3 = np.stack([c + a * w3, c - a * w3 * .5 + bb * w3, c - a * w3 * .5 - bb * w3], 1).reshape(-1, 3); q['prox'] = mkobj('prox', px3, k, np.repeat(n, 3, 0), {}, [bm[0][0].copy()])
+            for at in ('visible_camera', 'visible_diffuse', 'visible_glossy', 'visible_shadow', 'visible_transmission'): setattr(q['prox'], at, False)
     # ---- card foliage: only casts light and shadow in the bake
     for c in M.cards: c['bake'](sc, mkobj)
     # ---- probe grid: tiny tetra-like stars nobody else sees
@@ -293,10 +305,10 @@ def bake(M, size=4096, spp=96, sunspp=12, quick=False):
     # N.L per texel to turn sun light into visibility
     sc.cycles.samples = 1; b.normal_space = 'OBJECT'; bpy.ops.object.bake(type='NORMAL'); Nm = px(sun_img) * 2 - 1; nl = (Nm * np.array(sd)).sum(2); e = np.array(mt['suncolor']) * mt['sunpower']; vis = np.where(nl > .06, Sx[..., 1] / (np.maximum(nl, .06) * e[1]), 0).clip(0, 1); log('sun mask', round(float(vis.mean()), 3))
     # ---- vertices of props and probes
-    vo = [*prs, probe]
+    vo = [*[q.get('prox') or q['ob'] for q in pm.values()], probe]
     for ob in vo: ca = ob.data.color_attributes.new('l', 'FLOAT_COLOR', 'POINT'); ob.data.color_attributes.active_color = ca; ob.data.color_attributes.render_color_index = 0
     def vc(ob): a = np.empty(len(ob.data.vertices) * 4, 'f'); ob.data.color_attributes[0].data.foreach_get('color', a); return a.reshape(-1, 4)[:, :3].copy()
-    go(vo, True, False, 'VERTEX_COLORS', spp, False, True); V1 = [vc(o) for o in vo]; go(vo, False, True, 'VERTEX_COLORS', spp, True, True); V1 = [a + vc(o) for a, o in zip(V1, vo)]; go(vo, True, False, 'VERTEX_COLORS', max(16, sunspp), True, False); V2 = [vc(o) for o in vo]; log('props and probes baked')
+    go(vo, True, False, 'VERTEX_COLORS', spp, False, True); V1 = [vc(o) for o in vo]; go(vo, False, True, 'VERTEX_COLORS', spp, True, True); V1 = [a + vc(o) for a, o in zip(V1, vo)]; go(vo, True, False, 'VERTEX_COLORS', max(16, sunspp), True, False); V2 = [vc(o) for o in vo]; fx = lambda L: [v.reshape(-1, 3, 3).mean(1) if q.get('prox') else v for q, v in zip(pm.values(), L)] + [L[-1]]; V1, V2 = fx(V1), fx(V2); log('props and probes baked')
     # ---- smooth the noise out of the soft light without blurring across patches
     A = denoise(A)
     top = float(np.percentile(A.max(2), 99.7)) * 1.15; mt['lmscale'] = top; enc = lambda a: (np.sqrt((a / top).clip(0, 1)) * 255 + .5).astype('uint8')
