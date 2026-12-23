@@ -30,3 +30,10 @@ Rules the user set
 - Armour is a pickup and must be uncommon. Health regenerates by itself.
 - Magazines are limited, spare ammo is unlimited.
 - Movement must look natural and professional, and the frame rate must stay high.
+
+## Last stretch (23 Dec)
+- Textures ship as KTX2 (`tools/ktx.mjs`, sources in `art/`): 210-290 MB of graphics memory per map, was 825-976.
+- APK from CI: about 154 MB, signed with the release key.
+- Left: final light for alpine, rig, desert, oldtown, jungle; rerun `tools/ktx.mjs` after each; play their contracts; re-render the home and map pictures; hand over the APK.
+- The build container cannot download workflow artifacts (blob storage host is blocked). Hand over by the Actions page, or by a release if the owner agrees.
+- Never tried on a real phone: frame rate, Back button, Wi-Fi play.
