@@ -65,8 +65,8 @@ jobs:
         with: { name: cold-bore, path: "cold-bore/ColdBore.apk" }
 
   release:
-    # From main only: a pre-release of its own, so the Somehow I Manage "latest" page is left alone.
-    if: github.ref == 'refs/heads/main'
+    # From main, or when a commit message says [release]. Never marked latest, so the Somehow I Manage page is left alone.
+    if: github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[release]')
     needs: [test, android]
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: . } }
@@ -76,4 +76,13 @@ jobs:
       - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
           gh release delete cold-bore --cleanup-tag -y || true
-          gh release create cold-bore --prerelease --target "${{ github.sha }}" --title "Cold Bore (build ${{ github.run_number }})" --notes "Download ColdBore.apk on your Android phone and open it." ColdBore.apk
+          cat > notes.md <<'EOF'
+          A first-person sniper game for Android: a 24-mission career, plus Sniper 8v8 and One Man Army on eight maps.
+
+          **Install:** download **ColdBore.apk** below on your Android phone, open it, and allow the install if Android asks. It is about 155 MB.
+
+          **Play together:** everyone installs the same version and joins the same Wi-Fi. One phone hosts and the others join. Bots fill the empty places.
+
+          Asset credits and licences are in the game and in `cold-bore/LICENSES.md`.
+          EOF
+          gh release create cold-bore --latest=false --target "${{ github.sha }}" --title "Cold Bore (build ${{ github.run_number }})" --notes-file notes.md ColdBore.apk

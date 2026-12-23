@@ -34,6 +34,6 @@ Rules the user set
 ## Last stretch (23 Dec)
 - Textures ship as KTX2 (`tools/ktx.mjs`, sources in `art/`): 210-290 MB of graphics memory per map, was 825-976.
 - APK from CI: about 154 MB, signed with the release key.
-- All eight maps are final and checked: missions won, bot matches, ledges, touch, LAN test. Left: hand over the APK (a public GitHub release only if the owner says yes; otherwise the Actions page), and try it on real phones: frame rate, Back button, Wi-Fi play.
+- All eight maps are final and checked: missions won, bot matches, ledges, touch, LAN test. The owner said yes to a public release: put `[release]` in a commit message to publish the `cold-bore` release from this branch. Left: try it on real phones: frame rate, Back button, Wi-Fi play.
 - The build container cannot download workflow artifacts (blob storage host is blocked). Hand over by the Actions page, or by a release if the owner agrees.
 - Never tried on a real phone: frame rate, Back button, Wi-Fi play.
