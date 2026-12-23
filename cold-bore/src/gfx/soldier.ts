@@ -6,7 +6,7 @@ export interface Pose { x: number; y: number; z: number; yaw: number; pitch: num
 export class Soldier {
   gun!: Gun; gunRoot = new T.Group(); private legYaw = 0; crouch = 0; prone = 0; climb = 0; aim = 0; kick = 0; reload = 0; bolt = 0; private crawl = 0; private speed = 0; private first = true;
   constructor(public p: Person, gun: Gun) { this.setGun(gun); }
-  static async make(name: string, gun: string) { const [p, g] = await Promise.all([Person.make(name), Gun.make(gun)]); return new Soldier(p, g); }
+  static async make(name: string, gun: string) { const [p, g] = await Promise.all([Person.make(name), Gun.carried(gun)]); return new Soldier(p, g); }
   setGun(g: Gun) { this.gun?.root.removeFromParent(); this.gun = g; this.gunRoot.add(g.root); }
   add(s: T.Object3D) { s.add(this.p.root, this.gunRoot); } remove() { this.p.root.removeFromParent(); this.gunRoot.removeFromParent(); }
   show(v: boolean) { this.p.root.visible = v; this.gunRoot.visible = v; }

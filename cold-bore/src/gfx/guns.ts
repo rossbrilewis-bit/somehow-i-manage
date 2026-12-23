@@ -10,11 +10,16 @@ export const SHAPES: Record<string, GunShape> = {
 };
 const GL = new GLTFLoader(), cache = new Map<string, Promise<{ root: T.Object3D; c: T.Texture; n: T.Texture; r: T.Texture }>>();
 const load = (k: string) => { let p = cache.get(k); if (!p) { p = (async () => { const [b, c, n, r] = await Promise.all([getBin(`guns/${k}.glb`), tex2d(`guns/${k}_c.webp`, { srgb: true, aniso: 8 }), tex2d(`guns/${k}_n.webp`, { aniso: 4 }), tex2d(`guns/${k}_r.webp`, { aniso: 4 })]); const root = (await GL.parseAsync(b, '')).scene; if (k === 'mosin') root.children.forEach(o => o.position.add(V(0, .012, -.31))); return { root, c, n, r }; })(); cache.set(k, p); } return p; };
+const lows = new Map<string, Promise<T.Object3D>>(), light = (k: string) => { let p = lows.get(k); if (!p) { p = getBin(`guns/${k}_l.glb`).then(async b => { const r = (await GL.parseAsync(b, '')).scene; if (k === 'mosin') r.children.forEach(o => o.position.add(V(0, .012, -.31))); return r; }); lows.set(k, p); } return p; };
 export class Gun {
   root = new T.Group(); mat: T.ShaderMaterial; parts: Record<string, T.Mesh> = {}; shape: GunShape; suppressed = false;
   static async make(k: string) { return new Gun(k, await load(k)); }
+  /** For soldiers: also carries a light version for when they are further off. */
+  static async carried(k: string) { const [s, l] = await Promise.all([load(k), light(k)]), g = new Gun(k, s), r = (g.far = l.clone(true)); r.traverse(o => { const m = o as T.Mesh; if (m.isMesh) { m.material = g.mat; m.frustumCulled = false; m.layers.enable(2); if (m.name === 'sup') g.farSup = m; } }); r.visible = false; g.root.add(r); g.silence(g.suppressed); return g; }
+  private far: T.Object3D | null = null; private farSup: T.Mesh | null = null; private near = true;
+  detail(near: boolean) { if (!this.far || near === this.near) return; this.near = near; this.far.visible = !near; this.root.children[0].visible = near; }
   constructor(public id: string, s: { root: T.Object3D; c: T.Texture; n: T.Texture; r: T.Texture }) { this.shape = SHAPES[id]; this.mat = gunMat(s.c, s.n, s.r); this.mat.uniforms.uTint.value.setScalar(this.shape.tint ?? 1); const r = s.root.clone(true); r.traverse(o => { const m = o as T.Mesh; if (m.isMesh) { m.material = this.mat; m.frustumCulled = false; m.layers.enable(2); this.parts[m.name] = m; } }); this.root.add(r); this.silence(false); }
-  silence(on: boolean) { this.suppressed = on; if (this.parts.sup) this.parts.sup.visible = on; }
+  silence(on: boolean) { this.suppressed = on; if (this.parts.sup) this.parts.sup.visible = on; if (this.farSup) this.farSup.visible = on; }
   /** Shotgun pump: 0 forward, 1 fully back. The left hand rides on it. */
   slideTo(k: number) { this.foreZ = k * .085; if (this.parts.pump) this.parts.pump.position.z = this.foreZ; }
   foreZ = 0;
