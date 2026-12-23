@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vite-node test/run.ts",
+    "test": "vite-node test/run.ts && vite-node test/climb.ts",
     "test:lan": "rm -rf .lan && mkdir .lan && javac -encoding UTF-8 -d .lan android-src/Lan.java test/LanTest.java && java -cp .lan com.coldbore.game.LanTest"
   },
   "dependencies": {
