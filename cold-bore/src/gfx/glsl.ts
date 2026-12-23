@@ -1,7 +1,7 @@
 /** Shader code shared by the world, people, guns and effects, so everything sits in the same light. */
 export const LIGHT = /* glsl */`
 precision highp float; precision highp sampler2DArray; precision highp sampler2DShadow;
-uniform sampler2D uSky; uniform vec3 uSunDir, uSunCol; uniform float uSkyScale, uSkyRot, uFogD, uFogH, uFogY, uTime; uniform vec3 uFogTint, uSkyAmb;
+uniform sampler2D uSky; uniform vec3 uSunDir, uSunCol; uniform float uSkyScale, uSkyRot, uFogD, uFogH, uFogY, uTime, uMoon; uniform vec3 uFogTint, uSkyAmb;
 uniform highp sampler2DShadow uShadow; uniform mat4 uShadowM; uniform vec2 uShadowPx; uniform vec4 uFlash; uniform vec3 uFlashCol; uniform float uNV;
 const float PI = 3.14159265;
 vec3 skyTex(vec3 d, float lod) { float u = atan(d.x, -d.z) / (2. * PI) + .5 + uSkyRot; float v = clamp(asin(clamp(d.y, 0., 1.)) / (PI * .5), .004, .996); vec3 c = textureLod(uSky, vec2(u, v), lod).rgb; return c * c * uSkyScale; }
@@ -9,7 +9,7 @@ float d_ggx(float nh, float a) { float a2 = a * a, d = nh * nh * (a2 - 1.) + 1.;
 vec3 sunSpec(vec3 N, vec3 V, float r, vec3 f0) { vec3 H = normalize(V + uSunDir); float nl = max(dot(N, uSunDir), 0.), nh = max(dot(N, H), 0.), nv = max(dot(N, V), .06), vh = max(dot(V, H), 0.); float a = max(r * r, .02), k = (r + 1.) * (r + 1.) / 8.; vec3 F = f0 + (1. - f0) * pow(1. - vh, 5.); return F * d_ggx(nh, a) * nl / (4. * (nl * (1. - k) + k) * (nv * (1. - k) + k) + 1e-4); }
 vec3 envSpec(vec3 N, vec3 V, float r, vec3 f0) { vec3 R = reflect(-V, N); float nv = max(dot(N, V), 0.); vec3 up = skyTex(R, r * 6.5); vec3 c = mix(uSkyAmb * .22, up, smoothstep(-.12, .12, R.y)); vec3 F = f0 + (max(vec3(1. - r), f0) - f0) * pow(1. - nv, 5.); return c * F; }
 float charShadow(vec3 wp) { vec4 p = uShadowM * vec4(wp, 1.); vec3 q = p.xyz * .5 + .5; if (any(lessThan(q, vec3(.01))) || any(greaterThan(q, vec3(.99)))) return 1.; q.z -= .0012; float s = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) s += texture(uShadow, vec3(q.xy + vec2(x, y) * uShadowPx * 1.1, q.z)); return s / 9.; }
-vec3 fog(vec3 c, vec3 wp, vec3 cam) { vec3 d = wp - cam; float L = length(d); d /= L; float h = exp(-max(0., (min(cam.y, wp.y) - uFogY)) * uFogH); float f = 1. - exp(-L * uFogD * h); vec3 hz = skyTex(normalize(vec3(d.x, max(d.y, .0) + .05, d.z)), 5.) * uFogTint; float s = pow(max(dot(d, uSunDir), 0.), 6.); hz = min(hz, uSkyAmb * 1.5 * uFogTint); hz += uSunCol * s * .05; return mix(c, hz, f); }
+vec3 fog(vec3 c, vec3 wp, vec3 cam) { vec3 d = wp - cam; float L = length(d); d /= L; float h = exp(-max(0., (min(cam.y, wp.y) - uFogY)) * uFogH); float f = 1. - exp(-L * uFogD * h); vec3 hz = skyTex(normalize(vec3(d.x, max(d.y, .0) + .05, d.z)), 5.) * uFogTint; float s = pow(max(dot(d, uSunDir), 0.), 6.); hz = min(hz, uSkyAmb * 1.5 * uFogTint); hz += uSunCol * s * .05 * (1. - uMoon); hz *= 1. - uMoon * .5; return mix(c, hz, f); }
 vec3 flashLight(vec3 wp, vec3 N) { vec3 l = uFlash.xyz - wp; float d2 = dot(l, l); return uFlashCol * uFlash.w * max(dot(N, l) / sqrt(d2) * .7 + .3, 0.) / (1. + d2 * .35); }
 `;
 export const TBN = /* glsl */`
