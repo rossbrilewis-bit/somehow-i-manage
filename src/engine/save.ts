@@ -114,6 +114,56 @@ export function prepare(g: any): Game {
   return g as Game;
 }
 
+// ---------- getting a save code off the device ----------
+// Inside the Android app the browser's clipboard and download features do nothing, so we use
+// Capacitor's native plugins when they are present (installed by the Android build).
+const plugins = () => (globalThis as any).Capacitor?.Plugins ?? {};
+export const isNativeApp = () => !!(globalThis as any).Capacitor?.isNativePlatform?.();
+/** Android's clipboard cannot carry much more than this (it fails silently above ~1 MB). */
+export const CLIPBOARD_MAX = 400_000;
+
+/** Copy text to the clipboard. Returns false if nothing was copied. */
+export async function copyText(text: string): Promise<boolean> {
+  const P = plugins();
+  if (P.Clipboard) { try { await P.Clipboard.write({ string: text }); return true; } catch { /* fall through */ } }
+  try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch { return false; }
+}
+
+/**
+ * Save text as a file. In the Android app: writes it to Documents/SomehowIManage (a copy you can find
+ * in the Files app) and opens the share sheet so it can also go to Drive, email, WhatsApp and so on.
+ * In a browser: downloads it. Returns a short message for the player.
+ */
+export async function saveTextFile(name: string, text: string): Promise<string> {
+  const P = plugins();
+  if (P.Filesystem) {
+    let saved = '';
+    try {
+      await P.Filesystem.writeFile({ path: `SomehowIManage/${name}`, data: text, directory: 'DOCUMENTS', encoding: 'utf8', recursive: true });
+      saved = `Saved to Documents/SomehowIManage/${name}`;
+    } catch { /* some phones refuse public folders: the share sheet still works */ }
+    if (P.Share) {
+      try {
+        const r = await P.Filesystem.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+        await P.Share.share({ title: 'Somehow I Manage save', text: 'My Somehow I Manage save file', files: [r.uri], dialogTitle: 'Save or send your save file' });
+        return saved || 'Save file shared';
+      } catch (e: any) {
+        if (/cancel/i.test(String(e?.message ?? e))) return saved || 'Not shared';
+        if (!saved) return 'Could not save the file: ' + String(e?.message ?? e);
+      }
+    }
+    if (saved) return saved;
+  }
+  downloadText(name, text);
+  return 'Downloaded ' + name;
+}
+
 export function downloadText(name: string, text: string) {
   const blob = new Blob([text], { type: 'text/plain' });
   const a = document.createElement('a');

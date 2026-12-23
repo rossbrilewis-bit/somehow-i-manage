@@ -1,4 +1,5 @@
 import { W, fmtDay } from '../engine/util';
+import { isDeadlineDay } from '../engine/actions';
 import { Icon } from './icons';
 import { userFixtureToday } from '../engine/season';
 import { ui, useStore, route, back, tab, nav } from './store';
@@ -68,6 +69,7 @@ export function App() {
   const g = W.g;
   const inMatch = r.name === 'match';
   const matchToday = !!userFixtureToday();
+  const deadline = isDeadlineDay();
   const unread = g.inbox.filter(m => !m.read).length;
   const root = NAV.find(n => n[0] === ui.stack[0]?.name)?.[0];
   return <>
@@ -75,7 +77,7 @@ export function App() {
       {ui.stack.length > 1 && !inMatch ? <button class="back" onClick={back}>‹</button> : null}
       <div class="ttl"><b>{TITLES[r.name] ?? ''}</b><small>{fmtDay(g.day)}</small></div>
       {!inMatch && <button class="back" style={{ position: 'relative' }} onClick={() => tab('inbox')} aria-label="Inbox"><Icon n="inbox" size={20} />{unread > 0 && <span class="badge">{unread > 99 ? '99+' : unread}</span>}</button>}
-      {!inMatch && <button class={`cont${matchToday ? ' match' : ''}`} onClick={continueGame}>{matchToday ? 'Match day ›' : 'Continue ›'}</button>}
+      {!inMatch && <button class={`cont${matchToday || deadline ? ' match' : ''}`} onClick={continueGame}>{matchToday ? 'Match day ›' : deadline ? 'Close window ›' : 'Continue ›'}</button>}
     </div>
     <Screen />
     {!inMatch && <nav class="nav">{NAV.map(([id, ic, l]) => <button class={root === id ? 'on' : ''} onClick={() => tab(id)}><Icon n={ic} cls="ic" />{l}</button>)}</nav>}

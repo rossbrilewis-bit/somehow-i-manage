@@ -190,4 +190,5 @@ export function resolveShot(sc: Scene, aimX: number, power: number, rnd: () => n
 }
 
 /** How many moments a side gets: one in an even game, one more per two points of strength advantage (max 6). */
-export function momentsFor(edge: number): number { return clamp(Math.round(1 + edge / 2), 0, 6); }
+/** Moments per match: 2 in an even game, +1 per 2 points of strength advantage, never fewer than 1, at most 6. */
+export function momentsFor(edge: number): number { return clamp(Math.round(2 + edge / 2), 1, 6); }

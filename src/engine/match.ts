@@ -75,7 +75,7 @@ export class Match {
   opts: MatchOpts; et = false; pens?: [number, number]; momentum: number[] = [];
   scorers: [number, number, number][] = [];
   /** Playable moments for one side: minutes from which the next natural attack is handed over. */
-  moments?: { side: 0 | 1; due: number[]; total: number; played: number; goals: number };
+  moments?: { side: 0 | 1; due: number[]; total: number; played: number; goals: number; debt?: number };
   pending?: PendingMoment;
   constructor(fx: Fixture, h: TeamIn, a: TeamIn, opts: MatchOpts = {}) {
     this.fx = fx; this.opts = opts;
@@ -248,7 +248,14 @@ export class Match {
       if (me.t.tactic.counter && poss < 0.47) rate *= 1.12;
       if (me.on.length < 11) rate *= 0.85; if (op.on.length < 11) rate *= 1.15;
       rate = clamp(rate, 0.01, 0.45);
-      if (rand() < rate) { if (!this.offerMoment(s, ratio, poss)) this.shot(s, ratio, poss); }
+      // a promised moment that no natural chance has picked up: make the chance happen
+      const M = this.moments;
+      if (M && M.side === s && !this.pending && M.due.length && (m >= M.due[0] + 8 || m >= 88) && this.offerMoment(s, ratio, poss, true)) { M.debt = (M.debt ?? 0) + 1; continue; }
+      if (rand() < rate) {
+        // a forced moment already used up this chance (it was brought forward), so skip it
+        if (M && M.side === s && M.debt) { M.debt--; continue; }
+        if (!this.offerMoment(s, ratio, poss)) this.shot(s, ratio, poss);
+      }
       else if (rand() < 0.0014 * ratio * 2 * poss) this.penalty(s);
       else if (rand() < 0.05 * poss * ratio) { me.st.corners++; if (this.opts.verbose && chance(0.25)) this.ev(s, 'corner', `Corner to ${me.t.short}.`); }
       // fouls by s's opponents while s attacks
@@ -587,11 +594,14 @@ export class Match {
     this.moments = { side, due, total: n, played: 0, goals: 0 };
   }
   /** Turn one of `side`'s natural attacks into a moment for the user to play. */
-  private offerMoment(s: 0 | 1, ratio: number, poss: number): boolean {
+  private offerMoment(s: 0 | 1, ratio: number, poss: number, force = false): boolean {
     const M = this.moments;
     if (!M || M.side !== s || this.pending || !M.due.length || this.minute < M.due[0]) return false;
-    const type = this.shotType(s, poss);
-    if (type === 'setpiece' || type === 'dfk') { this.shot(s, ratio, poss, type); return true; }   // set pieces stay automatic
+    let type = this.shotType(s, poss);
+    if (type === 'setpiece' || type === 'dfk') {
+      if (!force) { this.shot(s, ratio, poss, type); return true; }   // set pieces stay automatic
+      type = 'through';
+    }
     const me = this.T[s];
     const runner = this.pickShooter(me, type);
     if (!runner) return false;

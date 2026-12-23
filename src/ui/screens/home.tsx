@@ -1,4 +1,5 @@
 import { useState } from 'preact/hooks';
+import { isDeadlineDay } from '../../engine/actions';
 import { Icon } from '../icons';
 import { W, fmtDay, fmtDate, clubName, money, seasonLabel, squad, age, STATUS } from '../../engine/util';
 import { ratingAt } from '../../engine/positions';
@@ -36,6 +37,10 @@ export function Home() {
   const unread = g.inbox.filter(x => !x.read).slice(0, 4);
   const teams = [uc, m.natJob].filter((x): x is number => x !== undefined && x >= 0);
   return <div class="main">
+    {isDeadlineDay() && <div class="card deadline">
+      <div class="flex between"><b>⏰ Transfer deadline day</b><button class="btn sm" onClick={() => tab('transfers')}>Transfers ›</button></div>
+      <div class="small mt">Last chance to buy, sell or loan before the window shuts. It closes when you press <b>Close window</b>. Free agents can still be signed afterwards.</div>
+    </div>}
     {c ? <ClubHeader /> : <Card title="Unemployed">
       <p class="muted">You are out of work. Apply for vacancies — your reputation ({Math.round(m.rep)}) decides who will listen.</p>
       <button class="btn pri" onClick={() => nav('jobs')}>Find a job</button>

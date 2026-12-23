@@ -227,3 +227,4 @@ table.t td.nm { max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
 .splitbar i { display: block; height: 100%; background: var(--acc); transition: width .08s linear; }
 .budget-range { width: 100%; min-width: 0; margin: 12px 0; height: 28px; }
 .btn.fine { width: 38px; height: 38px; padding: 0; font-size: 20px; flex: none; }
+.card.deadline { border-color: rgba(255, 176, 32, .55); background: linear-gradient(180deg, rgba(255,176,32,.12), var(--card)); }

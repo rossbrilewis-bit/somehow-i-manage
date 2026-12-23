@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { SPEEDS } from '../speeds';
 import { Crest as GameCrest } from '../icons';
 import { listSlots, deleteSlot, SlotMeta } from '../../engine/save';
 import { NATIONS, flag, nationName } from '../../data/nations';
@@ -47,7 +48,7 @@ export function Start() {
       <p class="muted small">Export a save code from Settings in any version of the game, then paste it here (or load the .txt file). Older saves are upgraded automatically.</p>
       <div class="btns">
         <button class="btn" onClick={() => setImp(true)}>Paste save code</button>
-        <label class="btn">Load save file<input type="file" accept=".txt,.sim,text/plain" style={{ display: 'none' }} onChange={onFile} /></label>
+        <label class="btn">Load save file<input type="file" accept=".txt,.sim,text/plain,text/*" style={{ display: 'none' }} onChange={onFile} /></label>
       </div>
     </Card>
     <p class="center dim tiny">v1.0 · all data stored on this device · works offline</p>
@@ -104,7 +105,7 @@ export function NewGame() {
         <label class="chk"><input type="checkbox" checked={st.realism} onChange={e => upd({ realism: (e.target as HTMLInputElement).checked })} /> Realistic relationships (player morale, promises, unhappy players demand moves)</label>
         <label class="chk"><input type="checkbox" checked={st.autoSave} onChange={e => upd({ autoSave: (e.target as HTMLInputElement).checked })} /> Autosave every week</label>
         <label class="f"><span>Currency</span><Seg opts={(['GBP', 'EUR', 'USD', 'AUD', 'NZD'] as const).map(c => ({ v: c, l: c }))} on={st.currency} set={v => upd({ currency: v })} /></label>
-        <label class="f"><span>Default match speed</span><Seg opts={[{ v: 0, l: 'Instant' }, { v: 1, l: '10 sec' }, { v: 2, l: '1 min' }, { v: 3, l: '3 min' }]} on={st.matchSpeed} set={v => upd({ matchSpeed: v as any })} /></label>
+        <label class="f"><span>Default match speed</span><Seg opts={SPEEDS} on={st.matchSpeed} set={v => upd({ matchSpeed: v as any })} /></label>
       </Card>
       <button class="btn pri block" onClick={() => busy('Building the football world… (players, clubs, competitions)', () => {
         const g = buildWorld({ managerName: name.trim(), nat, age: ageY, style, startRep: rep, settings: st });

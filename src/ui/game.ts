@@ -1,5 +1,6 @@
 // Game lifecycle glue between the engine and the UI: new/load/save, and the Continue loop.
 import { W, fmtDate } from '../engine/util';
+import { isDeadlineDay } from '../engine/actions';
 import { newGame, advance, userFixtureToday } from '../engine/season';
 import { saveGame, loadGame, importCode } from '../engine/save';
 import { NewGameOpts } from '../engine/world';
@@ -85,6 +86,8 @@ export function continueGame() {
       days++;
       if (r.kind === 'match' && r.fixture) { const id = r.fixture.id; return finish(() => nav('prematch', id)); }
       if (r.kind === 'message') return finish(() => { tab('inbox'); toast('Something needs your attention'); });
+      // deadline day is a stop: deals can be done today, and the window shuts when you press Continue again
+      if (isDeadlineDay()) return finish(() => { tab('home'); toast('Transfer deadline day: the window closes when you continue'); });
       if (days >= 7) {
         const n = g.inbox.filter(m => !m.read).length - startUnread;
         return finish(() => { if (n > 0) toast(`${n} new message${n > 1 ? 's' : ''}`); refresh(); });

@@ -1,12 +1,17 @@
 // User-initiated actions: bids, contracts, loans, squad admin. Thin wrappers that enforce the rules.
 import { ContractOffer, Player, TransferOffer } from './types';
 import { respondToBid, negotiateContract, minStatusAt, moveTransfer, moveLoan, endLoan, releasePlayer, canAffordWage, wageBill, wageDemand, askingPrice, interest } from './transfers';
-import { isTransferWindow } from './calendar';
+import { isTransferWindow, seasonPlan } from './calendar';
 import { seasonOfDay, playerValue } from './player';
 import { W, touch, shortName, money, age, clubName, fmtDate, isUserClub } from './util';
 import { assignStatuses } from './world';
 
 export function windowOpen(): boolean { return isTransferWindow(W.g.day, W.g.season); }
+/** Today is the last day of a transfer window (and the manager has a club to do deals for). */
+export function isDeadlineDay(): boolean {
+  const g = W.g, p = seasonPlan(g.season);
+  return g.userClub >= 0 && (g.day === p.summerClose || g.day === p.winterClose);
+}
 
 export interface BidOpts { loan?: boolean; wagePct?: number; sellOn?: number; instalments?: number }
 export interface BidOutcome { ok: boolean; status: 'accepted' | 'rejected' | 'countered' | 'error'; text: string; counter?: number; offer?: TransferOffer }

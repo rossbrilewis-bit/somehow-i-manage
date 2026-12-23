@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'preact/hooks';
+import { SPEEDS, TICK_MS, hasMoments, youManage } from '../speeds';
 import { Fixture, Tactic } from '../../engine/types';
 import { W, fmtDay, shortName, clubName, MENTALITY } from '../../engine/util';
 import { Match, MPlayer } from '../../engine/match';
@@ -16,10 +17,8 @@ import { resultFor, scoreText } from './home';
 import { MomentGame } from './moment';
 import { momentsFor } from '../../engine/chance';
 
-const SPEEDS = [{ v: 0, l: 'Instant' }, { v: 1, l: '10 sec' }, { v: 2, l: '1 min' }, { v: 3, l: '3 min' }];
-const TICK_MS = [0, 100, 620, 1870];
 
-/** Playable attacking moments: only at the 1-minute and 3-minute speeds, one plus one per two points of strength advantage. */
+/** Playable attacking moments (30 sec, 1 min and 3 min): see momentsFor for how many. */
 export function momentBudget(f: Fixture): number {
   const g = W.g, side = userSideOf(f);
   const me = side === 0 ? f.h : f.a, opp = side === 0 ? f.a : f.h;
@@ -102,8 +101,8 @@ export function PreMatch({ fid }: { fid: number }) {
         </Card>
         {today && <Card title="Match speed">
           <Seg opts={SPEEDS} on={speed} set={setSpeed} />
-          <div class="muted small mt">{speed <= 1 ? 'Your assistant will make substitutions.' : 'You make the substitutions and tactical changes as the match unfolds.'}</div>
-          {(() => { const n = momentBudget(f); return <div class="small mt">⚡ {speed >= 2 ? (n ? <>You'll get <b>{n} attacking moment{n > 1 ? 's' : ''}</b> to play: swipe to pass or shoot.</> : <>No attacking moments: you need to be stronger than {oc.short} to earn them.</>) : <span class="muted">Attacking moments ({n}) are available at the 1 min and 3 min speeds.</span>} <span class="muted">One in an even game, plus one for every 2 points of strength advantage (max 6).</span></div>; })()}
+          <div class="muted small mt">{youManage(speed) ? 'You make the substitutions and tactical changes as the match unfolds.' : speed === 4 ? 'Your assistant makes substitutions, but you can pause and change things any time.' : 'Your assistant will make substitutions.'}</div>
+          {(() => { const n = momentBudget(f); return <div class="small mt">⚡ {hasMoments(speed) ? <>You'll get <b>{n} attacking moment{n > 1 ? 's' : ''}</b> to play: swipe to pass or shoot.</> : <span class="muted">Attacking moments ({n}) are available at 30 sec, 1 min and 3 min.</span>} <span class="muted">Two in an even game, one more for every 2 points you're stronger (max 6), and always at least one.</span></div>; })()}
         </Card>}
         {today && !pressDone.has(fid) && !c.isNat && <button class="btn block mb" onClick={() => setPress(true)}>🎙 Pre-match press conference</button>}
         {today ? <button class="btn pri block" style={{ padding: '14px', fontSize: '16px' }} onClick={kickOff}>Kick off ›</button> : <div class="muted center small">This match is on {fmtDay(f.day)}.</div>}
@@ -135,8 +134,8 @@ function startLive(fid: number, speed: number): Live {
   const g = W.g, f = g.fixtures[fid];
   seedRng(g.rng);
   const side = userSideOf(f);
-  const m = createMatch(f, true, side, speed <= 1);
-  if (speed >= 2) m.planMoments(side, momentBudget(f));
+  const m = createMatch(f, true, side, !youManage(speed));
+  if (hasMoments(speed)) m.planMoments(side, momentBudget(f));
   live = { m, fid, speed, side, paused: false, finished: false, lastEv: 0 };
   return live;
 }
@@ -174,9 +173,9 @@ export function LiveMatch({ fid, speed }: { fid: number; speed: number }) {
       const before = m.events.length;
       const cont = m.step();
       const newEv = m.events.slice(before);
-      if (m.halfBreak && L.speed >= 2) L.paused = true;
+      if (m.halfBreak && youManage(L.speed)) L.paused = true;
       if (m.pending) L.paused = true;   // an attacking moment for the user to play
-      if (L.speed >= 2 && newEv.some(e => e.side === L.side && ((e.kind === 'inj' && e.big) || e.kind === 'red'))) L.paused = true;
+      if (youManage(L.speed) && newEv.some(e => e.side === L.side && ((e.kind === 'inj' && e.big) || e.kind === 'red'))) L.paused = true;
       if (!cont || m.done) endLive();
       setT(x => x + 1);
     };

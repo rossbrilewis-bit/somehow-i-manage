@@ -240,7 +240,7 @@ export interface Manager {
 export interface Settings {
   difficulty: 0 | 1 | 2 | 3; // Easy, Normal, Hard, Legendary
   currency: 'GBP' | 'EUR' | 'USD' | 'AUD' | 'NZD';
-  matchSpeed: 0 | 1 | 2 | 3; // instant, 10s, 1min, 3min
+  matchSpeed: 0 | 1 | 2 | 3 | 4; // instant, 10s, 1min, 3min, 30s
   autoSave: boolean;
   boardPatience: number;     // 0.5-1.5
   budgetMult: number;
