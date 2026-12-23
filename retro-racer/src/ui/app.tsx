@@ -1,4 +1,4 @@
-import { render } from 'preact'; import { Capacitor, registerPlugin } from '@capacitor/core'; import { useEffect, useReducer, useState } from 'preact/hooks';
+import { render } from 'preact'; import { Capacitor, registerPlugin } from '@capacitor/core'; import { useEffect, useLayoutEffect, useReducer, useState } from 'preact/hooks';
 import { Game, getTrack, trackName, type Config } from '../session'; import { sound } from '../audio'; import { SLOTS, exportCode, importCode, load, save, storageOk, store } from '../career/save';
 import { Btn, Pick, Stars, Top, TrackMap, kmh } from './bits'; import { Career } from './career'; import { Wifi } from './wifi'; import { current } from '../net/room'; import { Colours, Modes, Options, Places, Row, carsOf, firstSetup, modeOf, placeId, rivals, teamsOf, type Setup } from './setup'; import { LEVELS } from '../sim/stuntlevels'; import type { DerbySim } from '../sim/derby'; import { DIFFS } from '../career/data'; import { stdMods, SPECS, type SpecId } from '../sim/car';
 import type { Entrant, RaceSim } from '../sim/race'; import { parOf, type DriftSim } from '../sim/drift'; import type { StuntSim } from '../sim/stunt'; import type { Sim } from '../sim/sim'; import { fmtTime } from '../sim/util';
@@ -14,8 +14,8 @@ function App() {
   useEffect(() => { game.hidden = !run && scr !== 'title' && scr !== 'quick'; }, [scr, run]);
   const play: Play = (cfg, done, quit) => { setLoading(cfg.title); setRun({ cfg, done, quit }); setPaused(false); setTimeout(() => { game.start(cfg, s => { setRun(null); done(s); }); setLoading(''); }, 60); };
   const quit = () => { const q = run!.quit; setPaused(false); setRun(null); game.stop(); game.backdrop(); q(); };
-  // Android back button: pause a race, otherwise go up a level.
-  useEffect(() => { const f = (e: Event) => { e.preventDefault(); if (run) { paused ? (setPaused(false), game.resume()) : game.pause(); } else if (document.querySelector('.back')) (document.querySelector('.back') as HTMLElement).click(); else if (scr !== 'title') go('title'); else if (Capacitor.isNativePlatform()) void NativeApp.exitApp(); }; document.addEventListener('appback', f); return () => document.removeEventListener('appback', f); });
+  // Android back button: pause a race, otherwise go up a level. A layout effect, so no press can meet a handler from before the race began.
+  useLayoutEffect(() => { const f = (e: Event) => { e.preventDefault(); if (run) { paused ? (setPaused(false), game.resume()) : game.pause(); } else if (document.querySelector('.back')) (document.querySelector('.back') as HTMLElement).click(); else if (scr !== 'title') go('title'); else if (Capacitor.isNativePlatform()) void NativeApp.exitApp(); }; document.addEventListener('appback', f); return () => document.removeEventListener('appback', f); });
   const over = loading ? <div class="scr load"><h1>{loading}</h1><p>Building the world</p></div> : run && paused ? <Pause retry={() => { const r = run; setPaused(false); game.stop(); play(r.cfg, r.done, r.quit); }} resume={() => { setPaused(false); game.resume(); }} quit={quit} cfg={run.cfg} /> : null;
   const home = () => { if (!game.sim) game.backdrop(); go('title'); };
   // The menu stays mounted under a race so it still holds its state when the result comes back.
