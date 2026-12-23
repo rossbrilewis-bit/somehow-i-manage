@@ -1,4 +1,4 @@
-import * as T from 'three'; import { Person } from './people'; import { Gun, holdGun } from './guns';
+import * as T from 'three'; import { Person } from './people'; import { Gun, holdGun, dropGuns } from './guns';
 /** First-person view model: the soldier's own arms, holding the real gun mesh. Everything is parented to the camera. */
 export class Arms {
   root = new T.Group(); who!: Person; gun!: Gun; private hold = new T.Group(); base = new T.Vector3(.115, -.150, -.29); off = new T.Vector3(); rot = new T.Vector3();
@@ -10,7 +10,7 @@ export class Arms {
   private setNear(m: T.ShaderMaterial, o: T.Mesh) { m.uniforms.uNear.value = 1; o.layers.set(0); o.renderOrder = 10; o.onBeforeRender = r => { r.getContext().depthRange(0, .02); }; o.onAfterRender = r => { r.getContext().depthRange(0, 1); }; }
   private rack = new Map<string, Gun>();
   /** Get every gun ready so that changing over never waits. */
-  async carry(l: string[]) { for (const k of l) if (this.gun.id !== k && !this.rack.has(k)) this.rack.set(k, await Gun.make(k)); this.rack.set(this.gun.id, this.gun); for (const k of [...this.rack.keys()]) if (!l.includes(k)) this.rack.delete(k); this.use(l[0]); }
+  async carry(l: string[]) { for (const k of l) if (this.gun.id !== k && !this.rack.has(k)) this.rack.set(k, await Gun.make(k)); this.rack.set(this.gun.id, this.gun); for (const k of [...this.rack.keys()]) if (!l.includes(k)) this.rack.delete(k); this.use(l[0]); dropGuns(l); }
   use(k: string) { const g = this.rack.get(k); if (!g || g === this.gun) return; this.hold.remove(this.gun.root); this.gun = g; this.hold.add(g.root); for (const q of Object.values(g.parts)) this.setNear(g.mat, q); }
   async setGun(k: string) { this.hold.remove(this.gun.root); this.gun = await Gun.make(k); this.hold.add(this.gun.root); for (const q of Object.values(this.gun.parts)) this.setNear(this.gun.mat, q); }
   /** Both hands on the rungs, moving one after the other. */

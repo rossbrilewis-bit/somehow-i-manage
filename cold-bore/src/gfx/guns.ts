@@ -12,6 +12,8 @@ const GL = new GLTFLoader(), cache = new Map<string, Promise<{ root: T.Object3D;
 /** The player's own gun fills the screen, so it gets full pictures; guns in other hands get compressed ones. */
 const load = (k: string, mine = false) => { const id = k + (mine ? '!' : ''); let p = cache.get(id); if (!p) { p = (async () => { const pic = (q: string, o: { srgb?: boolean; aniso: number }) => mine ? tex2d(`guns/${k}_${q}.webp`, o) : pack2d(`guns/${k}_${q}`, o), [b, c, n, r] = await Promise.all([getBin(`guns/${k}.glb`), pic('c', { srgb: true, aniso: 8 }), pic('n', { aniso: 4 }), pic('r', { aniso: 4 })]); const root = (await GL.parseAsync(b, '')).scene; if (k === 'mosin') root.children.forEach(o => o.position.add(V(0, .012, -.31))); return { root, c, n, r }; })(); cache.set(id, p); } return p; };
 const lows = new Map<string, Promise<T.Object3D>>(), light = (k: string) => { let p = lows.get(k); if (!p) { p = getBin(`guns/${k}_l.glb`).then(async b => { const r = (await GL.parseAsync(b, '')).scene; if (k === 'mosin') r.children.forEach(o => o.position.add(V(0, .012, -.31))); return r; }); lows.set(k, p); } return p; };
+/** Let go of the full-size pictures of guns the player no longer carries. */
+export function dropGuns(keep: string[]) { for (const [id, p] of cache) if (id.endsWith('!') && !keep.includes(id.slice(0, -1))) { cache.delete(id); void p.then(s => { s.c.dispose(); s.n.dispose(); s.r.dispose(); s.root.traverse(o => { if ((o as T.Mesh).isMesh) (o as T.Mesh).geometry.dispose(); }); }); } }
 export class Gun {
   root = new T.Group(); mat: T.ShaderMaterial; parts: Record<string, T.Mesh> = {}; shape: GunShape; suppressed = false;
   static async make(k: string) { return new Gun(k, await load(k, true)); }
