@@ -6,17 +6,28 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Match, MomentResult } from '../../engine/match';
 import {
-  GOAL, MAX_PASSES, keeperAt, readSwipe, planPass, completePass, contested, moveScene, resolveShot, curveCtrl, bez, curlSkill, shotSpeed, shotLoft,
-  type Intent, type Scene, type ShotOutcome, type Pt,
+  GOAL, MAX_PASSES, keeperAt, simulateKick, receive, contested, moveScene,
+  type Scene, type ShotOutcome, type Pt, type BallPt, type KickSim,
 } from '../../engine/chance';
 import { frameView, camPt, camAngle, unproject, drawPitch, drawGoal, drawPlayer, drawBall, toScreen, kitsFor, skinFor, hairFor, type View, type Kit } from './pitch3d';
 
 const MIN_SWIPE = 22;   // px
 
 interface Flight {
-  from: Pt; ctrl: Pt; to: Pt; z0: number; z1: number; peak: number; t0: number; dur: number;
-  move?: { target: Pt; recv?: number };   // players move while it travels
+  path: BallPt[]; t0: number; extra?: BallPt[];   // extra: where the ball carries on after the decisive moment
+  move?: { target: Pt; recv?: number };            // players move while it travels
   then: () => void;
+}
+/** The ball's position along a simulated path at time t (seconds). */
+function along(path: BallPt[], t: number): BallPt {
+  if (t <= 0) return path[0];
+  const last = path[path.length - 1];
+  if (t >= last.t) return last;
+  let i = Math.min(path.length - 1, Math.max(1, Math.round(t * 60)));
+  while (i < path.length - 1 && path[i].t < t) i++;
+  while (i > 1 && path[i - 1].t > t) i--;
+  const a = path[i - 1], b = path[i], k = (t - a.t) / Math.max(1e-6, b.t - a.t);
+  return { t, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k };
 }
 const OUT_TXT: Record<ShotOutcome, string> = { goal: 'GOAL!', saved: 'Saved!', wide: 'Wide!', over: 'Over the bar!', post: 'Off the post!', blocked: 'Blocked!' };
 
@@ -31,9 +42,9 @@ export function swipeBend(pts: Pt[]): number {
   const px = -vy / L, py = vx / L;
   let dev = 0;
   for (const p of pts) { const d = (p.x - a.x) * px + (p.y - a.y) * py; if (Math.abs(d) > Math.abs(dev)) dev = d; }
-  // a bow of a quarter of the swipe's length is a full curl; tiny wobbles are ignored
+  // a bow of a third of the swipe's length is a full curl; small wobbles are ignored so a straight swipe goes straight
   const k = dev / L;
-  return Math.abs(k) < 0.05 ? 0 : Math.max(-1, Math.min(1, k * 4));
+  return Math.abs(k) < 0.07 ? 0 : Math.max(-1, Math.min(1, (k - Math.sign(k) * 0.07) * 3.8));
 }
 
 export function MomentGame({ m, onDone, onSkip }: { m: Match; onDone: (r: MomentResult) => void; onSkip?: () => void }) {
@@ -95,10 +106,11 @@ export function MomentGame({ m, onDone, onSkip }: { m: Match; onDone: (r: Moment
       S.last = now;
       const f = S.flight;
       if (f) {
-        const k = Math.min(1, (now - f.t0) / f.dur);
-        const g = bez(f.from, f.ctrl, f.to, k);
-        S.ball = { x: g.x, y: g.y, z: f.z0 + (f.z1 - f.z0) * k + f.peak * 4 * k * (1 - k) };
+        const el = (now - f.t0) / 1000, dur = f.path[f.path.length - 1].t;
+        const b = along(f.path, el);
+        S.ball = { x: b.x, y: b.y, z: b.z };
         S.spin += dt * 18;
+        const k = el >= dur ? 1 : 0;
         if (f.move) moveScene(sc, dt, f.move.target, f.move.recv);
         S.keeperX += (keeperAt(S.ball) - S.keeperX) * Math.min(1, dt * 3);
         if (k >= 1) { S.flight = undefined; f.then(); }
@@ -157,19 +169,14 @@ export function MomentGame({ m, onDone, onSkip }: { m: Match; onDone: (r: Moment
     c.beginPath(); d.pts.forEach((p, i) => (i ? c.lineTo(p.x - r.left, p.y - r.top) : c.moveTo(p.x - r.left, p.y - r.top))); c.stroke();
     const k = readKick();
     if (!k) return;
-    const h = sc!.actors[sc!.holder];
-    const from = { x: h.x + 0.6, y: h.y + 0.2 };
-    let to: Pt, bend = k.bend * curlSkill(h);
-    if (k.it.kind === 'pass') to = sc!.actors[k.it.to];
-    else if (k.it.kind === 'shot') to = { x: k.it.aimX, y: 0 };
-    else { const L = Math.hypot(k.dx, k.dy) || 1; to = { x: from.x + k.dx / L * 12, y: from.y + k.dy / L * 12 }; bend = 0; }
-    const ctrl = curveCtrl(from, to, bend);
-    const col = k.it.kind === 'wild' ? '#ff8a8a' : k.it.kind === 'shot' ? '#ffd166' : '#ffffff';
+    // the aiming line: where the ball will go (no defenders, no error), coloured by what it reaches
+    const col = k.sim.end.kind === 'shot' ? '#ffd166' : k.sim.end.kind === 'pass' ? '#ffffff' : '#ff8a8a';
     c.strokeStyle = col; c.lineWidth = 3; c.setLineDash([7, 6]);
     c.beginPath();
-    for (let i = 0; i <= 24; i++) { const p = bez(from, ctrl, to, i / 24); const [sx, sy] = toScreen(v, p.x, p.y); if (i) c.lineTo(sx, sy); else c.moveTo(sx, sy); }
+    k.sim.path.forEach((p, i) => { if (i % 3 && i !== k.sim.path.length - 1) return; const [sx, sy] = toScreen(v, p.x, p.y); if (i) c.lineTo(sx, sy); else c.moveTo(sx, sy); });
     c.stroke(); c.setLineDash([]);
-    const [ex, ey] = toScreen(v, to.x, to.y);
+    const e = k.sim.path[k.sim.path.length - 1];
+    const [ex, ey] = toScreen(v, e.x, e.y);
     c.fillStyle = col; c.beginPath(); c.arc(ex, ey, 6, 0, 7); c.fill();
   }
 
@@ -179,14 +186,14 @@ export function MomentGame({ m, onDone, onSkip }: { m: Match; onDone: (r: Moment
     return unproject(S.view!, p.x - r.left, p.y - r.top);
   };
   /** What the current swipe means: who or where, and how much bend. */
-  function readKick(): undefined | { it: Intent; dx: number; dy: number; bend: number } {
+  function readKick(): undefined | { dx: number; dy: number; bend: number; sim: KickSim } {
     const d = S.drag;
     if (!d || !sc || !S.view || d.pts.length < 2) return undefined;
     const a = d.pts[0], b = d.pts[d.pts.length - 1];
     if (Math.hypot(b.x - a.x, b.y - a.y) < MIN_SWIPE) return undefined;
     const w = d.pts.map(toWorld), wa = w[0], wb = w[w.length - 1];
-    const dx = wb.x - wa.x, dy = wb.y - wa.y;
-    return { it: readSwipe(sc, dx, dy), dx, dy, bend: swipeBend(w) };
+    const dx = wb.x - wa.x, dy = wb.y - wa.y, bend = swipeBend(w);
+    return { dx, dy, bend, sim: simulateKick(sc, { dx, dy, bend, power: 0.8 }, Math.random, { preview: true }) };
   }
   const down = (e: PointerEvent) => {
     if (S.done || S.flight) return;
@@ -208,90 +215,63 @@ export function MomentGame({ m, onDone, onSkip }: { m: Match; onDone: (r: Moment
     const ms = performance.now() - d.t;
     S.drag = undefined;
     if (!k || S.done || S.flight) return;
-    act(k.it, swipePower(d.len / Math.max(40, ms)), k.bend);
+    act(k.dx, k.dy, k.bend, swipePower(d.len / Math.max(40, ms)));
   };
 
-  function act(it: Intent, power: number, bend: number) {
+  function act(dx: number, dy: number, bend: number, power: number) {
     if (!sc) return;
     S.touched = true;
     const h = sc.actors[sc.holder];
-    const from = { x: h.x + 0.6, y: h.y + 0.2 };
+    const sim = simulateKick(sc, { dx, dy, bend, power }, Math.random);
+    const e = sim.end, path = sim.path, last = path[path.length - 1];
     const now = performance.now();
-    if (it.kind === 'wild') {
-      const to = { x: from.x + (h.x > 50 ? 16 : -16), y: from.y + 4 };
-      S.note = 'Nobody there';
-      S.flight = { from, ctrl: curveCtrl(from, to, 0), to, z0: 0, z1: 0, peak: 0.6, t0: now, dur: 520, move: { target: to }, then: () => finish({ kind: 'lost', why: 'wild', assister: h.id }, 'Loose ball', 'bad') };
+    const lift = path.reduce((m, p) => Math.max(m, p.z), 0);
+    S.note = sim.header ? 'Header!' : lift > 2.4 ? 'Lofted' : Math.abs(sim.curl) > 0.3 ? 'Curled' : power > 1.15 ? 'Hit hard' : '';
+    if (e.kind !== 'shot') {
+      S.focus = { x: last.x, y: last.y };
+      S.flight = {
+        path, t0: now, move: { target: last, recv: e.kind === 'pass' ? e.to : undefined },
+        then: () => {
+          if (e.kind === 'pass') {
+            S.assister = h.id; S.ball = undefined;
+            receive(sc, e.to, last); S.focus = undefined;
+            if (contested(sc, Math.random, last.z)) finish({ kind: 'lost', why: 'tackled', assister: sc.actors[sc.holder].id }, 'Dispossessed!', 'bad');
+            else S.note = sc.passes >= MAX_PASSES ? 'Last touch: shoot!' : '';
+          } else if (e.kind === 'cut') {
+            if (e.by >= 0) { const d = sc.defs[e.by]; d.x = last.x; d.y = last.y + 0.4; }
+            finish({ kind: 'lost', why: 'cut', assister: h.id }, e.by < 0 ? 'Keeper claims it' : 'Intercepted!', 'bad');
+          } else finish({ kind: 'lost', why: 'wild', assister: h.id }, 'Loose ball', 'bad');
+        },
+      };
       return;
     }
-    if (it.kind === 'pass') {
-      const passer = h.id;
-      const plan = planPass(sc, it.to, { dx: 0, dy: 0, curve: bend, power }, Math.random);
-      S.note = plan.peak > 1.5 ? 'Lofted ball' : Math.abs(bend) > 0.3 ? 'Curled pass' : 'Ball played in';
-      S.focus = plan.ok || plan.cutBy === undefined ? plan.end : bez(plan.from, plan.ctrl, plan.end, plan.cutT ?? 0.5);
-      if (plan.ok) {
-        S.flight = {
-          from: plan.from, ctrl: plan.ctrl, to: plan.end, z0: 0, z1: 0, peak: plan.peak, t0: now, dur: plan.dur * 1000, move: { target: plan.end, recv: plan.to },
-          then: () => {
-            S.assister = passer; S.ball = undefined;
-            completePass(sc, plan); S.focus = undefined;
-            if (contested(sc, Math.random, plan.peak)) finish({ kind: 'lost', why: 'tackled', assister: sc.actors[sc.holder].id }, 'Dispossessed!', 'bad');
-            else S.note = sc.passes >= MAX_PASSES ? 'Last touch: you have to shoot' : '';
-          },
-        };
-      } else if (plan.cutBy !== undefined) {
-        // the ball travels along its path until the defender gets to it
-        const ct = plan.cutT ?? 0.5, mid = bez(plan.from, plan.ctrl, plan.end, ct);
-        // the first part of a quadratic curve is itself a quadratic curve with this control point
-        const ctrl = { x: plan.from.x + (plan.ctrl.x - plan.from.x) * ct, y: plan.from.y + (plan.ctrl.y - plan.from.y) * ct };
-        const d = sc.defs[plan.cutBy];
-        S.flight = {
-          from: plan.from, ctrl, to: mid, z0: 0, z1: plan.peak * 4 * ct * (1 - ct), peak: 0, t0: now, dur: plan.dur * ct * 1000, move: { target: mid, recv: plan.to },
-          then: () => { d.x = mid.x; d.y = mid.y + 0.4; finish({ kind: 'lost', why: 'cut', assister: passer }, 'Intercepted!', 'bad'); },
-        };
-      } else {
-        S.flight = { from: plan.from, ctrl: plan.ctrl, to: plan.end, z0: 0, z1: 0, peak: plan.peak, t0: now, dur: plan.dur * 1000, move: { target: plan.end, recv: plan.to },
-          then: () => finish({ kind: 'lost', why: 'misplaced', assister: passer }, 'Misplaced pass', 'bad') };
-      }
-      return;
+    // a shot: the keeper goes for it, then the ball carries on into the net, out, or back off the post
+    const out = e.outcome;
+    const kx = keeperAt(h);
+    S.diveTo = out === 'saved' || out === 'goal' ? Math.max(-1, Math.min(1, (e.landX - kx) / 3.5)) : 0;
+    S.diveAt = now + last.t * 450;
+    const extra: BallPt[] = [];
+    const vx = (last.x - path[Math.max(0, path.length - 4)].x) / 3, vy = (last.y - path[Math.max(0, path.length - 4)].y) / 3;
+    if (out === 'goal' || out === 'wide' || out === 'over') {
+      const stopY = out === 'goal' ? -3.4 : -7;
+      for (let i = 1; i < 60; i++) { const y = last.y + vy * i; if (y < stopY) break; extra.push({ t: last.t + i / 60, x: last.x + vx * i, y, z: Math.max(0, e.z + (out === 'over' ? i * 0.04 : -i * 0.01)) }); }
+    } else if (out === 'post' || out === 'saved') {
+      for (let i = 1; i < 25; i++) extra.push({ t: last.t + i / 60, x: last.x - vx * i * 0.35 + (out === 'saved' ? (last.x < 50 ? -0.12 : 0.12) * i : 0), y: last.y - vy * i * 0.35, z: Math.max(0, e.z - i * 0.05) });
     }
-    // ---- shot ----
-    const res = resolveShot(sc, it.aimX, power, Math.random, bend);
-    const sb = res.bend ?? 0;
-    S.note = res.header ? 'Header!' : Math.abs(sb) > 0.3 ? 'Curler!' : power > 1.1 ? 'Thunderbolt!' : power < 0.7 ? 'Side-foot finish' : 'Shot!';
-    const loft = res.height ?? shotLoft(power);
-    let to: Pt, z1: number;
-    switch (res.outcome) {
-      case 'blocked': { const g = { x: it.aimX, y: 0 }; to = bez(from, curveCtrl(from, g, sb), g, 0.25); z1 = 0.6; break; }
-      case 'saved': to = { x: Math.max(res.keeperX - res.reach, Math.min(res.keeperX + res.reach, res.landX)), y: 0.9 }; z1 = Math.min(2.6, 0.3 + loft * 0.9); break;
-      case 'over': to = { x: res.landX, y: -6 }; z1 = 6.5 + loft; break;
-      case 'post': to = { x: res.landX < 50 ? GOAL.l : GOAL.r, y: 0 }; z1 = Math.min(4.6, 0.4 + loft * 1.2); break;
-      case 'wide': to = { x: res.landX, y: -5 }; z1 = Math.min(4, 0.3 + loft); break;
-      default: to = { x: res.landX, y: 0 }; z1 = Math.min(4.6, 0.2 + loft * (0.8 + Math.random() * 0.8));
-    }
-    const ctrl = curveCtrl(from, { x: to.x, y: Math.max(0, to.y) }, sb);
-    const len = Math.hypot(to.x - from.x, to.y - from.y);
-    const speed = res.speed ?? shotSpeed(h, power);
-    const dur = res.outcome === 'blocked' ? 260 : Math.max(260, len / speed * 1000);
-    const peak = res.header ? 0.4 : Math.max(0, loft - 0.5) * 0.6;
-    S.diveTo = res.outcome === 'saved' || res.outcome === 'goal' ? Math.max(-1, Math.min(1, (to.x - keeperAt(h)) / 3.5)) : 0;
-    S.diveAt = now + dur * 0.45;
     S.flight = {
-      from, ctrl, to, z0: 0.1, z1, peak, t0: now, dur, move: { target: { x: 50, y: 6 } },
-      then: () => {
-        if (res.outcome === 'goal') {
-          S.ripple = 1;
-          // carry on into the net
-          const into = { x: to.x + (to.x - ctrl.x) * 0.08, y: -3.2 };
-          S.flight = { from: to, ctrl: { x: (to.x + into.x) / 2, y: -1.6 }, to: into, z0: z1, z1: Math.max(0.3, z1 - 0.6), peak: 0, t0: performance.now(), dur: 180, then: () => {} };
-        }
-        finish({ kind: res.outcome, shooter: h.id, assister: S.assister, xg: res.xg, header: res.header, passes: sc.passes }, OUT_TXT[res.outcome], res.outcome === 'goal' ? 'good' : 'bad', res.outcome === 'goal' ? 1900 : 1400);
-      },
+      path: [...path, ...extra], t0: now, move: { target: { x: 50, y: 6 } },
+      then: () => {},
     };
+    // the result shows the moment the ball reaches the goal line (or a defender)
+    setTimeout(() => {
+      if (out === 'goal') S.ripple = 1;
+      finish({ kind: out, shooter: h.id, assister: S.assister, xg: e.xg, header: sim.header, passes: sc.passes }, OUT_TXT[out], out === 'goal' ? 'good' : 'bad', out === 'goal' ? 2000 : 1500);
+    }, last.t * 1000);
   }
 
   const k = S.drag ? readKick() : undefined;
-  const curl = k && Math.abs(k.bend) > 0.25 ? (k.bend > 0 ? ' ↷' : ' ↶') : '';
-  const label = !k ? '' : k.it.kind === 'pass' ? `Pass → ${sc.actors[k.it.to].name}${curl}` : k.it.kind === 'shot' ? `Shoot${curl}` : 'No one there';
+  const curl = k && Math.abs(k.bend) > 0.1 ? (k.bend > 0 ? ' ↷' : ' ↶') : '';
+  const label = !k ? '' : k.sim.end.kind === 'pass' ? `Pass → ${sc.actors[k.sim.end.to].name}${curl}` : k.sim.end.kind === 'shot' ? `Shoot${curl}` : `Into space${curl}`;
   const [ours, theirs] = S.kits ?? [];
   const frozen = !S.flight && !S.done;
   // screen positions of the ball carrier, team-mates and goal (used by automated tests; harmless otherwise)
@@ -305,13 +285,13 @@ export function MomentGame({ m, onDone, onSkip }: { m: Match; onDone: (r: Moment
       <span class="mscore"><b>{m.T[0].t.short}</b> {m.score[0]} – {m.score[1]} <b>{m.T[1].t.short}</b> <span class="mmin">{P.minute}'</span></span>
     </div>
     <div class="mhint">
-      {label && !S.done ? <span class={'mintent ' + (k?.it.kind ?? '')}>{label}</span>
+      {label && !S.done ? <span class={'mintent ' + (k?.sim.end.kind === 'shot' ? 'shot' : k?.sim.end.kind === 'pass' ? '' : 'wild')}>{label}</span>
         : S.note && !S.done ? <span class="mintent soft">{S.note}</span>
         : <><span class="tag mstat"><b>{holder.name}</b> <i title="Shot power">PWR {Math.round((holder.lon ?? holder.fin) * 0.5 + holder.fin * 0.2 + (holder.str ?? 60) * 0.3)}</i> <i title="Curl">CRL {holder.tec}</i> <i title="Pace">PAC {holder.pace}</i></span><span class="tag">{sc.passes}/{MAX_PASSES} passes</span></>}
     </div>
     {S.banner && <div class={'mbanner ' + S.bannerCls}>{S.banner}</div>}
     <div class="mbot">
-      {frozen && !S.touched && <div class="mhelp">Swipe at a team-mate to pass or at the goal to shoot. <b>Bend</b> your swipe to curl it, swipe <b>faster</b> for power and height.
+      {frozen && !S.touched && <div class="mhelp">The ball goes where you swipe: at a team-mate to pass, at the goal to shoot. Swipe <b>faster</b> for power and height, <b>bend</b> it to curl.
         {ours && theirs && <> You <i class="kitdot" style={{ background: ours.shirt }} /> · them <i class="kitdot" style={{ background: theirs.shirt }} /></>}</div>}
       <div class="btns">
         <button class="btn sm" disabled={S.done} onClick={() => { S.touched = false; finish({ kind: 'auto' }, 'The players play it out…', '', 500); }}>Let them play it</button>

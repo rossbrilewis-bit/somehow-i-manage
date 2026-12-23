@@ -2,7 +2,7 @@
 // user's natural attacks; the player swipes to pass or shoot and the result goes back into the match.
 // The moment is turn-based: everything stands still until a swipe, then the ball travels and the
 // players move while it is in the air, then everything freezes again for the next touch.
-// The swipe's direction picks the target, its bend curls the ball, its speed sets power and height.
+// The ball goes where you swipe; its bend curls it a little, its speed sets power and height.
 // Coordinates: x 0..100 across the pitch, y 0 at the goal line up to 100 at halfway, z up.
 
 export interface Pt { x: number; y: number }
@@ -22,9 +22,8 @@ export interface Scene {
   closing: number;             // how fast defenders close down, units per second
   passes: number;
   crossed: boolean;            // the ball came in from a wide position: headers
+  airborne?: number;           // how high the ball was when the carrier received it (a header or volley if high)
 }
-/** One swipe, read in pitch units: chord direction, bend (-1..1, + bows to the right of travel), power 0.3..1.5. */
-export interface Kick { dx: number; dy: number; curve: number; power: number }
 
 export const GOAL = { l: 42, r: 58 };
 export const MAX_PASSES = 3;
@@ -40,27 +39,8 @@ const at = (a: Actor, k: 'lon' | 'str' | 'fir', fb: number) => a[k] ?? fb;
 export const shotStrength = (a: Actor) => 0.8 + 0.4 * (at(a, 'lon', a.fin) * 0.5 + a.fin * 0.2 + at(a, 'str', 60) * 0.3) / 99;
 /** How much of the swipe's bend the player can put on the ball: technique. */
 export const curlSkill = (a: Actor) => 0.35 + 0.65 * a.tec / 99;
-/** Ball speed in pitch units per second. */
-export const passSpeed = (a: Actor, power: number) => (13 + 17 * clamp(power, 0.3, 1.5)) * (0.85 + 0.3 * a.pas / 99);
-export const shotSpeed = (a: Actor, power: number) => (24 + 26 * clamp(power, 0.3, 1.5)) * shotStrength(a);
-/** Peak height of the ball: a firm flick lifts it, a gentle swipe keeps it on the floor. */
-export const passLoft = (power: number) => power < 0.95 ? 0.25 : 0.25 + (power - 0.95) * 10;
-export const shotLoft = (power: number) => 0.5 + Math.max(0, power - 0.75) * 3.2;
 /** Running speed in pitch units per second. */
 const runSpeed = (a: Actor) => 4.5 + a.pace / 99 * 5;
-
-/** The bent path of the ball: a quadratic curve whose control point is pushed sideways by the bend. */
-export function curveCtrl(from: Pt, to: Pt, bend: number): Pt {
-  const mx = (from.x + to.x) / 2, my = (from.y + to.y) / 2;
-  const vx = to.x - from.x, vy = to.y - from.y, L = Math.hypot(vx, vy) || 1;
-  // perpendicular to the right of travel
-  const px = -vy / L, py = vx / L;
-  return { x: mx + px * bend * L * 0.45, y: my + py * bend * L * 0.45 };
-}
-export function bez(a: Pt, c: Pt, b: Pt, t: number): Pt {
-  const u = 1 - t;
-  return { x: u * u * a.x + 2 * u * t * c.x + t * t * b.x, y: u * u * a.y + 2 * u * t * c.y + t * t * b.y };
-}
 
 /** Engine chance type → scene layout. */
 export function sceneKind(type: string): SceneKind {
@@ -130,103 +110,143 @@ function markTarget(sc: Scene, d: Pt, recv?: number): Pt {
   const b = best as Actor;
   return { x: b.x + (50 - b.x) * 0.25, y: Math.max(3, b.y - 3) };
 }
-/** Where a running team-mate will be after `t` seconds (to play the ball into his path). */
-function runnerAt(sc: Scene, i: number, t: number): Pt {
-  const a = sc.actors[i], p = { x: a.x, y: a.y }, tg = runTarget(sc, i);
-  for (let s = 0; s < t; s += 0.05) stepToward(p, tg, runSpeed(a) * Math.min(0.05, t - s));
-  return p;
-}
+// ---------- the kick: the ball goes where you swipe ----------
+// No "pass or shot" decision: the ball flies along the swipe. If a team-mate can get to it, it's a pass;
+// if it crosses the goal line, it's a shot; a defender (or the keeper) may get there first.
+export const GOAL_HT = 5.2;          // crossbar height (the goal is drawn 1.5x real size)
+const GRAV = 14.4;                   // units/s² (1 unit ≈ 0.68 m)
 
-// ---------- reading the swipe ----------
-export type Intent = { kind: 'pass'; to: number } | { kind: 'shot'; aimX: number } | { kind: 'wild' };
+export interface KickIn { dx: number; dy: number; bend: number; power: number }
+export interface BallPt { t: number; x: number; y: number; z: number }
+export type ShotOutcome = 'goal' | 'saved' | 'wide' | 'over' | 'post' | 'blocked';
+export type KickEnd =
+  | { kind: 'pass'; to: number }
+  | { kind: 'cut'; by: number }                  // by -1: the keeper claims it
+  | { kind: 'shot'; outcome: ShotOutcome; landX: number; z: number; keeperX: number; xg: number }
+  | { kind: 'loose' };
+export interface KickSim { path: BallPt[]; end: KickEnd; onTarget: boolean; curl: number; speed: number; header: boolean }
 
-/** Read a swipe (chord direction in pitch units, from the ball) as a pass to a team-mate or a shot. */
-export function readSwipe(sc: Scene, dx: number, dy: number): Intent {
-  const ball = sc.actors[sc.holder];
-  const len = Math.hypot(dx, dy);
-  if (len < 1e-6) return { kind: 'wild' };
-  const ang = Math.atan2(dy, dx);
-  let best = -1, bestDiff = 0.36;   // ~20 degrees
-  sc.actors.forEach((a, i) => {
-    if (i === sc.holder) return;
-    const t = Math.atan2(a.y - ball.y, a.x - ball.x);
-    let d = Math.abs(t - ang); if (d > Math.PI) d = 2 * Math.PI - d;
-    if (d < bestDiff) { bestDiff = d; best = i; }
-  });
-  // a swipe that would cross the goal mouth is a shot; otherwise a pass if it points at a team-mate
-  if (dy < 0) {
-    const aimX = ball.x + dx * (ball.y / -dy);
-    const atMate = best >= 0 && bestDiff < 0.07 && sc.passes < MAX_PASSES;   // pointed straight at a team-mate (~4°)
-    if (!atMate && aimX > GOAL.l - 3 && aimX < GOAL.r + 3) return { kind: 'shot', aimX };
-    if (best < 0 && aimX > 25 && aimX < 75) return { kind: 'shot', aimX };
-  }
-  if (best >= 0 && sc.passes < MAX_PASSES) return { kind: 'pass', to: best };
-  return { kind: 'wild' };
-}
+/** Ball speed off the boot (units/s): the swipe's power times the player's striking strength. */
+export const kickSpeed = (a: Actor, power: number) => (14 + 26 * clamp(power, 0.3, 1.5)) * shotStrength(a);
+/** Upward speed: a gentle swipe keeps it on the floor, a fast flick lifts it. */
+export const kickLift = (power: number) => Math.max(0, clamp(power, 0.3, 1.5) - 0.85) * 16;
+/** Running speed in pitch units per second (exported for the screen). */
+export const runPace = (a: Actor) => runSpeed(a);
 
-// ---------- passing ----------
-export interface PassPlan {
-  ok: boolean; to: number; from: Pt; end: Pt; ctrl: Pt; dur: number; peak: number;
-  cutBy?: number; cutT?: number; why?: 'cut' | 'misplaced';
-}
 /**
- * Plan a pass to team-mate `to`: played into his path, bent by the swipe, lifted by a fast flick.
- * Ground passes can be cut out by a defender near the line; lofted ones clear heads but are harder
- * to place. Decided up front so the animation can show exactly what happens.
+ * The ball's line on the ground: straight along the swipe, bowed by the curl, and back on the swipe's
+ * line by the time it reaches the goal line (or 30 units out), so the swipe is always where it ends up.
  */
-export function planPass(sc: Scene, to: number, kick: Kick, rnd: () => number): PassPlan {
-  const a = sc.actors[sc.holder];
-  const from = { x: a.x + 0.6, y: a.y + 0.2 };
-  const sp = passSpeed(a, kick.power), peak = passLoft(kick.power);
-  const hang = 1 + Math.max(0, peak - 1) * 0.12;            // a lofted ball takes longer
-  let end: Pt = { x: sc.actors[to].x, y: sc.actors[to].y }, dur = 0.3;
-  for (let k = 0; k < 3; k++) { dur = Math.max(0.3, dist(from, end) / sp * hang); end = runnerAt(sc, to, dur); }
-  const len = dist(from, end);
-  const bend = clamp(kick.curve, -1, 1) * curlSkill(a);
-  // accuracy: passing, distance, bend and lift all matter
-  const sigma = (0.4 + len * 0.035) * (1.45 - a.pas / 99) * (1 + Math.abs(bend) * 0.5) * (1 + Math.max(0, kick.power - 1) * 1.2);
-  const err = { x: gauss(rnd) * sigma, y: gauss(rnd) * sigma };
-  const aimed = { x: end.x + err.x, y: end.y + err.y };
-  const ctrl = curveCtrl(from, aimed, bend);
-  const base = { to, from, end: aimed, ctrl, dur, peak };
-  // interception: each defender gets one chance, at the point where he gets closest to the ball while
-  // it is low enough to win (he moves towards it as it travels); the earliest successful one wins it
-  const reach0 = 0.9 + sc.defQ / 99 * 1.0;
-  let cut: { i: number; t: number } | undefined;
-  sc.defs.forEach((d, i) => {
-    let best = 1e9, bt = 0, br = 1;
-    for (let t = 0.08; t <= 0.92; t += 0.02) {
-      if (peak * 4 * t * (1 - t) > 2.3) continue;                // over his head
-      const r = reach0 + sc.closing * 0.35 * t * dur;
-      const m = dist(d, bez(from, ctrl, aimed, t)) / r;
-      if (m < best) { best = m; bt = t; br = r; }
-    }
-    if (best < 1 && rnd() < 0.72 - best * 0.45 && (!cut || bt < cut.t)) cut = { i, t: bt };
-    void br;
-  });
-  if (cut) return { ...base, ok: false, cutBy: cut.i, cutT: cut.t, why: 'cut' };
-  if (Math.hypot(err.x, err.y) > 3.2 + runSpeed(sc.actors[to]) * 0.15) return { ...base, ok: false, why: 'misplaced' };
-  return { ...base, ok: true };
+export function groundPath(from: Pt, dx: number, dy: number, curl: number) {
+  const L0 = Math.hypot(dx, dy) || 1, ux = dx / L0, uy = dy / L0, nx = -uy, ny = ux;
+  const L = uy < -0.05 ? clamp(from.y / -uy, 8, 70) : 30;
+  const h = clamp(curl * 0.11 * L, -4, 4);
+  return (sd: number): Pt => { const q = sd / L, off = 4 * h * q * (1 - q); return { x: from.x + ux * sd + nx * off, y: from.y + uy * sd + ny * off }; };
 }
-/** Complete a pass that arrived. */
-export function completePass(sc: Scene, plan: PassPlan) {
-  if (sc.kind === 'wide' && sc.holder === 0 && (plan.peak > 1.2 || Math.abs(sc.actors[0].x - 50) > 22)) sc.crossed = true;
-  sc.holder = plan.to; sc.passes++;
-  const r = sc.actors[plan.to]; r.x = plan.end.x; r.y = plan.end.y;
+
+/**
+ * Simulate a kick. kick.dx/dy: the swipe's direction on the pitch; bend -1..1 (+ bows to the right);
+ * power 0.3..1.5 from the swipe's speed. opts.preview: no randomness and no defenders (the aiming line).
+ */
+export function simulateKick(sc: Scene, kick: KickIn, rnd: () => number, opts: { preview?: boolean } = {}): KickSim {
+  const a = sc.actors[sc.holder];
+  const from = { x: a.x, y: a.y };
+  const pw = clamp(kick.power, 0.3, 1.5);
+  // a touch of human error: small, smaller for better players, bigger when you leather it
+  // met in the air (a header or volley from a cross): less power, less control
+  const header = (sc.airborne ?? 0) > 1.2;
+  const skill = header ? (a.hea * 2 + a.cmp) / 3 : (a.pas + a.fin + a.tec) / 3;
+  const err = opts.preview ? 0 : gauss(rnd) * (Math.PI / 180) * 1.1 * (header ? 3 : 1) * (1.45 - skill / 99) * (1 + Math.max(0, pw - 1.15) * 2.5);
+  const c = Math.cos(err), sn = Math.sin(err);
+  const dx = kick.dx * c - kick.dy * sn, dy = kick.dx * sn + kick.dy * c;
+  const curl = header ? 0 : clamp(kick.bend, -1, 1) * curlSkill(a);
+  const ground = groundPath(from, dx, dy, curl);
+  const v0 = kickSpeed(a, pw) * (header ? 0.6 : 1);
+  let vz = header ? 1.5 : kickLift(pw) * (opts.preview ? 1 : 1 + gauss(rnd) * 0.06);
+  // heading for the goal mouth? then team-mates let it go through
+  let onTarget = false;
+  for (let sd = 0; sd < 90; sd += 0.5) { const p = ground(sd); if (p.y <= 0) { onTarget = p.x > GOAL.l - 1 && p.x < GOAL.r + 1; break; } }
+  const kx = keeperAt(from);
+  const path: BallPt[] = [{ t: 0, x: from.x, y: from.y, z: 0 }];
+  const tried = new Set<number>();
+  const canPass = sc.passes < MAX_PASSES;
+  let sd = 0, v = v0, z = 0, t = 0, prev = { x: from.x, y: from.y, z: 0 };
+  const dt = 1 / 60;
+  while (t < 4) {
+    t += dt;
+    sd += v * dt;
+    v = Math.max(0, v - (z > 0.05 ? 0.8 : 5) * dt);
+    vz -= GRAV * dt; z += vz * dt;
+    if (z < 0) { if (vz < -2.5) { vz = -vz * 0.45; v *= 0.85; } else vz = 0; z = 0; }
+    const g = ground(sd), b = { t, x: g.x, y: g.y, z };
+    path.push(b);
+    // the goal line
+    if (b.y <= 0 && prev.y > 0) {
+      const k = prev.y / (prev.y - b.y), lx = prev.x + (b.x - prev.x) * k, lz = prev.z + (b.z - prev.z) * k;
+      return { path, end: shotEnd(sc, from, lx, lz, t, curl, kx, rnd, opts.preview), onTarget, curl, speed: v0, header };
+    }
+    // team-mates run to meet it
+    if (canPass && t > 0.08 && (!onTarget || b.y > 22) && z < 3) {
+      for (let i = 0; i < sc.actors.length; i++) {
+        if (i === sc.holder) continue;
+        const m = sc.actors[i];
+        if (dist(m, b) <= Math.min(8, 1.8 + runSpeed(m) * Math.max(0, t - 0.15) * 0.6)) return { path, end: { kind: 'pass', to: i }, onTarget, curl, speed: v0, header };
+      }
+    }
+    if (!opts.preview && t > 0.1) {
+      // defenders: each gets one go when the ball comes within his reach, if it's low enough
+      for (let i = 0; i < sc.defs.length; i++) {
+        if (tried.has(i) || z > 2.5) continue;
+        const r = Math.min(3, 0.9 + sc.defQ / 99 * 0.6 + sc.closing * Math.max(0, t - 0.3) * 0.4);
+        if (dist(sc.defs[i], b) <= r) {
+          tried.add(i);
+          if (rnd() < clamp(0.75 - v / 140, 0.2, 0.7)) return { path, end: onTarget ? { kind: 'shot', outcome: 'blocked', landX: b.x, z: b.z, keeperX: kx, xg: shotXg(sc) } : { kind: 'cut', by: i }, onTarget, curl, speed: v0, header };
+        }
+      }
+      // the keeper comes for balls into the six-yard box
+      if (!onTarget && !tried.has(-1) && b.y < 7 && z < 3.2 && Math.abs(b.x - kx) < 2 + sc.gk / 99 * 1.5) {
+        tried.add(-1);
+        if (rnd() < 0.8) return { path, end: { kind: 'cut', by: -1 }, onTarget, curl, speed: v0, header };
+      }
+    }
+    if (b.x < -2 || b.x > 102 || b.y > 100 || (v < 1.5 && z === 0)) break;
+    prev = b;
+  }
+  return { path, end: { kind: 'loose' }, onTarget, curl, speed: v0, header };
+}
+
+/** The ball reached the goal line at (lx, height lz) after t seconds. */
+function shotEnd(sc: Scene, from: Pt, lx: number, lz: number, t: number, curl: number, kx: number, rnd: () => number, preview?: boolean): KickEnd {
+  const xg = shotXg(sc);
+  const base = { landX: lx, z: lz, keeperX: kx, xg };
+  const nearPost = Math.min(Math.abs(lx - GOAL.l), Math.abs(lx - GOAL.r));
+  const inside = lx > GOAL.l && lx < GOAL.r;
+  if ((nearPost < 0.45 && lz < GOAL_HT) || (inside && Math.abs(lz - GOAL_HT) < 0.3)) return { kind: 'shot', outcome: 'post', ...base };
+  if (!inside) return { kind: 'shot', outcome: 'wide', ...base };
+  if (lz > GOAL_HT) return { kind: 'shot', outcome: 'over', ...base };
+  if (preview) return { kind: 'shot', outcome: 'goal', ...base };
+  // the keeper: reacts, then moves; a harder shot gives him less time, a curler and the top corner are harder to reach
+  const vk = 9.5 + sc.gk / 99 * 7;
+  const reach = 1.3 + Math.min(8, Math.max(0, t - 0.2) * vk);
+  const need = Math.abs(lx - kx) + Math.max(0, lz - 3) * 0.7 + Math.abs(curl) * 1.2;
+  return { kind: 'shot', outcome: need < reach * (0.8 + 0.4 * rnd()) ? 'saved' : 'goal', ...base };
+}
+
+/** A pass that arrived: the team-mate has it. */
+export function receive(sc: Scene, to: number, at: BallPt) {
+  if (sc.kind === 'wide' && sc.holder === 0 && (at.z > 1 || Math.abs(sc.actors[0].x - 50) > 22)) sc.crossed = true;
+  sc.holder = to; sc.passes++; sc.airborne = at.z;
+  const r = sc.actors[to]; r.x = at.x; r.y = at.y;
 }
 /** First touch under pressure: a defender who got close can nick it. Returns true if the ball is lost. */
-export function contested(sc: Scene, rnd: () => number, peak = 0): boolean {
+export function contested(sc: Scene, rnd: () => number, height = 0): boolean {
   const r = sc.actors[sc.holder];
   const nd = Math.min(...sc.defs.map(d => dist(d, r)));
   const touch = at(r, 'fir', r.tec) / 99;
-  const high = Math.max(0, peak - 2) * 0.05 * (1.3 - touch);     // bringing down a high ball
-  const press = nd < TACKLE_R ? (1 - nd / TACKLE_R) * 0.75 * (1.25 - touch) : 0;
+  const high = Math.max(0, height - 1.5) * 0.05 * (1.3 - touch);     // bringing down a high ball
+  const press = nd < 2.2 ? (1 - nd / 2.2) * 0.45 * (1.25 - touch) : 0;
   return rnd() < press + high;
 }
-
-// ---------- shooting ----------
-export type ShotOutcome = 'goal' | 'saved' | 'wide' | 'over' | 'post' | 'blocked';
-export interface ShotResult { outcome: ShotOutcome; landX: number; keeperX: number; reach: number; xg: number; header: boolean; height?: number; bend?: number; speed?: number }
 
 /** Chance quality before the shot, for the stats (expected goals). */
 export function shotXg(sc: Scene): number {
@@ -238,47 +258,6 @@ export function shotXg(sc: Scene): number {
 
 /** Where their keeper stands: on the line from the ball to the middle of the goal, never outside his posts. */
 export function keeperAt(s: Pt): number { return clamp(50 + (s.x - 50) * 0.3, GOAL.l + 1.5, GOAL.r - 1.5); }
-
-/**
- * A shot aimed at aimX on the goal line. power ~0.3..1.5 from the swipe (1 = firm; above ~1.1 risks
- * blazing over); bend -1..1 from the swipe's curve. Stronger players hit it harder (less time for the
- * keeper), better technique bends it more (a curler beats the keeper's reach, but is harder to place).
- */
-export function resolveShot(sc: Scene, aimX: number, power: number, rnd: () => number, curve = 0): ShotResult {
-  const s = sc.actors[sc.holder];
-  const d = Math.hypot(s.x - 50, s.y);
-  const header = sc.crossed && s.y < 22;
-  const skill = header ? s.hea * 0.7 + s.cmp * 0.3 : s.fin * 0.6 + s.cmp * 0.25 + s.tec * 0.15;
-  const pw = clamp(power, 0.3, 1.5);
-  const pace = header ? pw * 0.75 : pw * shotStrength(s);         // how hard it is actually struck
-  const bend = header ? 0 : clamp(curve, -1, 1) * curlSkill(s);
-  const xg = shotXg(sc);
-  const keeperX = keeperAt(s);
-  const speed = header ? 18 : shotSpeed(s, pw);
-  // from a tight angle less of the goal is visible: aim suffers and the keeper covers more of it
-  const cos = clamp(s.y / Math.max(1, d), 0.25, 1);
-  const reaction = clamp(0.45 + d / 40 + (1 - pace) * 0.6, 0.35, 2.1);
-  const reach = (2 + sc.gk / 99 * 5.5) * reaction * (1 + (1 - cos) * 0.8) * (1 - Math.abs(bend) * 0.28);
-  const height = header ? 1.6 : shotLoft(pw);
-  const base = { keeperX, reach, xg, header, height, bend, speed };
-  // a defender in the line of fire (along the bent path, while the ball is low) can block it
-  const from = { x: s.x, y: s.y }, goalPt = { x: aimX, y: 0 }, ctrl = curveCtrl(from, goalPt, bend);
-  for (const df of sc.defs) {
-    for (let t = header ? 0.2 : 0.05; t < 0.55; t += 0.05) {
-      const z = height * 4 * t * (1 - t);
-      if (z > 2.2) continue;
-      if (dist(df, bez(from, ctrl, goalPt, t)) < 1.6) { if (rnd() < (header ? 0.25 : 0.4)) return { ...base, outcome: 'blocked', landX: aimX }; break; }
-    }
-  }
-  const sigma = (2 + d * 0.1) * (1.55 - skill / 99) * (1 + Math.max(0, pw - 1) * 1.5) * (1 + Math.abs(bend) * 0.45) / Math.pow(cos, 0.8);
-  const landX = aimX + gauss(rnd) * sigma;
-  const pOver = clamp((pw - 1.1) * 1.2 * (1.3 - skill / 99 * 0.6) + d * 0.002 + (header ? 0.08 : 0), 0, 0.6);
-  if (rnd() < pOver) return { ...base, outcome: 'over', landX };
-  if (landX < GOAL.l - 0.8 || landX > GOAL.r + 0.8) return { ...base, outcome: 'wide', landX };
-  if (landX < GOAL.l || landX > GOAL.r) return { ...base, outcome: 'post', landX };
-  if (Math.abs(landX - keeperX) <= reach) return { ...base, outcome: 'saved', landX };
-  return { ...base, outcome: 'goal', landX };
-}
 
 /** Moments per match: 2 in an even game, +1 per 2 points of strength advantage, never fewer than 1, at most 6. */
 export function momentsFor(edge: number): number { return clamp(Math.round(2 + edge / 2), 1, 6); }
