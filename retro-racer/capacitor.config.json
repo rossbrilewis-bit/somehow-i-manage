@@ -1,0 +1,9 @@
+{
+  "appId": "com.redline93.game",
+  "appName": "Redline '93",
+  "webDir": "dist",
+  "backgroundColor": "#17131a",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" },
+  "plugins": { "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#17131a" } }
+}

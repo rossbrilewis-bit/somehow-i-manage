@@ -1,0 +1,27 @@
+{
+  "name": "retro-racer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vite-node test/run.ts"
+  },
+  "dependencies": {
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "@fontsource/rubik-mono-one": "^5.3.1",
+    "@fontsource/share-tech-mono": "^5.3.1",
+    "preact": "^11.3.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/three": "^0.188.0",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "vite-node": "^2.1.9",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
