@@ -8,6 +8,10 @@ export class Arms {
     p.mat.uniforms.uCloth.value.set(.20, .185, .135, .8); this.setNear(this.who.mat, p.meshes[0]); for (const q of Object.values(this.gun.parts)) this.setNear(this.gun.mat, q);
   }
   private setNear(m: T.ShaderMaterial, o: T.Mesh) { m.uniforms.uNear.value = 1; o.layers.set(0); o.renderOrder = 10; o.onBeforeRender = r => { r.getContext().depthRange(0, .02); }; o.onAfterRender = r => { r.getContext().depthRange(0, 1); }; }
+  private rack = new Map<string, Gun>();
+  /** Get every gun ready so that changing over never waits. */
+  async carry(l: string[]) { for (const k of l) if (this.gun.id !== k && !this.rack.has(k)) this.rack.set(k, await Gun.make(k)); this.rack.set(this.gun.id, this.gun); for (const k of [...this.rack.keys()]) if (!l.includes(k)) this.rack.delete(k); this.use(l[0]); }
+  use(k: string) { const g = this.rack.get(k); if (!g || g === this.gun) return; this.hold.remove(this.gun.root); this.gun = g; this.hold.add(g.root); for (const q of Object.values(g.parts)) this.setNear(g.mat, q); }
   async setGun(k: string) { this.hold.remove(this.gun.root); this.gun = await Gun.make(k); this.hold.add(this.gun.root); for (const q of Object.values(this.gun.parts)) this.setNear(this.gun.mat, q); }
   pose(left = 1, right?: T.Vector3) { this.base.fromArray(this.gun.shape.fp); this.hold.position.copy(this.base).add(this.off); this.hold.rotation.set(this.rot.x, this.rot.y, this.rot.z); this.root.updateWorldMatrix(true, true); this.who.cur = { clip: 'idle', t: .1 }; this.who.update(0); this.root.updateMatrixWorld(true); holdGun(this.who, this.gun, left, right); }
 }

@@ -1,15 +1,17 @@
 import * as T from 'three'; import type { Phys } from './phys'; import type { Nav } from './nav'; import { EYE, Mover, type Stance } from './mover'; import { falloff, G0, WEAPONS, type Weapon } from './weapons'; import { Brain } from './bot';
 export type Mode = 'tdm' | 'ffa';
 /** What a human sends each frame, whether from this phone or over the network. */
-export interface Cmd { mx: number; my: number; yaw: number; pitch: number; sprint: boolean; jump: boolean; stance: Stance; aim: boolean; fire: boolean; reload: boolean; sway?: number }
+export interface Cmd { mx: number; my: number; yaw: number; pitch: number; sprint: boolean; jump: boolean; stance: Stance; aim: boolean; fire: boolean; reload: boolean; swap?: boolean }
 export const idle = (): Cmd => ({ mx: 0, my: 0, yaw: 0, pitch: 0, sprint: false, jump: false, stance: 'stand', aim: false, fire: false, reload: false });
 export type Part = 'head' | 'chest' | 'limb';
 export type Ev = { k: 'shot'; id: number; w: string; from: number[]; to: number[]; sup: boolean } | { k: 'impact'; p: number[]; n: number[] } | { k: 'hit'; id: number; by: number; part: Part; dmg: number; p: number[]; armour: boolean } | { k: 'kill'; id: number; by: number; w: string; part: Part; d: number; dir: number[]; at: number[] } | { k: 'spawn'; id: number } | { k: 'pickup'; id: number; what: number } | { k: 'reload'; id: number } | { k: 'bolt'; id: number } | { k: 'near'; id: number; p: number[] } | { k: 'break'; id: number } | { k: 'end'; win: number };
 export interface Drop { p: T.Vector3; on: boolean; t: number }
 export class Actor {
-  p = new T.Vector3(); v = new T.Vector3(); yaw = 0; pitch = 0; stance: Stance = 'stand'; eye = EYE.stand; climbing = false; climb = 0; air = false; aim = 0; hp = 100; armour = 0; dead = false; respawn = 0; w: Weapon; ammo: number; cool = 0; reload = 0; bolt = 0; hurtT = 99; safe = 0; kills = 0; deaths = 0; heads = 0; streak = 0; best = 0; shots = 0; hits = 0; mover: Mover | null = null; brain: Brain | null = null; cmd: Cmd = idle(); trigger = false; lastBy = -1; seen = -99; sup = false; mods = { ads: 1, reload: 1, vel: 1, spread: 1, mag: 0, bolt: 1, kick: 1 }; kick = 0; ping = 0;
-  constructor(public id: number, public name: string, public team: number, public look: number, w: string) { this.w = WEAPONS[w]; this.ammo = this.w.mag; }
-  get mag() { return this.w.mag + this.mods.mag; } get moving() { return Math.hypot(this.v.x, this.v.z); }
+  p = new T.Vector3(); v = new T.Vector3(); yaw = 0; pitch = 0; stance: Stance = 'stand'; eye = EYE.stand; climbing = false; climb = 0; air = false; aim = 0; hp = 100; armour = 0; dead = false; respawn = 0; w: Weapon; ammo: number; cool = 0; reload = 0; bolt = 0; hurtT = 99; safe = 0; kills = 0; deaths = 0; heads = 0; streak = 0; best = 0; shots = 0; hits = 0; mover: Mover | null = null; brain: Brain | null = null; cmd: Cmd = idle(); trigger = false; lastBy = -1; seen = -99; sup = false; mods = { ads: 1, reload: 1, vel: 1, spread: 1, mag: 0, bolt: 1, kick: 1 }; kick = 0; ping = 0; slots: { w: Weapon; ammo: number }[] = []; slot = 0; swap = 0;
+  constructor(public id: number, public name: string, public team: number, public look: number, w: string) { this.w = WEAPONS[w]; this.ammo = this.w.mag; this.slots = [{ w: this.w, ammo: this.ammo }]; }
+  /** Carry these guns, first one in hand. */
+  arm(l: string[]) { this.slots = l.filter(k => WEAPONS[k]).map((k, i) => ({ w: WEAPONS[k], ammo: WEAPONS[k].mag + (i ? 0 : this.mods.mag) })); this.slot = 0; this.swap = 0; this.w = this.slots[0].w; this.ammo = this.slots[0].ammo; }
+  get mag() { return this.w.mag + (this.slot ? 0 : this.mods.mag); } get moving() { return Math.hypot(this.v.x, this.v.z); }
 }
 interface Bullet { x: number; y: number; z: number; vx: number; vy: number; vz: number; by: Actor; w: Weapon; d: number; near: Set<number> }
 const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3();
@@ -23,12 +25,13 @@ export function hitboxes(a: { p: T.Vector3; yaw: number; stance: Stance; climbin
   return [{ part: 'head', a: V(.06, 1.68), b: V(.07, 1.59), r: .135 }, { part: 'chest', a: V(.03, 1.42), b: V(.0, 1.04), r: .215 }, { part: 'limb', a: V(0, .86), b: V(0, .12), r: .18 }];
 }
 const NAMES = ['Kestrel', 'Bishop', 'Rook', 'Vandal', 'Juno', 'Sixer', 'Moth', 'Tundra', 'Ghostline', 'Halberd', 'Cinder', 'Nomad', 'Wren', 'Saber', 'Odin', 'Pike', 'Echo', 'Marrow', 'Dusk', 'Lynx', 'Viper', 'Haze', 'Flint', 'Crow'];
-export interface MatchOpts { mode: Mode; limit: number; time: number; level: number; guns: string[]; humans: { name: string; w: string; team?: number; mods?: Partial<Actor['mods']>; sup?: boolean }[]; size?: number; seed?: number }
+export interface MatchOpts { mode: Mode; limit: number; time: number; level: number; guns: string[]; humans: { name: string; w: string; w2?: string; team?: number; mods?: Partial<Actor['mods']>; sup?: boolean }[]; size?: number; seed?: number }
+export const SWAP = .56;
 /** Trigger, bolt, magazine and aim timing: shared by the arena and by contracts. */
 export function gunTick(a: Actor, dt: number, moving: boolean, emit: (e: Ev) => void, shoot: () => void) {
-  const c = a.cmd; a.cool -= dt; a.kick *= Math.exp(-dt * 7); if (a.bolt > 0) a.bolt = Math.max(0, a.bolt - dt); const busy = moving || a.reload > 0;
+  const c = a.cmd; a.cool = Math.max(a.cool - dt, -dt); a.kick *= Math.exp(-dt * 7); if (a.bolt > 0) a.bolt = Math.max(0, a.bolt - dt); if (c.swap && a.slots.length > 1 && !a.swap && !a.climbing) { a.swap = SWAP; a.reload = 0; a.bolt = 0; } c.swap = false; if (a.swap > 0) { const h = a.swap > SWAP / 2; a.swap = Math.max(0, a.swap - dt); if (h && a.swap <= SWAP / 2) { a.slots[a.slot].ammo = a.ammo; a.slot = (a.slot + 1) % a.slots.length; a.w = a.slots[a.slot].w; a.ammo = a.slots[a.slot].ammo; a.cool = 0; a.aim = 0; } } const busy = moving || a.reload > 0 || a.swap > 0;
   a.aim = Math.max(0, Math.min(1, a.aim + (c.aim && !busy ? 1 : -1.35) * dt / (a.w.ads * a.mods.ads)));
-  if (a.reload > 0) { a.reload -= dt; if (a.reload <= 0) { a.reload = 0; a.ammo = a.mag; } } else if ((c.reload && a.ammo < a.mag || a.ammo <= 0) && a.cool <= 0 && !a.climbing) { a.reload = a.w.reload * a.mods.reload; emit({ k: 'reload', id: a.id }); }
+  if (a.reload > 0) { a.reload -= dt; if (a.reload <= 0) { a.reload = 0; a.ammo = a.mag; } } else if ((c.reload && a.ammo < a.mag || a.ammo <= 0) && a.cool <= 0 && !a.climbing && !a.swap) { a.reload = a.w.reload * a.mods.reload; emit({ k: 'reload', id: a.id }); }
   if (!c.fire) a.trigger = false; if (c.fire && (a.w.auto || !a.trigger) && a.cool <= 0 && a.reload <= 0 && a.ammo > 0 && !busy) { a.trigger = true; shoot(); }
 }
 /** The authoritative game. Knows nothing about drawing, sound or touch, so a phone can host it for others. */
@@ -36,7 +39,7 @@ export class Match {
   actors: Actor[] = []; bullets: Bullet[] = []; ev: Ev[] = []; drops: Drop[] = []; score = [0, 0]; t = 0; over = false; win = -1; wind = new T.Vector3(); private seed: number;
   constructor(public phys: Phys, public nav: Nav, public spawns: { a: number[][]; b: number[][] }, public o: MatchOpts) {
     this.seed = o.seed ?? 7; const n = o.size ?? (o.mode === 'tdm' ? 16 : 12), used = [...NAMES].sort(() => this.rnd() - .5);
-    o.humans.forEach((h, i) => { const a = new Actor(i, h.name, o.mode === 'ffa' ? i : h.team ?? 0, i % 3, h.w); Object.assign(a.mods, h.mods); a.sup = !!h.sup; a.ammo = a.mag; a.mover = new Mover(phys); this.actors.push(a); });
+    o.humans.forEach((h, i) => { const a = new Actor(i, h.name, o.mode === 'ffa' ? i : h.team ?? 0, i % 3, h.w); Object.assign(a.mods, h.mods); a.sup = !!h.sup; a.arm([h.w, ...(h.w2 ? [h.w2] : [])]); a.mover = new Mover(phys); this.actors.push(a); });
     for (let i = this.actors.length; i < n; i++) { const team = o.mode === 'ffa' ? i : this.actors.filter(a => a.team === 0).length < n / 2 ? 0 : 1; const a = new Actor(i, used.pop() ?? 'Bot ' + i, team, Math.floor(this.rnd() * 3), o.guns[Math.floor(this.rnd() * o.guns.length)]); a.brain = new Brain(this, a, o.level); this.actors.push(a); }
     this.actors.forEach(a => this.spawn(a, true)); for (const f of [.33, .67]) { let best = -1, bs = -1; for (let k = 0; k < 160; k++) { const i = Math.floor(this.rnd() * nav.n), q = nav.see[i] / 255 + this.rnd() * .5 - Math.abs((nav.x(i) - phys.bounds[0]) / (phys.bounds[3] - phys.bounds[0]) - f) * 4; if (q > bs || best < 0) { bs = q; best = i; } } this.drops.push({ p: new T.Vector3(nav.x(best), nav.y[best], nav.z(best)), on: false, t: 20 + this.rnd() * 25 }); }
   }
@@ -45,7 +48,7 @@ export class Match {
   private spawn(a: Actor, first = false) {
     const foes = this.actors.filter(b => this.foe(a, b) && !b.dead && b.hp > 0 && (b.p.x || b.p.z)); let best: number[] | null = null, bs = -1e9; const cand: number[][] = []; if (this.o.mode === 'tdm') { for (const [k, l] of [this.spawns.a, this.spawns.b].entries()) for (const s of l) cand.push([...s, k === a.team ? 14 : first ? -999 : 0]); } if (this.o.mode === 'ffa' || !first) for (let k = 0; k < 26; k++) { const i = Math.floor(this.rnd() * this.nav.n); cand.push([this.nav.x(i), this.nav.y[i], this.nav.z(i), this.rnd() * 6.28, this.o.mode === 'ffa' ? 0 : -6]); }
     for (const c of cand) { let q = c[4] + this.rnd() * 5; for (const f of foes) { const d = Math.hypot(f.p.x - c[0], f.p.z - c[2]); q += Math.min(d, 45) / 45 * 3; if (d < 14) q -= 25; if (d < 90 && !first && this.phys.clear(c[0], c[1] + 1.4, c[2], f.p.x, f.p.y + f.eye, f.p.z)) q -= 12; } for (const m of this.actors) if (m !== a && !m.dead && Math.hypot(m.p.x - c[0], m.p.z - c[2]) < 1.4 && Math.abs(m.p.y - c[1]) < 2) q -= 40; if (q > bs) { bs = q; best = c; } }
-    const s = best!; if (a.mover) { a.mover.place(s[0], s[1], s[2], s[3]); a.p.copy(a.mover.p); } else { a.p.set(s[0], this.phys.floor(s[0], s[1] + 1, s[2], 4), s[2]); if (a.p.y < -1e8) a.p.y = s[1]; } a.yaw = s[3]; a.pitch = 0; a.cmd.yaw = s[3]; a.cmd.pitch = 0; a.cmd.stance = 'stand'; a.v.set(0, 0, 0); a.stance = 'stand'; a.eye = EYE.stand; a.climbing = false; a.hp = 100; a.armour = 0; a.dead = false; a.ammo = a.mag; a.reload = a.cool = a.bolt = 0; a.aim = 0; a.safe = 1.5; a.hurtT = 99; a.streak = 0; a.brain?.reset(); this.ev.push({ k: 'spawn', id: a.id });
+    const s = best!; if (a.mover) { a.mover.place(s[0], s[1], s[2], s[3]); a.p.copy(a.mover.p); } else { a.p.set(s[0], this.phys.floor(s[0], s[1] + 1, s[2], 4), s[2]); if (a.p.y < -1e8) a.p.y = s[1]; } a.yaw = s[3]; a.pitch = 0; a.cmd.yaw = s[3]; a.cmd.pitch = 0; a.cmd.stance = 'stand'; a.v.set(0, 0, 0); a.stance = 'stand'; a.eye = EYE.stand; a.climbing = false; a.hp = 100; a.armour = 0; a.dead = false; a.arm(a.slots.map(s => s.w.id)); a.reload = a.cool = a.bolt = 0; a.aim = 0; a.safe = 1.5; a.hurtT = 99; a.streak = 0; a.brain?.reset(); this.ev.push({ k: 'spawn', id: a.id });
   }
   step(dt: number) {
     if (this.over) { this.t += dt; return; } this.t += dt;
@@ -61,7 +64,7 @@ export class Match {
   }
   muzzle(a: Actor, out = new T.Vector3()) { return out.set(a.p.x, a.p.y + a.eye, a.p.z); }
   private shoot(a: Actor) {
-    const w = a.w, sp = (w.spread[1] + (w.spread[0] - w.spread[1]) * Math.pow(1 - a.aim, 1.5)) * a.mods.spread * (a.stance === 'prone' ? .5 : a.stance === 'crouch' ? .75 : 1) * (1 + a.moving * .28 * (1 - a.aim * .4)) * (a.air ? 3 : 1); a.ammo--; a.cool = w.bolt ? w.bolt * a.mods.bolt : 60 / w.rpm; if (w.bolt) { a.bolt = a.cool; this.ev.push({ k: 'bolt', id: a.id }); } a.safe = 0; a.shots++; a.kick = 1; const o = this.muzzle(a, A), n = w.pellets ?? 1; let to: number[] = [];
+    const w = a.w, sp = (w.spread[1] + (w.spread[0] - w.spread[1]) * Math.pow(1 - a.aim, 1.5)) * a.mods.spread * (a.stance === 'prone' ? .5 : a.stance === 'crouch' ? .75 : 1) * (1 + a.moving * .28 * (1 - a.aim * .4)) * (a.air ? 3 : 1); a.ammo--; a.cool = w.bolt ? w.bolt * a.mods.bolt : a.cool + 60 / w.rpm; if (w.bolt) { a.bolt = a.cool; this.ev.push({ k: 'bolt', id: a.id }); } a.safe = 0; a.shots++; a.kick = 1; const o = this.muzzle(a, A), n = w.pellets ?? 1; let to: number[] = [];
     for (let i = 0; i < n; i++) { const y = a.yaw + this.gauss() * sp, p = a.pitch + this.gauss() * sp, V = w.vel * a.mods.vel, b: Bullet = { x: o.x, y: o.y, z: o.z, vx: -Math.sin(y) * Math.cos(p) * V, vy: Math.sin(p) * V, vz: -Math.cos(y) * Math.cos(p) * V, by: a, w, d: 0, near: new Set() }; this.bullets.push(b); to = [b.vx / V, b.vy / V, b.vz / V]; } this.ev.push({ k: 'shot', id: a.id, w: w.id, from: [o.x, o.y, o.z], to, sup: a.sup }); a.seen = a.sup ? a.seen : this.t; for (const b of this.actors) b.brain?.hear(a);
   }
   private fly(dt: number) {

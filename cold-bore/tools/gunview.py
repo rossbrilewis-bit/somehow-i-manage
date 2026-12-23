@@ -1,0 +1,11 @@
+"""gunview.py out.jpg id ...: quick look at gun shapes, before baking (shared modelling code with guns.py)"""
+import sys, os; out, ids = sys.argv[1], sys.argv[2:]; sys.argv = sys.argv[:1] + ['-']; src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'guns.py')).read(); src = src[:src.rindex('for a in sys.argv')]; __file__ = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'guns.py'); exec(src)
+head = src[src.index("    if k != 'mosin':"):src.index("    info = GUNS[k]();")]; ns = "def setup(k):\n" + head; exec(ns); ims = []
+for k in ids:
+    bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); OBJ.clear(); PART = 'body'; setup(k); info = GUNS[k](); [bpy.data.objects.remove(o) for o in list(OBJ) if o['part'] == 'sup']; sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 10; sc.cycles.use_denoising = False; w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.75, .8, .9, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 1.1
+    l = bpy.data.lights.new('s', 'SUN'); l.energy = 5; l.angle = .1; lo = bpy.data.objects.new('s', l); lo.rotation_euler = (.6, .3, .4); sc.collection.objects.link(lo); c = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', c); sc.collection.objects.link(co); sc.camera = co; xs = [(o.matrix_world @ Vector(v)).x for o in bpy.data.objects if o.type == 'MESH' for v in o.bound_box]; mx = (min(xs) + max(xs)) / 2; W = max(xs) - min(xs); sc.render.resolution_x, sc.render.resolution_y = 880, 400; sc.view_settings.view_transform = 'Standard'
+    for i, (d, ty) in enumerate((((0, -2, .02), 'ORTHO'), ((-1.1, 1.0, .75), 'PERSP'))):
+        c.type = ty; c.ortho_scale = W * 1.08; c.lens = 50 / max(.5, W) * 1.05; t = Vector((mx, 0, -.02)); co.location = t + Vector(d); co.rotation_euler = (t - co.location).to_track_quat('-Z', 'Y').to_euler(); sc.render.filepath = f'/tmp/gv{i}.png'; bpy.ops.render.render(write_still=True); ims.append(Image.open(sc.render.filepath).convert('RGB').copy())
+o = Image.new('RGB', (1760, 400 * len(ids)))
+for i, m in enumerate(ims): o.paste(m, (i % 2 * 880, i // 2 * 400))
+o.save(out, quality=88)
