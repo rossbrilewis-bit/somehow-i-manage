@@ -6,7 +6,11 @@ name: Games page
 on:
   push:
     branches: [main, claude/bold-cray-qwirsd]
-    paths: [games/README.md, .github/workflows/games-page.yml]
+    paths: [games/README.md, .github/workflows/games-page.yml, scripts/games-page.py]
+  # Refresh the update times after any game is built. GitHub only honours this once the file is on main.
+  workflow_run:
+    workflows: [Build, Retro racer, Tap Tap Revenge v2, Game Night, Cold Bore]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +35,8 @@ jobs:
           gh release create redline93 --prerelease --target "$sha" --title "Redline '93" \
             --notes "Download Redline93.apk on your Android phone and open it. Redline93.html plays in any browser." redline/Redline93.apk redline/Redline93.html
       - name: Games page
+        shell: bash   # stops if the page can't be made
         run: |
-          { tail -n +3 games/README.md; printf '\n_Ignore the "Source code" files below. You do not need them to play._\n'; } > notes.md
+          gh api "repos/$GH_REPO/releases?per_page=100" | python3 scripts/games-page.py > notes.md
           if gh release view games >/dev/null 2>&1; then gh release edit games --title "All my games" --notes-file notes.md
           else gh release create games --latest=false --target "$GITHUB_SHA" --title "All my games" --notes-file notes.md; fi
