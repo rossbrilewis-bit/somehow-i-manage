@@ -8,6 +8,7 @@
 | **Somehow I Manage** | Football management | [**Download** (4 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/latest/SomehowIManage.apk) |
 | **Redline '93** | Retro low-poly racing | [**Download** (4 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/redline93/Redline93.apk) |
 | **Tap Tap Revenge v2** | Rhythm game with 100 songs | [**Download** (about 140 MB, use Wi-Fi)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/tap-tap-revenge-v2/TapTapRevengeV2.apk) |
+| **Cold Bore** | First-person sniper, with a career and Wi-Fi multiplayer | [**Download** (about 160 MB, use Wi-Fi)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/cold-bore/ColdBore.apk) |
 
 **First time installing?** Android will ask you to allow "install unknown apps" for your browser or Files app. Play Protect may also warn you, because these games don't come from the Play Store.
 
