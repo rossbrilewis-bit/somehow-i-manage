@@ -1,7 +1,7 @@
 import type { Actor, Match } from './match'; import { EYE, SPEED, type Stance } from './mover'; import { G0 } from './weapons';
 const wrap = (a: number) => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; };
 /** level 0..3: how quickly a bot notices, settles and how well it holds the crosshair */
-const LV = [{ see: 1.5, settle: 1.7, err: .0125, lead: .4 }, { see: .95, settle: 1.15, err: .0078, lead: .7 }, { see: .6, settle: .8, err: .0048, lead: .9 }, { see: .38, settle: .55, err: .003, lead: 1 }];
+const LV = [{ see: 2.6, settle: 2.7, err: .021, lead: .35 }, { see: 1.75, settle: 1.9, err: .0135, lead: .65 }, { see: 1.1, settle: 1.25, err: .0085, lead: .85 }, { see: .6, settle: .8, err: .005, lead: 1 }];
 /** One bot. Picks a spot with a view, gets there, watches, shoots, moves on. */
 export class Brain {
   private path: { x: number; y: number; z: number; k: number; lx?: number; lz?: number }[] = []; private pi = 0; private hold = 0; private watch = 0; private look = 0; private scan = 0; foe: Actor | null = null; private notice = 0; private settle = 0; private lost = 0; private lx = 0; private ly = 0; private lz = 0; private ex = 0; private ey = 0; private et = 0; private burst = 0; private post: Stance = 'stand'; private stuck = 0; private px = 0; private pz = 0; private aimNode = -1; private flee = 0; private react = 0; skill: typeof LV[0]; private yv = 0; private tries = 0;

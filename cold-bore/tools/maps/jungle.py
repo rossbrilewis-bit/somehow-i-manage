@@ -77,8 +77,8 @@ for i in range(260):
     if abs(x) < 60 and -46 < y < 46 or (abs(x) < 34 and y < 0): continue
     k = ('jung', 'giant', 'palm', 'jung')[i % 4]; M.prop(f"g_{k}:{R.uniform(18, 26) if k == 'giant' else R.uniform(9, 15):.0f}:{i % 4}", x, y, farh(x, y) - .3, 0, col=None)
 e = [(-56, -40.5), (56, -40.5), (56, 42.5), (-56, 42.5)]; [M.col.append(np.array([[M.P((*e[i], -6)), M.P((*e[(i + 1) % 4], -6))], [M.P((*e[i], 16)), M.P((*e[(i + 1) % 4], 16))]])) for i in range(4)]
-M.terrain(-900, 300, 900, 760, 60, lambda x, y: (y - 290) * .22 + 45 * math.sin(x * .007 + 1) + 20 * math.sin(x * .019), 'cliff', dens=.02, solid=False)
+M.terrain(-1000, 250, 1000, 800, 50, lambda x, y: -40 + min(1, max(0, (y - 270) / 170)) * (100 + 45 * math.sin(x * .007 + 1) + 20 * math.sin(x * .019) + 9 * math.sin(x * .045) + (y - 440) * .1), 'cliff', dens=.02, solid=False)
 # career: an overgrown lookout tower to the south
-M.box(-7, -166, -20, 7, -152, 18, 'ruin', top='cob', dens=.3); M.wall((7, -152.6), (-7, -152.6), 18, 18.8, .6, 'moss'); M.mark('perch', (0, -154, 18)); [M.prop(f'g_vine:3:{i}', x, -151.9, 17.6, 180, col=None) for i, x in enumerate((-5, 5))]
+M.box(-7, -166, -20, 7, -152, 31, 'ruin', top='cob', dens=.3); M.wall((7, -152.6), (-7, -152.6), 31, 31.8, .6, 'moss'); M.mark('perch', (0, -154, 31)); [M.prop(f'g_vine:3:{i}', x, -151.9, 30.6, 180, col=None) for i, x in enumerate((-5, 5))]
 for i in range(8): M.spawn('a', -52 + (i % 2) * 2.4, -30 + (i // 2) * 2.4, hill(-52 + (i % 2) * 2.4, -30 + (i // 2) * 2.4) + .1, -90); M.spawn('b', 52 - (i % 2) * 2.4, 36 - (i // 2) * 2.4, hill(52 - (i % 2) * 2.4, 36 - (i // 2) * 2.4) + .1, 90)
 if __name__ == '__main__': bake(M, quick='-q' in sys.argv)

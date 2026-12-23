@@ -14,7 +14,7 @@ export class Actor {
 interface Bullet { x: number; y: number; z: number; vx: number; vy: number; vz: number; by: Actor; w: Weapon; d: number; near: Set<number> }
 const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3(), D = new T.Vector3();
 /** Closest approach of a bullet segment to a body segment; returns the bullet parameter 0..1 or -1. */
-function segHit(o: T.Vector3, d: T.Vector3, len: number, a: T.Vector3, b: T.Vector3, r: number) { const u = B.copy(b).sub(a), w = C.copy(o).sub(a), uu = u.dot(u), du = d.dot(u), dw = d.dot(w), uw = u.dot(w), den = uu - du * du; let s = den > 1e-6 ? (du * uw - uu * dw) / den : -dw; s = Math.max(0, Math.min(len, s)); let t = uu > 1e-6 ? (uw + s * du) / uu : 0; t = Math.max(0, Math.min(1, t)); s = Math.max(0, Math.min(len, D.copy(a).addScaledVector(u, t).sub(o).dot(d))); const q = D.copy(a).addScaledVector(u, t).sub(o).addScaledVector(d, -s).lengthSq(); return q < r * r ? s : -1; }
+export function segHit(o: T.Vector3, d: T.Vector3, len: number, a: T.Vector3, b: T.Vector3, r: number) { const u = B.copy(b).sub(a), w = C.copy(o).sub(a), uu = u.dot(u), du = d.dot(u), dw = d.dot(w), uw = u.dot(w), den = uu - du * du; let s = den > 1e-6 ? (du * uw - uu * dw) / den : -dw; s = Math.max(0, Math.min(len, s)); let t = uu > 1e-6 ? (uw + s * du) / uu : 0; t = Math.max(0, Math.min(1, t)); s = Math.max(0, Math.min(len, D.copy(a).addScaledVector(u, t).sub(o).dot(d))); const q = D.copy(a).addScaledVector(u, t).sub(o).addScaledVector(d, -s).lengthSq(); return q < r * r ? s : -1; }
 /** Hit volumes that follow the drawn pose. */
 export function hitboxes(a: { p: T.Vector3; yaw: number; stance: Stance; climbing?: boolean }): { part: Part; a: T.Vector3; b: T.Vector3; r: number }[] {
   const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw), V = (f: number, y: number, r = 0) => new T.Vector3(a.p.x + fx * f - fz * r, a.p.y + y, a.p.z + fz * f + fx * r);
@@ -24,6 +24,13 @@ export function hitboxes(a: { p: T.Vector3; yaw: number; stance: Stance; climbin
 }
 const NAMES = ['Kestrel', 'Bishop', 'Rook', 'Vandal', 'Juno', 'Sixer', 'Moth', 'Tundra', 'Ghostline', 'Halberd', 'Cinder', 'Nomad', 'Wren', 'Saber', 'Odin', 'Pike', 'Echo', 'Marrow', 'Dusk', 'Lynx', 'Viper', 'Haze', 'Flint', 'Crow'];
 export interface MatchOpts { mode: Mode; limit: number; time: number; level: number; guns: string[]; humans: { name: string; w: string; team?: number; mods?: Partial<Actor['mods']>; sup?: boolean }[]; size?: number; seed?: number }
+/** Trigger, bolt, magazine and aim timing: shared by the arena and by contracts. */
+export function gunTick(a: Actor, dt: number, moving: boolean, emit: (e: Ev) => void, shoot: () => void) {
+  const c = a.cmd; a.cool -= dt; a.kick *= Math.exp(-dt * 7); if (a.bolt > 0) a.bolt = Math.max(0, a.bolt - dt); const busy = moving || a.reload > 0;
+  a.aim = Math.max(0, Math.min(1, a.aim + (c.aim && !busy ? 1 : -1.35) * dt / (a.w.ads * a.mods.ads)));
+  if (a.reload > 0) { a.reload -= dt; if (a.reload <= 0) { a.reload = 0; a.ammo = a.mag; } } else if ((c.reload && a.ammo < a.mag || a.ammo <= 0) && a.cool <= 0 && !a.climbing) { a.reload = a.w.reload * a.mods.reload; emit({ k: 'reload', id: a.id }); }
+  if (!c.fire) a.trigger = false; if (c.fire && (a.w.auto || !a.trigger) && a.cool <= 0 && a.reload <= 0 && a.ammo > 0 && !busy) { a.trigger = true; shoot(); }
+}
 /** The authoritative game. Knows nothing about drawing, sound or touch, so a phone can host it for others. */
 export class Match {
   actors: Actor[] = []; bullets: Bullet[] = []; ev: Ev[] = []; drops: Drop[] = []; score = [0, 0]; t = 0; over = false; win = -1; wind = new T.Vector3(); private seed: number;
@@ -47,12 +54,10 @@ export class Match {
     if (this.t > this.o.time) this.finish();
   }
   private tick(a: Actor, dt: number) {
-    const c = a.cmd, m = a.mover; if (m) { m.yaw = c.yaw; m.pitch = c.pitch; if (c.stance !== m.stance && !m.mantle) { if (c.stance === 'stand' || m.ground) m.setStance(c.stance); } m.step(dt, { x: c.mx, y: c.my, sprint: c.sprint && !c.aim && a.reload <= 0, jump: c.jump, slow: a.w.move * (c.aim ? .5 : 1) }); a.p.copy(m.p); a.v.copy(m.v); a.yaw = c.yaw; a.pitch = c.pitch; a.stance = m.stance; a.eye = m.eye; a.climbing = !!m.ladder || !!m.mantle; a.climb = m.climb; a.air = !m.ground; if (m.fell > 9.5) this.hurt(a, a, (m.fell - 9.5) * 16, 'limb', 'fall', a.p, D.set(0, -1, 0)); }
+    const c = a.cmd, m = a.mover; if (m) { m.yaw = c.yaw; m.pitch = c.pitch; if (c.stance !== m.stance && !m.mantle) { if (c.stance === 'stand' || m.ground) m.setStance(c.stance); } m.step(dt, { x: c.mx, y: c.my, sprint: c.sprint && !c.aim && !c.fire && a.reload <= 0, jump: c.jump, slow: a.w.move * (c.aim ? .5 : 1) }); a.p.copy(m.p); a.v.copy(m.v); a.yaw = c.yaw; a.pitch = c.pitch; a.stance = m.stance; a.eye = m.eye; a.climbing = !!m.ladder || !!m.mantle; a.climb = m.climb; a.air = !m.ground; if (m.fell > 9.5) this.hurt(a, a, (m.fell - 9.5) * 16, 'limb', 'fall', a.p, D.set(0, -1, 0)); }
     if (a.p.y < this.phys.kill) { this.hurt(a, a, 999, 'limb', 'fall', a.p, D.set(0, -1, 0)); return; }
-    a.hurtT += dt; a.safe -= dt; if (a.hurtT > 4.5 && a.hp < 100) a.hp = Math.min(100, a.hp + dt * 32); a.cool -= dt; a.kick *= Math.exp(-dt * 7); if (a.bolt > 0) a.bolt = Math.max(0, a.bolt - dt);
-    const busy = a.climbing || a.reload > 0 || (m ? m.sprinting : false); a.aim += ((c.aim && !busy ? 1 : 0) - a.aim) * (1 - Math.exp(-dt * 3.2 / (a.w.ads * a.mods.ads)));
-    if (a.reload > 0) { a.reload -= dt; if (a.reload <= 0) a.ammo = a.mag; } else if ((c.reload && a.ammo < a.mag || a.ammo <= 0) && a.cool <= 0 && !a.climbing) { a.reload = a.w.reload * a.mods.reload; this.ev.push({ k: 'reload', id: a.id }); }
-    if (!c.fire) a.trigger = false; if (c.fire && (a.w.auto || !a.trigger) && a.cool <= 0 && a.reload <= 0 && a.ammo > 0 && !busy) { a.trigger = true; this.shoot(a); }
+    a.hurtT += dt; a.safe -= dt; if (a.hurtT > 4.5 && a.hp < 100) a.hp = Math.min(100, a.hp + dt * 32);
+    gunTick(a, dt, a.climbing || (m ? m.sprinting : false), e => this.ev.push(e), () => this.shoot(a));
   }
   muzzle(a: Actor, out = new T.Vector3()) { return out.set(a.p.x, a.p.y + a.eye, a.p.z); }
   private shoot(a: Actor) {

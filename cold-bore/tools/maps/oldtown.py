@@ -62,7 +62,8 @@ for i in range(46):
     M.push(x, y, hill(x, y) + .5, r); block(M, -w / 2, -d / 2, w / 2, d / 2, f, 3.2, ('ochre', 'pink', 'cream', 'white', 'worn')[i % 5], 'trim', ('roof', 'roof2')[i % 2], ('gable', 'hip')[i % 2], 2.2, sides='n', gap=3.4, band=False, dens=.28); M.pop()
 for i in range(60): x, y = R.uniform(-170, 170), R.uniform(-150, -44); M.prop(f'g_fir:{R.uniform(8, 13):.0f}:{i % 4}' if i % 3 == 0 else f'g_olive:{R.uniform(4, 6):.0f}:{i % 4}', x, y, hill(x, y) - .2, 0, col=None)
 for i in range(40): x, y = R.uniform(-190, 190), R.uniform(60, 190); M.prop(f'g_olive:{R.uniform(4, 7):.0f}:{i % 4}', x, y, (y - 42) * .16 + 6 * math.sin(x * .025) * min(1, (y - 42) / 60) - .2, 0, col=None)
-M.terrain(-900, 240, 900, 700, 60, lambda x, y: (y - 230) * .25 + 40 * math.sin(x * .008 + 1) + 22 * math.sin(x * .021), 'grass', dens=.02, solid=False)
+def bowl(x, y, r0=235, r1=430, lo=-75, top=70): r = math.hypot(x, y * .95); t = min(1, max(0, (r - r0) / (r1 - r0))); t = t * t * (3 - 2 * t); a = math.atan2(y, x); return lo + t * (top - lo + 38 * math.sin(a * 5 + 1) + 24 * math.sin(a * 11 + 2) + 12 * math.sin(a * 23) + max(0, r - r1) * .10)
+for q in ((-1000, 200, 1000, 1000), (-1000, -900, 1000, -200), (-1000, -200, -200, 200), (200, -200, 1000, 200)): M.terrain(*q, 50, bowl, 'grass', dens=.02, solid=False)
 # career: the campanile across the valley
 M.box(-7, -156, -20, 7, -143, 11.0, 'stone', top='tile', dens=.3); [M.wall(a, b, 11.0, 11.75, .4, 'stone', cap='trim') for a, b in (((7, -143), (-7, -143)), ((-7, -156), (7, -156)))]; M.mark('perch', (0, -144.0, 11.0))
 for i in range(8): M.spawn('a', -43 + (i % 2) * 2.4, -30 + (i // 2) * 2, 0, -90); M.spawn('b', 45.6 - (i % 2) * 1.9, 37 - (i // 2) * 2.4, 0, 90)

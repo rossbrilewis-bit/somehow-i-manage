@@ -76,7 +76,7 @@ for i in range(7): M.cyl(-150 + i * 13, 74, 0, 34, 6, 'silo', n=20, dens=.15)
 for s, x in ((1, 95), (1, 150), (-1, -100), (-1, -165)): M.push(x, 0); crane(0); M.pop()
 for i in range(12):
     for j in range(3): M.box(-250 + i * 12.6 if i < 6 else 90 + (i - 6) * 12.6, -14 + j * 9, 0, -238 + i * 12.6 if i < 6 else 102 + (i - 6) * 12.6, -8 + j * 9, 2.6 * R.integers(2, 5), C[(i * 3 + j) % 7], dens=.12)
-M.terrain(-900, 260, 900, 800, 60, lambda x, y: (y - 250) * .16 + 30 * math.sin(x * .009) + 16 * math.sin(x * .023 + 2), 'hill', dens=.02, solid=False); M.terrain(-900, -900, 900, -520, 60, lambda x, y: -6 + max(0, (-y - 520)) * .22 * (1 + .5 * math.sin(x * .01)) , 'hill', dens=.02, solid=False)
+M.terrain(-1100, 240, 1100, 800, 45, lambda x, y: -16 + min(1, max(0, (y - 260) / 200)) * min(1, max(0, (1080 - abs(x)) / 200)) * (62 + 30 * math.sin(x * .009) + 16 * math.sin(x * .023 + 2) + 8 * math.sin(x * .05 + y * .02) + (y - 460) * .08), 'hill', dens=.02, solid=False); M.terrain(-900, -900, 900, -520, 60, lambda x, y: -6 + max(0, (-y - 520)) * .22 * (1 + .5 * math.sin(x * .01)) , 'hill', dens=.02, solid=False)
 # career: grain silos across the basin
 for i in range(4): M.cyl(-27 + i * 12, -196, -4, 24, 6, 'silo', n=20, dens=.25)
 M.box(-36, -204, 24, 18, -187, 26, 'silo', top='roof', dens=.25); M.box(-46, -230, -4, 40, -186, -.6, 'quay', dens=.15); M.wall((18, -187), (-36, -187), 26, 26.8, .4, 'silo', cap='trim'); M.box(-24, -203, 26, 8, -196, 30, 'sheet2', top='roof', dens=.3); M.mark('perch', (-6, -188.1, 26))

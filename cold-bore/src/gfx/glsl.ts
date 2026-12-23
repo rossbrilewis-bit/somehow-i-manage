@@ -29,7 +29,8 @@ void main() {
   vec3 Ng = normalize(vN), N = Ng, V = normalize(cameraPosition - vW), base; float rough = B.x;
   if (A.w < -.5) base = A.rgb; else {
     vec2 q = vec2(vUv.x, -vUv.y); vec4 c = texture(tC, vec3(q, A.w)); ${cut ? 'vec2 tx = q * 512.; vec2 dx = dFdx(tx), dy = dFdy(tx); float lod = max(0., .5 * log2(max(dot(dx, dx), dot(dy, dy)))); float gz = abs(dot(normalize(cross(dFdx(vW), dFdy(vW))), V)); if (c.a * (1. + lod * .2) * smoothstep(-.05, .42, gz) < .5) discard;' : ''} vec3 n = texture(tN, vec3(q, A.w)).rgb; base = c.rgb * A.rgb; rough = clamp(n.b * B.x, .08, 1.);
-    ${prop ? '' : `float m = dot(textureLod(tC, vec3(vUv * .113 + .37, A.w), 3.5).rgb, vec3(.33)) / C.x; float m2 = dot(textureLod(tC, vec3(vUv.yx * .031, A.w), 4.).rgb, vec3(.33)) / C.x; base *= mix(1., clamp(m * m2, .45, 1.7), C.y);`}
+    ${prop ? '' : `float cd = length(cameraPosition - vW); vec2 gx = dFdx(q), gy = dFdy(q); if (Ng.y > .55 && cd > 16.) { vec2 q2 = mat2(.8, .6, -.6, .8) * q * .217; c.rgb = mix(c.rgb, textureGrad(tC, vec3(q2, A.w), gx * .217, gy * .217).rgb, smoothstep(16., 75., cd) * .72); base = c.rgb * A.rgb; }
+    float m = dot(textureLod(tC, vec3(vUv * .113 + .37, A.w), 3.5).rgb, vec3(.33)) / C.x; float m2 = dot(textureLod(tC, vec3(vUv.yx * .031, A.w), 4.).rgb, vec3(.33)) / C.x; base *= mix(1., clamp(m * m2, .45, 1.7), C.y);`}
     N = bump(Ng, vW, vUv, n.rg, B.w);
     if (C.z > 0.) { float s = smoothstep(.45, .75, N.y + (dot(c.rgb, vec3(.33)) - .3) * .5) * C.z; base = mix(base, vec3(.80, .85, .92), s); rough = mix(rough, .62, s); N = normalize(mix(N, Ng, s * .55)); }
   }
