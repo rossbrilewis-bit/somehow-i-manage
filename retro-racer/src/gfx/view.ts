@@ -7,10 +7,15 @@ import type { Ev, Sim } from '../sim/sim';
 import { clamp, lerp, wrap } from '../sim/util';
 import { lightOf } from './themes';
 
-interface CV { car: Car; body: THREE.Mesh; tilt: THREE.Group; root: THREE.Group; wheels: number; spin: number; shadow: THREE.Mesh; smokeT: number; bob: number }
+interface CV { tag?: THREE.Sprite; car: Car; body: THREE.Mesh; tilt: THREE.Group; root: THREE.Group; wheels: number; spin: number; shadow: THREE.Mesh; smokeT: number; bob: number }
 export type CamMode = 'chase' | 'far' | 'hood';
 const lq = (a: number, b: number, k: number, dt: number) => lerp(a, b, 1 - Math.exp(-k * dt));
 
+/** Floating name over a friend's car in WiFi races. */
+function nameTag(name: string) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d')!; x.font = '700 34px "Barlow Semi Condensed", sans-serif'; const w = Math.min(250, x.measureText(name).width + 28); x.fillStyle = 'rgba(10,10,12,.78)'; x.fillRect(128 - w / 2, 8, w, 46); x.fillStyle = '#5fe0ff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 128, 32, 230);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false, fog: false, toneMapped: false })); s.renderOrder = 9; return s;
+}
 export class View {
   gl: THREE.WebGLRenderer; scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(62, 2, 0.4, 5200); world: World | null = null;
   private cvs: CV[] = []; private wheels: THREE.InstancedMesh | null = null; fx: Fx; private carMat = new THREE.MeshLambertMaterial({ vertexColors: true }); private shMat = new THREE.MeshBasicMaterial({ color: '#0c0a10', transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
@@ -34,8 +39,8 @@ export class View {
     this.fx.skids.geometry.getAttribute('position').array.fill(0 as never); this.fx.skids.geometry.getAttribute('position').needsUpdate = true;
   }
   setCars(cars: Car[], player: Car | null) {
-    for (const c of this.cvs) { this.scene.remove(c.root, c.shadow); c.body.geometry.dispose(); c.shadow.geometry.dispose(); } if (this.wheels) { this.scene.remove(this.wheels); this.wheels.geometry.dispose(); this.wheels.dispose(); }
-    this.cvs = cars.map((car, i) => { const root = new THREE.Group(), tilt = new THREE.Group(), geo = carGeo(car.spec.model, car.livery), body = new THREE.Mesh(geo, this.carMat); tilt.add(body); root.add(tilt); this.scene.add(root); const shadow = new THREE.Mesh(shadowGeo(geo, WHEELS[car.spec.model]), this.shMat); shadow.renderOrder = 2; this.scene.add(shadow); return { car, body, tilt, root, wheels: i * 4, spin: 0, shadow, smokeT: 0, bob: Math.random() * 9 }; });
+    for (const c of this.cvs) { this.scene.remove(c.root, c.shadow); c.body.geometry.dispose(); c.shadow.geometry.dispose(); if (c.tag) { c.root.remove(c.tag); c.tag.material.map?.dispose(); c.tag.material.dispose(); } } if (this.wheels) { this.scene.remove(this.wheels); this.wheels.geometry.dispose(); this.wheels.dispose(); }
+    this.cvs = cars.map((car, i) => { const root = new THREE.Group(), tilt = new THREE.Group(), geo = carGeo(car.spec.model, car.livery), body = new THREE.Mesh(geo, this.carMat); tilt.add(body); root.add(tilt); this.scene.add(root); const shadow = new THREE.Mesh(shadowGeo(geo, WHEELS[car.spec.model]), this.shMat); shadow.renderOrder = 2; this.scene.add(shadow); let tag: THREE.Sprite | undefined; if (car.human && car.remote) root.add(tag = nameTag(car.name)); return { tag, car, body, tilt, root, wheels: i * 4, spin: 0, shadow, smokeT: 0, bob: Math.random() * 9 }; });
     this.wheels = new THREE.InstancedMesh(wheelGeo(), this.carMat, cars.length * 4); this.wheels.frustumCulled = false; this.wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.scene.add(this.wheels); this.snap = true; void player;
   }
   /** Crumple the bodywork around a contact point. */
@@ -61,6 +66,7 @@ export class View {
       v.root.rotation.set(0, yaw, 0); v.bob += dt * (6 + Math.abs(vf)); const rumble = clamp(Math.abs(vf) / 60, 0, 1) * 0.008 * Math.sin(v.bob * 3.1);
       // In loops and flips the car turns about its middle, not its wheels.
       const flip = Math.abs(c.pitch) > 0.7 || c.air, my = flip ? 0.6 : 0; v.tilt.position.set(0, my, 0); v.tilt.rotation.set(c.pitch, 0, c.roll, 'XZY'); v.body.position.set(0, -my + rumble, 0); v.body.rotation.set(c.dive, 0, c.lean); v.root.updateMatrixWorld(true);
+      if (v.tag) { const d = v.tag.position.set(0, c.spec.h + 1.1, 0) && Math.hypot(x - this.cam.position.x, z - this.cam.position.z), k = clamp(d * 0.088, 0.7, 9); v.tag.scale.set(k * 4, k, 1); v.tag.position.y += k * 0.4; v.tag.visible = !c.out && d > 3; }
       v.spin = (v.spin + (vf * dt) / r[2].r) % 6.2832;
       r.forEach((w, i) => { q.position.set(w.x, w.r - my, w.z); q.rotation.set(0, w.front ? clamp(-c.steer * 0.42 - (c.driftDir ? c.slip * c.driftDir * 0.55 : 0), -0.75, 0.75) : 0, 0); q.rotateX(v.spin * (w.r === r[2].r ? 1 : r[2].r / w.r)); q.scale.set(w.w, w.r, w.r); q.updateMatrix(); o.matrix.multiplyMatrices(v.tilt.matrixWorld, q.matrix); W.setMatrixAt(v.wheels + i, o.matrix); });
       const gy = this.ground ? this.ground(x, z, y + 0.5) : y, hgt = clamp((y - gy) / 14, 0, 1); v.shadow.visible = gy > -50 && !flip || (gy > -50 && c.air); v.shadow.position.set(x + 0.18 + hgt * 2, gy + 0.045, z + 0.18); v.shadow.rotation.set(this.ground || flip ? 0 : c.pitch, yaw, 0, 'YXZ'); v.shadow.scale.setScalar((1 - hgt * 0.45) * 1.06);

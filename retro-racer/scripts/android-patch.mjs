@@ -1,4 +1,4 @@
-// Run after `npx cap add android`. Turns the stock project into a landscape, full-screen game and sets version and signing.
+// Run after `npx cap add android`. Adds the WiFi race plugin, turns the stock project into a landscape, full-screen game and sets version and signing.
 import fs from 'node:fs';
 const die = m => { console.error('android-patch: ' + m); process.exit(1); }, gradle = 'android/app/build.gradle', man = 'android/app/src/main/AndroidManifest.xml', pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')), code = Number(process.env.BUILD_NUMBER || 1), signed = !!process.env.KEYSTORE_FILE;
 let s = fs.readFileSync(gradle, 'utf8'); const must = (re, to, what) => { if (!re.test(s)) die(`could not find ${what}`); s = s.replace(re, to); };
@@ -9,6 +9,7 @@ fs.writeFileSync(gradle, s);
 let m = fs.readFileSync(man, 'utf8');
 if (!m.includes('screenOrientation')) m = m.replace(/<activity\b/, '<activity android:screenOrientation="sensorLandscape"');
 if (!m.includes('appCategory')) m = m.replace(/<application\b/, '<application android:appCategory="game" android:hardwareAccelerated="true"');
+const perm = ['ACCESS_NETWORK_STATE', 'ACCESS_WIFI_STATE', 'CHANGE_WIFI_MULTICAST_STATE', 'WAKE_LOCK'].filter(p => !m.includes('permission.' + p)).map(p => `    <uses-permission android:name="android.permission.${p}" />\n`).join(''); m = m.replace('</manifest>', perm + '</manifest>'); // WiFi races
 if (!m.includes('permission.VIBRATE')) m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:glEsVersion="0x00030000" android:required="true" />\n</manifest>');
 fs.writeFileSync(man, m);
 
@@ -25,6 +26,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
+        registerPlugin(LanPlugin.class);
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WindowManager.LayoutParams p = getWindow().getAttributes();
@@ -56,4 +58,5 @@ public class MainActivity extends BridgeActivity {
     }
 }
 `);
+for (const f of fs.readdirSync('native/lan')) fs.copyFileSync(`native/lan/${f}`, `${dir}/${f}`);
 console.log(`android-patch: versionCode ${code}, ${signed ? 'release key' : 'debug key'}`);

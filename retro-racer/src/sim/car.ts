@@ -1,3 +1,4 @@
+import type { Ghost } from './remote';
 import { approach, clamp, lerp, wrap } from './util';
 import { newLoc, type Loc } from './track';
 
@@ -58,6 +59,8 @@ export class Car {
   finished = 0; place = 1;
   isPlayer = false;
   score = 0; wrecks = 0; hits = 0;
+  /** WiFi races: driven on another phone / a person, not the computer / index of the car that finished it off */
+  remote = false; human = false; by = -1; ghost?: Ghost;
   // Render interpolation
   px = 0; py = 0; pz = 0; pyaw = 0;
   mods: Mods = stdMods();
@@ -167,6 +170,7 @@ export function collide(cars: Car[], out: Hit[]) {
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const a = cars[i], b = cars[j], R = a.spec.halfL + b.spec.halfL + 0.5;
     const dx0 = b.x - a.x, dz0 = b.z - a.z;
+    if (a.remote && b.remote) continue; // their own phones sort that out
     if (dx0 * dx0 + dz0 * dz0 > R * R || Math.abs(a.y - b.y) > 1.8) continue;
     let bestP = 0, nx = 0, nz = 0, cx = 0, cz = 0;
     for (const u of [-1, 1]) for (const w of [-1, 1]) {
@@ -180,6 +184,7 @@ export function collide(cars: Car[], out: Hit[]) {
     a.x -= nx * bestP * mb / tot; a.z -= nz * bestP * mb / tot; b.x += nx * bestP * ma / tot; b.z += nz * bestP * ma / tot;
     const va = a.vx * nx + a.vz * nz, vb = -(b.vx * nx + b.vz * nz), rel = va + vb;
     if (rel <= 0) continue;
+    for (const c of [a, b]) if (c.ghost) c.ghost.hold = 0.12;
     const J = rel * 1.25 * ma * mb / tot;
     a.vx -= nx * J / ma; a.vz -= nz * J / ma; b.vx += nx * J / mb; b.vz += nz * J / mb;
     // Off-centre hits turn the cars.
