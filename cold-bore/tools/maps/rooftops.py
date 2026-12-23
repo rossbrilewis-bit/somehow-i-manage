@@ -15,7 +15,7 @@ def tower(x0, y0, x1, y1, z, mat, sides='nsew', fh=3.4, gap=2.6, w=1.5, h=1.7, l
                 if k > 6: continue
                 for i in range(n): X = g + i * (w + g); r = R.random(); M.quad((X, -.03, Z), (X + w, -.03, Z), (X + w, -.03, Z + h), (X, -.03, Z + h), 'wlit' if r < lit * .7 else 'wlit2' if r < lit else 'wdark', solid=False, dens=.12)
         if par:
-            hs = holes.get(s, []); xs = [0, *[q for h_ in hs for q in h_], L]; [M.box(xs[i], 0, z - .05, xs[i + 1], .3, z + par, mat, top='trim', dens=.8) for i in range(0, len(xs), 2) if xs[i + 1] - xs[i] > .05]
+            hs = sorted(holes.get(s, [])); xs = [0, *[q for h_ in hs for q in h_], L]; [M.box(xs[i], 0, z - .05, xs[i + 1], .3, z + par, mat, top='trim', dens=.8) for i in range(0, len(xs), 2) if xs[i + 1] - xs[i] > .05]
         M.pop()
     M.quad((x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), top, dens=dens)
 def sign(i, x, y, z, w, rot, col=None, h=None, P=90, back=True):
