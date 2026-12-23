@@ -1,15 +1,26 @@
 // Runs on CI against an emulator with the debug APK: starts the app, hosts a WiFi race for a desktop guest, then joins a desktop host.
 import { execSync, spawn } from 'node:child_process'; import fs from 'node:fs';
-const sh = c => execSync(c, { encoding: 'utf8' }), nap = ms => new Promise(r => setTimeout(r, ms)), APP = 'com.redline93.game'; const say = (k, t) => console.log(`::${k}::${t}`); let bad = 0; const check = (ok, t) => { say(ok ? 'notice' : 'error', (ok ? 'ok: ' : 'FAILED: ') + t); if (!ok) bad++; };
+const sh = c => execSync(c, { encoding: 'utf8' }), nap = ms => new Promise(r => setTimeout(r, ms)), APP = 'com.redline93.game'; const say = (k, t) => console.log(`::${k}::${t}`); let bad = 0; const done = []; const check = (ok, t) => { if (ok) { console.log('ok: ' + t); done.push(t); } else { say('error', 'FAILED: ' + t); bad++; } };
 const until = async (f, ms = 30000) => { for (const t = Date.now(); Date.now() - t < ms; await nap(300)) { try { const v = await f(); if (v) return v; } catch { /* not yet */ } } return null; };
 class Hub { log = []; n = 0; constructor() { this.p = spawn('java', ['-cp', 'hub', 'com.redline93.game.HubCli'], { stdio: ['pipe', 'pipe', 'inherit'] }); let b = ''; this.p.stdout.on('data', d => { b += d; const l = b.split('\n'); b = l.pop(); this.log.push(...l); }); } cmd(c, ...a) { const n = ++this.n; this.p.stdin.write([c, n, ...a].join('\t') + '\n'); return until(() => this.log.find(l => l.startsWith(`ok\t${n}`) || l.startsWith(`err\t${n}`)), 9000); } send(to, m) { this.p.stdin.write(`send\t0\t${to}\t0\t${JSON.stringify(m)}\n`); } msg(re) { return until(() => this.log.find(l => l.startsWith('msg\t') && re.test(l)), 40000); } }
 const screen = f => { try { fs.writeFileSync(f, execSync('adb exec-out screencap -p', { maxBuffer: 5e7 })); } catch { /* no screen */ } };
 try {
-  sh('adb install -r android/app/build/outputs/apk/debug/app-debug.apk'); sh('adb logcat -c'); sh(`adb shell am start -n ${APP}/.MainActivity`);
-  const pid = await until(() => sh(`adb shell pidof ${APP}`).trim()), sock = await until(() => sh('adb shell cat /proc/net/unix').match(new RegExp(`webview_devtools_remote_${pid}`))?.[0], 60000); sh(`adb forward tcp:9333 localabstract:${sock}`);
-  const page = await until(async () => (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.webSocketDebuggerUrl), 30000), ws = new WebSocket(page.webSocketDebuggerUrl); await new Promise((r, e) => { ws.onopen = r; ws.onerror = e; }); let id = 0; const wait = new Map(); ws.onmessage = m => { const d = JSON.parse(m.data); wait.get(d.id)?.(d.result); };
-  const js = x => new Promise(r => { wait.set(++id, v => r(v?.exceptionDetails ? null : v?.result?.value)); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: x, awaitPromise: true, returnByValue: true, userGesture: true } })); }), tap = t => js(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(${JSON.stringify(t)}));b?.click();return !!b})()`);
-  check(await until(() => js(`!!document.querySelector('.title') && !!window.__game?.sim`), 60000), 'the app starts and shows the 3D title screen'); await nap(3000); say('notice', 'emulator: ' + await js(`innerWidth+'x'+innerHeight+', '+Math.round(window.__game.view.fps)+' fps (software graphics), '+navigator.userAgent.match(/Chrome.[0-9]+/)`)); check(await js('innerWidth>innerHeight'), 'landscape'); screen('emulator-title.png');
+  sh('adb install -r android/app/build/outputs/apk/debug/app-debug.apk'); sh('adb logcat -c'); const launch = () => sh(`adb shell am start -n ${APP}/.MainActivity`), pidOf = () => { try { return sh(`adb shell pidof ${APP}`).trim(); } catch { return ''; } };
+  let ws = null, id = 0, pid = '', ready = false; const wait = new Map();
+  // Why Android says our process went away. Anything in the crash buffer is the app's own fault.
+  const why = () => { const q = c => { try { return sh(c); } catch { return ''; } }; return { crash: q('adb logcat -d -b crash').split('\n').filter(l => l.trim() && !l.startsWith('---')).slice(0, 12).join(' / '), system: q('adb logcat -d -b events').split('\n').filter(l => l.includes(APP) && /am_(proc_died|kill|crash|anr|proc_start)|wm_(relaunch|destroy|on_destroy)/.test(l)).slice(-8).join(' / ') }; };
+  const connect = async () => {
+    ws = null; pid = await until(pidOf, 15000); const sock = pid && await until(() => sh('adb shell cat /proc/net/unix').match(new RegExp(`webview_devtools_remote_${pid}\\b`))?.[0], 30000); if (!sock) return false; sh(`adb forward tcp:9333 localabstract:${sock}`);
+    const page = await until(async () => (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.webSocketDebuggerUrl && p.url.includes('localhost')), 20000); if (!page) return false;
+    const s = new WebSocket(page.webSocketDebuggerUrl); if (!await new Promise(r => { s.onopen = () => r(true); s.onerror = s.onclose = () => r(false); setTimeout(() => r(false), 8000); })) return false;
+    s.onmessage = m => { const d = JSON.parse(m.data); wait.get(d.id)?.(d.result); wait.delete(d.id); }; s.onclose = () => { if (ws === s) ws = null; for (const f of wait.values()) f(null); wait.clear(); }; ws = s; return true;
+  };
+  const js = async x => {
+    if (!ws) { const w = why(), old = pid; if (ready || w.crash) throw new Error(`the app went away. Crash: ${w.crash || 'none'}. System: ${w.system}`); if (!pidOf()) launch(); const ok = await connect(); if (old) say('warning', `connection dropped while starting (pid ${old} to ${pid}): ${w.system.slice(0, 700)}`); if (!ok) return null; }
+    return new Promise(r => { const n = ++id, t = setTimeout(() => { wait.delete(n); r(null); }, 15000); wait.set(n, v => { clearTimeout(t); r(!v || v.exceptionDetails ? null : v.result?.value); }); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: x, awaitPromise: true, returnByValue: true, userGesture: true } })); });
+  }, tap = t => js(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(${JSON.stringify(t)}));b?.click();return !!b})()`);
+  const TITLE = `!!document.querySelector('.title') && !!window.__game?.sim`; launch(); await connect();
+  check(await until(() => js(TITLE), 60000), 'the app starts and shows the 3D title screen'); await nap(3000); ready = true; say('notice', 'emulator: ' + await js(`innerWidth+'x'+innerHeight+', '+Math.round(window.__game.view.fps)+' fps (software graphics), '+navigator.userAgent.match(/Chrome.[0-9]+/)`)); check(await js('innerWidth>innerHeight'), 'landscape'); screen('emulator-title.png');
   // The phone hosts, a desktop guest joins and gets a running race.
   await tap('WiFi race'); await nap(800); await tap('Host a race'); check(await until(() => js(`!!document.querySelector('.crew')`)), 'the phone opens a room');
   sh('adb forward tcp:47940 tcp:47930'); const g = new Hub(), j = await g.cmd('join', '127.0.0.1', 47940); check(j?.startsWith('ok'), 'a guest connects: ' + j); g.send(0, { t: 'hello', v: 1, name: 'Desk', col: 2 }); check(await g.msg(/"t":"hi"/), 'the guest is welcomed'); check(await until(() => js(`document.querySelector('.crew').textContent.includes('Desk')`)), 'the guest shows in the room');
@@ -18,6 +29,8 @@ try {
   // The phone joins a desktop host by address, with UDP.
   const h = new Hub(), r = await h.cmd('host', '{"v":1,"name":"Desk","what":"F1","n":1}'); await js(`(()=>{const e=document.querySelector('#lan-ip');if(!e)return 0;e.value='10.0.2.2';e.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`); await nap(400); say('notice', 'desktop host: ' + r);
   await tap('Join'); check(await h.msg(/"t":"hello"/), 'the phone joins a room by address'); h.p.kill();
-} catch (e) { check(false, String(e.stack ?? e).slice(0, 600).replace(/\n/g, ' ')); }
+  // Cold starts, over and over: a crash on opening is the worst bug an app can have.
+  let good = 0; for (let i = 0; i < 6; i++) { const old = ws; ws = null; old?.close(); sh(`adb shell am force-stop ${APP}`); await nap(700); launch(); if (await connect() && await until(() => js(TITLE), 20000)) { await nap(1500); if (pidOf() === pid && ws) good++; } } check(good === 6 && !why().crash, `${good} of 6 cold starts reach the title screen and stay up`);
+} catch (e) { check(false, String(e.stack ?? e).slice(0, 1800).replace(/\n/g, ' ')); }
 if (bad) { for (const x of sh('adb logcat -d -t 600').split('\n').filter(x => /FATAL|AndroidRuntime|Capacitor|chromium|redline/i.test(x)).slice(-6)) say('error', x.slice(0, 300)); screen('emulator-fail.png'); }
-process.exit(bad ? 1 : 0);
+say('notice', `${done.length} passed, ${bad} failed: ${done.join('; ')}`); process.exit(bad ? 1 : 0);
