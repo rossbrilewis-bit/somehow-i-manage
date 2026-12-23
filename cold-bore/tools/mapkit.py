@@ -145,6 +145,26 @@ class Map:
                 if s._allinside(np.array([(a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + c * u) * v + n * .012 for u in (.04, .5, .96) for v in (.04, .5, .96)])): continue
             keep.append(q)
         log('patches', len(s.patches), '->', len(keep)); s.patches = keep
+        s.stack()
+    def stack(s):
+        """Two level faces at the same height shade each other black and flicker: lift the smaller one a hair above the larger."""
+        F = []
+        for k in s.patches:
+            p = k['p']
+            if p.shape[:2] != (2, 2) or not k['bake'] or np.ptp(p[..., 2]) > .002: continue
+            e, f = p[0, 1] - p[0, 0], p[1, 0] - p[0, 0]; n = np.cross(e, f)
+            if n[2] <= 1e-6 or min(abs(e[0]), abs(e[1])) > .01: continue
+            P = p.reshape(-1, 3); F.append((float(n[2]), P.min(0), P.max(0), k))
+        F.sort(key=lambda q: -q[0]); up = 0
+        lv = []
+        for i, (_, lo, hi, k) in enumerate(F):
+            l = 0
+            for j in range(i):
+                if abs(F[j][1][2] - lo[2]) < .004 and (np.minimum(F[j][2][:2], hi[:2]) - np.maximum(F[j][1][:2], lo[:2]) > .03).all(): l = max(l, lv[j] + 1)
+            lv.append(l)
+        for l, (_, lo, hi, k) in zip(lv, F):
+            if l: k['p'] = k['p'] + np.array([0, 0, .007 * l]); up += 1
+        log('level faces lifted', up, 'deepest', max(lv, default=0))
     def pack(s, size, pad):
         R = [q for q in s.patches if q['bake']]; area = sum(q['w'] * q['h'] * q['d'] ** 2 for q in R); lo, hi = .5, 60.0
         def tr(k):
