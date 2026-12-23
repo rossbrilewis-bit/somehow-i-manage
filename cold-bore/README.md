@@ -3,7 +3,7 @@
 A first-person sniper game for Android phones. It plays offline and needs no account.
 
 - **Career**: 24 contracts with a story. Read the brief, study the photo, find the person, take the shot. Wind, moving targets, lookalikes, guards and rival snipers arrive one at a time. Pay buys new rifles, upgrades and gear.
-- **Sniper 8v8**: you and seven others against eight.
+- **8v8**: you and seven others against eight, with snipers only or all guns.
 - **One Man Army**: twelve fighters, no friends.
 - **Play with friends**: one phone hosts, the others join on the same Wi-Fi, and bots fill the empty places.
 
