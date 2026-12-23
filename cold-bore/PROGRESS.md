@@ -7,7 +7,7 @@ Done
 
 Next
 1. Look at alpine, desert and rooftops; fix what is wrong.
-2. Write `rig` (oil platform) and `jungle` (temple).
+2. `rig` and `jungle` are written but not yet baked or looked at.
 3. Full-quality bakes of all eight (`tools/run.sh <map>` without `-q`), then commit `public/a/maps`.
 4. Game code: player, ballistics, scope, touch HUD, bots and navigation, 8v8, One Man Army.
 5. Career: story, about 24 missions, target photos, wind, decoys, money, shop.
