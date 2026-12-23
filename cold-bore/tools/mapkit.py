@@ -45,7 +45,7 @@ class Map:
         pts = [V(*p) for p in pts]
         for a, b in zip(pts, pts[1:]):
             d = b - a; L = np.linalg.norm(d); d = d / L; u = np.cross(d, V(0, 0, 1)) if abs(d[2]) < .9 else np.cross(d, V(1, 0, 0)); u /= np.linalg.norm(u); w = np.cross(d, u); an = np.linspace(0, 2 * math.pi, n + 1); k = s.xf[-1][:3, :3]
-            s.patch([[s.P(q + r * (u * math.cos(t) + w * math.sin(t))) for t in -an] for q in (a, b)], mat, nrm=[[k @ (u * math.cos(t) + w * math.sin(t)) for t in -an]] * 2, solid=solid, dens=dens)
+            s.patch([[s.P(q + r * (u * math.cos(t) + w * math.sin(t))) for t in an] for q in (a, b)], mat, nrm=[[k @ (u * math.cos(t) + w * math.sin(t)) for t in an]] * 2, solid=solid, dens=dens)
     def beam(s, a, b, w, h, mat, solid=False, dens=.6):
         a, b = V(*a), V(*b); d = b - a; d = d / np.linalg.norm(d); u = np.cross(d, V(0, 0, 1)); u = V(1, 0, 0) if np.linalg.norm(u) < .01 else u / np.linalg.norm(u); v = np.cross(u, d); u = u * w / 2; v = v * h / 2; C = [-u - v, u - v, u + v, -u + v]
         for i in range(4): j = (i + 1) % 4; s.quad(a + C[j], a + C[i], b + C[i], b + C[j], mat, solid=solid, dens=dens)

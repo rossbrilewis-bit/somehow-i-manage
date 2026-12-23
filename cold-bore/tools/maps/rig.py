@@ -1,9 +1,9 @@
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from mapkit import *; from kit import *
 M = Map('rig', title='Halcyon Deep', seed=67, bounds=[-54, -38, -7, 54, 38, 24], sky='evening_road_01_puresky', skylum=.42, sun=[242, 11], sunpower=2.9, suncolor=(1, .60, .32), sunsize=1.6, fog=.0019, fogtint=[1.05, .95, .95], kill=-15)
-std(M); containers(M); M.mat('deck', 'metal_plate_02', 2.4, (.80, .84, .80), metal=.2, wet=.3); M.mat('mesh', 'rusty_metal_grid', 1.4, (.6, .62, .62), metal=.3); M.mat('grate', 'metal_grate_rusty', 1.0, (.6, .62, .64), metal=.4); M.mat('yel', 'container_grey', 7, (.88, .47, .03), metal=.1, bump=.3); M.mat('leg', 'container_grey', 9, (.85, .30, .04), bump=.3); M.mat('white', 'box_profile_metal_sheet', 2.4, (1.15, 1.15, 1.12)); M.mat('green', 'green_metal_rust', 2.6, (.9, .95, .9), metal=.2); M.mat('blue', 'blue_metal_plate', 2.6, (.9, .95, 1.1), metal=.2); M.mat('rustp', 'rusty_painted_metal', 2.4, (.95, .85, .8), metal=.2); M.mat('in', 'worn_plaster_wall', 3, (1, 1, .96)); M.mat('floor', 'concrete_floor_worn_001', 3, (.85, .9, .92)); M.mat('trim', 'metal_plate', 1.6, (.5, .52, .55), metal=.4); M.mat('hpad', 'asphalt_02', 4, (.42, .60, .46)); M.mat('line', '', 1, (.85, .82, .70), rough=.8); M.mat('water', '', 1, (.012, .035, .045), water=1); M.mat('flame', '', 1, (1, .45, .10), emit=(1, .42, .1, 30)); M.mat('redl', '', 1, (1, .05, .03), emit=(1, .05, .03, 10)); M.mat('silver', 'metal_plate', 2.4, (1.1, 1.1, 1.12), metal=.5, spec=1.3)
+std(M); containers(M); M.mat('deck', 'metal_plate_02', 2.4, (1.05, 1.15, 1.10), metal=.2, wet=.3); M.mat('mesh', 'rusty_metal_grid', 1.4, (.6, .62, .62), metal=.3); M.mat('grate', 'metal_grate_rusty', 1.0, (.6, .62, .64), metal=.4); M.mat('yel', 'container_grey', 7, (.88, .47, .03), metal=.1, bump=.3); M.mat('leg', 'container_grey', 9, (.85, .30, .04), bump=.3); M.mat('white', 'box_profile_metal_sheet', 2.4, (1.15, 1.15, 1.12)); M.mat('green', 'green_metal_rust', 2.6, (1.8, 1.9, 1.8), metal=.2); M.mat('blue', 'blue_metal_plate', 2.6, (.9, .95, 1.1), metal=.2); M.mat('rustp', 'rusty_painted_metal', 2.4, (.95, .85, .8), metal=.2); M.mat('in', 'worn_plaster_wall', 3, (1, 1, .96)); M.mat('floor', 'concrete_floor_worn_001', 3, (.85, .9, .92)); M.mat('trim', 'container_grey', 4, (.30, .32, .35), metal=.4, bump=.4); M.mat('hpad', 'asphalt_02', 4, (.42, .60, .46)); M.mat('line', '', 1, (.85, .82, .70), rough=.8); M.mat('water', '', 1, (.012, .035, .045), water=1); M.mat('flame', '', 1, (1, .45, .10), emit=(1, .42, .1, 30)); M.mat('pale', 'container_grey', 5, (1.55, 1.58, 1.50), spec=.5, bump=.3); M.mat('lofl', 'metal_plate_02', 2.4, (2.1, 2.25, 2.4), metal=.1, wet=.35); M.mat('redp', '', 1, (.62, .05, .03), rough=.5); M.mat('linep', '', 1, (.86, .56, .06), rough=.8); M.mat('redl', '', 1, (1, .05, .03), emit=(1, .05, .03, 10)); M.mat('silver', 'container_grey', 5, (1.35, 1.38, 1.42), metal=.35, spec=1.3, bump=.3)
 R = M.rng; SEA = -20.0
-def plate(x0, y0, x1, y1, z, holes=(), top='deck'): M.slab(x0, y0, x1, y1, z - .35, z, 'trim', holes, top=top)
+def plate(x0, y0, x1, y1, z, holes=(), top='deck', bot=None): M.slab(x0, y0, x1, y1, z - .35, z, 'trim', holes, top=top, bot=bot)
 def ring(pts, z, m='yel'): [M.rail([a, b], z, m) for a, b in zip(pts, pts[1:])]
 def stair(x, y, z0, z1, w, run, rot): M.stairs(x, y, z0, z1, w, run, rot, 'grate', 'yel', 'yel')
 # ---- hull: legs, bracing and lower deck
@@ -12,15 +12,46 @@ for x in (-42, -14, 14, 42):
 for y in (-26, 26): [M.tube([(a, y, z0), (a + 28, y, z1)], .55, 'leg', n=10, dens=.2) for a in (-42, -14, 14) for z0, z1 in ((-19, -7.5), (-7.5, -19))]
 for x in (-42, 42): M.tube([(x, -26, -19), (x, 26, -8)], .55, 'leg', n=10, dens=.2); M.tube([(x, -26, -8), (x, 26, -19)], .55, 'leg', n=10, dens=.2)
 # ---- main deck z=0 with a moon pool under the derrick and two stairwells to the cellar deck
-plate(-50, -32, 50, 32, 0, [(-5, -5, 5, 5), (-31, -30, -29, -22.4), (29, 22.4, 31, 30)])
-for x in np.arange(-48, 50, 8): M.box(x - .2, -32, -1.15, x + .2, 32, -.35, 'trim', dens=.2)
+plate(-50, -32, 50, 32, 0, [(-5, -5, 5, 5), (-31, -30, -29, -22.4), (29, 22.4, 31, 30)], bot='pale')
+for x in np.arange(-48, 50, 8): M.box(x - .2, -32, -1.15, x + .2, 32, -.35, 'pale', dens=.3)
 ring([(-50, -32), (-24, -32)], 0); ring([(-20, -32), (50, -32), (50, 32), (24, 32)], 0); ring([(20, 32), (-50, 32), (-50, -32)], 0); ring([(-5, -5), (5, -5), (5, 5), (-5, 5), (-5, -5)], 0)
-plate(-38, -32, 38, 32, -5.2, [(-5, -5, 5, 5)], 'mesh'); ring([(-20, -32), (38, -32), (38, 32), (24, 32)], -5.2); ring([(20, 32), (-38, 32), (-38, -32), (-24, -32)], -5.2); ring([(-5, -5), (5, -5), (5, 5), (-5, 5), (-5, -5)], -5.2)
+plate(-38, -32, 38, 32, -5.2, [(-5, -5, 5, 5)], 'lofl'); ring([(-20, -32), (38, -32), (38, 32), (24, 32)], -5.2); ring([(20, 32), (-38, 32), (-38, -32), (-24, -32)], -5.2); ring([(-5, -5), (5, -5), (5, 5), (-5, 5), (-5, -5)], -5.2)
 stair(-30, -30, -5.2, 0, 1.9, 7.4, 0); stair(30, 30, -5.2, 0, 1.9, 7.4, 180); ring([(-31, -22.4), (-31, -30), (-29, -30), (-29, -22.4)], 0); ring([(31, 22.4), (31, 30), (29, 30), (29, 22.4)], 0)
 M.ladder(-22, -32.35, -5.2, 0, 0, 'yel'); M.box(-24, -33.4, -5.35, -20, -31, -5.2, 'grate'); M.ladder(22, 32.35, -5.2, 0, 180, 'yel'); M.box(20, 31, -5.35, 24, 33.4, -5.2, 'grate')
-for x, y, w, d, h, m in ((-20, 12, 9, 5, 2.6, 'green'), (18, -14, 8, 5, 2.6, 'blue'), (-18, -14, 5, 7, 2.2, 'rustp'), (20, 13, 5, 7, 2.2, 'silver'), (0, -20, 10, 3, 1.6, 'green'), (0, 20, 10, 3, 1.6, 'rustp')): M.box(x - w / 2, y - d / 2, -5.2, x + w / 2, y + d / 2, -5.2 + h, m)
-for y in (-9, 9): [M.tube([(-36, y + k * .8, -1.7), (36, y + k * .8, -1.7)], .26, ('silver', 'green', 'rust')[k], n=8) for k in range(3)]
-for x in (-32, -11, 11, 32): [M.lamp(x, y, -1.6, (1, .76, .42), 300, .25) for y in (-18, 18)]
+# the cellar deck: pump skids, a manifold, a switch room, stores and work lights
+LO = -5.2
+def skid(x, y, rot, m, tall=0):
+    M.push(x, y, LO, rot); M.box(-3.4, -1.4, 0, 3.4, 1.4, .28, 'yel'); M.tube([(-2.9, 0, 1.45), (1.1, 0, 1.45)], .98, m, n=18, solid=True, dens=1)
+    for q in (-2.9, 1.1): M.cyl(q, 0, 1.45, 1.46, .01, m, n=6, solid=False); M.push(q, 0, 1.45, 0 if q > 0 else 180); A = np.radians(np.linspace(0, 360, 19)); K = M.xf[-1][:3, :3]; M.patch([[M.P((.42 * (1 - r ** 2), r * .98 * math.cos(t), r * .98 * math.sin(t))) for t in A] for r in (1.0, .85, .5, .02)], m, dens=1, nrm=[[K @ (np.array([1, .86 * r * math.cos(t), .86 * r * math.sin(t)]) / math.hypot(1, .86 * r)) for t in A] for r in (1.0, .85, .5, .02)]); M.pop()
+    for q in (-2.2, .4): M.box(q - .16, -.95, .28, q + .16, .95, .85, 'yel'); M.tube([(q, -1.03, 1.45), (q, -.73, 2.18), (q, 0, 2.49), (q, .73, 2.18), (q, 1.03, 1.45)], .05, 'trim', n=6)
+    M.box(1.9, -.65, .28, 3.1, .65, 1.35, 'blue' if m != 'blue' else 'green'); [M.box(1.95 + k * .16, -.72, .42, 2.0 + k * .16, .72, 1.42, 'trim', solid=False) for k in range(7)]
+    M.tube([(-1.0, .3, 2.3), (-1.0, .3, 3.55), (-1.0, 2.2, 3.55)], .15, 'silver', n=10); M.tube([(-.2, -.3, 2.3), (-.2, -.3, 3.3), (2.5, -.3, 3.3), (2.5, -.3, 1.3)], .12, 'rust', n=10); M.cyl(-1.0, .3, 2.75, 2.87, .27, 'yel', n=14, solid=False); M.box(-3.42, -1.3, .5, -3.32, -.5, 1.5, 'white', solid=False); M.pop()
+for x, y, r, m in ((-20, 13.4, 0, 'green'), (-20, 9.6, 0, 'green'), (19, -12.6, 180, 'silver'), (19, -16.6, 180, 'silver'), (20, 14, 90, 'rustp'), (24.4, 14, 90, 'rustp'), (-17, -15, 90, 'silver')): skid(x, y, r, m)
+# separators stand upright by the pool
+for x, y, r, h, m in ((-9.5, 12.5, 1.15, 3.1, 'silver'), (-6.4, 12.5, 1.15, 3.1, 'silver'), (9.5, -12.5, 1.25, 3.0, 'green'), (32, -8, 1.3, 2.9, 'rustp'), (32, -4.6, 1.3, 2.9, 'rustp')):
+    M.cyl(x, y, LO, LO + .3, r + .15, 'yel', n=18); M.cyl(x, y, LO + .3, LO + h, r, m, n=20, dens=1); M.cyl(x, y, LO + h, LO + h + .35, r, m, r1=r * .45, n=20); [M.cyl(x, y, LO + z, LO + z + .09, r + .04, 'trim', n=20, solid=False) for z in (.9, 2.2)]; M.tube([(x, y, LO + h + .3), (x, y, -1.7), (x, 9.0 if y > 0 else -9.0, -1.7)], .14, 'silver', n=8); M.tube([(x + r + .15, y, LO + .3), (x + r + .15, y, -1.3)], .07, 'rust', n=6)
+# valve manifold along the south side, waist high
+M.box(-8, -21.4, LO, 8, -18.6, LO + .22, 'yel'); [M.tube([(-7.6, -20.7 + k * .7, LO + .75 + (k % 2) * .5), (7.6, -20.7 + k * .7, LO + .75 + (k % 2) * .5)], .2, ('rust', 'silver', 'green')[k], n=10, solid=True) for k in range(3)]
+for q in np.arange(-6.6, 7, 2.2): M.tube([(q, -20.7, LO + .75), (q, -20.7, LO + 1.7), (q, -19.3, LO + 1.7), (q, -19.3, LO + .75)], .13, 'silver', n=8); M.cyl(q, -20.0, LO + 1.86, LO + 1.92, .24, 'redp', n=12, solid=False); M.tube([(q, -20.0, LO + 1.7), (q, -20.0, LO + 1.9)], .035, 'trim', n=6)
+# switch room on the north side: two doors, lit inside, cabinets along the wall
+M.wall((-7, 17), (7, 17), LO, -1.75, .18, 'white', [(1.4, 2.9, LO, LO + 2.2), (6, 8.4, LO + 1.1, LO + 2.1)], inner='in'); M.wall((7, 17), (7, 24), LO, -1.75, .18, 'white', [], inner='in'); M.wall((7, 24), (-7, 24), LO, -1.75, .18, 'white', [(1.2, 2.7, LO, LO + 2.2), (6, 8.4, LO + 1.1, LO + 2.1)], inner='in'); M.wall((-7, 24), (-7, 17), LO, -1.75, .18, 'white', [], inner='in'); M.slab(-7.15, 16.85, 7.15, 24.15, -1.75, -1.55, 'trim')
+for k in range(5): M.box(6.0, 17.6 + k * 1.16, LO, 6.85, 18.7 + k * 1.16, LO + 2.0, 'silver'); M.box(5.97, 17.75 + k * 1.16, LO + 1.35, 6.0, 18.55 + k * 1.16, LO + 1.8, 'black', solid=False); M.box(5.95, 17.85 + k * 1.16, LO + 1.6, 5.98, 17.95 + k * 1.16, LO + 1.7, 'glow' if k % 2 else 'redl', solid=False)
+M.prop('metal_office_desk', -5.6, 20.4, LO, 90, 1, tris=700); [M.lamp(x, 20.5, -2.15, (1, .9, .74), 170, .2) for x in (-3.5, 3.5)]; [M.box(x - .7, 20.4, -1.86, x + .7, 20.6, -1.76, 'glow', solid=False) for x in (-3.5, 3.5)]
+# overhead pipe racks, hangers, drops
+for y in (-9, 9): [M.tube([(-36, y + k * .8, -1.7), (36, y + k * .8, -1.7)], .26, ('silver', 'green', 'rust')[k], n=8) for k in range(3)]; [M.box(x - .06, y - .5, -2.05, x + .06, y + 2.1, -1.97, 'yel', solid=False) or [M.box(x - .05, q - .05, -2.05, x + .05, q + .05, -.35, 'yel', solid=False) for q in (y - .45, y + 2.05)] for x in np.arange(-34, 36, 6.8)]
+for x in (-26, 27): M.tube([(x, -31, -1.3), (x, 31, -1.3)], .34, 'silver', n=12); [M.cyl(x, y, 0, .01, .01, 'yel', n=6, solid=False) for y in ()]; [M.tube([(x, y, -1.3), (x, y, -.4)], .05, 'yel', n=6) for y in np.arange(-28, 30, 8)]
+# stores: small containers, crates, drums and gas bottles
+container(M, -33, 14, LO, 90, 'ct_blue'); container(M, -33, -6, LO, 88, 'ct_red', open=True); container(M, 34.6, 9, LO, 90, 'ct_grey', open=True); container(M, 12, 27.6, LO, 0, 'ct_yel'); container(M, -9, -28, LO, 3, 'ct_green'); container(M, 27, -27, LO, 0, 'ct_red')
+for x, y, r in ((-11, 3, 10), (12, 4, 80), (-28, 2, 0), (28, 2, 35), (2, -13, 0), (-1, 12.6, 15), (16, -24, 60), (-15, 26, 20), (14, -3, 0), (-13, -5, 90)): M.prop('wooden_military_crate', x, y, LO, r, 1.3, tris=700); M.prop('old_military_crate', x + .5, y + 1.15, LO, r + 20, 1.15, tris=600)
+for x, y, n in ((-25, 20, 4), (13, 20, 4), (3, -25, 3), (-35, 3, 4), (35, -18, 4), (-24.5, -4, 3), (10, 9, 3)): [M.prop('barrel_03', x + (i % 2) * .72, y + (i // 2) * .7 + (i % 2) * .2, LO, R.uniform(0, 360), 1, tris=420) for i in range(n)]
+for x, y, r in ((-12, -13, 0), (28, -13, 90), (-28, 26, 0)): M.prop('portable_generator', x, y, LO, r, 1.25, tris=900)
+for x, y in ((-5.9, 14.6), (21, 5), (-21, -20.5)): M.box(x - .85, y - .3, LO, x + .85, y + .3, LO + .12, 'yel'); [M.cyl(x - .6 + k * .4, y, LO + .12, LO + 1.45, .16, ('redp', 'silver', 'blue')[k % 3], n=12, solid=k == 1) or M.cyl(x - .6 + k * .4, y, LO + 1.45, LO + 1.62, .15, 'trim', r1=.05, n=12, solid=False) for k in range(4)]; M.tube([(x - .85, y - .22, LO + 1.0), (x + .85, y - .22, LO + 1.0)], .025, 'yel', n=6)
+# painted walkways
+for a, b in (((-37, -2.6), (-6, -2.6)), ((-37, 5.4), (-6, 5.4)), ((6, -6.4), (37, -6.4)), ((6, 6.8), (37, 6.8))): M.box(a[0], a[1] - .06, LO + .002, b[0], b[1] + .06, LO + .008, 'linep', solid=False)
+# strip lights under the beams, with a few cold ones for contrast
+for x in (-32, -11, 11, 32):
+    for y in (-25, -14, -3, 14, 25): cold = (x + y) % 3 == 0; M.lamp(x, y, -1.5, (.72, .88, 1) if cold else (1, .80, .50), 560, .3); M.box(x - .75, y - .09, -1.24, x + .75, y + .09, -1.15, 'glow', solid=False)
+for x, y in ((-37.6, -20), (-37.6, 20), (37.6, -20), (37.6, 20)): M.lamp(x, y, -2.2, (1, .62, .30), 260, .2); M.box(x - .1, y - .1, -2.2, x + .1, y + .1, -1.9, 'glow', solid=False)
 # ---- derrick on its substructure (centre), climbable to the monkey board
 for a, b in ((-8, -8), (8, -8), (8, 8), (-8, 8)): M.box(a - .5, b - .5, 0, a + .5, b + .5, 4.6, 'yel')
 plate(-9, -9, 9, 9, 5, [(-1, -1, 1, 1)], 'deck'); stair(-6, -16.4, 0, 5, 2.0, 7.4, 0); stair(6, 16.4, 0, 5, 2.0, 7.4, 180); ring([(-5, -9), (9, -9), (9, 9), (7, 9)], 5); ring([(5, 9), (-9, 9), (-9, -9), (-7, -9)], 5)
