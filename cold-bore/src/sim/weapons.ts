@@ -21,6 +21,6 @@ export const WEAPONS: Record<string, Weapon> = Object.fromEntries([
   W('marshal', 'Marshal .50', 'pistol', { dmg: [120, 54, 36], far: [18, 44, .6], rpm: 190, mag: 7, reload: 1.8, bolt: 0, vel: 440, spread: [.034, .0060], kick: [.048, .0120], ads: .18, move: 1.03, sight: 'iron', zoom: [1.2], blurb: 'A hand cannon with opinions.' }),
 ].map(w => [w.id, w]));
 export const SNIPERS = Object.keys(WEAPONS).filter(k => WEAPONS[k].cls === 'sniper' || WEAPONS[k].cls === 'dmr'), SIDEARMS = Object.keys(WEAPONS).filter(k => WEAPONS[k].cls === 'pistol'), PRIMARY = Object.keys(WEAPONS).filter(k => WEAPONS[k].cls !== 'pistol');
-export const CLASSES: { id: string; name: string; guns: string[] }[] = [['sniper', 'Snipers'], ['ar', 'Assault'], ['smg', 'SMG'], ['lmg', 'Machine gun'], ['shotgun', 'Shotgun']].map(([id, name]) => ({ id, name, guns: Object.keys(WEAPONS).filter(k => WEAPONS[k].cls === id || (id === 'sniper' && WEAPONS[k].cls === 'dmr')) }));
+export const CLASSES: { id: string; name: string; guns: string[] }[] = [['sniper', 'Snipers'], ['ar', 'Assault'], ['smg', 'SMG'], ['lmg', 'LMG'], ['shotgun', 'Shotgun']].map(([id, name]) => ({ id, name, guns: Object.keys(WEAPONS).filter(k => WEAPONS[k].cls === id || (id === 'sniper' && WEAPONS[k].cls === 'dmr')) }));
 export const G0 = 9.81;
 export const falloff = (w: Weapon, d: number) => d <= w.far[0] ? 1 : d >= w.far[1] ? w.far[2] : 1 - (1 - w.far[2]) * (d - w.far[0]) / (w.far[1] - w.far[0]);
