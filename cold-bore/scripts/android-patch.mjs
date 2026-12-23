@@ -9,10 +9,13 @@ fs.writeFileSync(gradle, s);
 let m = fs.readFileSync(man, 'utf8');
 if (!m.includes('screenOrientation')) m = m.replace(/<activity\b/, '<activity android:screenOrientation="sensorLandscape"');
 if (!m.includes('appCategory')) m = m.replace(/<application\b/, '<application android:appCategory="game" android:hardwareAccelerated="true" android:largeHeap="true"');
-if (!m.includes('permission.VIBRATE')) m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:glEsVersion="0x00030000" android:required="true" />\n</manifest>');
+if (!m.includes('permission.VIBRATE')) m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />\n    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />\n    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />\n    <uses-feature android:glEsVersion="0x00030000" android:required="true" />\n</manifest>');
+// the stock manifest already asks for INTERNET; asking twice is a build warning
+if ((m.match(/permission\.INTERNET"/g) ?? []).length > 1) m = m.replace(/\s*<uses-permission android:name="android\.permission\.INTERNET"\s*\/>/, '');
 fs.writeFileSync(man, m);
 
 const dir = `android/app/src/main/java/${JSON.parse(fs.readFileSync('capacitor.config.json', 'utf8')).appId.replaceAll('.', '/')}`, act = `${dir}/MainActivity.java`; if (!fs.existsSync(act)) die('MainActivity.java not found');
+for (const f of ['Lan.java', 'LanPlugin.java']) fs.copyFileSync(`android-src/${f}`, `${dir}/${f}`);
 fs.writeFileSync(act, `package com.coldbore.game;
 
 import android.os.Build;
@@ -26,6 +29,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle state) {
+        registerPlugin(LanPlugin.class);
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WindowManager.LayoutParams p = getWindow().getAttributes();
