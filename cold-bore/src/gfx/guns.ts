@@ -32,9 +32,15 @@ export class Gun {
 }
 /** Put both hands on a gun that is already placed in the world. */
 const X = V(), Y = V(), Z = V(), Qq = new T.Quaternion();
-export function holdGun(p: Person, g: Gun, left = 1, rightTo?: T.Vector3) {
+/** Where the supporting wrist can really go: back along the stock by up to `most` until the arm is long enough. In first person the shoulder, which is never seen, then leans in for whatever is left. */
+function within(p: Person, to: T.Vector3, back: T.Vector3, most: number, lean: boolean) {
+  const U = p.bone('L_UpperArm'), F = p.bone('L_Forearm'), H = p.bone('L_Hand'), rest: T.Vector3 = U.userData.rest ??= U.position.clone(); if (!U.position.equals(rest)) { U.position.copy(rest); U.updateMatrixWorld(true); }
+  const a = V().setFromMatrixPosition(U.matrixWorld), f = V().setFromMatrixPosition(F.matrixWorld), e = V().setFromMatrixPosition(H.matrixWorld), L = (a.distanceTo(f) + f.distanceTo(e)) * .97; let k = 0; while (k < most && to.distanceTo(a) > L) { to.addScaledVector(back, .01); k += .01; }
+  const d = to.clone().sub(a), over = d.length() - L; if (lean && over > 0) { a.addScaledVector(d.normalize(), over); U.position.copy(U.parent!.worldToLocal(a)); U.updateMatrixWorld(true); } return to;
+}
+export function holdGun(p: Person, g: Gun, left = 1, rightTo?: T.Vector3, lean = false) {
   g.root.updateMatrixWorld(true); g.root.getWorldQuaternion(Qq); X.set(1, 0, 0).applyQuaternion(Qq); Y.set(0, 1, 0).applyQuaternion(Qq); Z.set(0, 0, 1).applyQuaternion(Qq); const s = g.shape, at = (x: number, y: number, z: number) => g.root.localToWorld(V(x, y, z)); const d = (x: number, y: number, z: number) => V().addScaledVector(X, x).addScaledVector(Y, y).addScaledVector(Z, z);
   // wrist sits behind the grip; fingers wrap forward round it
   const rw = rightTo ?? at(.034, s.grip[1] - .018, s.grip[0] + .088); p.reach('R_UpperArm', 'R_Forearm', 'R_Hand', rw, d(.8, -.75, .2)); p.hand('R', d(-.22, .02, -1), d(-1, .12, .2)); p.curl('R', 1.05, 1.5, .55);
-  if (left > 0 && s.pistol) { const lw = at(-.050, s.fore[1] - .034, s.fore[0] + .070); p.reach('L_UpperArm', 'L_Forearm', 'L_Hand', lw, d(-.8, -.8, .15)); p.hand('L', d(.55, .12, -1), d(1, .1, .45)); p.curl('L', .95, 1.35, .5); } else if (left > 0) { const lw = at(.004, s.fore[1] - .050, s.fore[0] + .080 + g.foreZ); p.reach('L_UpperArm', 'L_Forearm', 'L_Hand', lw, d(-.6, -.9, .1)); p.hand('L', d(.5, .16, -1), d(.42, 1, .1)); p.curl('L', .95, 1.2, .35); }
+  if (left > 0 && s.pistol) { const lw = at(-.050, s.fore[1] - .034, s.fore[0] + .070); p.reach('L_UpperArm', 'L_Forearm', 'L_Hand', lw, d(-.8, -.8, .15)); p.hand('L', d(.55, .12, -1), d(1, .1, .45)); p.curl('L', .95, 1.35, .5); } else if (left > 0) { const lw = within(p, at(lean ? -.014 : .004, s.fore[1] - .050, s.fore[0] + .080 + g.foreZ), Z, lean || s.pump ? .02 : Math.min(.13, Math.max(0, -.14 - s.fore[0])), lean); p.reach('L_UpperArm', 'L_Forearm', 'L_Hand', lw, d(-.6, -.9, .1)); p.hand('L', d(.5, .16, -1), d(.42, 1, .1)); p.curl('L', .95, 1.2, .35); }
 }
