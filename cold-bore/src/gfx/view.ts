@@ -28,12 +28,13 @@ export class View {
   }
   private va = new T.Vector3(); private vb = new T.Vector3();
   /** Eyes adjusting: brighter indoors, normal outside. */
-  adapt(w: { ambient(p: T.Vector3, u: T.Vector3, d: T.Vector3): void }, dt: number, base = 1) { w.ambient(this.cam.position, this.va, this.vb); const l = (this.va.x + this.va.y + this.va.z + this.vb.x + this.vb.y + this.vb.z) / 6, s = G.uSkyAmb.value, r = (s.x + s.y + s.z) / 3 * .6; const t = base * T.MathUtils.clamp(Math.pow(r / (l + .01), .45), .92, 2.4); this.expo += (t - this.expo) * Math.min(1, dt * 1.6); }
+  adapt(w: { ambient(p: T.Vector3, u: T.Vector3, d: T.Vector3): void }, dt: number, base = 1, at?: T.Vector3, shade = 0) { w.ambient(at ?? this.cam.position, this.va, this.vb); const l = (this.va.x + this.va.y + this.va.z + this.vb.x + this.vb.y + this.vb.z) / 6, s = G.uSkyAmb.value, r = (s.x + s.y + s.z) / 3 * .6; const t = base * (1 + shade * .4) * T.MathUtils.clamp(Math.pow(r / (l + .01), at ? .6 : .45), .92, 2.4); this.expo += (t - this.expo) * Math.min(1, dt * 1.6); }
   /** Shadow box: a square of `half` metres around a point. */
   shadowAt(p: T.Vector3, half: number) { const c = this.sc, d = G.uSunDir.value; c.left = c.bottom = -half; c.right = c.top = half; c.position.copy(p).addScaledVector(d, 130); c.up.set(0, 1, 0); c.lookAt(p); c.updateMatrixWorld(true); const px = half * 2 / this.q.shadow; const q = p.clone().applyMatrix4(c.matrixWorldInverse); const o = new T.Vector3(q.x % px, q.y % px, 0).applyQuaternion(c.quaternion); c.position.sub(o); c.updateProjectionMatrix(); c.updateMatrixWorld(true); G.uShadowM.value.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); }
   render() {
     const R = this.R; R.info.reset(); this.resize(); this.scene.overrideMaterial = this.dm; R.setRenderTarget(this.sh); R.clear(false, true); R.render(this.scene, this.sc); this.scene.overrideMaterial = null;
-    R.setRenderTarget(this.rt); R.clear(true, true); R.render(this.scene, this.cam);
+    // good glass cuts through some of the haze
+    const fog = G.uFogD.value; if (this.scope > 0) G.uFogD.value = fog * .5; R.setRenderTarget(this.rt); R.clear(true, true); R.render(this.scene, this.cam); G.uFogD.value = fog;
     const pass = (m: T.ShaderMaterial, to: T.WebGLRenderTarget | null) => { this.quad.material = m; R.setRenderTarget(to); R.render(this.qs, this.qc); };
     if (this.q.bloom) { let src: T.WebGLRenderTarget = this.rt; this.bl.forEach((b, i) => { this.dn.uniforms.t.value = src.texture; this.dn.uniforms.first.value = i ? 0 : 1; this.dn.uniforms.px.value.set(.5 / b.width, .5 / b.height); pass(this.dn, b); src = b; }); for (let i = this.bl.length - 1; i > 0; i--) { this.up.uniforms.t.value = this.bl[i].texture; this.up.uniforms.px.value.set(1 / this.bl[i].width, 1 / this.bl[i].height); pass(this.up, this.bl[i - 1]); } }
     const u = this.fin.uniforms; u.t.value = this.rt.texture; u.b.value = this.bl[0]?.texture ?? null; u.bloom.value = this.q.bloom ? .16 : 0; u.expo.value = this.expo; u.asp.value = this.w / this.h; u.scope.value = this.scope; u.hurt.value = this.hurt; u.px.value.set(1 / this.w, 1 / this.h); pass(this.fin, null);
