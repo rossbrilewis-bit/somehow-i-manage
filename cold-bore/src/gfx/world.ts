@@ -33,7 +33,7 @@ export class World {
   ambient(p: T.Vector3, up: T.Vector3, dn: T.Vector3) {
     const q = this.data.probe, [nx, ny, nz] = q.n, fx = T.MathUtils.clamp((p.x - q.o[0]) / q.g, 0, nx - 1.001), fy = T.MathUtils.clamp((q.o[2] - p.z) / q.g, 0, ny - 1.001), fz = T.MathUtils.clamp((p.y - q.o[1]) / q.gz, 0, nz - 1.001), i = Math.floor(fx), j = Math.floor(fy), k = Math.floor(fz); let w = 0; up.set(0, 0, 0); dn.set(0, 0, 0);
     for (let c = 0; c < 8; c++) { const a = c & 1, b = c >> 1 & 1, e = c >> 2, o = ((k + e) * ny * nx + (j + b) * nx + i + a) * 6, P = this.probe; if (!(P[o] | P[o + 1] | P[o + 2])) continue; const t = (a ? fx - i : 1 - fx + i) * (b ? fy - j : 1 - fy + j) * (e ? fz - k : 1 - fz + k) + 1e-4; w += t; const s = t / 65025; up.x += P[o] ** 2 * s; up.y += P[o + 1] ** 2 * s; up.z += P[o + 2] ** 2 * s; dn.x += P[o + 3] ** 2 * s; dn.y += P[o + 4] ** 2 * s; dn.z += P[o + 5] ** 2 * s; }
-    const s = w ? this.data.meta.lmscale / w : 0; if (!s) { up.copy(G.uSkyAmb.value).multiplyScalar(.5); dn.copy(up).multiplyScalar(.5); } else { up.multiplyScalar(s).addScaledVector(G.uSkyAmb.value as any, .05); dn.multiplyScalar(s).addScaledVector(G.uSkyAmb.value as any, .04); }
+    const s = w ? this.data.meta.lmscale / w : 0; if (!s) { up.copy(G.uSkyAmb.value).multiplyScalar(.5); dn.copy(up).multiplyScalar(.5); } else { up.multiplyScalar(s).addScaledVector(G.uSkyAmb.value as any, .085); dn.multiplyScalar(s).addScaledVector(G.uSkyAmb.value as any, .07); }
   }
   dispose() { this.junk.forEach(j => { j.dispose?.(); j.free?.(); }); this.scene.clear(); this.scene.removeFromParent(); }
 }
