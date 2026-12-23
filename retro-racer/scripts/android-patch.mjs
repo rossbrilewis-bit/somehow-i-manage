@@ -58,5 +58,5 @@ public class MainActivity extends BridgeActivity {
     }
 }
 `);
-for (const f of fs.readdirSync('native/android')) fs.copyFileSync(`native/android/${f}`, `${dir}/${f}`);
+for (const f of fs.readdirSync('native/lan')) fs.copyFileSync(`native/lan/${f}`, `${dir}/${f}`);
 console.log(`android-patch: versionCode ${code}, ${signed ? 'release key' : 'debug key'}`);

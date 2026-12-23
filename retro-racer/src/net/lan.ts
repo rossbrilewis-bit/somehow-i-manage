@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 type Off = { remove: () => void };
-/** What the phone's native side offers (native/android/LanPlugin.java). Browsers cannot open sockets like this, so there it is absent. */
+/** What the phone's native side offers (native/lan/LanPlugin.java). Browsers cannot open sockets like this, so there it is absent. */
 export interface LanApi {
   address(): Promise<{ ip: string }>; host(o: { info: string }): Promise<{ ip: string; port: number }>; join(o: { ip: string; port: number }): Promise<{ id: number }>;
   setInfo(o: { info: string }): Promise<void>; scan(): Promise<void>; stopScan(): Promise<void>; stop(): Promise<void>; kick(o: { id: number }): Promise<void>; send(o: { to: number; data: string; fast: boolean }): unknown;

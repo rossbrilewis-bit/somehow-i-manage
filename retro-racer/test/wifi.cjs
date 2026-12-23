@@ -1,12 +1,13 @@
 // Real game, real sockets: one browser page per "phone", each wired to its own LanHub process.
-// Usage: javac -d OUT native/android/LanHub.java native/test/HubCli.java; vite --port 5199; node test/wifi.cjs OUT SHOTS mode [phones]
+// Usage: javac -d OUT native/lan/LanHub.java native/test/HubCli.java; vite --port 5199; node test/wifi.cjs OUT SHOTS mode [phones]
+// BAD=1 drops 15% of position packets and delays the rest 20-90 ms. LEAVE=guest or host walks out mid-race.
 const { chromium } = require('playwright'), { spawn } = require('child_process'); const [, , HUB, SHOTS, MODE = 'kart', N = '3'] = process.argv;
 const hubs = [], TAG = (process.env.LEAVE ?? '') + MODE;
 function hub(page) {
   const p = spawn('java', ['-Xmx64m', '-cp', HUB, 'com.redline93.game.HubCli'], { stdio: ['pipe', 'pipe', 'ignore'] }); hubs.push(p); let id = 0, buf = ''; const wait = new Map(); let queue = [], flying = false;
   const flush = async () => { if (flying) return; flying = true; while (queue.length) { const q = queue; queue = []; await page.evaluate(l => l.forEach(([e, d]) => (window.__on?.[e] ?? []).forEach(f => f(d))), q).catch(() => 0); } flying = false; };
   p.stdout.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const w = buf.slice(0, i).split('\t'); buf = buf.slice(i + 1); if (w[0] === 'ok' || w[0] === 'err') { wait.get(+w[1])?.(w); wait.delete(+w[1]); } else { queue.push(w[0] === 'msg' ? ['msg', { from: +w[1], data: w.slice(2).join('\t') }] : w[0] === 'found' ? ['found', { ip: w[1], port: +w[2], info: w[3] }] : [w[0], { id: +w[1] }]); void flush(); } } });
-  return (cmd, ...a) => new Promise((ok, no) => { const n = ++id; if (cmd !== 'send') wait.set(n, w => (w[0] === 'ok' ? ok(w.slice(2)) : no(new Error(w[2])))); else ok(); p.stdin.write([cmd, n, ...a].join('\t') + '\n'); });
+  return (cmd, ...a) => new Promise((ok, no) => { const n = ++id; if (cmd !== 'send') wait.set(n, w => (w[0] === 'ok' ? ok(w.slice(2)) : no(new Error(w[2])))); else ok(); const go = () => p.stdin.writable && p.stdin.write([cmd, n, ...a].join('\t') + '\n'); if (process.env.BAD && cmd === 'send' && a[1] === '1') { if (Math.random() > 0.15) setTimeout(go, 20 + Math.random() * 70); } else go(); });
 }
 const INIT = () => { window.__on = {}; const c = (...a) => window.__hub(...a.map(String)); window.__lan = { addListener: (e, f) => { (window.__on[e] ??= []).push(f); return { remove: () => { window.__on[e] = window.__on[e].filter(g => g !== f); } }; }, address: async () => ({ ip: (await c('address'))[0] }), host: async o => { const r = await c('host', o.info); return { ip: r[0], port: +r[1] }; }, join: async o => ({ id: +(await c('join', o.ip, o.port))[0] }), setInfo: o => c('setInfo', o.info), scan: () => c('scan'), stopScan: () => c('stopScan'), stop: () => c('stop'), kick: o => c('kick', o.id), send: o => { void c('send', o.to, o.fast ? 1 : 0, o.data); } }; };
 const PLACE = { kart: ['Karts and formulas', '2'], f1: ['F1', '2'], derby: ['Demolition derby'], drift: ['Drift'], banger: ['Banger race', '2'] }[MODE];

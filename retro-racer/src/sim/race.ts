@@ -154,7 +154,7 @@ export class RaceSim implements Sim {
     if (this.started && !c.finished && c.speed < 5 && !c.out) c.stuckT += dt; else if (c.speed > 7) c.stuckT = 0;
     const wrong = Math.cos(wrap(c.yaw - Math.atan2(L.tx, L.tz))) < -0.3;
     if (c.isPlayer) this.wrongT = wrong && c.speed > 3 ? this.wrongT + dt : 0;
-    if (c.isPlayer && this.started && !c.finished && !c.out && c.stuckT > 2.2 && c.gas > 0) { this.reset(c); this.ev.push({ t: 'msg', text: 'Back on track' }); }
+    if (c.isPlayer && this.started && !c.finished && !c.out && c.stuckT > 2.2 && c.gas + c.brake > 0) { this.reset(c); this.ev.push({ t: 'msg', text: 'Back on track' }); }
     if (!c.isPlayer && (c.stuckT > 3.5 || (wrong && c.speed < 8 && c.stuckT > 1))) this.reset(c);
   }
   reset(c: Car) { const q = this.track.at(c.loc.s, clamp(c.loc.d, -3, 3)); c.place3(q.x, q.y, q.z, q.yaw); c.vx = Math.sin(q.yaw) * 8; c.vz = Math.cos(q.yaw) * 8; c.stuckT = 0; c.daze = 0; }

@@ -27,13 +27,13 @@ npm run build    # one self-contained file: dist/index.html
 | `src/career` | Teams, divisions, story, scouting, saves |
 | `src/ui`, `src/hud.ts`, `src/input.ts` | Menus, in-race display, touch, tilt, keyboard and gamepad |
 | `src/net` | WiFi rooms: lobby, start, results, car positions. Each phone drives its own car; the host runs the computer cars and decides the result |
-| `native/android` | The sockets behind WiFi races (Java), copied into the Android project |
+| `native/lan` | The sockets behind WiFi races (Java), copied into the Android project |
 | `scripts/android-patch.mjs` | Landscape, full screen, highest refresh rate, version and signing for the APK |
 
 WiFi races are tested with several browser pages, each joined to the real Java networking:
 
 ```
-javac -d hub native/android/LanHub.java native/test/HubCli.java
+javac -d hub native/lan/LanHub.java native/test/HubCli.java
 npx vite --port 5199 &
 node test/wifi.cjs hub /tmp derby 3     # also kart, f1, banger, drift; needs Playwright
 ```
