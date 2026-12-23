@@ -34,6 +34,6 @@ Rules the user set
 ## Last stretch (23 Dec)
 - Textures ship as KTX2 (`tools/ktx.mjs`, sources in `art/`): 210-290 MB of graphics memory per map, was 825-976.
 - APK from CI: about 154 MB, signed with the release key.
-- Final and checked: ironworks, harbour, alpine, desert, rig, oldtown. Still to bake with the current scripts, in this order: jungle, rooftops (`tools/run.sh <map>`, then `npx vite-node tools/nav.ts <map>`). After each: `tools/ktx.mjs`, look at it, play its contracts, `npm test`. Then hand over the APK.
+- Final and checked: ironworks, harbour, alpine, desert, rig, oldtown, jungle. Still to bake with the current scripts, in this order: rooftops (`tools/run.sh <map>`, then `npx vite-node tools/nav.ts <map>`). After each: `tools/ktx.mjs`, look at it, play its contracts, `npm test`. Then hand over the APK.
 - The build container cannot download workflow artifacts (blob storage host is blocked). Hand over by the Actions page, or by a release if the owner agrees.
 - Never tried on a real phone: frame rate, Back button, Wi-Fi play.
