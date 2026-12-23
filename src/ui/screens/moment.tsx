@@ -11,7 +11,7 @@ import {
 } from '../../engine/chance';
 import { frameView, camPt, camAngle, unproject, drawPitch, drawGoal, drawPlayer, drawBall, toScreen, kitsFor, skinFor, hairFor, type View, type Kit } from './pitch3d';
 
-const MIN_SWIPE = 22;   // px
+const MIN_SWIPE = 22;   // px: shorter than this and nothing happens
 
 interface Flight {
   path: BallPt[]; t0: number; extra?: BallPt[];   // extra: where the ball carries on after the decisive moment
@@ -31,21 +31,11 @@ function along(path: BallPt[], t: number): BallPt {
 }
 const OUT_TXT: Record<ShotOutcome, string> = { goal: 'GOAL!', saved: 'Saved!', wide: 'Wide!', over: 'Over the bar!', post: 'Off the post!', blocked: 'Blocked!' };
 
-/** Power from swipe speed (px per ms): about 1 for a firm flick; over ~1.1 is lofted / risks blazing it over. */
-export const swipePower = (pxPerMs: number) => Math.max(0.3, Math.min(1.5, 0.45 + pxPerMs * 0.6));
-/** Bend of a swipe from its path on the ground: -1..1, positive when it bows to the right of travel. */
-export function swipeBend(pts: Pt[]): number {
-  if (pts.length < 3) return 0;
-  const a = pts[0], b = pts[pts.length - 1];
-  const vx = b.x - a.x, vy = b.y - a.y, L = Math.hypot(vx, vy);
-  if (L < 1e-6) return 0;
-  const px = -vy / L, py = vx / L;
-  let dev = 0;
-  for (const p of pts) { const d = (p.x - a.x) * px + (p.y - a.y) * py; if (Math.abs(d) > Math.abs(dev)) dev = d; }
-  // a bow of a third of the swipe's length is a full curl; small wobbles are ignored so a straight swipe goes straight
-  const k = dev / L;
-  return Math.abs(k) < 0.07 ? 0 : Math.max(-1, Math.min(1, (k - Math.sign(k) * 0.07) * 3.8));
-}
+/** Power from how fast your finger is moving as you let go (px per ms): a slow release still plays a
+ *  firm ground pass; a quick flick at the end hits it hard and lifts it. */
+export const releasePower = (pxPerMs: number) => Math.max(0.55, Math.min(1.5, 0.45 + pxPerMs * 0.6));
+const START_R = 90;     // px: a drawing has to start this close to the ball
+const CANCEL_R = 34;    // px: bring your finger back this close to the ball to start again
 
 export function MomentGame({ m, onDone, onSkip }: { m: Match; onDone: (r: MomentResult) => void; onSkip?: () => void }) {
   const [sc] = useState<Scene | undefined>(() => m.momentScene(Math.random));
@@ -56,7 +46,9 @@ export function MomentGame({ m, onDone, onSkip }: { m: Match; onDone: (r: Moment
     focus: undefined as Pt | undefined,   // what the camera follows: the ball carrier, or where a pass is going
     keeperX: 50, dive: 0, diveTo: 0, diveAt: 0, ripple: 0, spin: 0,
     ball: undefined as undefined | { x: number; y: number; z: number }, flight: undefined as Flight | undefined, assister: undefined as number | undefined,
-    drag: undefined as undefined | { t: number; pts: { x: number; y: number }[]; len: number },
+    drag: undefined as undefined | { pts: { x: number; y: number; t: number }[]; len: number; away: boolean },
+    trail: undefined as undefined | { pts: { x: number; y: number }[]; at: number },   // the drawing, fading after you let go
+    hint: '',
     view: undefined as View | undefined, kits: undefined as undefined | [Kit, Kit, Kit],
     cam: undefined as undefined | { fx: number; fy: number; rot: number }, size: { w: 0, h: 0 },
     gait: new Map<string, { x: number; y: number; ph: number; mv: boolean }>(),
@@ -159,25 +151,22 @@ export function MomentGame({ m, onDone, onSkip }: { m: Match; onDone: (r: Moment
     const b = S.ball ?? { x: hold.x + 0.7, y: hold.y + 0.25, z: 0 };
     ents.push({ y: b.y + 0.01, draw: () => drawBall(c, v, b.x, b.y, b.z, S.spin) });
     ents.sort((p, q) => p.y - q.y).forEach(e => e.draw());
-    if (S.drag && frozen) drawPreview(c, v);
+    drawTrail(c);
   }
 
-  /** While swiping: your finger's trail, and the bent path the ball will take along the ground. */
-  function drawPreview(c: CanvasRenderingContext2D, v: View) {
-    const d = S.drag!, r = canvas.current!.getBoundingClientRect();
-    c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round';
-    c.beginPath(); d.pts.forEach((p, i) => (i ? c.lineTo(p.x - r.left, p.y - r.top) : c.moveTo(p.x - r.left, p.y - r.top))); c.stroke();
-    const k = readKick();
-    if (!k) return;
-    // the aiming line: where the ball will go (no defenders, no error), coloured by what it reaches
-    const col = k.sim.end.kind === 'shot' ? '#ffd166' : k.sim.end.kind === 'pass' ? '#ffffff' : '#ff8a8a';
-    c.strokeStyle = col; c.lineWidth = 3; c.setLineDash([7, 6]);
-    c.beginPath();
-    k.sim.path.forEach((p, i) => { if (i % 3 && i !== k.sim.path.length - 1) return; const [sx, sy] = toScreen(v, p.x, p.y); if (i) c.lineTo(sx, sy); else c.moveTo(sx, sy); });
-    c.stroke(); c.setLineDash([]);
-    const e = k.sim.path[k.sim.path.length - 1];
-    const [ex, ey] = toScreen(v, e.x, e.y);
-    c.fillStyle = col; c.beginPath(); c.arc(ex, ey, 6, 0, 7); c.fill();
+  /** The path you are drawing (and, briefly, the one you just let go of). */
+  function drawTrail(c: CanvasRenderingContext2D) {
+    const r = canvas.current!.getBoundingClientRect();
+    const d = S.drag, t = S.trail;
+    const pts = d ? d.pts : t ? t.pts : undefined;
+    if (!pts || pts.length < 2) return;
+    const fade = d ? 1 : Math.max(0, 1 - (performance.now() - t!.at) / 700);
+    if (fade <= 0) { S.trail = undefined; return; }
+    c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+    const path = () => { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x - r.left, p.y - r.top) : c.moveTo(p.x - r.left, p.y - r.top))); };
+    c.globalAlpha = 0.35 * fade; c.strokeStyle = '#2ee59d'; c.lineWidth = 14; path(); c.stroke();
+    c.globalAlpha = 0.95 * fade; c.strokeStyle = '#ffffff'; c.lineWidth = 5; path(); c.stroke();
+    c.restore();
   }
 
   // ---- input: the swipe is read on the ground plane, so aiming matches what you see ----
@@ -185,44 +174,60 @@ export function MomentGame({ m, onDone, onSkip }: { m: Match; onDone: (r: Moment
     const r = canvas.current!.getBoundingClientRect();
     return unproject(S.view!, p.x - r.left, p.y - r.top);
   };
-  /** What the current swipe means: who or where, and how much bend. */
-  function readKick(): undefined | { dx: number; dy: number; bend: number; sim: KickSim } {
-    const d = S.drag;
-    if (!d || !sc || !S.view || d.pts.length < 2) return undefined;
-    const a = d.pts[0], b = d.pts[d.pts.length - 1];
-    if (Math.hypot(b.x - a.x, b.y - a.y) < MIN_SWIPE) return undefined;
-    const w = d.pts.map(toWorld), wa = w[0], wb = w[w.length - 1];
-    const dx = wb.x - wa.x, dy = wb.y - wa.y, bend = swipeBend(w);
-    return { dx, dy, bend, sim: simulateKick(sc, { dx, dy, bend, power: 0.8 }, Math.random, { preview: true }) };
-  }
+  /** Where the ball sits on screen. */
+  const ballScreen = () => {
+    const r = canvas.current!.getBoundingClientRect(), h = sc!.actors[sc!.holder];
+    const [x, y] = toScreen(S.view!, h.x + 0.7, h.y + 0.25, 0.3);
+    return { x: x + r.left, y: y + r.top };
+  };
   const down = (e: PointerEvent) => {
-    if (S.done || S.flight) return;
+    if (S.done || S.flight || !S.view) return;
+    const b = ballScreen();
+    if (Math.hypot(e.clientX - b.x, e.clientY - b.y) > START_R) { S.hint = 'Start your swipe on the ball'; return; }
+    S.hint = '';
     (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
-    S.drag = { t: performance.now(), pts: [{ x: e.clientX, y: e.clientY }], len: 0 };
+    S.drag = { pts: [{ x: b.x, y: b.y, t: performance.now() }], len: 0, away: false };
   };
   const move = (e: PointerEvent) => {
     const d = S.drag;
     if (!d) return;
     const l = d.pts[d.pts.length - 1];
     const step = Math.hypot(e.clientX - l.x, e.clientY - l.y);
-    if (step >= 2) { d.pts.push({ x: e.clientX, y: e.clientY }); d.len += step; }
+    if (step < 2) return;
+    d.pts.push({ x: e.clientX, y: e.clientY, t: performance.now() }); d.len += step;
+    // back on the ball without letting go: wipe the drawing and start again from here
+    const b = ballScreen(), near = Math.hypot(e.clientX - b.x, e.clientY - b.y) < CANCEL_R;
+    // (while the finger is on the ball the drawing stays empty: it starts once you move off it)
+    if (!near && d.len > 50) d.away = true;
+    if (near) {
+      if (d.away) S.hint = 'Cleared: draw again';
+      S.drag = { pts: [{ x: b.x, y: b.y, t: performance.now() }], len: 0, away: false };
+    }
   };
   const up = (e: PointerEvent) => {
     const d = S.drag;
     if (!d) return;
     move(e);
-    const k = readKick();
-    const ms = performance.now() - d.t;
+    const dd = S.drag!;
     S.drag = undefined;
-    if (!k || S.done || S.flight) return;
-    act(k.dx, k.dy, k.bend, swipePower(d.len / Math.max(40, ms)));
+    const a = dd.pts[0], z = dd.pts[dd.pts.length - 1];
+    if (S.done || S.flight || dd.len < MIN_SWIPE || Math.hypot(z.x - a.x, z.y - a.y) < MIN_SWIPE) return;
+    // how fast the finger was moving over the last tenth of a second
+    const now = performance.now();
+    let i = dd.pts.length - 1;
+    while (i > 0 && now - dd.pts[i - 1].t < 100) i--;
+    const p0 = dd.pts[Math.max(0, i - 1)], seg = dd.pts.slice(Math.max(0, i - 1)).reduce((s2, p, k, arr) => k ? s2 + Math.hypot(p.x - arr[k - 1].x, p.y - arr[k - 1].y) : 0, 0);
+    const speed = seg / Math.max(16, now - p0.t);
+    S.trail = { pts: dd.pts.map(p => ({ x: p.x, y: p.y })), at: now };
+    S.hint = '';
+    act(dd.pts.map(toWorld), releasePower(speed));
   };
 
-  function act(dx: number, dy: number, bend: number, power: number) {
+  function act(drawn: Pt[], power: number) {
     if (!sc) return;
     S.touched = true;
     const h = sc.actors[sc.holder];
-    const sim = simulateKick(sc, { dx, dy, bend, power }, Math.random);
+    const sim = simulateKick(sc, { pts: drawn, power }, Math.random);
     const e = sim.end, path = sim.path, last = path[path.length - 1];
     const now = performance.now();
     const lift = path.reduce((m, p) => Math.max(m, p.z), 0);
@@ -269,29 +274,27 @@ export function MomentGame({ m, onDone, onSkip }: { m: Match; onDone: (r: Moment
     }, last.t * 1000);
   }
 
-  const k = S.drag ? readKick() : undefined;
-  const curl = k && Math.abs(k.bend) > 0.1 ? (k.bend > 0 ? ' ↷' : ' ↶') : '';
-  const label = !k ? '' : k.sim.end.kind === 'pass' ? `Pass → ${sc.actors[k.sim.end.to].name}${curl}` : k.sim.end.kind === 'shot' ? `Shoot${curl}` : `Into space${curl}`;
+  const label = S.drag ? (S.drag.len < MIN_SWIPE ? S.hint : 'Let go to kick · back to the ball to redo') : S.hint;
   const [ours, theirs] = S.kits ?? [];
   const frozen = !S.flight && !S.done;
   // screen positions of the ball carrier, team-mates and goal (used by automated tests; harmless otherwise)
-  const pts = S.view ? { holder: toScreen(S.view, holder.x, holder.y, 1.2), goal: toScreen(S.view, 50, 0, 1), mates: sc.actors.map(a => toScreen(S.view!, a.x, a.y, 1.2)), defs: sc.defs.map(d => toScreen(S.view!, d.x, d.y, 1.2)), ball: S.ball ? toScreen(S.view!, S.ball.x, S.ball.y, S.ball.z) : undefined } : undefined;
+  const pts = S.view ? { foot: toScreen(S.view, holder.x + 0.7, holder.y + 0.25, 0.3), holder: toScreen(S.view, holder.x, holder.y, 1.2), goal: toScreen(S.view, 50, 0, 1), posts: [toScreen(S.view, GOAL.l, 0, 0), toScreen(S.view, GOAL.r, 0, 0)], kx: keeperAt(holder), mates: sc.actors.map(a => toScreen(S.view!, a.x, a.y, 1.2)), defs: sc.defs.map(d => toScreen(S.view!, d.x, d.y, 1.2)), ball: S.ball ? toScreen(S.view!, S.ball.x, S.ball.y, S.ball.z) : undefined } : undefined;
   return <div class="moment full">
-    <canvas ref={canvas} class="mpitch" data-pts={pts ? JSON.stringify(pts) : ''} data-result={S.banner} data-frozen={frozen ? '1' : ''}
+    <canvas ref={canvas} class="mpitch" data-pts={pts ? JSON.stringify(pts) : ''} data-result={S.banner} data-frozen={frozen ? '1' : ''} data-drawing={S.drag ? String(S.drag.pts.length) : ''}
       data-world={JSON.stringify([...sc.actors, ...sc.defs].map(p => [Math.round(p.x * 100), Math.round(p.y * 100)]))}
-      onPointerDown={down as any} onPointerMove={move as any} onPointerUp={up as any} onPointerCancel={() => { S.drag = undefined; }} />
+      onPointerDown={down as any} onPointerMove={move as any} onPointerUp={up as any} onPointerCancel={() => { S.drag = undefined; }} onPointerLeave={(e: any) => { if (S.drag && e.pointerType === 'mouse') up(e); }} />
     <div class="mtop">
       <span class="mtag">⚡ Attacking moment</span>
       <span class="mscore"><b>{m.T[0].t.short}</b> {m.score[0]} – {m.score[1]} <b>{m.T[1].t.short}</b> <span class="mmin">{P.minute}'</span></span>
     </div>
     <div class="mhint">
-      {label && !S.done ? <span class={'mintent ' + (k?.sim.end.kind === 'shot' ? 'shot' : k?.sim.end.kind === 'pass' ? '' : 'wild')}>{label}</span>
+      {label && !S.done ? <span class="mintent soft">{label}</span>
         : S.note && !S.done ? <span class="mintent soft">{S.note}</span>
         : <><span class="tag mstat"><b>{holder.name}</b> <i title="Shot power">PWR {Math.round((holder.lon ?? holder.fin) * 0.5 + holder.fin * 0.2 + (holder.str ?? 60) * 0.3)}</i> <i title="Curl">CRL {holder.tec}</i> <i title="Pace">PAC {holder.pace}</i></span><span class="tag">{sc.passes}/{MAX_PASSES} passes</span></>}
     </div>
     {S.banner && <div class={'mbanner ' + S.bannerCls}>{S.banner}</div>}
     <div class="mbot">
-      {frozen && !S.touched && <div class="mhelp">The ball goes where you swipe: at a team-mate to pass, at the goal to shoot. Swipe <b>faster</b> for power and height, <b>bend</b> it to curl.
+      {frozen && !S.touched && <div class="mhelp">Put your finger on the ball and <b>draw the path</b> you want: the ball follows it when you let go. Curve it to bend the ball; <b>flick</b> at the end for power and height. Back to the ball to redraw.
         {ours && theirs && <> You <i class="kitdot" style={{ background: ours.shirt }} /> · them <i class="kitdot" style={{ background: theirs.shirt }} /></>}</div>}
       <div class="btns">
         <button class="btn sm" disabled={S.done} onClick={() => { S.touched = false; finish({ kind: 'auto' }, 'The players play it out…', '', 500); }}>Let them play it</button>

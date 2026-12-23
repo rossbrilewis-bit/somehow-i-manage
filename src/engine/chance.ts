@@ -116,7 +116,8 @@ function markTarget(sc: Scene, d: Pt, recv?: number): Pt {
 export const GOAL_HT = 5.2;          // crossbar height (the goal is drawn 1.5x real size)
 const GRAV = 14.4;                   // units/s² (1 unit ≈ 0.68 m)
 
-export interface KickIn { dx: number; dy: number; bend: number; power: number }
+/** A kick: the path drawn with the finger on the pitch (from the ball), and power 0.3..1.5. */
+export interface KickIn { pts: Pt[]; power: number }
 export interface BallPt { t: number; x: number; y: number; z: number }
 export type ShotOutcome = 'goal' | 'saved' | 'wide' | 'over' | 'post' | 'blocked';
 export type KickEnd =
@@ -134,19 +135,49 @@ export const kickLift = (power: number) => Math.max(0, clamp(power, 0.3, 1.5) - 
 export const runPace = (a: Actor) => runSpeed(a);
 
 /**
- * The ball's line on the ground: straight along the swipe, bowed by the curl, and back on the swipe's
- * line by the time it reaches the goal line (or 30 units out), so the swipe is always where it ends up.
+ * The ball's line on the ground follows the path you drew from the ball, then carries straight on in the
+ * direction you finished. `fidelity` (0..1) is how much of the drawn bend the player can actually put on
+ * it (the rest straightens towards a direct line); `err` turns the whole path by a small angle.
  */
-export function groundPath(from: Pt, dx: number, dy: number, curl: number) {
-  const L0 = Math.hypot(dx, dy) || 1, ux = dx / L0, uy = dy / L0, nx = -uy, ny = ux;
-  const L = uy < -0.05 ? clamp(from.y / -uy, 8, 70) : 30;
-  const h = clamp(curl * 0.11 * L, -4, 4);
-  return (sd: number): Pt => { const q = sd / L, off = 4 * h * q * (1 - q); return { x: from.x + ux * sd + nx * off, y: from.y + uy * sd + ny * off }; };
+export function drawnPath(from: Pt, pts: Pt[], fidelity: number, err = 0) {
+  // drawn relative to the ball, so it always starts at the ball
+  const o = pts[0], raw = pts.map(p => ({ x: from.x + p.x - o.x, y: from.y + p.y - o.y }));
+  const end = raw[raw.length - 1], cx = end.x - from.x, cy = end.y - from.y, CL2 = cx * cx + cy * cy || 1;
+  const c = Math.cos(err), sn = Math.sin(err);
+  let dev = 0;
+  const q = raw.map(p => {
+    const t = ((p.x - from.x) * cx + (p.y - from.y) * cy) / CL2, ox = from.x + cx * t, oy = from.y + cy * t;
+    const d = (p.x - ox) * (-cy) + (p.y - oy) * cx;          // signed sideways distance × chord length
+    if (Math.abs(d) > Math.abs(dev)) dev = d;
+    const bx = ox + (p.x - ox) * fidelity - from.x, by = oy + (p.y - oy) * fidelity - from.y;
+    return { x: from.x + bx * c - by * sn, y: from.y + bx * sn + by * c };
+  });
+  const cum = [0];
+  for (let i = 1; i < q.length; i++) cum.push(cum[i - 1] + Math.hypot(q[i].x - q[i - 1].x, q[i].y - q[i - 1].y));
+  const total = cum[cum.length - 1];
+  // the direction it leaves the drawing in: the last ~3 units drawn, so a wobble at the very end doesn't send it astray
+  let j = q.length - 1;
+  while (j > 0 && total - cum[j] < 3) j--;
+  const last = q[q.length - 1], tl = Math.hypot(last.x - q[j].x, last.y - q[j].y) || 1;
+  const ux = total > 0 ? (last.x - q[j].x) / tl : 0, uy = total > 0 ? (last.y - q[j].y) / tl : -1;
+  const curl = clamp(dev / CL2 * 4 * fidelity, -1, 1);        // how bent the ball's path is, for the keeper
+  const at = (sd: number): Pt => {
+    if (sd >= total) return { x: last.x + ux * (sd - total), y: last.y + uy * (sd - total) };
+    let i = 1; while (i < cum.length - 1 && cum[i] < sd) i++;
+    const k = (sd - cum[i - 1]) / Math.max(1e-6, cum[i] - cum[i - 1]);
+    return { x: q[i - 1].x + (q[i].x - q[i - 1].x) * k, y: q[i - 1].y + (q[i].y - q[i - 1].y) * k };
+  };
+  return { at, curl };
+}
+/** A drawn path for tests and the AI: from the ball towards `to`, bowed by `bend` (-1..1, + bows right). */
+export function arcPts(from: Pt, to: Pt, bend = 0, n = 12): Pt[] {
+  const vx = to.x - from.x, vy = to.y - from.y, L = Math.hypot(vx, vy) || 1, nx = -vy / L, ny = vx / L;
+  return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, off = 4 * bend * 0.25 * L * t * (1 - t); return { x: from.x + vx * t + nx * off, y: from.y + vy * t + ny * off }; });
 }
 
 /**
- * Simulate a kick. kick.dx/dy: the swipe's direction on the pitch; bend -1..1 (+ bows to the right);
- * power 0.3..1.5 from the swipe's speed. opts.preview: no randomness and no defenders (the aiming line).
+ * Simulate a kick along the drawn path. power 0.3..1.5 from how fast you let go.
+ * opts.preview: no randomness and no defenders.
  */
 export function simulateKick(sc: Scene, kick: KickIn, rnd: () => number, opts: { preview?: boolean } = {}): KickSim {
   const a = sc.actors[sc.holder];
@@ -157,10 +188,10 @@ export function simulateKick(sc: Scene, kick: KickIn, rnd: () => number, opts: {
   const header = (sc.airborne ?? 0) > 1.2;
   const skill = header ? (a.hea * 2 + a.cmp) / 3 : (a.pas + a.fin + a.tec) / 3;
   const err = opts.preview ? 0 : gauss(rnd) * (Math.PI / 180) * 1.1 * (header ? 3 : 1) * (1.45 - skill / 99) * (1 + Math.max(0, pw - 1.15) * 2.5);
-  const c = Math.cos(err), sn = Math.sin(err);
-  const dx = kick.dx * c - kick.dy * sn, dy = kick.dx * sn + kick.dy * c;
-  const curl = header ? 0 : clamp(kick.bend, -1, 1) * curlSkill(a);
-  const ground = groundPath(from, dx, dy, curl);
+  // better technique follows more of the drawn bend; a header just goes in the direction you drew
+  const pts = header && kick.pts.length > 1 ? [kick.pts[0], kick.pts[kick.pts.length - 1]] : kick.pts;
+  const dp = drawnPath(from, pts.length > 1 ? pts : [from, { x: from.x, y: from.y - 1 }], curlSkill(a), err);
+  const curl = dp.curl, ground = dp.at;
   const v0 = kickSpeed(a, pw) * (header ? 0.6 : 1);
   let vz = header ? 1.5 : kickLift(pw) * (opts.preview ? 1 : 1 + gauss(rnd) * 0.06);
   // heading for the goal mouth? then team-mates let it go through
