@@ -1,18 +1,16 @@
 # Cold Bore: where things stand
 
 Done
-- Renderer, baked lighting, six rifles, soldiers with poses, foliage, water.
-- Map scripts in `tools/maps`: ironworks, oldtown, harbour, alpine, desert, rooftops. Only quick (`-q`) test bakes so far.
-  Checked on screen: ironworks, oldtown, harbour. Alpine was re-lit and rebaked but not looked at since. Desert and rooftops not yet seen.
-
-All eight map scripts are written, seen on screen in quick bakes, and pass the reachability check (`tools/nav.ts`).
+- All eight maps modelled and playable; full-quality light bakes are committed one map at a time (`git log -- public/a/maps`).
+- Fourteen guns, bots, 8v8, One Man Army, pickups, sliding, ledge climbing, ladders.
+- Career: 24 contracts, photos, shop, bullet camera, payout screen.
+- Play over Wi-Fi: tested with two copies in a browser and with the Android socket code on a desktop, not yet on real phones.
+- Android build in GitHub Actions.
 
 Next
-1. Full-quality bakes of all eight (running in the background from the scratchpad), then commit `public/a/maps`. `garden` must not ship.
-2. Game code: match simulation, bots, player, scope, touch HUD, 8v8, One Man Army.
-3. Career: story, about 24 missions, target photos, wind, decoys, money, shop.
-4. Sound, menus, performance pass, tests, Android build workflow, README, credits.
-5. More guns, then multiplayer.
+1. Finish the remaining bakes, then replay every contract on them (`dev/jobs.cjs`) and redraw the home and map pictures.
+2. Try it on a real phone: frame rate, touch, Back button, Wi-Fi play.
+3. Internet play needs an online service: ask the user first.
 
 Rebuilding the asset cache in a fresh container
 - `pip install bpy` into a venv and point `CB_PY` at it.
