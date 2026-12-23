@@ -70,7 +70,7 @@ class Map:
         for h0, h1, q0, q1 in holes:
             s.quad((h0, 0, q0), (h1, 0, q0), (h1, th, q0), (h0, th, q0), reveal); s.quad((h0, th, q1), (h1, th, q1), (h1, 0, q1), (h0, 0, q1), reveal); s.quad((h0, th, q0), (h0, th, q1), (h0, 0, q1), (h0, 0, q0), reveal); s.quad((h1, 0, q0), (h1, 0, q1), (h1, th, q1), (h1, th, q0), reveal)
         s.quad((0, 0, z1), (L, 0, z1), (L, th, z1), (0, th, z1), cap or reveal)
-        if ends: s.quad((0, th, z0), (0, 0, z0), (0, 0, z1), (0, th, z1), reveal); s.quad((L, 0, z0), (L, th, z0), (L, th, z1), (L, 0, z1), reveal)
+        e = .012; ends and (s.quad((e, th, z0), (e, 0, z0), (e, 0, z1), (e, th, z1), reveal), s.quad((L - e, 0, z0), (L - e, th, z0), (L - e, th, z1), (L - e, 0, z1), reveal))
         s.pop()
     def slab(s, x0, y0, x1, y1, z0, z1, mat, holes=(), top=None, bot=None):
         """floor slab with rectangular holes (x0,y0,x1,y1)"""
@@ -115,7 +115,7 @@ class Map:
             an = np.radians(np.linspace(200, 340, 6))
             for z in np.arange(z0 + 2.4, z1 + 1, 1.0): c = [(-.24, 0), *[(.4 * math.cos(a), -.18 + .5 * math.sin(a)) for a in an], (.24, 0)]; [s.beam((*p, z), (*q, z), .012, .05, mat) for p, q in zip(c, c[1:])]
             for a in an: s.beam((.4 * math.cos(a), -.18 + .5 * math.sin(a), z0 + 2.4), (.4 * math.cos(a), -.18 + .5 * math.sin(a), z1 + .9), .03, .012, mat)
-        f = s.P((0, 1, 0)) - s.P((0, 0, 0)); p = s.P((0, 0, 0)); s.ladders.append(dict(x=p[0], y=p[1], z0=s.P((0, 0, z0))[2], z1=s.P((0, 0, z1))[2], fx=f[0], fy=f[1])); s.pop()
+        f = s.P((0, 1, 0)) - s.P((0, 0, 0)); p = s.P((0, 0, 0)); b = s.meta['bounds']; (b[0] - 3 < p[0] < b[3] + 3 and b[1] - 3 < p[1] < b[4] + 3) and s.ladders.append(dict(x=p[0], y=p[1], z0=s.P((0, 0, z0))[2], z1=s.P((0, 0, z1))[2], fx=f[0], fy=f[1])); s.pop()
     def terrain(s, x0, y0, x1, y1, step, fn, mat, dens=1.0, solid=True):
         nx, ny = max(1, round((x1 - x0) / step)), max(1, round((y1 - y0) / step)); g = np.array([[[x, y, fn(x, y)] for x in np.linspace(x0, x1, nx + 1)] for y in np.linspace(y0, y1, ny + 1)]); e = .25
         n = np.array([[V(fn(p[0] - e, p[1]) - fn(p[0] + e, p[1]), fn(p[0], p[1] - e) - fn(p[0], p[1] + e), 2 * e) for p in r] for r in g]); n /= np.linalg.norm(n, axis=2, keepdims=True); s.patch(g, mat, nrm=n, dens=dens, solid=solid)
@@ -247,6 +247,8 @@ def bake(M, size=4096, spp=96, sunspp=12, quick=False):
             else:
                 C = np.array([[x, y, z, 1] for z in (lo[2], hi[2]) for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))]) @ m.T; C = C[:, :3]
                 for a, b, c, e in ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)): M.col.append(np.array([[C[a], C[b]], [C[e], C[c]]]))
+    if '-g' in sys.argv: # geometry only, for the reachability check
+        c = np.concatenate([np.stack([q[:-1, :-1], q[:-1, 1:], q[1:, 1:], q[:-1, :-1], q[1:, 1:], q[1:, :-1]], 2).reshape(-1, 3) for q in map(np.asarray, M.col)]); os.makedirs(f'{CACHE}/geo', exist_ok=True); np.stack([c[:, 0], c[:, 2], -c[:, 1]], 1).astype('<f4').tofile(f'{CACHE}/geo/{name}.bin'); json.dump(dict(meta=mt, spawns=M.spawns, ladders=[dict(x=l['x'], z=-l['y'], y0=l['z0'], y1=l['z1'], fx=l['fx'], fz=-l['fy']) for l in M.ladders]), open(f'{CACHE}/geo/{name}.json', 'w'), default=float); return
     # ---- blender objects
     def mkobj(nm, P, Tr, N=None, uv=None, mats=(), mi=None):
         me = bpy.data.meshes.new(nm); me.vertices.add(len(P)); me.vertices.foreach_set('co', P.astype('f').ravel()); me.loops.add(len(Tr) * 3); me.loops.foreach_set('vertex_index', Tr.astype('i').ravel()); me.polygons.add(len(Tr)); me.polygons.foreach_set('loop_start', np.arange(len(Tr), dtype='i') * 3); me.polygons.foreach_set('loop_total', np.full(len(Tr), 3, 'i'))
@@ -288,6 +290,7 @@ def bake(M, size=4096, spp=96, sunspp=12, quick=False):
     sl = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); az, el = map(math.radians, mt['sun']); sd = Vector((math.cos(el) * math.sin(az), math.cos(el) * math.cos(az), math.sin(el))); sl.rotation_euler = sd.to_track_quat('Z', 'Y').to_euler(); sl.data.energy = mt['sunpower'] * math.pi; sl.data.color = mt['suncolor']; sl.data.angle = math.radians(mt.get('sunsize', 1.0)); sc.collection.objects.link(sl)
     lamps = []
     for (p, c, pw, r, spot, aim) in M.lamps:
+        if pw < 700: pw *= mt.get('lampk', 3.2)
         d = bpy.data.lights.new('l', 'SPOT' if spot else 'POINT'); d.energy = pw; d.color = c; d.shadow_soft_size = r; ob = bpy.data.objects.new('l', d); ob.location = p; sc.collection.objects.link(ob); lamps.append(ob)
         if spot: d.spot_size = math.radians(spot); d.spot_blend = .6; ob.rotation_euler = (Vector(p) - Vector(aim)).to_track_quat('Z', 'Y').to_euler()
     b = sc.render.bake; b.margin = pad; b.use_clear = True; b.use_pass_color = False

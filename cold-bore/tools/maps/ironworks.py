@@ -1,6 +1,6 @@
 import sys, os; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 from mapkit import *; from kit import *
-M = Map('ironworks', title='Ironworks', seed=3, bounds=[-64, -46, 0, 64, 46, 22], sky='drackenstein_quarry_puresky', skypower=.42, sun=[232, 25], sunpower=3.4, suncolor=(1, .78, .52), sunsize=1.2)
+M = Map('ironworks', lampk=1, title='Ironworks', seed=3, bounds=[-64, -46, 0, 64, 46, 22], sky='drackenstein_quarry_puresky', skypower=.42, sun=[232, 25], sunpower=3.4, suncolor=(1, .78, .52), sunsize=1.2)
 std(M); containers(M)
 M.mat('brick', 'factory_brick', 3.0, (.88, .82, .78)); M.mat('brickin', 'brick_wall_10', 2.6, (.8, .78, .75)); M.mat('trim', 'concrete_wall_006', 2.5, (.8, .78, .74)); M.mat('floor', 'concrete_floor_worn_001', 3.0, (.8, .8, .8)); M.mat('slab', 'concrete_floor_damaged_01', 3.5, (.75, .75, .75))
 M.mat('yard', 'gravel_concrete_02', 4.0, (.72, .69, .64)); M.mat('road', 'asphalt_05', 4.0, (.7, .7, .72)); M.mat('ballast', 'gravel_ground_01', 2.2, (.55, .52, .5)); M.mat('dirt', 'dirt_floor', 4.0, (.7, .66, .6)); M.mat('grass', 'sparse_grass', 4.0, (.62, .62, .5)); M.mat('sheet', 'corrugated_iron_02', 2.4, (.72, .74, .74), metal=.3); M.mat('sheet2', 'worn_corrugated_iron', 2.4, (.75, .72, .68), metal=.2); M.mat('sleeper', 'weathered_planks', 1.5, (.45, .4, .36)); M.mat('rail', 'rusty_metal_02', 1.2, (.7, .6, .55), metal=.6, spec=1.5); M.mat('tank', 'green_metal_rust', 3.5, (.75, .8, .74), metal=.2); M.mat('blue', 'blue_metal_plate', 2.4, (.8, .8, .8), metal=.2)
@@ -70,7 +70,7 @@ M.quad((X0, Y0, .03), (X1, Y0, .03), (X1, Y1, .03), (X0, Y1, .03), 'floor'); hs 
 # ---- container yards
 for x, y, z, r, c in ((-52, 20, 0, 0, 'ct_blue'), (-52, 22.6, 0, 0, 'ct_red'), (-52, 21.4, 2.59, 4, 'ct_green'), (-45, 30, 0, 90, 'ct_yel'), (-48, 30.5, 0, 90, 'ct_grey'), (-46.4, 30.5, 2.59, 88, 'ct_red'), (-46.6, 30.4, 5.18, 92, 'ct_blue'), (46, -22, 0, 0, 'ct_red'), (46, -24.7, 0, 0, 'ct_yel'), (47, -23, 2.59, -3, 'ct_blue'), (54, -32, 0, 90, 'ct_green'), (57, -32, 0, 90, 'ct_grey'), (55.4, -32, 2.59, 90, 'ct_red'), (43, -34, 0, 12, 'ct_grey'), (-26, -28, 0, 90, 'ct_green'), (-29, -30, 0, 85, 'ct_blue')): container(M, x, y, z, r, c)
 container(M, -38, -16.8, 0, 0, 'ct_red', open=True); container(M, 41, 8.9, 0, 180, 'ct_grey', open=True)
-M.ladder(-48.7, 20, 0, 2.59, 90, 'paint'); M.ladder(-49.0, 21.9, 2.59, 5.18, 90, 'paint'); M.ladder(49.35, -24.7, 0, 2.59, 90, 'paint'); M.ladder(50.4, -22.9, 2.59, 5.18, 90, 'paint'); M.ladder(-45, 26.6, 0, 2.59, 0, 'paint'); M.ladder(-46.4, 27.1, 2.59, 5.18, 0, 'paint')
+M.ladder(-48.7, 20, 0, 2.59, 90, 'paint'); M.ladder(-50, 20.05, 2.59, 5.18, 0, 'paint'); M.ladder(49.35, -24.7, 0, 2.59, 90, 'paint'); M.ladder(47, -24.4, 2.59, 5.18, 0, 'paint'); M.ladder(-45, 26.6, 0, 2.59, 0, 'paint')
 # ---- loose cover
 for x, y, r in ((-30, 12, 5), (-6, 12.6, -8), (24, 12.2, 90), (38, -12, 0), (-22, -12.4, 8), (6, -12, -4), (-46, 11, 80), (52, 11, 100), (-54, -12, 84), (0, 9.2, 0), (28, 9.4, 3)): M.prop('concrete_road_barrier_02', x, y, 0, r, 1.0, tris=500, tex=1024); M.prop('concrete_road_barrier_02', x + 1.75 * math.cos(math.radians(r)), y + 1.75 * math.sin(math.radians(r)), 0, r + 4, 1.0, tris=500, tex=1024)
 for x, y, n in ((-14, -14.6, 3), (12, 15, 4), (37, 16, 3), (-40, 13, 3), (-58, 6, 2), (59, -8, 3), (33, -13.4, 2), (-19, 14.6, 2)):
