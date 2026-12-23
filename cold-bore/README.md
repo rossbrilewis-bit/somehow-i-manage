@@ -7,7 +7,7 @@ A first-person sniper game for Android phones. It plays offline and needs no acc
 - **One Man Army**: twelve fighters, no friends.
 - **Play with friends**: one phone hosts, the others join on the same Wi-Fi, and bots fill the empty places.
 
-There are eight maps and fourteen guns. In the arena you can play snipers only or with every gun.
+There are eight maps and twenty-nine guns, each with its own figures you can compare. In the arena you can play snipers only or with every gun.
 
 ## Controls
 

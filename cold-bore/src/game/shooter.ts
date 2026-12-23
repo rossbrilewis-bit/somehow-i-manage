@@ -1,10 +1,10 @@
-import * as T from 'three'; import { input, prefs } from '../input'; import { SWAP, type Actor, type Cmd } from '../sim/match'; import { scoped, type Stage } from './stage'; import { save, steady, zooms } from '../save'; import { sfx } from '../audio'; import { G } from '../gfx/core';
+import { RAISE } from '../sim/weapons'; import * as T from 'three'; import { input, prefs } from '../input'; import { SWAP, type Actor, type Cmd } from '../sim/match'; import { scoped, type Stage } from './stage'; import { save, steady, zooms } from '../save'; import { sfx } from '../audio'; import { G } from '../gfx/core';
 /** how far up the rifle is when the eye reaches the glass */ const IN = .56, /** and how much closer things look by then */ NEAR = 1.5, cl = T.MathUtils.clamp, P = new T.Vector3(), D = new T.Vector3();
 /** The person holding the phone: turns input into commands, and an actor into a camera. */
 export class Shooter {
   /** how far into the scope: 0 outside, 1 all the way */ blend = 0; /** the zoom the scope is settling on */ tfov = 60; /** contracts: a shot let go before the scope is up is not fired */ careful = false; private hold = -1; private pulse = 0; private linger = 0;
   yaw = 0; pitch = 0; ry = 0; rp = 0; private vy = 0; private vp = 0; breath = 1; holding = false; private t = Math.random() * 50; sx = 0; sy = 0; zi = 0; zooms: number[]; fov = 60; scoped = false; private off = new T.Vector3(); private last = new T.Vector3(); private bobT = 0; private dip = 0; private roll = 0; private wasAir = false; private pyaw = 0; private ppitch = 0; private snap = 0; private stepN = 0; limit: { yaw: number; y: number; up: number; dn: number } | null = null; sun = 1; shake = 0; private hb = 0; swayK = 1;
-  private gid = ''; private slid = false; constructor(public a: Actor) { this.gid = a.w.id; this.zooms = zooms(a.w.id); a.raise = 1.3; this.reset(); }
+  private gid = ''; private slid = false; constructor(public a: Actor) { this.gid = a.w.id; this.zooms = zooms(a.w.id); a.raise = RAISE; this.reset(); }
   reset() { this.yaw = this.a.yaw; this.pitch = this.a.pitch; this.ry = this.rp = this.vy = this.vp = 0; this.off.set(0, 0, 0); this.last.copy(this.a.p); this.scoped = false; this.blend = 0; this.fov = save.set.fov; this.drop(); this.breath = 1; input.stance = 'stand'; input.aim = false; }
   get zoom() { return this.zooms[Math.min(this.zi, this.zooms.length - 1)]; }
   get view() { return this.scoped ? this.zoom : 1; }

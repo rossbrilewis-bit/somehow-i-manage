@@ -1,6 +1,6 @@
 import * as T from 'three'; import { Match, type Actor, type Ev, type Mode, type Seat } from '../sim/match'; import { Mover, EYE, type Stance } from '../sim/mover'; import { PRIMARY, SIDEARMS, SNIPERS, WEAPONS } from '../sim/weapons'; import type { Phys } from '../sim/phys'; import type { Nav } from '../sim/nav'; import { MAPS } from '../game/stage'; import { save } from '../save'; import type { Link, Note } from './link';
 /** Phones must agree on this to play together. */
-export const PROTO = 1; const GUNS = Object.keys(WEAPONS), ST: Stance[] = ['stand', 'crouch', 'prone'], r = Math.round, now = () => performance.now() / 1000, num = (v: unknown, a = -1e4, b = 1e4) => { const n = Number(v); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : 0; };
+export const PROTO = 2; const GUNS = Object.keys(WEAPONS), ST: Stance[] = ['stand', 'crouch', 'prone'], r = Math.round, now = () => performance.now() / 1000, num = (v: unknown, a = -1e4, b = 1e4) => { const n = Number(v); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : 0; };
 export interface Rules { map: string; mode: Mode; all: boolean; level: number }
 export interface Player { id: number; name: string; team: number }
 export interface Room { rules: Rules; players: Player[]; you: number; playing: boolean }

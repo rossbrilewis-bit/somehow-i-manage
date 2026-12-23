@@ -2,7 +2,7 @@
 
 Done
 - All eight maps modelled and playable; full-quality light bakes are committed one map at a time (`git log -- public/a/maps`).
-- Fourteen guns, bots, 8v8, One Man Army, pickups, sliding, ledge climbing, ladders.
+- Twenty-nine guns with comparable figures, bots, 8v8, One Man Army, pickups, sliding, ledge climbing, ladders.
 - Career: 24 contracts, photos, shop, bullet camera, payout screen.
 - Play over Wi-Fi: tested with two copies in a browser and with the Android socket code on a desktop, not yet on real phones.
 - Android build in GitHub Actions.
