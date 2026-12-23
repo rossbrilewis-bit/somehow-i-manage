@@ -1,5 +1,7 @@
 /** Everything you hear is synthesised here: no samples to load. */
 let C: AudioContext | null = null, out: GainNode, wet: ConvolverNode, noise: AudioBuffer, amb: { stop(): void } | null = null; export const vol = { sfx: .9, amb: .6, buzz: true };
+/** Silence while the app is in the background. */
+export const hush = (on: boolean) => { if (C) void (on ? C.suspend() : C.resume()); };
 export function wake() { if (C) { if (C.state === 'suspended') void C.resume(); return; } try { C = new AudioContext({ latencyHint: 'interactive' }); } catch { return; } const cp = C.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; cp.attack.value = .002; cp.release.value = .18; out = C.createGain(); out.connect(cp); cp.connect(C.destination); noise = C.createBuffer(1, C.sampleRate * 3, C.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ir = C.createBuffer(2, C.sampleRate * 2.2, C.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let lp = 0; for (let i = 0; i < q.length; i++) { const t = i / C.sampleRate; lp += ((Math.random() * 2 - 1) - lp) * (.5 / (1 + t * 5)); q[i] = lp * Math.exp(-t * 2.6) * (t < .012 ? 0 : 1) * (1 + (Math.abs(t - .19) < .012 ? 2 : 0) + (Math.abs(t - .41) < .015 ? 1.4 : 0)); } } wet = C.createConvolver(); wet.buffer = ir; const wg = C.createGain(); wg.gain.value = .9; wet.connect(wg); wg.connect(out); }
 interface Spot { pan: number; g: number; d: number }
 /** Where a sound sits relative to the listener. */
