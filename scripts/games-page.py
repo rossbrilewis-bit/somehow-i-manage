@@ -10,9 +10,9 @@ def stamp(row):
     link = re.search(r"\((https://\S+\.apk)\)", row)
     if not (row.startswith("|") and link): return row
     if link[1] not in uploaded: sys.exit(f"No published file for {link[1]}")
-    t = datetime.fromisoformat(uploaded[link[1]].replace("Z", "+00:00")).astimezone(ZoneInfo("Europe/London"))
+    t = datetime.fromisoformat(uploaded[link[1]].replace("Z", "+00:00")).astimezone(ZoneInfo("Pacific/Auckland"))
     return row.rstrip(" |") + f"<br>Updated {t.day} {t:%b %Y, %H:%M} |"
 
 page = open("games/README.md", encoding="utf-8").read().split("\n", 2)[2]  # the release has its own title
 print("\n".join(map(stamp, page.rstrip().split("\n"))))
-print('\n_Update times are UK time. Ignore the "Source code" files below. You do not need them to play._')
+print('\n_Update times are New Zealand time. Ignore the "Source code" files below. You do not need them to play._')
