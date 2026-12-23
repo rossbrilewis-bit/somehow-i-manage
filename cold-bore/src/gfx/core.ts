@@ -2,7 +2,7 @@ import * as T from 'three'; import { KTX2Loader } from 'three/examples/jsm/loade
 /** Uniforms every material shares. */
 export const G = {
   uSky: { value: null as T.Texture | null }, uSunDir: { value: new T.Vector3(0, 1, 0) }, uSunCol: { value: new T.Color(1, 1, 1) }, uSkyScale: { value: 1 }, uSkyRot: { value: 0 }, uFogD: { value: 0.002 }, uFogH: { value: 0.02 }, uFogY: { value: 0 }, uFogTint: { value: new T.Vector3(1, 1, 1) }, uSkyAmb: { value: new T.Vector3(1, 1, 1) }, uTime: { value: 0 },
-  uShadow: { value: null as T.Texture | null }, uShadowM: { value: new T.Matrix4() }, uShadowPx: { value: new T.Vector2(1 / 2048, 1 / 2048) }, uFlash: { value: new T.Vector4() }, uFlashCol: { value: new T.Vector3(1, .7, .35) }, uNV: { value: 0 }, /** 1 at night: the light in the sky is a moon */ uMoon: { value: 0 },
+  uShadow: { value: null as T.Texture | null }, uShadowM: { value: new T.Matrix4() }, uShadowPx: { value: new T.Vector2(1 / 2048, 1 / 2048) }, uFlash: { value: new T.Vector4() }, uFlashCol: { value: new T.Vector3(1, .7, .35) }, uNV: { value: 0 }, /** 1 at night: the light in the sky is a moon */ uMoon: { value: 0 }, /** height of the highest roof over each metre of the map, and where that map lies: rain and snow stop there */ uRoof: { value: null as T.Texture | null }, uRoofAt: { value: new T.Vector4(0, 0, 1, 1) },
 };
 export const BASE = import.meta.env.DEV ? '/a/' : 'a/';
 export const getJson = async <X = any>(u: string): Promise<X> => { const r = await fetch(BASE + u); if (!r.ok) throw new Error('missing ' + u); return r.json(); };
