@@ -77,7 +77,7 @@ def run(path,out,tris):
             uv[l].uv=((x+u*w)/wide,1-(y+(1-v)*h)/1024)
         p.material_index=0
     ob.data.materials.clear()
-    C.save(f'{out}/{name}_c.webp','WEBP',quality=84,method=5,exact=True); N.save(f'{out}/{name}_n.webp','WEBP',quality=80,method=5)
+    art=out+'/../../../art/people'; os.makedirs(art,exist_ok=True); C.save(f'{art}/{name}_c.webp','WEBP',quality=84,method=5,exact=True); N.save(f'{art}/{name}_n.webp','WEBP',quality=80,method=5)
     full=sum(len(p.vertices)-2 for p in ob.data.polygons); ob.name=ob.data.name='lod0'
     def dec(o,t):
         r=t/full

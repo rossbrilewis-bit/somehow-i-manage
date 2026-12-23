@@ -213,7 +213,7 @@ def load_prop(pid, tris, tex, pick, origin):
 def webp(im, path, q): os.makedirs(os.path.dirname(path), exist_ok=True); im.save(path, 'WEBP', quality=q, method=5)
 def pack_tex(key, col, nrm, rough, ao, res, metal=None, alpha=None):
     """colour+roughness-in-alpha would lose colour in lossy webp, so: _c = colour (alpha kept only for cut-outs), _n = normal xy + roughness in blue"""
-    d = f'{OUT}/tex'
+    d = f'{OUT}/../../art/tex'
     if os.path.exists(f'{d}/{key}_n.webp') and os.path.exists(f'{d}/{key}_c.webp'): return
     I = lambda p, m='RGB': Image.open(p).convert(m).resize((res, res), Image.LANCZOS)
     c = I(col)

@@ -1,4 +1,4 @@
-import * as T from 'three'; import { G } from './core';
+import * as T from 'three'; import { G, initPacks } from './core';
 export interface Quality { scale: number; bloom: boolean; msaa: number; shadow: number }
 export const QUALITY: Record<string, Quality> = { low: { scale: .62, bloom: false, msaa: 0, shadow: 1024 }, medium: { scale: .8, bloom: true, msaa: 2, shadow: 1024 }, high: { scale: 1, bloom: true, msaa: 4, shadow: 2048 } };
 const FS = `out vec2 v; void main() { v = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(v * 2. - 1., 0., 1.); }`;
@@ -8,7 +8,7 @@ export class View {
   /** look: x contrast, y saturation, z vignette, w grain; scope: 0..1, hurt 0..1 */
   look = new T.Vector4(1.06, .92, .35, .022); tint = new T.Vector3(1.02, 1, .97); expo = 1; scope = 0; hurt = 0; blur = 0;
   constructor(canvas: HTMLCanvasElement) {
-    this.R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: false }); this.R.outputColorSpace = T.LinearSRGBColorSpace; this.R.autoClear = false; this.R.info.autoReset = false;
+    this.R = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: false }); initPacks(this.R); this.R.outputColorSpace = T.LinearSRGBColorSpace; this.R.autoClear = false; this.R.info.autoReset = false;
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(9), 3)); g.setDrawRange(0, 3); const M = (u: any, f: string) => new T.ShaderMaterial({ glslVersion: T.GLSL3, depthTest: false, depthWrite: false, uniforms: u, vertexShader: FS, fragmentShader: 'precision highp float; in vec2 v; layout(location = 0) out vec4 o;' + f });
     this.dn = M({ t: { value: null }, px: { value: new T.Vector2() }, first: { value: 0 } }, `uniform sampler2D t; uniform vec2 px; uniform float first; void main() { vec3 c = texture(t, v + px * vec2(-1, -1)).rgb + texture(t, v + px * vec2(1, -1)).rgb + texture(t, v + px * vec2(-1, 1)).rgb + texture(t, v + px).rgb; c = min(c * .25, vec3(40.)); if (first > .5) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(.9, 3.2, l); } o = vec4(c, 1.); }`);
     this.up = M({ t: { value: null }, px: { value: new T.Vector2() } }, `uniform sampler2D t; uniform vec2 px; void main() { vec3 c = vec3(0.); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) c += texture(t, v + px * vec2(x, y)).rgb * float((2 - abs(x)) * (2 - abs(y))); o = vec4(c / 16., 1.); }`); this.up.blending = T.AdditiveBlending; this.up.transparent = true;

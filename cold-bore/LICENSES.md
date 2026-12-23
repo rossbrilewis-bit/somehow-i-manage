@@ -7,6 +7,7 @@
 | three.js | © three.js authors | MIT |
 | three-mesh-bvh | © Garrett Johnson | MIT |
 | Preact | © Jason Miller | MIT |
+| Basis Universal decoder | © Binomial LLC | Apache 2.0, https://www.apache.org/licenses/LICENSE-2.0 |
 | Capacitor | © Drifty Co. | MIT |
 | Barlow Condensed | © The Barlow Project Authors | SIL Open Font License 1.1 |
 

@@ -1,4 +1,4 @@
-import * as T from 'three'; import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'; import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'; import { G, getBin, getJson, tex2d } from './core'; import { LIGHT, TBN } from './glsl'; import type { World } from './world';
+import * as T from 'three'; import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'; import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'; import { G, getBin, getJson, pack2d } from './core'; import { LIGHT, TBN } from './glsl'; import type { World } from './world';
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
 export const BONES = ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', ...['L', 'R'].flatMap(s => ['Clavicle', 'UpperArm', 'Forearm', 'Hand', 'Finger0', 'Finger1', 'Finger11', 'Thigh', 'Calf', 'Foot', 'Toe0'].map(b => `${s}_${b}`))];
 const BI = Object.fromEntries(BONES.map((b, i) => [b, i])) as Record<string, number>;
@@ -26,7 +26,7 @@ export function gunMat(c: T.Texture, n: T.Texture, r: T.Texture) { return new T.
 // ------------------------------------------------------------------ loading
 interface Src { root: T.Object3D; c: T.Texture; n: T.Texture; hip: number }
 const cache = new Map<string, Promise<Src>>(); const GL = new GLTFLoader();
-export function loadPerson(name: string) { let p = cache.get(name); if (!p) { p = (async () => { const [b, c, n] = await Promise.all([getBin(`people/${name}.glb`), tex2d(`people/${name}_c.webp`, { srgb: true, aniso: 4 }), tex2d(`people/${name}_n.webp`, { aniso: 2 })]); const g = await GL.parseAsync(b, ''); return { root: g.scene, c, n, hip: .9 }; })(); cache.set(name, p); } return p; }
+export function loadPerson(name: string) { let p = cache.get(name); if (!p) { p = (async () => { const [b, c, n] = await Promise.all([getBin(`people/${name}.glb`), pack2d(`people/${name}_c`, { srgb: true, aniso: 4 }), pack2d(`people/${name}_n`, { aniso: 2 })]); const g = await GL.parseAsync(b, ''); return { root: g.scene, c, n, hip: .9 }; })(); cache.set(name, p); } return p; }
 export function dropPeople(keep: Set<string> = new Set()) { for (const [k, p] of cache) if (!keep.has(k)) { cache.delete(k); void p.then(s => { s.c.dispose(); s.n.dispose(); s.root.traverse(o => { if ((o as T.Mesh).isMesh) (o as T.Mesh).geometry.dispose(); }); }); } }
 
 const FIX = new T.Quaternion().setFromAxisAngle(V(1, 0, 0), -Math.PI / 2); const qa = new T.Quaternion(), qb = new T.Quaternion(), qc = new T.Quaternion(), va = V(), vb = V(), vc = V(), vd = V(), ve = V(), m4 = new T.Matrix4();

@@ -41,5 +41,6 @@ The Android app is built by `.github/workflows` and kept as the `cold-bore` arti
 - `src/game`: career contracts and arena matches.
 - `src/net` and `android-src`: play over Wi-Fi. The host decides every hit.
 - `tools`: Blender scripts that model the maps and guns and bake the light. Their output is committed in `public/a`.
+- `art`: the pictures as painted. `tools/ktx.mjs` turns them into the compressed form in `public/a` that graphics chips read directly.
 
 See `LICENSES.md` for the work of others used here.
