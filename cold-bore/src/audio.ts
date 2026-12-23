@@ -1,5 +1,5 @@
 /** Everything you hear is synthesised here: no samples to load. */
-let C: AudioContext | null = null, out: GainNode, wet: ConvolverNode, noise: AudioBuffer, amb: { stop(): void } | null = null; export const vol = { sfx: .9, amb: .6 };
+let C: AudioContext | null = null, out: GainNode, wet: ConvolverNode, noise: AudioBuffer, amb: { stop(): void } | null = null; export const vol = { sfx: .9, amb: .6, buzz: true };
 export function wake() { if (C) { if (C.state === 'suspended') void C.resume(); return; } try { C = new AudioContext({ latencyHint: 'interactive' }); } catch { return; } const cp = C.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; cp.attack.value = .002; cp.release.value = .18; out = C.createGain(); out.connect(cp); cp.connect(C.destination); noise = C.createBuffer(1, C.sampleRate * 3, C.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const ir = C.createBuffer(2, C.sampleRate * 2.2, C.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let lp = 0; for (let i = 0; i < q.length; i++) { const t = i / C.sampleRate; lp += ((Math.random() * 2 - 1) - lp) * (.5 / (1 + t * 5)); q[i] = lp * Math.exp(-t * 2.6) * (t < .012 ? 0 : 1) * (1 + (Math.abs(t - .19) < .012 ? 2 : 0) + (Math.abs(t - .41) < .015 ? 1.4 : 0)); } } wet = C.createConvolver(); wet.buffer = ir; const wg = C.createGain(); wg.gain.value = .9; wet.connect(wg); wg.connect(out); }
 interface Spot { pan: number; g: number; d: number }
 /** Where a sound sits relative to the listener. */
@@ -10,6 +10,8 @@ function nz(to: AudioNode, at: number, dur: number, g: number, type: BiquadFilte
 function tn(to: AudioNode, at: number, dur: number, g: number, f0: number, f1: number, type: OscillatorType = 'sine') { const o = C!.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), at + dur); const e = C!.createGain(); e.gain.setValueAtTime(g, at); e.gain.exponentialRampToValueAtTime(.0001, at + dur); o.connect(e); e.connect(to); o.start(at); o.stop(at + dur + .02); }
 const go = (f: (t: number) => void) => { if (C && C.state === 'running') f(C.currentTime); };
 const BIG: Record<string, number> = { sniper: 1, dmr: .85, ar: .7, smg: .5, lmg: .8, shotgun: .95, pistol: .5 };
+/** A short buzz, where the phone has one and the player wants it. */
+export const buzz = (ms: number | number[]) => { if (vol.buzz) try { navigator.vibrate?.(ms); } catch { /* not allowed yet */ } };
 export const sfx = {
   shot(cls: string, sup: boolean, s: Spot = HERE, heavy = 0) { go(now => { const t = now + s.d / 343, k = BIG[cls] ?? .8; if (sup) { const b = bus({ ...s, g: s.g * .6 }, .55, .1, t); nz(b, t, .09, .8, 'bandpass', 2600, 700, .8); nz(b, t, .16, .5, 'lowpass', 900, 160); tn(b, t, .07, .4, 190, 70); return; } const b = bus({ ...s, g: Math.pow(s.g, .55) }, .95, .55 + Math.min(.5, s.d / 120), t); nz(b, t, .035, 1.5, 'highpass', 3200, 1200); nz(b, t, .14 + k * .1, 1.5, 'lowpass', 5200, 260); nz(b, t + .01, .5 + k * .75 + heavy * .4, .55 + k * .3, 'lowpass', 900, 70); tn(b, t, .16 + k * .14, 1.1 * k + heavy * .5, 150 - heavy * 40, 34); if (s.d > 25) nz(b, now + .02 + s.d / 1100, .025, .9, 'highpass', 4200, 2400); }); },
   bolt(s: Spot = HERE, d = 1) { go(t => { const b = bus(s, .34, .05, t); const c = (a: number, f: number, g = 1) => { nz(b, t + a, .035, g, 'bandpass', f, f * .7, 3); tn(b, t + a, .03, .25 * g, f * .5, f * .3, 'triangle'); }; c(.18 * d, 2400); c(.30 * d, 1500, 1.2); c(.56 * d, 1800, 1.1); c(.70 * d, 2700, .9); }); },
@@ -25,6 +27,7 @@ export const sfx = {
   armour() { go(t => { const b = bus(HERE, .5, .1, t); nz(b, t, .1, .9, 'bandpass', 1100, 800, 2); nz(b, t + .16, .08, 1, 'bandpass', 2200, 1500, 3); tn(b, t + .16, .2, .2, 500, 760); }); },
   crack() { go(t => { const b = bus(HERE, .7, .1, t); nz(b, t, .12, 1.2, 'highpass', 3500, 1500); tn(b, t, .1, .4, 700, 200, 'triangle'); }); },
   climb(s: Spot = HERE) { go(t => { const b = bus(s, .3, .05, t); nz(b, t, .1, .8, 'bandpass', 700, 400, 1.2, .02); tn(b, t, .06, .2, 300, 210, 'triangle'); }); },
+  slide() { go(t => { const b = bus(HERE, .42, .05, t); nz(b, t, .75, .9, 'bandpass', 1500, 420, .7, .05); nz(b, t, .5, .5, 'lowpass', 500, 120, .7, .02); }); },
   zoom() { go(t => { const b = bus(HERE, .16, 0, t); nz(b, t, .05, 1, 'bandpass', 2800, 1800, 2); }); },
   breath(inh: boolean) { go(t => { const b = bus(HERE, .16, 0, t); nz(b, t, .55, .7, 'bandpass', inh ? 900 : 1400, inh ? 1600 : 700, 1.6, .15); }); },
   heart() { go(t => { const b = bus(HERE, .55, 0, t); tn(b, t, .13, 1, 62, 40); tn(b, t + .17, .12, .7, 55, 38); }); },

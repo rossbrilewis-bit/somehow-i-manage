@@ -11,7 +11,7 @@ def hill(x, y):
     for s in (-1, 1): d = abs(x - s * riv(y * s)); h -= 2.6 * (1 - sm((d - 1.6) / 3.0)) if y < 41 else 0
     e = max(0, max(abs(x) - 56, abs(y) - 42)); return h + (e * .30 if y > -42 or abs(x) > 60 else -min(12, e * .35))
 M.terrain(-58, -42, 58, 44, 1.75, hill, 'ground', dens=.8)
-def farh(x, y): r = max(0, math.hypot(x, y) - 75); return hill(x, y) * (1 if r < 1 else 1) + r * .06 * math.sin(x * .03 + 1) * math.cos(y * .027) + (min(r, 60) * .12 if y > -40 else 0)
+def farh(x, y): r = max(0, math.hypot(x, y) - 75); f = min(1, max(0, (278 - max(abs(x), abs(y))) / 70)); h = hill(x, y) + r * .06 * math.sin(x * .03 + 1) * math.cos(y * .027) + (min(r, 60) * .12 if y > -40 else 0); return h * f - 14 * (1 - f)
 for a in ((-280, 44, 280, 300), (-280, -42, -58, 44), (58, -42, 280, 44), (-280, -280, 280, -42)): M.terrain(*a, 10, farh, 'far', dens=.06)
 for s in (-1, 1): M.quad((s * 22 - 8, -40.6, -1.1), (s * 22 + 8, -40.6, -1.1), (s * 22 + 8, 43, -1.1), (s * 22 - 8, 43, -1.1), 'water', solid=False, dens=.4)
 # ---- the great pyramid: five terraces, four stairways of which two climb all the way, a passage through the base and a crypt
@@ -79,6 +79,8 @@ for i in range(260):
 e = [(-56, -40.5), (56, -40.5), (56, 42.5), (-56, 42.5)]; [M.col.append(np.array([[M.P((*e[i], -6)), M.P((*e[(i + 1) % 4], -6))], [M.P((*e[i], 16)), M.P((*e[(i + 1) % 4], 16))]])) for i in range(4)]
 M.terrain(-1000, 250, 1000, 800, 50, lambda x, y: -40 + min(1, max(0, (y - 270) / 170)) * (100 + 45 * math.sin(x * .007 + 1) + 20 * math.sin(x * .019) + 9 * math.sin(x * .045) + (y - 440) * .1), 'cliff', dens=.02, solid=False)
 # career: an overgrown lookout tower to the south
-M.box(-7, -166, -20, 7, -152, 31, 'ruin', top='cob', dens=.3); M.wall((7, -152.6), (-7, -152.6), 31, 31.8, .6, 'moss'); M.mark('perch', (0, -154, 31)); [M.prop(f'g_vine:3:{i}', x, -151.9, 30.6, 180, col=None) for i, x in enumerate((-5, 5))]
+# the career sniper's seat: an older stepped tower lost in the trees, which the arena sees across the valley
+for k, (w, z0, z1) in enumerate(((19, -20, 7), (15.5, 7, 14.5), (12, 14.5, 22), (9, 22, 28.4))): M.box(-w, -152 - 2 * w - (k * .0), z0, w, -152 - k * .5 + (6 - 2 * k if k < 3 else 0), z1, 'ruin' if k % 2 else 'moss', top='cob', dens=.2); M.box(-w - .3, -152.3 - 2 * w, z1 - .7, w + .3, -151.7 - k * .5 + (6 - 2 * k if k < 3 else 0), z1 + .05, 'stone', top='cob', dens=.2)
+M.box(-7, -166, 28, 7, -152, 31, 'ruin', top='cob', dens=.3); [M.prop(f'g_vine:{4 + i % 3}:{i}', (i - 4) * 3.6, -151.7 + (6 - 2 * (i % 3)), (6.4, 13.9, 21.4)[i % 3], 180, col=None) for i in range(9)]; [M.prop(f'g_jung:{8 + i % 4}:{i % 4}', math.cos(i * .7) * (24 + i % 3 * 5), -172 + math.sin(i * .7) * (24 + i % 3 * 5), farh(math.cos(i * .7) * 24, -172 + math.sin(i * .7) * 24), i * 50, col=None) for i in range(9)]; M.wall((7, -152.6), (-7, -152.6), 31, 31.8, .6, 'moss'); M.mark('perch', (0, -154, 31)); [M.prop(f'g_vine:3:{i}', x, -151.9, 30.6, 180, col=None) for i, x in enumerate((-5, 5))]
 for i in range(8): M.spawn('a', -52 + (i % 2) * 2.4, -30 + (i // 2) * 2.4, hill(-52 + (i % 2) * 2.4, -30 + (i // 2) * 2.4) + .1, -90); M.spawn('b', 52 - (i % 2) * 2.4, 36 - (i // 2) * 2.4, hill(52 - (i % 2) * 2.4, 36 - (i // 2) * 2.4) + .1, 90)
 if __name__ == '__main__': bake(M, quick='-q' in sys.argv)
