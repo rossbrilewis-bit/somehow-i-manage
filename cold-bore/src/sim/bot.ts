@@ -22,7 +22,7 @@ export class Brain {
     const m = this.m, N = m.nav, a = this.a, sn = a.w.cls === 'sniper' || a.w.cls === 'dmr'; let best = -1, bs = -1e9; const foes = m.actors.filter(b => m.foe(a, b) && !b.dead); const f = foes.length ? foes[Math.floor(m.rnd() * foes.length)] : null; for (let k = 0; k < 42; k++) { const i = Math.floor(m.rnd() * N.n), d = Math.hypot(N.x(i) - a.p.x, N.z(i) - a.p.z); let q = N.see[i] / 255 * (sn ? 4 : 1.5) + (N.y[i] > 3 ? .5 : 0) - Math.abs(d - 26) / 26 + m.rnd() * 1.6; if (f) { const e = Math.hypot(N.x(i) - f.p.x, N.z(i) - f.p.z); q -= Math.abs(e - (sn ? 45 : 14)) / 40; } for (const o of m.actors) if (o !== a && !m.foe(a, o) && Math.hypot(o.p.x - N.x(i), o.p.z - N.z(i)) < 7) q -= 1.5; if (q > bs) { bs = q; best = i; } }
     for (const d of m.drops) if (d.on && a.armour < 50 && m.rnd() < .3 && a.p.distanceTo(d.p) < 34) best = N.near(d.p.x, d.p.y, d.p.z); return best;
   }
-  private sees(b: Actor) { const a = this.a, e = b.stance === 'prone' ? .3 : b.eye - .22; return this.m.phys.clear(a.p.x, a.p.y + a.eye, a.p.z, b.p.x, b.p.y + e, b.p.z); }
+  private sees(b: Actor) { const a = this.a, e = b.stance === 'prone' ? .3 : b.eye - .22; return this.m.phys.view(a.p.x, a.p.y + a.eye, a.p.z, b.p.x, b.p.y + e, b.p.z); }
   think(dt: number) {
     const m = this.m, a = this.a, c = a.cmd; c.fire = false; c.reload = a.ammo <= a.mag * .4 && !this.foe; this.watch -= dt; this.scan -= dt;
     if (this.watch <= 0) { // look around, a few times a second, one bot at a time

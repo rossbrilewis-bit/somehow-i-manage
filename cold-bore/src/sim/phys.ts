@@ -13,6 +13,15 @@ export class Phys {
   }
   /** Is the straight line between two points open? */
   clear(ax: number, ay: number, az: number, bx: number, by: number, bz: number) { const dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.hypot(dx, dy, dz); return d < .02 || !this.cast(ax, ay, az, dx / d, dy / d, dz / d, d - .01); }
+  private leaf: { d: Int32Array; o: Float32Array; b: Uint8Array } | null = null;
+  /** Foliage grid: x, z, then height. */
+  leaves(f: ArrayBuffer | null) { this.leaf = f && f.byteLength > 28 ? { d: new Int32Array(f, 0, 3), o: new Float32Array(f, 12, 4), b: new Uint8Array(f, 28) } : null; }
+  /** Metres of leaves along a line. */
+  leafy(ax: number, ay: number, az: number, bx: number, by: number, bz: number) {
+    const q = this.leaf; if (!q) return 0; const [nx, nz, ny] = q.d, [ox, oz, oy, c] = q.o, d = Math.hypot(bx - ax, by - ay, bz - az), n = Math.ceil(d / .35); let k = 0; for (let i = 2; i < n; i++) { const t = i / n, x = Math.floor((ax + (bx - ax) * t - ox) / c), z = Math.floor((az + (bz - az) * t - oz) / c), y = Math.floor((ay + (by - ay) * t - oy) / c); if (x < 0 || z < 0 || y < 0 || x >= nx || z >= nz || y >= ny) continue; const j = x + nx * (z + nz * y); if (q.b[j >> 3] >> (j & 7) & 1) k++; } return k * d / n;
+  }
+  /** Open to the eye: no wall, and not much foliage. */
+  view(ax: number, ay: number, az: number, bx: number, by: number, bz: number) { return this.leafy(ax, ay, az, bx, by, bz) < .8 && this.clear(ax, ay, az, bx, by, bz); }
   /** Highest floor under a point, or -Infinity. */
   floor(x: number, y: number, z: number, max = 60) { const h = this.cast(x, y, z, 0, -1, 0, max); return h ? h.y : -Infinity; }
   sun(p: { x: number; y: number; z: number }, d: T.Vector3) { return this.cast(p.x, p.y, p.z, d.x, d.y, d.z, 160) ? 0 : 1; }

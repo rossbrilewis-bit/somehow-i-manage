@@ -247,6 +247,15 @@ def bake(M, size=4096, spp=96, sunspp=12, quick=False):
             else:
                 C = np.array([[x, y, z, 1] for z in (lo[2], hi[2]) for x, y in ((lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1]))]) @ m.T; C = C[:, :3]
                 for a, b, c, e in ((0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)): M.col.append(np.array([[C[a], C[b]], [C[e], C[c]]]))
+    # where the leaves are: a coarse grid of bits, so that foliage hides people from bots as well as from you
+    B0 = mt['bounds']; o3 = V(B0[0] - 14, -B0[4] - 14, B0[2] - 1); C3 = .7; dim = [int(math.ceil((B0[3] - B0[0] + 28) / C3)), int(math.ceil((B0[4] - B0[1] + 28) / C3)), int(math.ceil((B0[5] - B0[2] + 14) / C3))]; area = np.zeros(dim[0] * dim[1] * dim[2])
+    for k, q in pm.items():
+        if not q['a']: continue
+        for ps, _, _ in q['parts']:
+            t = ps.reshape(-1, 3, 3); ar = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) / 2 * .5
+            for w3 in ((.6, .2, .2), (.2, .6, .2), (.2, .2, .6), (.34, .33, .33)):
+                c = (t * V(*w3)[None, :, None]).sum(1); g = np.stack([c[:, 0], -c[:, 1], c[:, 2]], 1); i = np.floor((g - o3) / C3).astype(int); ok = ((i >= 0) & (i < V(*dim))).all(1); i = i[ok]; np.add.at(area, i[:, 0] + dim[0] * (i[:, 1] + dim[1] * i[:, 2]), ar[ok] / 4)
+    leaf = area > .10 * C3 * C3 * 2; log('leaf cells', int(leaf.sum())); os.makedirs(f'{OUT}/maps/{name}', exist_ok=True); open(f'{OUT}/maps/{name}/leaf.bin', 'wb').write(np.array(dim, '<i4').tobytes() + np.array([o3[0], o3[1], o3[2], C3], '<f4').tobytes() + np.packbits(leaf, bitorder='little').tobytes())
     if '-g' in sys.argv: # geometry only, for the reachability check
         c = np.concatenate([np.stack([q[:-1, :-1], q[:-1, 1:], q[1:, 1:], q[:-1, :-1], q[1:, 1:], q[1:, :-1]], 2).reshape(-1, 3) for q in map(np.asarray, M.col)]); os.makedirs(f'{CACHE}/geo', exist_ok=True); np.stack([c[:, 0], c[:, 2], -c[:, 1]], 1).astype('<f4').tofile(f'{CACHE}/geo/{name}.bin'); json.dump(dict(meta=mt, spawns=M.spawns, ladders=[dict(x=l['x'], z=-l['y'], y0=l['z0'], y1=l['z1'], fx=l['fx'], fz=-l['fy']) for l in M.ladders]), open(f'{CACHE}/geo/{name}.json', 'w'), default=float); return
     # ---- blender objects
