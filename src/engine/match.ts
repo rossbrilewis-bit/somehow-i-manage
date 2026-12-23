@@ -622,7 +622,7 @@ export class Match {
     const actors: Actor[] = P.ids.map(id => me.all.find(x => x.id === id)!).filter(Boolean).map(mp => {
       const cf = condFactor(mp.cond);
       const v = (k: keyof typeof A) => Math.round(at(mp, k) * cf);
-      return { id: mp.id, name: shortName(mp.p), x: 0, y: 0, fin: v('fin'), pas: v('pas'), cmp: v('cmp'), tec: v('tec'), hea: v('hea'), pace: Math.round((v('acc') + v('pac')) / 2), lon: v('lon'), str: v('str'), fir: v('fir') };
+      return { id: mp.id, name: shortName(mp.p), x: 0, y: 0, fin: v('fin'), pas: v('pas'), cmp: v('cmp'), tec: v('tec'), hea: v('hea'), pace: Math.round((v('acc') + v('pac')) / 2), lon: v('lon'), str: v('str'), fir: v('fir'), dri: v('dri') };
     });
     if (actors.length < 3) return undefined;
     return buildScene(sceneKind(P.type), actors, op.gk, op.def, me.att, P.type === 'counter', rnd);

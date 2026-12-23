@@ -9,7 +9,7 @@ export interface Pt { x: number; y: number }
 export interface Actor extends Pt {
   id: number; name: string;
   fin: number; pas: number; cmp: number; tec: number; hea: number; pace: number;
-  lon?: number; str?: number; fir?: number;     // long shots, strength, first touch (older scenes may lack them)
+  lon?: number; str?: number; fir?: number; dri?: number;   // long shots, strength, first touch, dribbling (older scenes may lack them)
 }
 export type SceneKind = 'central' | 'wide' | 'edge';
 export interface Scene {
@@ -21,24 +21,31 @@ export interface Scene {
   defQ: number;                // their defensive quality (1-99)
   closing: number;             // how fast defenders close down, units per second
   passes: number;
+  moves?: number;              // passes and dribbles so far (older saves may lack it)
   crossed: boolean;            // the ball came in from a wide position: headers
   airborne?: number;           // how high the ball was when the carrier received it (a header or volley if high)
 }
 
 export const GOAL = { l: 42, r: 58 };
-export const MAX_PASSES = 3;
+/** How many touches (passes and dribbles) you get before you must shoot. */
+export const MAX_MOVES = 8;
+export const MAX_PASSES = MAX_MOVES;
+/** Furthest one tap's dribble goes (pitch units). */
+export const DRIBBLE_MAX = 11;
 export const TACKLE_R = 3;
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 const gauss = (rnd: () => number) => { let u = 0; while (u === 0) u = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rnd()); };
-const at = (a: Actor, k: 'lon' | 'str' | 'fir', fb: number) => a[k] ?? fb;
+const at = (a: Actor, k: 'lon' | 'str' | 'fir' | 'dri', fb: number) => a[k] ?? fb;
 
 // ---------- what makes a player better at this ----------
 /** Shot power: long shots, finishing and strength (0.8 weak .. 1.2 a hammer). */
 export const shotStrength = (a: Actor) => 0.8 + 0.4 * (at(a, 'lon', a.fin) * 0.5 + a.fin * 0.2 + at(a, 'str', 60) * 0.3) / 99;
 /** How much of the swipe's bend the player can put on the ball: technique. */
 export const curlSkill = (a: Actor) => 0.35 + 0.65 * a.tec / 99;
+/** Beating a man: dribbling, technique and pace. */
+export const dribbleSkill = (a: Actor) => at(a, 'dri', a.tec) * 0.6 + a.tec * 0.2 + a.pace * 0.2;
 /** Running speed in pitch units per second. */
 const runSpeed = (a: Actor) => 4.5 + a.pace / 99 * 5;
 
@@ -67,7 +74,7 @@ export function buildScene(kind: SceneKind, us: Actor[], gk: number, defQ: numbe
   }
   const actors = us.slice(0, 3).map((a, i) => ({ ...a, ...pos[i] }));
   const edge = clamp(defQ / Math.max(30, attQ), 0.6, 1.6);
-  return { kind, holder: 0, actors, defs, gk, defQ, closing: 3.2 * edge + 1.6, passes: 0, crossed: false };
+  return { kind, holder: 0, actors, defs, gk, defQ, closing: 3.2 * edge + 1.6, passes: 0, moves: 0, crossed: false };
 }
 
 // ---------- movement (only while the ball is travelling) ----------
@@ -94,7 +101,10 @@ export function moveScene(sc: Scene, dt: number, target: Pt, recv?: number) {
     if (i === sc.holder) { stepToward(a, { x: a.x, y: Math.max(8, a.y - 6) }, runSpeed(a) * 0.5 * dt); return; }
     stepToward(a, runTarget(sc, i, recv ?? sc.holder), runSpeed(a) * dt);
   });
-  // the nearest defender to where the ball is going presses it; the others pick up runners
+  moveDefs(sc, dt, target, recv);
+}
+/** Defenders: the nearest to where the ball is going presses it; the others pick up runners. */
+function moveDefs(sc: Scene, dt: number, target: Pt, recv?: number) {
   let ni = 0, nd = 1e9;
   sc.defs.forEach((d, i) => { const x = dist(d, target); if (x < nd) { nd = x; ni = i; } });
   sc.defs.forEach((d, i) => {
@@ -200,7 +210,7 @@ export function simulateKick(sc: Scene, kick: KickIn, rnd: () => number, opts: {
   const kx = keeperAt(from);
   const path: BallPt[] = [{ t: 0, x: from.x, y: from.y, z: 0 }];
   const tried = new Set<number>();
-  const canPass = sc.passes < MAX_PASSES;
+  const canPass = (sc.moves ?? sc.passes) < MAX_MOVES;
   let sd = 0, v = v0, z = 0, t = 0, prev = { x: from.x, y: from.y, z: 0 };
   const dt = 1 / 60;
   while (t < 4) {
@@ -240,8 +250,23 @@ export function simulateKick(sc: Scene, kick: KickIn, rnd: () => number, opts: {
         if (rnd() < 0.8) return { path, end: { kind: 'cut', by: -1 }, onTarget, curl, speed: v0, header };
       }
     }
-    if (b.x < -2 || b.x > 102 || b.y > 100 || (v < 1.5 && z === 0)) break;
+    if (b.x < -2 || b.x > 102 || b.y > 100) return { path, end: { kind: 'loose' }, onTarget, curl, speed: v0, header };
+    if (v < 1.5 && z === 0) break;
     prev = b;
+  }
+  // it didn't go straight to anyone: whoever gets to it first has it. A team-mate who gets there before
+  // their defenders (and their keeper, near goal) collects it: still a pass, and you play on.
+  const stop = path[path.length - 1];
+  const inPlay = stop.x > 0 && stop.x < 100 && stop.y > 0.5 && stop.y < 100;
+  if (canPass && inPlay && !opts.preview) {
+    let bi = -1, bt = 1e9;
+    sc.actors.forEach((m, i) => { if (i === sc.holder) return; const tt = Math.max(0, dist(m, stop) - 1.5) / runSpeed(m); if (tt < bt) { bt = tt; bi = i; } });
+    const dt2 = Math.min(...sc.defs.map(d => Math.max(0, dist(d, stop) - 1.5) / sc.closing), stop.y < 7 ? Math.abs(stop.x - kx) / 4 : 1e9);
+    if (bi >= 0 && bt < dt2 * 0.9 && bt < 3) {
+      // the ball waits for him
+      for (let k = 1, n = Math.ceil(Math.max(0, bt - stop.t) * 60); k <= n; k++) path.push({ t: stop.t + k / 60, x: stop.x, y: stop.y, z: 0 });
+      return { path, end: { kind: 'pass', to: bi }, onTarget, curl, speed: v0, header };
+    }
   }
   return { path, end: { kind: 'loose' }, onTarget, curl, speed: v0, header };
 }
@@ -258,7 +283,8 @@ function shotEnd(sc: Scene, from: Pt, lx: number, lz: number, t: number, curl: n
   if (preview) return { kind: 'shot', outcome: 'goal', ...base };
   // the keeper: reacts, then moves; a harder shot gives him less time, a curler and the top corner are harder to reach
   const vk = 9.5 + sc.gk / 99 * 7;
-  const reach = 1.3 + Math.min(8, Math.max(0, t - 0.2) * vk);
+  const close = Math.max(0, 22 - Math.hypot(from.x - 50, from.y)) * 0.32;     // off his line to narrow the angle
+  const reach = 1.3 + close + Math.min(8, Math.max(0, t - 0.2) * vk);
   const need = Math.abs(lx - kx) + Math.max(0, lz - 3) * 0.7 + Math.abs(curl) * 1.2;
   return { kind: 'shot', outcome: need < reach * (0.8 + 0.4 * rnd()) ? 'saved' : 'goal', ...base };
 }
@@ -266,7 +292,7 @@ function shotEnd(sc: Scene, from: Pt, lx: number, lz: number, t: number, curl: n
 /** A pass that arrived: the team-mate has it. */
 export function receive(sc: Scene, to: number, at: BallPt) {
   if (sc.kind === 'wide' && sc.holder === 0 && (at.z > 1 || Math.abs(sc.actors[0].x - 50) > 22)) sc.crossed = true;
-  sc.holder = to; sc.passes++; sc.airborne = at.z;
+  sc.holder = to; sc.passes++; sc.moves = (sc.moves ?? sc.passes - 1) + 1; sc.airborne = at.z;
   const r = sc.actors[to]; r.x = at.x; r.y = at.y;
 }
 /** First touch under pressure: a defender who got close can nick it. Returns true if the ball is lost. */
@@ -292,3 +318,52 @@ export function keeperAt(s: Pt): number { return clamp(50 + (s.x - 50) * 0.3, GO
 
 /** Moments per match: 2 in an even game, +1 per 2 points of strength advantage, never fewer than 1, at most 6. */
 export function momentsFor(edge: number): number { return clamp(Math.round(2 + edge / 2), 1, 6); }
+
+// ---------- dribbling: tap where to run with the ball ----------
+export interface DribbleFrame { t: number; hold: Pt; ball: Pt; mates: Pt[]; defs: Pt[] }
+export interface DribbleSim { frames: DribbleFrame[]; end: { kind: 'kept' } | { kind: 'tackled'; by: number }; to: Pt }   // by -1: the keeper
+/**
+ * The carrier runs at `to` (at most DRIBBLE_MAX away) with the ball at his feet. Team-mates keep making
+ * runs; the nearest defender comes to close him down and every defender who gets close has one go at a
+ * tackle: likelier for a good defence against a poor dribbler. A beaten defender is left behind.
+ * Moves the scene to where everyone ends up, and returns the frames to show it.
+ */
+export function dribble(sc: Scene, to: Pt, rnd: () => number): DribbleSim {
+  const h = sc.actors[sc.holder];
+  let tx = clamp(to.x, 3, 97), ty = clamp(to.y, 2.5, 95);
+  const d0 = Math.hypot(tx - h.x, ty - h.y);
+  if (d0 > DRIBBLE_MAX) { tx = h.x + (tx - h.x) * DRIBBLE_MAX / d0; ty = h.y + (ty - h.y) * DRIBBLE_MAX / d0; }
+  const target = { x: tx, y: ty };
+  const v = runSpeed(h) * 0.82, skill = dribbleSkill(h);
+  const ux = d0 > 0.01 ? (tx - h.x) / Math.hypot(tx - h.x, ty - h.y) : 0, uy = d0 > 0.01 ? (ty - h.y) / Math.hypot(tx - h.x, ty - h.y) : -1;
+  const frames: DribbleFrame[] = [];
+  const snap = (t: number) => frames.push({ t, hold: { x: h.x, y: h.y }, ball: { x: h.x + ux * 0.9, y: h.y + uy * 0.9 }, mates: sc.actors.map(a => ({ x: a.x, y: a.y })), defs: sc.defs.map(d => ({ x: d.x, y: d.y })) });
+  const tried = new Map<number, number>();   // defender → when he last went in (he can go again once he recovers)
+  const dt = 1 / 60;
+  let t = 0, end: DribbleSim['end'] = { kind: 'kept' }, kTried = false;
+  snap(0);
+  sc.moves = (sc.moves ?? sc.passes) + 1; sc.airborne = 0;
+  for (let n = 0; n < 600; n++) {
+    t += dt;
+    stepToward(h, target, v * dt);
+    sc.actors.forEach((a, i) => { if (i !== sc.holder) stepToward(a, runTarget(sc, i), runSpeed(a) * 0.75 * dt); });
+    moveDefs(sc, dt, h);
+    const ball = { x: h.x + ux * 0.9, y: h.y + uy * 0.9 };
+    for (let i = 0; i < sc.defs.length; i++) {
+      const d = sc.defs[i];
+      if (t - (tried.get(i) ?? -9) < 0.8 || Math.min(dist(d, ball), dist(d, h)) > 1.9) continue;
+      tried.set(i, t);
+      if (rnd() < clamp(0.5 + (sc.defQ - skill) / 110, 0.18, 0.8)) { end = { kind: 'tackled', by: i }; d.x = ball.x; d.y = ball.y; break; }
+      // beaten: he is left a step behind (but recovers)
+      d.x -= ux * 1.5; d.y -= uy * 1.5;
+    }
+    // too close to goal: the keeper comes out and spreads himself at your feet
+    if (end.kind === 'kept' && !kTried && h.y < 9 && Math.abs(h.x - keeperAt(h)) < 7) {
+      kTried = true;
+      if (rnd() < 0.3 + sc.gk / 99 * 0.35) end = { kind: 'tackled', by: -1 };
+    }
+    snap(t);
+    if (end.kind === 'tackled' || dist(h, target) < 0.05) break;
+  }
+  return { frames, end, to: target };
+}
