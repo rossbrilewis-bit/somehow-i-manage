@@ -8,6 +8,13 @@ fs.writeFileSync(gradle, s);
 
 let m = fs.readFileSync(man, 'utf8');
 if (!m.includes('screenOrientation')) m = m.replace(/<activity\b/, '<activity android:screenOrientation="sensorLandscape"');
+// Without these, a display or font setting changing would restart the game mid-race.
+m = m.replace(/android:configChanges="([^"]*)"/, (_, v) => `android:configChanges="${[...new Set([...v.split('|'), 'density', 'fontScale', 'layoutDirection', 'touchscreen', 'colorMode', 'fontWeightAdjustment'])].join('|')}"`); if (!m.includes('fontWeightAdjustment')) die('could not find configChanges');
+// AndroidX fetches an emoji font from Play services at launch. The game has no use for it, and the link means Android kills the game whenever Play services restarts.
+if (!m.includes('EmojiCompatInitializer')) { if (!m.includes('xmlns:tools')) m = m.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" '); m = m.replace('</application>', `    <provider android:name="androidx.startup.InitializationProvider" android:authorities="\${applicationId}.androidx-startup" android:exported="false" tools:node="merge">
+            <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove" />
+        </provider>
+    </application>`); }
 if (!m.includes('appCategory')) m = m.replace(/<application\b/, '<application android:appCategory="game" android:hardwareAccelerated="true"');
 const perm = ['ACCESS_NETWORK_STATE', 'ACCESS_WIFI_STATE', 'CHANGE_WIFI_MULTICAST_STATE', 'WAKE_LOCK'].filter(p => !m.includes('permission.' + p)).map(p => `    <uses-permission android:name="android.permission.${p}" />\n`).join(''); m = m.replace('</manifest>', perm + '</manifest>'); // WiFi races
 if (!m.includes('permission.VIBRATE')) m = m.replace('</manifest>', '    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-feature android:glEsVersion="0x00030000" android:required="true" />\n</manifest>');
@@ -42,6 +49,22 @@ public class MainActivity extends BridgeActivity {
         getBridge().getWebView().setOverScrollMode(View.OVER_SCROLL_NEVER);
         getBridge().getWebView().getSettings().setTextZoom(100);
         hideBars();
+    }
+
+    private boolean attached;
+
+    @Override
+    public void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        attached = true;
+    }
+
+    // Capacitor closes the page when its window goes. If Android restarts the activity before it ever had a window,
+    // the page would live on unseen, so close it here.
+    @Override
+    public void onDestroy() {
+        super.onDestroy();
+        if (!attached && getBridge() != null) getBridge().getWebView().destroy();
     }
 
     @Override
