@@ -6,12 +6,14 @@ class Hub { log = []; n = 0; constructor() { this.p = spawn('java', ['-cp', 'hub
 const screen = f => { try { fs.writeFileSync(f, execSync('adb exec-out screencap -p', { maxBuffer: 5e7 })); } catch { /* no screen */ } };
 try {
   sh('adb install -r android/app/build/outputs/apk/debug/app-debug.apk'); sh('adb logcat -c'); const launch = () => sh(`adb shell am start -n ${APP}/.MainActivity`), pidOf = () => { try { return sh(`adb shell pidof ${APP}`).trim(); } catch { return ''; } };
-  let ws = null, id = 0, pid = '', ready = false; const wait = new Map();
+  let ws = null, id = 0, pid = '', pages = '', ready = false; const wait = new Map();
   // Why Android says our process went away. Anything in the crash buffer is the app's own fault.
   const why = () => { const q = c => { try { return sh(c); } catch { return ''; } }; return { crash: q('adb logcat -d -b crash').split('\n').filter(l => l.trim() && !l.startsWith('---')).slice(0, 12).join(' / '), system: q('adb logcat -d -b events').split('\n').filter(l => l.includes(APP) && /am_(proc_died|kill|crash|anr|proc_start)|wm_(relaunch|destroy|on_destroy)/.test(l)).slice(-8).join(' / ') }; };
   const connect = async () => {
     ws = null; pid = await until(pidOf, 15000); const sock = pid && await until(() => sh('adb shell cat /proc/net/unix').match(new RegExp(`webview_devtools_remote_${pid}\\b`))?.[0], 30000); if (!sock) return false; sh(`adb forward tcp:9333 localabstract:${sock}`);
-    const page = await until(async () => (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.webSocketDebuggerUrl && p.url.includes('localhost')), 20000); if (!page) return false;
+    // There must be one page, and it must be the one on screen. A second one is a game left running unseen.
+    const list = async () => (await (await fetch('http://127.0.0.1:9333/json')).json()).filter(p => p.webSocketDebuggerUrl && p.url.includes('localhost')), size = p => { try { return JSON.parse(p.description).width || 0; } catch { return -1; } };
+    let all = []; const page = await until(async () => { all = await list(); return all.length === 1 && size(all[0]) !== 0 ? all[0] : null; }, 15000); pages = all.map(p => p.description).join(' + '); if (!page) { say('warning', 'pages: ' + (pages || 'none')); return false; }
     const s = new WebSocket(page.webSocketDebuggerUrl); if (!await new Promise(r => { s.onopen = () => r(true); s.onerror = s.onclose = () => r(false); setTimeout(() => r(false), 8000); })) return false;
     s.onmessage = m => { const d = JSON.parse(m.data); wait.get(d.id)?.(d.result); wait.delete(d.id); }; s.onclose = () => { if (ws === s) ws = null; for (const f of wait.values()) f(null); wait.clear(); }; ws = s; return true;
   };
@@ -20,7 +22,7 @@ try {
     return new Promise(r => { const n = ++id, t = setTimeout(() => { wait.delete(n); r(null); }, 15000); wait.set(n, v => { clearTimeout(t); r(!v || v.exceptionDetails ? null : v.result?.value); }); ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression: x, awaitPromise: true, returnByValue: true, userGesture: true } })); });
   }, tap = t => js(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent.includes(${JSON.stringify(t)}));b?.click();return !!b})()`);
   const TITLE = `!!document.querySelector('.title') && !!window.__game?.sim`; launch(); await connect();
-  check(await until(() => js(TITLE), 60000), 'the app starts and shows the 3D title screen'); await nap(3000); ready = true; say('notice', 'emulator: ' + await js(`innerWidth+'x'+innerHeight+', '+Math.round(window.__game.view.fps)+' fps (software graphics), '+navigator.userAgent.match(/Chrome.[0-9]+/)`)); check(await js('innerWidth>innerHeight'), 'landscape'); screen('emulator-title.png');
+  check(await until(() => js(TITLE), 60000), 'the app starts and shows the 3D title screen'); for (let calm = 0; calm < 8;) { await nap(1000); calm = ws && await js(TITLE) ? calm + 1 : 0; if (!ws) await js(TITLE); } ready = true; say('notice', 'emulator: ' + await js(`innerWidth+'x'+innerHeight+', '+Math.round(window.__game.view.fps)+' fps (software graphics), '+navigator.userAgent.match(/Chrome.[0-9]+/)`)); check(await js('innerWidth>innerHeight'), 'landscape'); screen('emulator-title.png');
   // The phone hosts, a desktop guest joins and gets a running race.
   await tap('WiFi race'); await nap(800); await tap('Host a race'); check(await until(() => js(`!!document.querySelector('.crew')`)), 'the phone opens a room');
   sh('adb forward tcp:47940 tcp:47930'); const g = new Hub(), j = await g.cmd('join', '127.0.0.1', 47940); check(j?.startsWith('ok'), 'a guest connects: ' + j); g.send(0, { t: 'hello', v: 1, name: 'Desk', col: 2 }); check(await g.msg(/"t":"hi"/), 'the guest is welcomed'); check(await until(() => js(`document.querySelector('.crew').textContent.includes('Desk')`)), 'the guest shows in the room');
@@ -29,6 +31,10 @@ try {
   // The phone joins a desktop host by address, with UDP.
   const h = new Hub(), r = await h.cmd('host', '{"v":1,"name":"Desk","what":"F1","n":1}'); await js(`(()=>{const e=document.querySelector('#lan-ip');if(!e)return 0;e.value='10.0.2.2';e.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`); await nap(400); say('notice', 'desktop host: ' + r);
   await tap('Join'); check(await h.msg(/"t":"hello"/), 'the phone joins a room by address'); h.p.kill();
+  // Android may restart the screen while the app is opening (a theme or display change, or just after boot). Force that at different moments.
+  const theme = sh('adb shell cmd overlay list').match(/com\.android\.internal\.display\.cutout\.emulation\.\w+/)?.[0]; let calm = 0; const T = [150, 350, 600, 900, 1400, 2500];
+  for (const d of T) { const old = ws; ws = null; old?.close(); sh(`adb shell am force-stop ${APP}`); await until(() => !pidOf(), 5000); launch(); await nap(d); sh(`adb shell cmd overlay enable ${theme}`); await nap(500); sh(`adb shell cmd overlay disable ${theme}`); await nap(2500); const ok = await connect() && await until(() => js(TITLE), 15000); console.log(`restart ${d} ms in: ${ok ? 'ok' : 'BAD'}, ${pages}`); if (ok) calm++; }
+  check(calm === T.length && !why().crash, `${calm} of ${T.length} screen restarts while opening leave one working game (${theme})`);
   // Cold starts, over and over: a crash on opening is the worst bug an app can have.
   const N = 8; let good = 0; for (let i = 0; i < N; i++) {
     const old = ws; ws = null; old?.close(); sh(`adb shell am force-stop ${APP}`); await until(() => !pidOf(), 5000); sh('adb logcat -c'); const t0 = Date.now(); launch(); const first = await until(pidOf, 9000), linked = await connect(), shown = linked && await until(() => js(TITLE), 20000), took = Date.now() - t0; await nap(1500); const now = pidOf(), ok = shown && now === first && !why().crash; if (ok) good++;
