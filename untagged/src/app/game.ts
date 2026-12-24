@@ -52,7 +52,7 @@ export class Game {
   match: Match | null = null; me: 0 | 1 = 0; chase: Chase | null = null; private bots: (Bot | null)[] = [null, null]; private wits = 0.4; private tally = noTally(); private stunt = new Stunt();
   duel: Duel | null = null; private net: { host: boolean; send(s: string, fast: boolean): void; ready(): void } | null = null; private early: string[] = [];
   private solo: { mover: Mover; body: Body; n: number; wait: number; trial: Trial | null; gate: number; run: number[]; ghost: { mover: Mover; body: Body; run: number[] } | null; left: number; done: number } | null = null; private lesson = 0; private lessonDone = 0; private lessonHold = 0; private sparring: 'none' | 'chase' | 'flee' = 'none'; private tun!: Tuning;
-  private acc = 0; private last = 0; private slow = 1; private phase: 'intro' | 'play' | 'replay' | 'card' = 'play'; private pt = 0; private told = false; private tape: Frame[] = []; private rp = 0; private gates: THREE.Group | null = null; private quality = 1; private frames = 0; private slowFrames = 0; private kickoff = -1; private hintN = 0; private heartN = 0; private busy = 0; private show = 0; private stage: { a: Athlete; an: Animator } | null = null; private shown = ''; private spot = { x: 0, z: 0, side: 0 };
+  private acc = 0; private last = 0; private slow = 1; private phase: 'intro' | 'play' | 'replay' | 'card' = 'play'; private pt = 0; private told = false; private tape: Frame[] = []; private rp = 0; private gates: THREE.Group | null = null; private quality = 1; private frames = 0; private slowFrames = 0; private spent = 0; private kickoff = -1; private hintN = 0; private heartN = 0; private busy = 0; private show = 0; private stage: { a: Athlete; an: Animator } | null = null; private shown = ''; private spot = { x: 0, z: 0, side: 0 };
   constructor(public canvas: HTMLCanvasElement, ui: HTMLElement) {
     const fine = save.set.fine === 'high' || (save.set.fine === 'auto' && !/Android [5-9]\b/.test(navigator.userAgent)); this.view = new View(canvas, fine); this.cam = new Cam(this.view.cam); this.ctl = new Controls(ui); this.hud = new Hud(ui); this.hud.mode('off'); this.ctl.onAny = () => { wake(); if (this.phase === 'replay' && this.pt > 0.35) this.pt = 99; }; addEventListener('pointerdown', () => { if (this.phase === 'intro' && this.pt > 0.4) this.pt = 99; else if (this.phase === 'replay' && this.pt > 0.35) this.pt = 99; }); this.hud.onPause = this.ctl.onPause = () => this.pause(); this.settings();
     document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden && this.mode !== 'menu' && !this.net) this.pause(); this.last = 0; });
@@ -165,7 +165,7 @@ export class Game {
 
   // ------------------------------------------------------------------ drawing
   private frame = (t: number) => {
-    requestAnimationFrame(this.frame); if (document.hidden) return; const real = this.last ? Math.min(0.1, (t - this.last) / 1000) : TICK; this.last = t; if (this.loading) return; this.watch(real); const w = innerWidth, h = innerHeight; this.view.size(w, h, Math.min(devicePixelRatio, 2) * this.quality); this.step(real);
+    requestAnimationFrame(this.frame); if (document.hidden) return; const whole = this.last ? (t - this.last) / 1000 : TICK, real = Math.min(0.1, whole); this.last = t; if (this.loading) return; this.watch(real, whole); const w = innerWidth, h = innerHeight; this.view.size(w, h, Math.min(devicePixelRatio, 2) * this.quality); this.step(real);
   };
   /** one picture. Split out so tests can drive it without a clock. */
   step(real: number) {
@@ -198,8 +198,13 @@ export class Game {
   }
   /** the scoreboard hanging over the court */
   private boardT = 0; private board(dt: number) { this.boardT -= dt; const a = this.view.arena, g = a?.screen; if (!a?.screens || !g || this.boardT > 0) return; this.boardT = 0.2; g.fillStyle = '#080a10'; g.fillRect(0, 0, 512, 292); g.textAlign = 'center'; const F = (s: number, w = 'italic 900') => `${w} ${s}px "Barlow Condensed", sans-serif`; const m = this.match; if (m && this.chase) { const s = m.score; [0, 1].forEach(k => { const x = k ? 384 : 128; g.fillStyle = m.cfg.sides[k].kit.shirt; g.fillRect(k ? 262 : 10, 14, 240, 8); g.fillStyle = '#fff'; g.font = F(44); g.fillText(lastName(m.cfg.sides[k].name).toUpperCase(), x, 66, 230); g.font = F(130); g.fillText(String(s[k]), x, 184); }); g.fillStyle = this.chase.left < 5 ? '#ff5a36' : '#ffd24a'; g.font = F(92); g.fillText(this.chase.left.toFixed(1), 256, 276); } else { g.fillStyle = '#e8452c'; g.fillRect(0, 100, 512, 92); g.fillStyle = '#fff'; g.font = F(96); g.fillText('UNTAGGED', 256, 180); } a.screens.needsUpdate = true; }
-  /** drop the resolution a little if the phone cannot keep up */
-  private watch(dt: number) { this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high' || this.mode === 'menu') return; this.frames++; if (dt > 1 / 48) this.slowFrames++; if (this.frames >= 150) { const r = this.slowFrames / this.frames; if (r > 0.3 && this.quality > 0.55) this.quality = Math.max(0.55, this.quality - 0.12); else if (r < 0.02 && this.quality < 1 && this.fps > 58) this.quality = Math.min(1, this.quality + 0.04); this.frames = this.slowFrames = 0; } }
+  /** Keep it smooth: draw fewer pixels on a phone that cannot keep up, and act fast when it is far behind. */
+  private watch(dt: number, whole: number) {
+    this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high') return; if (whole > 1.5) { this.frames = this.slowFrames = this.spent = 0; return; } this.frames++; // back from another app
+    this.spent += whole; if (dt > 1 / 48) this.slowFrames++;
+    if (this.spent < 2.5) return; const rate = this.frames / this.spent, r = this.slowFrames / this.frames, q = this.quality; if (rate < 32) this.quality = Math.max(0.4, q - 0.25); else if (r > 0.3) this.quality = Math.max(0.5, q - 0.1); else if (r < 0.02 && q < 1 && rate > 58) this.quality = Math.min(1, q + 0.04);
+    this.frames = this.slowFrames = this.spent = 0;
+  }
 }
 /** everyone runs the clock with the same body, so a time is a time */
 export const TRIAL_SKILLS = evenSkills(8);
