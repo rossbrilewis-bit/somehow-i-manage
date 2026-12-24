@@ -48,3 +48,4 @@ input[type=range] { flex: 0 1 260px; height: 44px; accent-color: var(--hot); tou
 @media (orientation: portrait) { #ui::after { content: 'Turn your phone sideways'; position: fixed; inset: 0; background: var(--ink); display: grid; place-items: center; font: italic 900 28px 'Barlow Condensed'; z-index: 9; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) { .scr, .veil, .big.on, .card { animation: none; } }
 .hud[data-m=solo] .tip { top: calc(80px + var(--st)); }
+footer.mix { align-items: center; gap: 26px; } footer.mix .row { gap: 14px; padding: 0; margin: 0; }

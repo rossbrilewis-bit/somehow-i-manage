@@ -1,0 +1,1 @@
+const L = require('./lib.cjs'); (async () => { const { b, p, shot } = await L.open(); await p.click('text=Quick match'); await p.waitForTimeout(900); await p.click('[aria-label="Fair game"]'); await p.waitForTimeout(400); await shot('quick'); await p.click('text=Next'); await p.waitForTimeout(900); await shot('setup'); await b.close(); })();
