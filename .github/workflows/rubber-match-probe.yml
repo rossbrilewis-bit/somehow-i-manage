@@ -1,4 +1,4 @@
-# Temporary: four first tries at once, to find why the first try on a fresh emulator fails.
+# Temporary: four single tries at once, to be sure the emulator test is steady.
 name: Rubber Match probe
 on:
   push:
