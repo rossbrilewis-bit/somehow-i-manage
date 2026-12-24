@@ -1,0 +1,7 @@
+// Career, settings and the lesson: OUT=dir/ node dev/menus.cjs
+const { open, run, freeze } = require('./lib.cjs');
+(async () => {
+  const { b, p, shot } = await open({ save: { v: 1, learned: true } }); await freeze(p); const pic = async n => { await p.waitForTimeout(350); await run(p, 0.5); await shot(n); };
+  await p.click('text=Career'); await pic('c0'); await p.fill('#career-name', 'Sam Reed'); await p.click('.btn.go'); await p.click('.train button:nth-child(1)'); await p.click('.train button:nth-child(3)'); await pic('c1'); await p.click('.btn.go'); await pic('c2'); await p.click('text=League'); await pic('c3'); await p.click('text=Skills'); await pic('c4'); await p.click('.tabs >> text=Team'); await pic('c5'); await p.click('.tabs >> text=You'); await pic('c6'); await p.click('[aria-label=Back]'); await p.click('text=Settings'); await pic('c7'); await p.click('[aria-label=Back]'); await p.click('text=WiFi match'); await pic('c8');
+  await p.click('[aria-label=Back]'); await p.click('text=Career'); await p.click('.btn.go'); await p.waitForFunction(() => __game.mode === 'match' && !__game.loading, null, { timeout: 40000 }); await run(p, 9); await p.evaluate(() => { const B = __game.bout; B.won[__game.me.team] = 1; for (const m of B.men) if (m.team !== __game.me.team) m.where = 'bench'; }); await run(p, 9); await pic('c9'); console.log(await p.evaluate(() => JSON.stringify(__errs))); await b.close();
+})().catch(e => { console.error(e); process.exit(1); });

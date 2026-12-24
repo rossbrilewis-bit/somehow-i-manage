@@ -1,0 +1,16 @@
+// Opens the game in a phone-sized page. Helpers for looking at it and driving it. Start `npx vite --port 5199` first.
+const { chromium } = require('playwright'), fs = require('fs'), ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
+exports.OUT = process.env.OUT || '/tmp/rm-shots/'; fs.mkdirSync(exports.OUT, { recursive: true }); const URL = process.env.URL || 'http://127.0.0.1:5199/';
+exports.launch = () => chromium.launch({ args: ARGS });
+const watch = p => { p.errs = []; p.on('pageerror', e => { p.errs.push(e.message); console.log('ERR', e.stack?.split('\n').slice(0, 4).join(' | ')); }); p.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall|GroupMarker/.test(m.text()) && console.log(m.type(), m.text().slice(0, 600))); };
+exports.open = async (o = {}) => {
+  const b = o.browser ?? await exports.launch(), c = await b.newContext({ viewport: { width: o.w ?? 844, height: o.h ?? 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: o.dpr ?? 1 }), p = await c.newPage(); watch(p);
+  await p.addInitScript(s => { if (!localStorage.getItem('rubber-1')) localStorage.setItem('rubber-1', s); }, JSON.stringify(o.save ?? { v: 1, learned: true })); if (o.init) await o.init(p); p.setDefaultTimeout(40000); await p.goto(o.url ?? URL); await p.waitForSelector('.home');
+  return { b, p, shot: n => p.screenshot({ path: exports.OUT + n + '.png' }) };
+};
+/** a page from dev/, with window.ready set when it is */
+exports.page = async (name, w = 1280, h = 640) => { const b = await exports.launch(), p = await b.newPage({ viewport: { width: w, height: h } }); watch(p); await p.goto(`${URL}dev/${name}.html`); await p.waitForFunction('window.ready', null, { timeout: 60000 }); return { b, p, save: (f, u) => fs.writeFileSync(exports.OUT + f + '.png', Buffer.from(u.split(',')[1], 'base64')) }; };
+/** run the game by hand: n seconds in 1/60 steps, drawing only the last frame */
+exports.run = (p, secs) => p.evaluate(secs => { const g = window.__game, d = g.view.draw; g.view.draw = () => {}; for (let i = 0; i < secs * 60; i++) g.step(1 / 60); g.view.draw = d; g.step(1 / 60); }, secs);
+/** stop the clock so only run() moves it */
+exports.freeze = p => p.evaluate(() => { window.__game.frozen = true; });
