@@ -1,0 +1,33 @@
+# Notes for Claude
+
+This repository holds several Android games, each in its own folder with its own workflow. The owner plays them on an Android phone and is not a programmer: explain results in plain words.
+
+Add to "Lessons" when a bug teaches something that would help the next game. Keep each one short.
+
+## Lessons
+
+**Code copied between games carries its bugs along.**
+- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged` and `rubber-match`.
+- When you fix something in shared code, search every game for it and tell the owner which others have it. Before copying from a game, check the newest game for fixes it lacks.
+
+**A check that passes on the second try has failed once.**
+- The emulator tests retry up to three times, so a green run can hide a failure. Read the log for `FAILED` before calling a build good.
+- Find the cause before blaming the emulator. If a failure comes back after a fix, the fix was for something else.
+- When a wait times out, have the test print what the app was doing. A bare "did not arrive" cannot be diagnosed later.
+
+**Test slow phones and bad WiFi from the start.** Most WiFi bugs only showed up there.
+- One phone taking over 30 seconds to load. A "go" message can arrive before a phone is ready for it, so remember it.
+- 15% of packets lost and the rest delayed.
+- A player leaving, both host and guest, during loading and during play.
+- Joining many times in a row while the host is sending. Queue the welcome message before adding the guest to the list that gets every message.
+
+**Do not share one counter between two jobs.** Rubber Match used one for drawing and for sending positions. At a steady 60 frames a second, positions stopped being sent.
+
+**Give every external command in a test a time limit,** and each emulator step a `timeout-minutes`. A frozen `adb` once held a release for half an hour.
+
+**Only count the game's own crashes.** Other apps on the emulator crash too, so check the package name in the crash log.
+
+## Releasing
+
+- A game's workflow publishes its APK only from `main`.
+- Add the row to `games/README.md` after the first release exists. The games page fails if it links to a file that is not there.
