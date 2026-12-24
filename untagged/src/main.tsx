@@ -1,0 +1,11 @@
+import '@fontsource/barlow-condensed/500.css'; import '@fontsource/barlow-condensed/600.css'; import '@fontsource/barlow-condensed/700.css'; import '@fontsource/barlow-condensed/800-italic.css'; import '@fontsource/barlow-condensed/900-italic.css';
+import './ui/style.css';
+import { App as Cap } from '@capacitor/app';
+import { render } from 'preact';
+import { Game } from './app/game';
+import { App } from './ui/App';
+(window as any).__errs = []; addEventListener('error', e => (window as any).__errs.push(e.message));
+const game = new Game(document.getElementById('c') as HTMLCanvasElement, document.getElementById('play')!); (window as any).__game = game;
+render(<App game={game} />, document.getElementById('ui')!);
+void Cap.addListener('backButton', () => document.dispatchEvent(new Event('appback'))).catch(() => 0);
+void game.boot().catch(e => { document.body.insertAdjacentHTML('beforeend', `<p class="dead">The game could not start on this phone.<br>${String(e?.message ?? e).replace(/</g, '&lt;')}</p>`); });

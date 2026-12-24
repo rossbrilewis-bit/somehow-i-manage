@@ -1,0 +1,10 @@
+// Writes the course plans for Blender, and a top-down drawing of each. vite-node tools/plans.ts OUTDIR
+import { writeFileSync, mkdirSync } from 'fs'; import { COURSES } from '../src/courses';
+const out = process.argv[2]; mkdirSync(out, { recursive: true });
+for (const c of COURSES) {
+  writeFileSync(`${out}/${c.id}.json`, JSON.stringify(c)); const k = 30, W = (c.w + 1) * k, H = (c.d + 1) * k, X = (x: number) => W / 2 + x * k, Z = (z: number) => H / 2 - z * k; let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" font-family="sans-serif" font-size="9"><rect width="100%" height="100%" fill="#eee"/>`;
+  for (let i = -c.w / 2; i <= c.w / 2; i++) s += `<path d="M${X(i)} 0V${H}" stroke="#ddd"/>`; for (let i = -c.d / 2; i <= c.d / 2; i++) s += `<path d="M0 ${Z(i)}H${W}" stroke="#ddd"/>`;
+  for (const b of c.boxes) if (b.y >= 0 || b.pitch) { const top = b.y + b.h, l = 85 - Math.min(top, 3) * 20; s += `<g transform="translate(${X(b.x)} ${Z(b.z)}) rotate(${((b.yaw || 0) * 180) / Math.PI})"><rect x="${(-b.w / 2) * k}" y="${(-b.d / 2) * k}" width="${b.w * k}" height="${b.d * k}" fill="hsl(${b.pitch ? 120 : 30} 60% ${l}%)" stroke="#333" fill-opacity=".8"/></g>`; if (b.look !== 'edge') s += `<text x="${X(b.x)}" y="${Z(b.z) + 3}" text-anchor="middle">${b.y > 0.1 && !b.pitch ? b.y.toFixed(1) + '-' : ''}${top.toFixed(2)}</text>`; }
+  for (const p of c.pipes) { const v = Math.abs(p.a[1] - p.b[1]) > 0.5; s += v ? `<circle cx="${X(p.a[0])}" cy="${Z(p.a[2])}" r="4" fill="${Math.max(p.a[1], p.b[1]) > 1.2 ? '#d00' : '#888'}"/>` : `<path d="M${X(p.a[0])} ${Z(p.a[2])}L${X(p.b[0])} ${Z(p.b[2])}" stroke="${p.a[1] > 1.9 ? '#06f' : '#090'}" stroke-width="3"/>`; }
+  for (const [i, q] of c.spawn.entries()) s += `<circle cx="${X(q[0])}" cy="${Z(q[1])}" r="7" fill="${i ? '#0a0' : '#f0f'}"/>`; for (const [n, t] of c.trials.entries()) t.gates.forEach((g, i) => (s += `<text x="${X(g.x) + 8 * n}" y="${Z(g.z) - 6}" fill="${['#c0c', '#06c', '#c60'][n]}" font-size="12" font-weight="bold">${i + 1}</text>`)); writeFileSync(`${out}/${c.id}.svg`, s + '</svg>');
+}
