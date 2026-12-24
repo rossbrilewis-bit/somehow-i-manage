@@ -1,6 +1,6 @@
 """people.py SRC name[:flags] ... : Rocketbox avatar -> public/a/<id>.bin (skinned mesh on the standard joints), <id>_c.webp, <id>_n.webp, <id>_m.webp.
 Clothing is turned into plain light cloth and marked in the mask (red shirt, green legs, blue shoes), so kits are painted on in the game.
-flags: f flat shirt (hides prints), s has socks to whiten"""
+flags: a number = hem height above the hip joints in cm, f flat shirt (hides prints), s has socks to whiten, t long trousers over the shoes, l long everything, c long sleeves, d dark skin"""
 import bpy, sys, os, glob, json, struct, numpy as np
 from PIL import Image, ImageFilter
 from scipy.spatial.transform import Rotation as R
@@ -63,26 +63,35 @@ def run(name,out,flags):
             I+=idx; tris.append((sl,idx))
     # ---- which cloth is which: by the joints a triangle moves with, and by not being skin coloured
     from PIL import ImageDraw
-    reg={k:Image.new('L',(2048,1024)) for k in('shirt','legs','shoes','sock','arms')}; dr={k:ImageDraw.Draw(v) for k,v in reg.items()}
+    reg={k:Image.new('L',(2048,1024)) for k in('shirt','legs','shoes','sock','cuff')}; dr={k:ImageDraw.Draw(v) for k,v in reg.items()}
     def part(j): n=M.J[j] if j<22 else 'hand'; return 'shoes' if 'Foot' in n or 'Toe' in n else 'calf' if 'Calf' in n else 'legs' if 'Thigh' in n else 'pelvis' if n=='Hips' else 'hand' if 'Hand' in n or n=='hand' else 'fore' if 'Fore' in n else 'shirt'
     hipY=P0[0][1]; ankle=P0[M.IX['LFoot']][1]
+    num=''.join(c for c in flags if c.isdigit()); hem=hipY+(int(num) if num else 2)/100; hs=np.zeros((1024,2048),bool); hl=np.zeros((1024,2048),bool)
+    def hemmed(idx): # the hem is a level line round the body, drawn pixel by pixel
+        P=np.array([(V[i][2][0]*2048,V[i][2][1]*1024) for i in idx]); yy=[V[i][0][1] for i in idx]; x0,y0=np.maximum(np.floor(P.min(0)).astype(int)-1,0); x1,y1=np.ceil(P.max(0)).astype(int)+2; gx,gy=np.meshgrid(np.arange(x0,min(x1,2048)),np.arange(y0,min(y1,1024))); T2=np.array([P[1]-P[0],P[2]-P[0]]).T; det=np.linalg.det(T2)
+        if abs(det)<1e-6: return
+        q=np.linalg.inv(T2)@np.stack([gx.ravel()-P[0][0],gy.ravel()-P[0][1]]); u,v=q; e=.8/max(abs(det)**.5,1); ins=(u>-e)&(v>-e)&(u+v<1+e); h=yy[0]+u*(yy[1]-yy[0])+v*(yy[2]-yy[0]); X=gx.ravel()[ins]; Y=gy.ravel()[ins]; up=h[ins]>hem; hs[Y[up],X[up]]=True; hl[Y[~up],X[~up]]=True
     for sl,idx in tris:
         if sl!='body': continue
         w={}; 
         for i in idx:
             for j,q in zip(V[i][3],V[i][4]): w[part(j)]=w.get(part(j),0)+q
         k=max(w,key=w.get); y=np.mean([V[i][0][1] for i in idx])
-        if k=='pelvis': k='shirt' if y>hipY+(.02 if 'u' not in flags else -.06) else 'legs'
-        if k=='hand': continue
+        if k=='pelvis' or (k in('shirt','legs') and abs(y-hem)<.09 and not any(M.J[j][1:] in('Fore','Hand') or j>21 for i in idx for j in V[i][3][:1])): hemmed(idx); continue
+        if k=='hand': dr['cuff'].polygon([(V[i][2][0]*2048,V[i][2][1]*1024) for i in idx],fill=255,outline=255); continue
         if k=='fore': k='shirt'
         if k=='calf': k='sock' if 's' in flags else 'legs' if y>ankle+.05 or 'f' in flags and 0 else 'shoes'
-        if k=='shoes' and y>ankle+.09 and 's' not in flags: k='legs'
+        if k=='shoes' and y>ankle+(.0 if 't' in flags else .09) and 's' not in flags: k='legs'
         dr[k].polygon([(V[i][2][0]*2048,V[i][2][1]*1024) for i in idx],fill=255,outline=255)
+    reg['shirt']=Image.fromarray(np.maximum(np.asarray(reg['shirt'])*~hl,hs*255).astype('uint8')); reg['legs']=Image.fromarray(np.maximum(np.asarray(reg['legs'])*~hs,hl*255).astype('uint8'))
     a=np.asarray(C)[...,:3].astype(float)/255; rgb2=lambda x:np.stack([x[...,0]-x[...,1],x[...,1]-x[...,2]],-1); lum=a@[.3,.59,.11]
     hx=a[430:560,1024+440:1024+580].reshape(-1,3); skin=np.median(hx,0); sc=rgb2(skin)/(skin@[.3,.59,.11]); ch=rgb2(a)/(lum[...,None]+.02); near=np.sqrt(((ch-sc)**2).sum(-1)); isskin=(near<(.34 if 'd' not in flags else .3))&(lum>.09 if 'd' not in flags else (lum>.05)); isskin&=np.abs(lum-skin@[.3,.59,.11])<.36
     isskin=gf(isskin.astype(float),2.2)>.5
+    cuff=gf((np.asarray(reg['cuff'])>0)*(~isskin).astype(float),1.5)>.6
+    if 't' in flags: isskin&=~(np.asarray(reg['legs'])>0)
     if 'l' in flags: isskin[:]=False  # long sleeves and trousers: nothing on the body is bare
     base=a.copy(); mk={}
+    if 'l' in flags or 'c' in flags: reg['shirt']=Image.fromarray(np.maximum(np.asarray(reg['shirt']),cuff*255).astype('uint8'))
     for k,im in reg.items():
         m=np.asarray(im).astype(float)/255; m=np.where(isskin,0,m) if k!='shoes' else m; m=gf((gf(m,1.2)>.45).astype(float),.8); mk[k]=m
     nxy=(np.asarray(N).astype(float)/255)[...,:2]*2-1; fold=1-.34*np.clip(np.sqrt((nxy**2).sum(-1)),0,1)

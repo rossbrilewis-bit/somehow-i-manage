@@ -6,14 +6,14 @@ import { J, NC, Pose, Rig, qaxis, qdiv, qmul, qnorm, rot, type Clips } from './p
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v), sat = (v: number) => clamp(v, 0, 1), lerp = (a: number, b: number, t: number) => a + (b - a) * t, smooth = (t: number) => { t = sat(t); return t * t * (3 - 2 * t); }, wrap = (a: number) => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2));
 export interface Scene { /** the other player, to look at or reach for */ other?: { x: number; y: number; z: number } | null; reaching?: number; /** what to do when the chase is over */ mood?: 'ready' | 'stand' | 'win' | 'cheer' | 'pump' | 'taunt' | 'tired'; alert?: number }
-interface Foot { on: number; x: number; y: number; z: number; ox: number; oz: number; oy: number; w: number }
+interface Foot { on: number; x: number; y: number; z: number; ox: number; oz: number; m: number; w: number }
 
 export class Animator {
   out = new Pose(); private a = new Pose(); private b = new Pose(); private c = new Pose(); private prev = new Pose(); private prev2 = new Pose();
   /** what is left of the last pose when moves change: a turn and a turning speed for each joint, dying away */ private off = new Float64Array(NC * 3); private vel = new Float64Array(NC * 3); private ho = new Float64Array(3); private hv = new Float64Array(3);
   private key = ''; private half = 0.07; private born = true; private lastDt = 1 / 60;
   private ax = 0; private az = 0; private lvx = 0; private lvz = 0; private lx = 0; private lz = 0; private root = new Float64Array([0, 0, 0, 1]); private t4 = new Float64Array(4); private t3 = new Float64Array(3);
-  private feet: Foot[] = [0, 1].map(() => ({ on: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, oy: 0, w: 0 })); private lh = 0; private rh = 0; private lg = 0; private rg = 0; private look = 0; private nod = 0; private arm = 0; private armSide = 1; private brake = 0; private brakeV = 1; private time = Math.random() * 9; private moodT = 0; private mood = ''; private dip = 0; private dipV = 0; private lastS = S.Run; private stand = 0;
+  private feet: Foot[] = [0, 1].map(() => ({ on: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, m: 0, w: 0 })); private lh = 0; private rh = 0; private lg = 0; private rg = 0; private look = 0; private nod = 0; private arm = 0; private armSide = 1; private brake = 0; private brakeV = 1; private time = Math.random() * 9; private moodT = 0; private mood = ''; private dip = 0; private dipV = 0; private lastS = S.Run; private stand = 0;
   constructor(public clips: Clips, public rig: Rig) {}
 
   reset() { this.born = true; this.lx = this.lz = this.ax = this.az = 0; for (const f of this.feet) f.on = f.w = 0; this.key = ''; }
@@ -32,14 +32,14 @@ export class Animator {
         if (this.brake > 0.02) { C.sample(this.b, 'plant', lerp(0.12, 0.5, 1 - sp / this.brakeV)); if (b.foot < 0) this.b.mirror(); p.split(this.b, this.brake * 0.8, this.brake * 0.6); }
         if (b.rise > 0 && b.s === S.Run) { key = 'Rise'; half = 0.05; C.sample(this.b, 'slideOut', 0.16 + 0.29 * (1 - b.rise / 0.25)); if (b.side < 0) this.b.mirror(); p.blend(this.b, sat(b.rise / 0.12)); }
         if (b.s === S.Dash) {
-          if (b.kind === 1) { key = 'Dodge'; half = 0.035; C.sample(this.b, 'dodge', lerp(0.08, 0.5, sat(b.t / b.T))); if (b.side < 0) this.b.mirror(); p.copy(this.b); lean = 0.5; feet = 0.6; }
+          if (b.kind === 1) { key = 'Dodge'; half = 0.035; C.sample(this.b, 'dodge', lerp(0.08, 0.5, sat(b.t / b.T))); if (b.side < 0) this.b.mirror(); p.split(this.b, 0.9, 0.38); lean = 0.2; feet = 0.6; }
           else { half = 0.045; tiltZ += 0.2 * Math.sin(Math.PI * sat(b.t / b.T)); if (b.kind === 2) { C.sample(this.b, 'plant', lerp(0.3, 0.55, b.t / 0.12)); if (b.side < 0) this.b.mirror(); p.blend(this.b, sat(1 - b.t / 0.13)); } }
         }
         if (sp < 0.5 && sc.mood) { if (this.mood !== sc.mood) { this.mood = sc.mood; this.moodT = 0; } this.moodT += dt; }
         break;
       }
       case S.Cut: { // drop onto the outside foot, hips turning ahead of the shoulders
-        const u = sat(b.t / b.T); half = 0.04; C.sample(p, 'plant', lerp(0.2, 0.56, u)); if (b.side < 0) p.mirror(); this.gait(this.b, sp, b.ph, 0, sc); p.blend(this.b, 0.35 * (1 - sat(b.p / 2))); lean = 0.85; feet = 1; lift = -0.05 * Math.sin(Math.PI * u) * sat(b.p / 2);
+        const u = sat(b.t / b.T); half = 0.04; C.sample(p, 'plant', lerp(0.2, 0.56, u)); if (b.side < 0) p.mirror(); this.gait(this.b, sp, b.ph, 0, sc); p.blend(this.b, 0.35 * (1 - sat(b.p / 2))); lean = 0.42; feet = 1; lift = -0.05 * Math.sin(Math.PI * u) * sat(b.p / 2);
         if (b.kind === 1) { const s = b.side, h = [b.x + fz * s * 0.55 + fx * 0.15, b.y + 1.25, b.z - fx * s * 0.55 + fz * 0.15]; if (s > 0) lh = h; else rh = h; } break;
       }
       case S.Slide: { const t = b.t * 1.7; half = 0.05; if (t < 0.45) C.sample(p, 'slideIn', 0.1 + t * 0.8); else { key = 'Slide2'; half = 0.09; C.sample(p, 'slide', b.t); } if (b.side < 0) p.mirror(); p.h[1] = Math.max(p.h[1], 0.16); break; }
@@ -106,6 +106,7 @@ export class Animator {
     if (still < 1) {
       const v = [1.35, 3.6, 4.6, 7.2], n = ['walk', 'jog', 'run', 'sprint']; let i = 0; while (i < 2 && sp > v[i + 1]) i++; const t = sat((sp - v[i]) / (v[i + 1] - v[i])); C.sample(p, n[i], ph, true); if (t > 0) { C.sample(this.c, n[i + 1], ph, true); p.blend(this.c, t); }
       if (sp < 1.35) { const s = lerp(0.55, 1, sat(sp / 1.35)); for (const j of [J.LThigh, J.LCalf, J.RThigh, J.RCalf]) { const k = j * 4; p.q[k] *= s; p.q[k + 1] *= s; p.q[k + 2] *= s; qnorm(p.q, k); } } // shorter steps when barely moving
+      if (sp > 3.5) this.knees(p, sat((sp - 3.5) / 3));
       if (m === 'ready' && sp < 3) p.h[1] -= 0.05 * (1 - sp / 3); // stay springy
     }
     if (still > 0) {
@@ -114,6 +115,12 @@ export class Animator {
       if (still >= 1) p.copy(s); else p.blend(s, still);
     }
     if (duck) { p.h[1] -= 0.36; p.bend(J.Spine, 1, 0, 0, 0.45).bend(J.Chest, 1, 0, 0, 0.35).bend(J.Neck, 1, 0, 0, -0.35).bend(J.Head, 1, 0, 0, -0.3); }
+  }
+
+  /** Sprinters lift their knees: more thigh on the way through, only while the leg is folded. */
+  private knees(p: Pose, w: number) {
+    const v = this.t3; for (const j of [J.LThigh, J.RThigh]) { const fold = 2 * Math.acos(Math.min(1, Math.abs(p.q[(j + 1) * 4 + 3]))); rot(v, 0, p.q, j * 4, 0, -1, 0); const fwd = Math.atan2(v[2], -v[1]), k = w * smooth((fold - 0.75) / 0.7) * smooth((fwd + 0.35) / 0.7); if (k > 0) { p.bend(j, 1, 0, 0, -0.62 * k); p.bend(j + 1, 1, 0, 0, 0.22 * k); } }
+    for (const j of [J.LArm, J.RArm]) { rot(v, 0, p.q, j * 4, j === J.LArm ? 1 : -1, 0, 0); p.bend(j, 1, 0, 0, -clamp(Math.atan2(v[2], -v[1]), -1, 1) * 0.35 * w); }
   }
 
   /** Changing move: keep the pose and the speed it was turning at, then let the difference die away. No cross-fade, so nothing freezes or floats. */
@@ -135,10 +142,10 @@ export class Animator {
   private plant(b: Body, dt: number, w: number, world: World, sp: number) {
     const G = this.rig, P = G.p;
     for (let i = 0; i < 2; i++) {
-      const f = this.feet[i], up = i ? J.RThigh : J.LThigh, a = (up + 2) * 3, t = (up + 3) * 3, h = this.under(world, P[a], P[a + 2], b), low = Math.min(P[a + 1] - G.ankle, P[t + 1] - 0.015) - h;
-      const down = low < (f.on ? 0.075 : 0.035), x = P[a], z = P[a + 2]; if (down && !f.on) { f.on = 1; f.x = x + f.ox * f.w; f.z = z + f.oz * f.w; f.w = 1; f.ox = f.x - x; f.oz = f.z - z; } else if (!down && f.on) f.on = 0;
+      const f = this.feet[i], up = i ? J.RThigh : J.LThigh, a = (up + 2) * 3, t = (up + 3) * 3, m = P[t + 1] - 0.015 < P[a + 1] - G.ankle + 0.02 ? t : a, h = this.under(world, P[a], P[a + 2], b), low = Math.min(P[a + 1] - G.ankle, P[t + 1] - 0.015) - h;
+      const down = low < (f.on ? 0.075 : 0.035), x = P[m], z = P[m + 2]; if (f.on && f.m !== m) { f.x = x + f.ox; f.z = z + f.oz; } f.m = m; if (down && !f.on) { f.on = 1; f.x = x + f.ox * f.w; f.z = z + f.oz * f.w; f.w = 1; f.ox = f.x - x; f.oz = f.z - z; } else if (!down && f.on) f.on = 0;
       if (f.on) { f.ox = f.x - x; f.oz = f.z - z; const d = Math.hypot(f.ox, f.oz), max = sp > 3 ? 0.2 : 0.16; if (d > max) { f.on = 0; const k = max / d; f.ox *= k; f.oz *= k; } f.w = 1; } else f.w *= Math.exp(-dt * 16);
-      const lift = Math.max(0, -low), tx = x + f.ox * f.w * w, tz = z + f.oz * f.w * w; if (f.w > 0.01 || lift > 0.001) G.reach(up, tx, P[a + 1] + lift, tz); G.place(up + 3);
+      const lift = Math.max(0, -low), tx = P[a] + f.ox * f.w * w, tz = P[a + 2] + f.oz * f.w * w; if (f.w > 0.01 || lift > 0.001) G.reach(up, tx, P[a + 1] + lift, tz); G.place(up + 3);
     }
   }
   private hit = { d: 0, nx: 0, ny: 0, nz: 0, box: -1, pipe: -1 };
