@@ -50,6 +50,7 @@ export class Climber {
       if (h.i === now || this.gone(c, h)) return; const vx = h.x - rx, vy = h.y - ry, along = vx * dx + vy * dy, cross = Math.abs(vx * dy - vy * dx); if (along < was + 0.07 || cross > 0.35 + Math.abs(along) * 1.1) return; let s = along - cross * 0.85;
       if (held) {
         const ex = h.x - held.x, ey = h.y - held.y, ez = h.z - held.z, hor = Math.sqrt(ex * ex + ez * ez * 0.7), q = (hor / 1.35) ** 2 + (ey > 0 ? ey / 1.16 : ey / 1.3) ** 2; if (far ? q <= 1 || ey > 2.05 || Math.abs(ex) > 1.7 : q > 1) return;
+        const wx = ex - side * 2 * HALF; if (!far && wx * wx + ey * ey + ez * ez * 0.25 > 1.33 * 1.33) return; // further apart than two arms and a pair of shoulders, crossed or not
         if (h.i === held.i) { if (!KINDS[h.kind].big) return; s -= 0.3; } const over = -ex * side - 0.12; if (over > 0) s -= over * 0.9; // crossing over is allowed, but not by accident
       } else if (Math.sqrt(vx * vx + vy * vy) > 1) return;
       if (h.i === me.off) s -= 0.4; s -= (KINDS[h.kind].tire - 1) * 0.05; if (s > bs) { bs = s; best = h; }

@@ -24,6 +24,7 @@ export class Rnd { constructor(public s: number) { this.s = s >>> 0 || 1; } next
 const CELL = 0.25;
 export class Wall {
   holds: Hold[] = []; bolts: Bolt[] = []; ledges: Ledge[] = []; spans: Span[] = []; things: Thing[] = []; boxes: BoxDef[] = []; pipes: PipeDef[] = []; /** where the route ends */ top = 0; low = 0; start = { x: 0, z: 1 };
+  /** where the route runs, as height and x, so nothing is cut out of the rock underneath it */ line: [number, number][] = [];
   private relief!: Float32Array; private nx = 0; private ny = 0; private rows: Hold[][] = [];
   constructor(public x0: number, public x1: number, public seed: number, public rough: number) {}
   /** Call once spans and ledges are in: works out the lumps and hollows. */
@@ -32,13 +33,14 @@ export class Wall {
     for (let j = 0; j < this.ny; j++) { const y = this.low + j * CELL; let calm = 1; for (const l of this.ledges) calm = Math.min(calm, y > l.y ? sat((y - l.y - 1.6) / 1.6) : sat((l.y - y - 0.35) / 1.4)); if (this.low >= 0) calm = Math.min(calm, 0.25 + y / 3);
       for (let i = 0; i < this.nx; i++) { const x = this.x0 + i * CELL, side = Math.min(x - this.x0, this.x1 - x); a[j * this.nx + i] = calm * this.rough * (noise(x * 0.23, y * 0.17, s) * 0.62 + noise(x * 0.61, y * 0.44, s + 7) * 0.27 + noise(x * 1.3, y * 1.05, s + 13) * 0.1) - 0.018 * Math.max(0, 7 - side) ** 2; } }
   }
+  private path(y: number) { const L = this.line; let i = L.length - 1; while (i > 0 && L[i][0] > y) i--; const a = L[i], b = L[i + 1]; return !b || b[0] <= a[0] ? a[1] : lerp(a[1], b[1], sat((y - a[0]) / (b[0] - a[0]))); }
   /** the plain profile, without lumps */
   profile(y: number) { const S = this.spans; let a = 0, b = S.length - 1; if (y <= S[0].y0) return S[0].z0; while (a < b) { const m = (a + b + 1) >> 1; if (S[m].y0 <= y) a = m; else b = m - 1; } const s = S[a]; return lerp(s.z0, s.z1, sat((y - s.y0) / (s.y1 - s.y0))); }
   /** how far out the rock is */
   z(x: number, y: number): number {
     const fx = clamp((x - this.x0) / CELL, 0, this.nx - 1.001), fy = clamp((y - this.low) / CELL, 0, this.ny - 1.001), i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, a = this.relief, k = j * this.nx + i;
     let z = this.profile(y) + lerp(lerp(a[k], a[k + 1], u), lerp(a[k + this.nx], a[k + this.nx + 1], u), v);
-    for (const l of this.ledges) if (l.gaps.length && y < l.y && y > l.y - 7) for (const g of l.gaps) if (x > g.a - 0.3 && x < g.b + 0.3) z -= (l.lip - l.back) * smooth((y - l.y + 7) / 4) * sat((x - g.a + 0.3) / 0.3) * sat((g.b + 0.3 - x) / 0.3);
+    for (const l of this.ledges) if (l.gaps.length && y < l.y && y > l.y - 7) for (const g of l.gaps) if (x > g.a - 0.3 && x < g.b + 0.3) z -= (l.lip - l.back) * sat((Math.abs(x - this.path(y)) - 1.25) / 0.6) * smooth((y - l.y + 7) / 4) * sat((x - g.a + 0.3) / 0.3) * sat((g.b + 0.3 - x) / 0.3);
     return z;
   }
   /** which way the rock faces, into o */

@@ -60,6 +60,6 @@ export class Athlete {
   static async load(id: string, kit: Kit) { return new Athlete(await loadModel(id), kit); }
   repaint = async (id: string, kit: Kit) => { const old = this.kit; this.kit = paint(await loadModel(id), kit); this.mat.map = this.kit.texture; old.dispose(); };
   /** copy the rig onto the mesh */
-  pose() { const { g, p } = this.rig; for (let j = 0; j < NJ; j++) { const e = this.bones[j].matrixWorld.elements, k = j * 4, x = g[k], y = g[k + 1], z = g[k + 2], w = g[k + 3]; e[0] = 1 - 2 * (y * y + z * z); e[1] = 2 * (x * y + z * w); e[2] = 2 * (x * z - y * w); e[4] = 2 * (x * y - z * w); e[5] = 1 - 2 * (x * x + z * z); e[6] = 2 * (y * z + x * w); e[8] = 2 * (x * z + y * w); e[9] = 2 * (y * z - x * w); e[10] = 1 - 2 * (x * x + y * y); e[12] = p[j * 3]; e[13] = p[j * 3 + 1]; e[14] = p[j * 3 + 2]; } }
+  pose(ox = 0) { const { g, p } = this.rig; for (let j = 0; j < NJ; j++) { const e = this.bones[j].matrixWorld.elements, k = j * 4, x = g[k], y = g[k + 1], z = g[k + 2], w = g[k + 3]; e[0] = 1 - 2 * (y * y + z * z); e[1] = 2 * (x * y + z * w); e[2] = 2 * (x * z - y * w); e[4] = 2 * (x * y - z * w); e[5] = 1 - 2 * (x * x + z * z); e[6] = 2 * (y * z + x * w); e[8] = 2 * (x * z + y * w); e[9] = 2 * (y * z - x * w); e[10] = 1 - 2 * (x * x + y * y); e[12] = p[j * 3] + ox; e[13] = p[j * 3 + 1]; e[14] = p[j * 3 + 2]; } }
   dispose() { this.kit.dispose(); this.mat.dispose(); this.mesh.skeleton.dispose(); }
 }

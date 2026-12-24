@@ -9,11 +9,11 @@ export interface Scene { /** the other player, to look at or reach for */ other?
 interface Foot { on: number; x: number; y: number; z: number; ox: number; oz: number; m: number; w: number }
 
 export class Animator {
-  out = new Pose(); private a = new Pose(); private b = new Pose(); private c = new Pose(); private prev = new Pose(); private prev2 = new Pose();
-  /** what is left of the last pose when moves change: a turn and a turning speed for each joint, dying away */ private off = new Float64Array(NC * 3); private vel = new Float64Array(NC * 3); private ho = new Float64Array(3); private hv = new Float64Array(3);
-  private key = ''; private half = 0.07; private born = true; private lastDt = 1 / 60;
-  private ax = 0; private az = 0; private lvx = 0; private lvz = 0; private lx = 0; private lz = 0; private root = new Float64Array([0, 0, 0, 1]); private t4 = new Float64Array(4); private t3 = new Float64Array(3);
-  private feet: Foot[] = [0, 1].map(() => ({ on: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, m: 0, w: 0 })); private lh = 0; private rh = 0; private lg = 0; private rg = 0; private look = 0; private nod = 0; private arm = 0; private armSide = 1; private brake = 0; private brakeV = 1; private time = Math.random() * 9; private moodT = 0; private mood = ''; private dip = 0; private dipV = 0; private lastS = S.Run; private stand = 0;
+  out = new Pose(); protected a = new Pose(); protected b = new Pose(); protected c = new Pose(); protected prev = new Pose(); protected prev2 = new Pose();
+  /** what is left of the last pose when moves change: a turn and a turning speed for each joint, dying away */ protected off = new Float64Array(NC * 3); protected vel = new Float64Array(NC * 3); protected ho = new Float64Array(3); protected hv = new Float64Array(3);
+  protected key = ''; protected half = 0.07; protected born = true; protected lastDt = 1 / 60;
+  protected ax = 0; protected az = 0; protected lvx = 0; protected lvz = 0; protected lx = 0; protected lz = 0; protected root = new Float64Array([0, 0, 0, 1]); protected t4 = new Float64Array(4); protected t3 = new Float64Array(3);
+  protected feet: Foot[] = [0, 1].map(() => ({ on: 0, x: 0, y: 0, z: 0, ox: 0, oz: 0, m: 0, w: 0 })); protected lh = 0; protected rh = 0; protected lg = 0; protected rg = 0; protected look = 0; protected nod = 0; protected arm = 0; protected armSide = 1; protected brake = 0; protected brakeV = 1; protected time = Math.random() * 9; protected moodT = 0; protected mood = ''; protected dip = 0; protected dipV = 0; protected lastS = S.Run; protected stand = 0;
   constructor(public clips: Clips, public rig: Rig) {}
 
   reset() { this.born = true; this.lx = this.lz = this.ax = this.az = 0; for (const f of this.feet) f.on = f.w = 0; this.key = ''; }
@@ -101,7 +101,7 @@ export class Animator {
   }
 
   /** Standing, walking, jogging, running and sprinting on one shared stride, so changing speed never breaks step. */
-  private gait(p: Pose, sp: number, ph: number, duck: number, sc: Scene) {
+  protected gait(p: Pose, sp: number, ph: number, duck: number, sc: Scene) {
     const C = this.clips, m = sc.mood || 'ready', still = 1 - smooth((sp - 0.15) / 0.75);
     if (still < 1) {
       const v = [1.35, 3.6, 4.6, 7.2], n = ['walk', 'jog', 'run', 'sprint']; let i = 0; while (i < 2 && sp > v[i + 1]) i++; const t = sat((sp - v[i]) / (v[i + 1] - v[i])); C.sample(p, n[i], ph, true); if (t > 0) { C.sample(this.c, n[i + 1], ph, true); p.blend(this.c, t); }
@@ -118,13 +118,13 @@ export class Animator {
   }
 
   /** Sprinters lift their knees: more thigh on the way through, only while the leg is folded. */
-  private knees(p: Pose, w: number) {
+  protected knees(p: Pose, w: number) {
     const v = this.t3; for (const j of [J.LThigh, J.RThigh]) { const fold = 2 * Math.acos(Math.min(1, Math.abs(p.q[(j + 1) * 4 + 3]))); rot(v, 0, p.q, j * 4, 0, -1, 0); const fwd = Math.atan2(v[2], -v[1]), k = w * smooth((fold - 0.75) / 0.7) * smooth((fwd + 0.35) / 0.7); if (k > 0) { p.bend(j, 1, 0, 0, -0.62 * k); p.bend(j + 1, 1, 0, 0, 0.22 * k); } }
     for (const j of [J.LArm, J.RArm]) { rot(v, 0, p.q, j * 4, j === J.LArm ? 1 : -1, 0, 0); p.bend(j, 1, 0, 0, -clamp(Math.atan2(v[2], -v[1]), -1, 1) * 0.35 * w); }
   }
 
   /** Changing move: keep the pose and the speed it was turning at, then let the difference die away. No cross-fade, so nothing freezes or floats. */
-  private carry(p: Pose, key: string, half: number, dt: number) {
+  protected carry(p: Pose, key: string, half: number, dt: number) {
     const o = this.out, off = this.off, vel = this.vel, q = this.t4;
     if (this.born) { off.fill(0); vel.fill(0); this.ho.fill(0); this.hv.fill(0); this.key = key; }
     else if (key !== this.key) {
@@ -136,10 +136,10 @@ export class Animator {
     for (let j = 0; j < NC; j++) { const i = j * 3, x = off[i], yy = off[i + 1], z = off[i + 2], a = Math.hypot(x, yy, z); if (a < 1e-6) { for (let c = 0; c < 4; c++) o.q[j * 4 + c] = p.q[j * 4 + c]; } else { qaxis(q, 0, x / a, yy / a, z / a, a); qmul(o.q, j * 4, p.q, j * 4, q, 0); qnorm(o.q, j * 4); } }
     for (let c = 0; c < 3; c++) o.h[c] = p.h[c] + this.ho[c]; this.prev2.copy(this.prev); this.prev.copy(o); if (this.born) this.prev2.copy(o);
   }
-  private log(q: Float64Array, o: Float64Array, i: number) { const s = q[3] < 0 ? -1 : 1, x = q[0] * s, y = q[1] * s, z = q[2] * s, n = Math.hypot(x, y, z), a = 2 * Math.atan2(n, q[3] * s), k = n > 1e-7 ? a / n : 2; o[i] = x * k; o[i + 1] = y * k; o[i + 2] = z * k; }
+  protected log(q: Float64Array, o: Float64Array, i: number) { const s = q[3] < 0 ? -1 : 1, x = q[0] * s, y = q[1] * s, z = q[2] * s, n = Math.hypot(x, y, z), a = 2 * Math.atan2(n, q[3] * s), k = n > 1e-7 ? a / n : 2; o[i] = x * k; o[i + 1] = y * k; o[i + 2] = z * k; }
 
   /** Feet: when one touches down it stays exactly there until the stride lifts it. */
-  private plant(b: Body, dt: number, w: number, world: World, sp: number) {
+  protected plant(b: Body, dt: number, w: number, world: World, sp: number) {
     const G = this.rig, P = G.p;
     for (let i = 0; i < 2; i++) {
       const f = this.feet[i], up = i ? J.RThigh : J.LThigh, a = (up + 2) * 3, t = (up + 3) * 3, m = P[t + 1] - 0.015 < P[a + 1] - G.ankle + 0.02 ? t : a, h = this.under(world, P[a], P[a + 2], b), low = Math.min(P[a + 1] - G.ankle, P[t + 1] - 0.015) - h;
@@ -148,22 +148,22 @@ export class Animator {
       const lift = Math.max(0, -low), tx = P[a] + f.ox * f.w * w, tz = P[a + 2] + f.oz * f.w * w; if (f.w > 0.01 || lift > 0.001) G.reach(up, tx, P[a + 1] + lift, tz); G.place(up + 3);
     }
   }
-  private hit = { d: 0, nx: 0, ny: 0, nz: 0, box: -1, pipe: -1 };
-  private under(w: World, x: number, z: number, b: Body) { const y = w.ray(x, b.y + 0.4, z, 0, -1, 0, 0.8, this.hit) && this.hit.ny > 0.5 ? b.y + 0.4 - this.hit.d : b.y; return clamp(y, b.y - 0.35, b.y + 0.35); }
+  protected hit = { d: 0, nx: 0, ny: 0, nz: 0, box: -1, pipe: -1 };
+  protected under(w: World, x: number, z: number, b: Body) { const y = w.ray(x, b.y + 0.4, z, 0, -1, 0, 0.8, this.hit) && this.hit.ny > 0.5 ? b.y + 0.4 - this.hit.d : b.y; return clamp(y, b.y - 0.35, b.y + 0.35); }
   /** nothing goes through the floor while sliding or rolling */
-  private above(y: number) { const P = this.rig.p; let low = 9; for (const j of [0, 3, 5, 8, 9, 12, 13, 15, 16, 17, 19, 20, 21]) low = Math.min(low, P[j * 3 + 1] - (j < 6 ? 0.1 : 0.03)); if (low < y - 0.05) { const d = y - 0.05 - low; for (let j = 0; j < NC; j++) P[j * 3 + 1] += d; } }
-  private hug(up: number, end: number, x: number, z: number, r: number, w: number) { const P = this.rig.p, e = end * 3, dx = P[e] - x, dz = P[e + 2] - z, d = Math.hypot(dx, dz) || 1; this.rig.reach(up, x + (dx / d) * r, P[e + 1], z + (dz / d) * r, w); this.rig.place(end); }
-  private hand(up: number, h: number[] | null, w: number, dt: number) { const to = h && h.length ? h[3] ?? 1 : 0; w = to > w ? Math.min(to, w + dt * 16) : Math.max(to, w - dt * 9); if (h && h.length && w > 0) { const s = up === J.LArm ? 1 : -1; this.rig.reach(up, h[0], h[1] + 0.03, h[2], smooth(w), false); void s; } return w; }
-  private grip(l: number, r: number, dt: number) { const k = 1 - Math.exp(-dt * 18); this.lg += (l - this.lg) * k; this.rg += (r - this.rg) * k; this.rig.fingers(this.lg, this.rg); }
+  protected above(y: number) { const P = this.rig.p; let low = 9; for (const j of [0, 3, 5, 8, 9, 12, 13, 15, 16, 17, 19, 20, 21]) low = Math.min(low, P[j * 3 + 1] - (j < 6 ? 0.1 : 0.03)); if (low < y - 0.05) { const d = y - 0.05 - low; for (let j = 0; j < NC; j++) P[j * 3 + 1] += d; } }
+  protected hug(up: number, end: number, x: number, z: number, r: number, w: number) { const P = this.rig.p, e = end * 3, dx = P[e] - x, dz = P[e + 2] - z, d = Math.hypot(dx, dz) || 1; this.rig.reach(up, x + (dx / d) * r, P[e + 1], z + (dz / d) * r, w); this.rig.place(end); }
+  protected hand(up: number, h: number[] | null, w: number, dt: number) { const to = h && h.length ? h[3] ?? 1 : 0; w = to > w ? Math.min(to, w + dt * 16) : Math.max(to, w - dt * 9); if (h && h.length && w > 0) { const s = up === J.LArm ? 1 : -1; this.rig.reach(up, h[0], h[1] + 0.03, h[2], smooth(w), false); void s; } return w; }
+  protected grip(l: number, r: number, dt: number) { const k = 1 - Math.exp(-dt * 18); this.lg += (l - this.lg) * k; this.rg += (r - this.rg) * k; this.rig.fingers(this.lg, this.rg); }
 
   /** Eyes on the other player. When they are right behind, quick looks over the shoulder. */
-  private lookAt(b: Body, sc: Scene, dt: number, ok: number) {
+  protected lookAt(b: Body, sc: Scene, dt: number, ok: number) {
     let yaw = 0, pitch = 0; const o = sc.other; if (o && ok > 0) { const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), a = wrap(Math.atan2(dx, dz) - b.yaw), back = Math.abs(a) > 1.9, peek = Math.sin(this.time * 2.7) > 0.55; if (d < 14 && (!back || peek)) { yaw = clamp(a, -1.35, 1.35) * ok * sat(1.6 - Math.hypot(b.vx, b.vz) * 0.06); pitch = clamp(Math.atan2(b.y - o.y, Math.max(d, 0.6)), -0.5, 0.5) * ok; } }
     const k = 1 - Math.exp(-dt * 9); this.look += (yaw - this.look) * k; this.nod += (pitch - this.nod) * k; const p = this.out, y = this.look;
     p.bend(J.Chest, 0, 1, 0, y * 0.16).bend(J.Upper, 0, 1, 0, y * 0.18).bend(J.Neck, 0, 1, 0, y * 0.26).bend(J.Head, 0, 1, 0, y * 0.36).bend(J.Head, 1, 0, 0, this.nod * 0.6);
   }
   /** The chaser's arm goes out as they close in. */
-  private stretch(b: Body, sc: Scene, dt: number, busy: boolean) {
+  protected stretch(b: Body, sc: Scene, dt: number, busy: boolean) {
     let to = 0; const o = sc.other; if (o && sc.reaching && !busy) { const dx = o.x - b.x, dz = o.z - b.z, d = Math.hypot(dx, dz), a = wrap(Math.atan2(dx, dz) - b.yaw); if (Math.abs(a) < 1.7) to = sc.reaching * smooth((2.1 - d) / 0.9); if (this.arm < 0.05) this.armSide = a >= 0 ? 1 : -1; }
     this.arm += (to - this.arm) * (1 - Math.exp(-dt * (to > this.arm ? 16 : 8))); if (this.arm > 0.02 && o) this.rig.reach(this.armSide > 0 ? J.LArm : J.RArm, o.x, o.y + 1.15, o.z, smooth(this.arm) * 0.95, false); return this.arm;
   }

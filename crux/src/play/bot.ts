@@ -4,7 +4,7 @@ import type { Hold } from '../climb/wall';
 import { S } from '../move/body';
 export interface Nerve { /** seconds between moves */ pause: number; /** how often it hesitates, 0 to 1 */ doubt: number }
 export class Bot {
-  done = -1; private wait = 0; private line: Hold[]; private seed = 1; private hold = 0; private jumpT = 0; private stuck = 0; private lastY = -99; private tapped = 0;
+  done = -1; private wait = 0; private line: Hold[]; private seed = 1; private hold = 0; private jumpT = 0; private stuck = 0; private lastY = -99; private tapped = 0; private ang = 0; private side: 0 | 1 = 0;
   constructor(public me: Climber, public nerve: Nerve = { pause: 0, doubt: 0 }, seed = 1) { this.line = me.wall.holds.filter(h => h.o >= 0).sort((a, b) => a.o - b.o); this.seed = seed; }
   private rnd() { this.seed = (Math.imul(this.seed, 1103515245) + 12345) >>> 0; return this.seed / 4294967296; }
   private next(n: number) { return this.line.find(h => h.o > n) ?? null; }
@@ -17,6 +17,9 @@ export class Bot {
   private below(y: number) { let n = -1; for (const h of this.line) if (h.y < y) n = Math.max(n, h.o); return n; }
   private rock(c: Climb, o: Press, dt: number) {
     const b = c.b, W = this.me.wall, q = c.hands, on = q.filter(h => h.s === H.On), held = on.map(h => W.holds[h.h]); for (const h of held) if (h.o > this.done) this.done = h.o; else if (held.length === 2 && Math.max(held[0].o, held[1].o) < this.done && Math.max(held[0].o, held[1].o) >= 0) this.done = Math.max(held[0].o, held[1].o);
+    if (this.stuck > 2.5 && this.jumpT <= 0 && this.stuck % 2.4 < 1.3 && !held.some(h => h.kind === 'lip')) { // getting nowhere: try other holds
+      const f = c.n % 12; if (f === 0) { this.ang = (this.rnd() - 0.5) * 3.4; this.side = q[0].s === H.On && q[1].s === H.On ? (this.rnd() < 0.5 ? 0 : 1) : q[0].s === H.On ? 1 : 0; } o.x = Math.sin(this.ang); o.y = Math.cos(this.ang); if (f > 1 && f < 5 && on.length && this.me.pick(c, this.side, o.x, o.y)) { if (this.side) o.r = true; else o.l = true; } return;
+    }
     if (this.jumpT > 0) { this.jumpT -= dt; const t = this.next(this.done)!; this.aim(c, o, t, 0); o.jump = this.jumpT > 0; if (!o.jump) this.wait = 0.05; return; }
     if (held.some(h => h.kind === 'lip')) { o.y = 1; if (on.length < 2 && c.n % 8 < 3) { if (q[0].s === H.Free) o.l = true; else o.r = true; } else if (q.every(h => h.s !== H.Moving) && c.n % 10 < 4) { if (q[0].h >= 0 && W.holds[q[0].h].kind !== 'lip') o.l = true; else if (q[1].h >= 0 && W.holds[q[1].h].kind !== 'lip') o.r = true; else o.jump = c.n % 20 < 10; } return; }
     const t = this.next(this.done), l = W.ledges.find(e => e.y > b.y + 0.9 && e.y < (t ? t.y : 1e9)); if (q.some(h => h.s === H.Moving)) { o.y = 1; if (t) this.aim(c, o, t, 0); return; }
@@ -39,7 +42,7 @@ export class Bot {
     if (b.s === S.Bar) { o.x = dir; o.l = c.n % 60 < 30 && b.t < 0.1; return; } if (!b.on && b.s !== S.Run) { o.x = Math.abs(dx) > 0.3 ? dir : 0; this.tapped++; const bar = W.pipes.find(p => p.a[1] === p.b[1] && p.r! < 0.05 && Math.abs(p.a[1] - b.y - 2) < 1.2 && (p.a[0] - b.x) * dir > -0.3 && (p.a[0] - b.x) * dir < 1.1); if (bar) o.l = c.n % 8 < 4; else if (b.vy < 0 && !this.me.world.ray(b.x + dir * 0.3, b.y + 0.4, b.z, 0, -1, 0, 1.5, { d: 0, nx: 0, ny: 0, nz: 0, box: -1, pipe: -1 })) { o.y = 0.3; o.l = o.r = c.n % 8 < 4; } if (b.s === S.Air && t && Math.abs(dx) < 0.6 && t.y > b.y + 1.4) { o.l = o.r = true; o.y = 0.6; } return; }
     const far = Math.abs(dx) > 0.35, mid = led ? led.back + Math.min(0.9, (led.lip - led.back) * 0.5) : 0.9, wantZ = far && led && led.lip - led.back > 1.2 ? mid : Math.max(W.z(b.x, b.y + 1), W.z(b.x, b.y + 1.6)) + 0.42; const ez = wantZ - b.z; if (far) { o.x = dir; o.y = Math.max(-0.7, Math.min(0.7, -ez * 1.2)); } else { o.x = Math.max(-0.45, Math.min(0.45, dx * 2.5)); o.y = Math.max(-0.45, Math.min(0.45, -ez * 2)); }
     if (far && led) { const g = led.gaps.find(q => (dir > 0 ? q.a - b.x : b.x - q.b) > -0.1 && (dir > 0 ? q.a - b.x : b.x - q.b) < 0.55); if (g) o.jump = true; } if (far) for (const q of W.things) if ((q.k === 'block' || q.k === 'log') && Math.abs(q.y - b.y) < 1.3 && (q.x - b.x) * dir > 0.2 && (q.x - b.x) * dir < 1.5) o.jump = c.n % 14 < 7;
-    if (!far && Math.abs(ez) < 0.35) { if (pole) { o.y = 0.4; o.l = c.n % 20 < 6; return; } const high = t!.y - b.y; if (high > 2.25) { o.y = 0.4; o.jump = c.n % 60 < 20; } else { o.x = Math.max(-0.5, Math.min(0.5, dx)); o.y = 0.8; if (c.n % 16 < 5) { if (t!.x < b.x) o.l = true; else o.r = true; } } }
+    if (!far && Math.abs(ez) < (pole ? 0.7 : 0.35)) { if (pole) { o.y = 0.4; o.l = c.n % 20 < 6; return; } const high = t!.y - b.y; if (high > 2.25) { o.y = 0.4; o.jump = c.n % 60 < 20; } else { o.x = Math.max(-0.5, Math.min(0.5, dx)); o.y = 0.8; if (c.n % 16 < 5) { if (t!.x < b.x) o.l = true; else o.r = true; } } }
     void dt;
   }
 }

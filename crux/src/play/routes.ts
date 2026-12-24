@@ -12,7 +12,7 @@ export const PLACES: Place[] = [
 export const placeById = (id: string) => PLACES.find(p => p.id === id) || PLACES[0];
 export interface Route { id: string; place: PlaceId; name: string; grade: string; line: string; plan: Plan; /** gold, silver, bronze in seconds */ medals: [number, number, number] }
 const c = (h: number, o: Partial<Extract<Sec, { t: 'climb' }>> = {}): Sec => ({ t: 'climb', h, ...o }), leap = (up: number, dx = 0, lean?: number): Sec => ({ t: 'leap', up, dx, ...(lean === undefined ? {} : { lean }) }), ledge = (d: number, run: number, items?: Extract<Sec, { t: 'ledge' }>['items']): Sec => ({ t: 'ledge', d, run, items }), rope = (h: number): Sec => ({ t: 'rope', h });
-const gym = (seed: number, secs: Sec[]): Plan => ({ seed, w: 14, rough: 0, flat: true, secs, safety: 'top', bell: true });
+const gym = (seed: number, secs: Sec[], w = 14): Plan => ({ seed, w, rough: 0, flat: true, secs, safety: 'top', bell: true });
 const rock = (seed: number, startX: number, secs: Sec[], rough = 0.55): Plan => ({ seed, w: 26, rough, secs, safety: 'lead', startX });
 const sea = (seed: number, startX: number, secs: Sec[]): Plan => ({ seed, w: 26, rough: 0.6, secs, safety: 'none', low: -11, startX });
 export const ROUTES: Route[] = [
@@ -31,7 +31,7 @@ export const ROUTES: Route[] = [
 ];
 export const routeById = (id: string) => ROUTES.find(r => r.id === id) || ROUTES[0];
 /** the race: the same wall for both, side by side */
-export const RACE: Plan[] = [gym(501, [c(6.6, { mix: { jug: 3, edge: 1 }, gap: 0.8, lean: 3 }), leap(1.45, 0.3), c(4.4, { mix: { jug: 3, edge: 1 }, gap: 0.82 }), leap(1.5, -0.3), c(1.6, { mix: { jug: 1 } })])];
+export const RACE: Plan[] = [gym(501, [c(6.6, { mix: { jug: 3, edge: 1 }, gap: 0.8, lean: 3 }), leap(1.45, 0.3), c(4.4, { mix: { jug: 3, edge: 1 }, gap: 0.82 }), leap(1.5, -0.3), c(1.6, { mix: { jug: 1 } })], 7)];
 /** The climb with no top. Easier at the start, and it never repeats. */
 export function tide(seed: number): Plan {
   const r = new Rnd(seed), secs: Sec[] = [c(6, { mix: EASY, gap: 0.76 })]; let h = 6, x = 0, runs = 0; const mixes = [EASY, EASY, MID, MID, HARD, ROUND, ROTTEN];

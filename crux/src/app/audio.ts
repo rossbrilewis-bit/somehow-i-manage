@@ -1,15 +1,15 @@
-// Shoes, wood, steel and a crowd. Recordings where they matter, synthesis for the rest.
-let C: AudioContext | null = null, fx: GainNode, crowdG: GainNode, musicG: GainNode, wet: ConvolverNode, noise: AudioBuffer, bed: GainNode | null = null; const S: Record<string, AudioBuffer> = {};
-export const vol = { fx: 0.9, crowd: 0.8, music: 0.5, buzz: true };
-export const levels = () => { if (!C) return; const t = C.currentTime; fx.gain.setTargetAtTime(vol.fx, t, 0.05); crowdG.gain.setTargetAtTime(vol.crowd, t, 0.05); musicG.gain.setTargetAtTime(vol.music * 0.5, t, 0.1); };
+// Hands, rock, rope and weather. Recordings where they matter, synthesis for the rest.
+let C: AudioContext | null = null, fx: GainNode, airG: GainNode, musicG: GainNode, wet: ConvolverNode, noise: AudioBuffer; const S: Record<string, AudioBuffer> = {};
+export const vol = { fx: 0.9, around: 0.7, music: 0.5, buzz: true };
+export const levels = () => { if (!C) return; const t = C.currentTime; fx.gain.setTargetAtTime(vol.fx, t, 0.05); airG.gain.setTargetAtTime(vol.around, t, 0.05); musicG.gain.setTargetAtTime(vol.music * 0.5, t, 0.1); };
 export const hush = (on: boolean) => { if (C) void (on ? C.suspend() : C.resume()); };
-const NAMES = ['crowd', 'roar', 'ooh', 'clap', 'wood0', 'wood1', 'wood2', 'wood3', 'steel0', 'steel1', 'steel2', 'slam0', 'slam1'];
+const NAMES = ['roar', 'clap', 'wood0', 'wood1', 'wood2', 'wood3', 'steel0', 'steel1', 'steel2', 'slam0', 'slam1'];
 export function wake() {
   if (C) { if (C.state === 'suspended') void C.resume(); return; } try { C = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
-  const cp = C.createDynamicsCompressor(); cp.threshold.value = -12; cp.ratio.value = 4; cp.attack.value = 0.003; cp.release.value = 0.2; cp.connect(C.destination); const g = () => { const x = C!.createGain(); x.connect(cp); return x; }; fx = g(); crowdG = g(); musicG = g(); fx.gain.value = vol.fx; crowdG.gain.value = vol.crowd; musicG.gain.value = vol.music * 0.5;
+  const cp = C.createDynamicsCompressor(); cp.threshold.value = -12; cp.ratio.value = 4; cp.attack.value = 0.003; cp.release.value = 0.2; cp.connect(C.destination); const g = () => { const x = C!.createGain(); x.connect(cp); return x; }; fx = g(); airG = g(); musicG = g(); fx.gain.value = vol.fx; airG.gain.value = vol.around; musicG.gain.value = vol.music * 0.5;
   noise = C.createBuffer(1, C.sampleRate * 2, C.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const ir = C.createBuffer(2, C.sampleRate * 1.5, C.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let l = 0; for (let i = 0; i < q.length; i++) { const t = i / C.sampleRate; l += (Math.random() * 2 - 1 - l) * 0.35; q[i] = l * Math.exp(-t * 4.2) * (t < 0.012 ? 0 : 1); } } wet = C.createConvolver(); wet.buffer = ir; const wg = C.createGain(); wg.gain.value = 0.8; wet.connect(wg).connect(fx);
-  for (const n of NAMES) { const x = new XMLHttpRequest(); x.open('GET', `a/snd/${n}.ogg`); x.responseType = 'arraybuffer'; x.onload = () => { if (x.response?.byteLength) C!.decodeAudioData(x.response, b => { S[n] = b; if (n === 'crowd' && want) ambience(want); }, () => 0); }; x.send(); }
+  for (const n of NAMES) { const x = new XMLHttpRequest(); x.open('GET', `a/snd/${n}.mp3`); x.responseType = 'arraybuffer'; x.onload = () => { if (x.response?.byteLength) C!.decodeAudioData(x.response, b => { S[n] = b; }, () => 0); }; x.send(); }
 }
 export interface Ear { x: number; z: number; yaw: number }
 export const ear: Ear = { x: 0, z: 0, yaw: 0 };
@@ -32,7 +32,19 @@ export const sfx = {
   hands(x: number, z: number, wood: boolean) { go(t => { const b = bus(0.4, x, z, 0.18); nz(b, t, 0.05, 0.6, 'bandpass', 1500, 800, 0.9); if (wood) smp(b, pick('wood', 4), t, 0.9, R(0.8, 1)); else { smp(b, pick('steel', 3), t, 0.5, R(0.55, 0.75)); tn(b, t, 0.5, 0.12, 410, 405, 'triangle'); tn(b, t, 0.35, 0.06, 1130, 1120); } }); },
   whoosh(x: number, z: number, g = 0.3) { go(t => { const b = bus(g, x, z, 0.05); nz(b, t, 0.42, 0.7, 'bandpass', 380, 1100, 0.9, 0.18); }); },
   kick(x: number, z: number) { go(t => { const b = bus(0.6, x, z, 0.25); tn(b, t, 0.12, 1, 150, 50); smp(b, pick('slam', 2), t, 0.8, 0.9); squeak(b, t, 0.12, 0.05); }); },
-  tag(x: number, z: number) { go(t => { const b = bus(0.95, x, z, 0.3); nz(b, t, 0.05, 1, 'bandpass', 1900, 900, 0.7); nz(b, t, 0.11, 0.7, 'lowpass', 900, 200); tn(b, t, 0.09, 0.7, 230, 90); }); },
+  /** a hand landing on a hold: v how hard */
+  slap(x: number, z: number, v: number, resin: boolean) { go(t => { const k = Math.min(1, v / 5), b = bus(0.34 + k * 0.5, x, z, 0.16); nz(b, t, 0.035 + k * 0.03, 0.9, 'bandpass', resin ? 1500 : 2300, resin ? 800 : 1100, 0.8); nz(b, t + 0.004, 0.09, 0.35, 'highpass', 3600, 2600); tn(b, t, 0.07 + k * 0.05, 0.35 + k * 0.6, resin ? 210 : 165, 70); if (k > 0.4) nz(b, t + 0.03, 0.2, 0.18, 'highpass', 4200, 3000, 0.7, 0.02); }); },
+  reach(x: number, z: number) { go(t => { const b = bus(0.13, x, z, 0.03); nz(b, t, 0.16, 0.6, 'bandpass', 700, 1700, 0.8, 0.05); }); },
+  /** nothing there */
+  miss() { go(t => { const b = bus(0.16, undefined, undefined, 0.05); nz(b, t, 0.05, 0.7, 'bandpass', 500, 260, 1.2); }); },
+  slip(x: number, z: number) { go(t => { const b = bus(0.5, x, z, 0.15); nz(b, t, 0.24, 0.8, 'bandpass', 2600, 900, 0.9, 0.01); nz(b, t + 0.05, 0.3, 0.3, 'highpass', 3800, 2300, 0.7, 0.04); }); },
+  crack(x: number, z: number, k: number) { go(t => { const b = bus(0.4 + k * 0.4, x, z, 0.25); for (let i = 0; i < 4 + k * 5; i++) nz(b, t + Math.random() * 0.22, 0.02, R(0.4, 1), 'bandpass', R(900, 3200), 700, 1.4); tn(b, t, 0.12, 0.4, 120, 60); }); },
+  crumble(x: number, z: number) { go(t => { const b = bus(0.9, x, z, 0.35); nz(b, t, 0.3, 1, 'lowpass', 1800, 300, 0.7); tn(b, t, 0.25, 0.9, 95, 40); for (let i = 0; i < 14; i++) nz(b, t + 0.08 + Math.random() * 0.9, 0.03, R(0.2, 0.6), 'bandpass', R(700, 2600), 600, 1.5); }); },
+  clip(x: number, z: number) { go(t => { const b = bus(0.32, x, z, 0.2); for (const [d, f] of [[0, 3100], [0.085, 4150]]) { nz(b, t + d, 0.02, 0.7, 'highpass', 4500, 3500); tn(b, t + d, 0.11, 0.35, f, f * 0.99); tn(b, t + d, 0.07, 0.2, f * 1.62, f * 1.6); } }); },
+  /** the rope coming tight */
+  catch_(v: number) { go(t => { const k = Math.min(1, v / 10), b = bus(0.5 + k * 0.4, undefined, undefined, 0.2); tn(b, t, 0.22, 1, 105, 42); nz(b, t, 0.18, 0.5, 'lowpass', 900, 200); const o = C!.createOscillator(), e = C!.createGain(), f = C!.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t); o.frequency.linearRampToValueAtTime(118, t + 0.35); f.type = 'bandpass'; f.frequency.value = 620; f.Q.value = 5; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.35 * k, t + 0.05); e.gain.exponentialRampToValueAtTime(0.001, t + 0.5); o.connect(f).connect(e).connect(b); o.start(t); o.stop(t + 0.55); }); },
+  bell() { go(t => { const b = bus(0.6, undefined, undefined, 0.6); for (const [m, g, d] of [[1, 0.6, 2.6], [2.76, 0.35, 1.7], [5.4, 0.22, 1], [8.9, 0.12, 0.5], [0.5, 0.2, 2]]) tn(b, t, d, g, 830 * m, 829 * m); nz(b, t, 0.03, 0.5, 'highpass', 5000, 4000); }); },
+  splash(v: number) { go(t => { const k = Math.min(1, v / 12), b = bus(0.6 + k * 0.4, undefined, undefined, 0.35); nz(b, t, 0.5 + k * 0.5, 1, 'lowpass', 3200, 260, 0.6, 0.01); nz(b, t + 0.12, 1.1, 0.5, 'bandpass', 1500, 500, 0.6, 0.12); tn(b, t, 0.3, 0.9, 120, 34); for (let i = 0; i < 9; i++) tn(b, t + 0.25 + Math.random() * 0.8, 0.07, 0.12, R(500, 1100), R(900, 1700)); }); },
   whistle() { go(t => { const b = bus(0.16, undefined, undefined, 0.4); const w = (a: number, d: number) => { for (const f of [2350, 2790]) { const o = C!.createOscillator(), l = C!.createOscillator(), lg = C!.createGain(), e = C!.createGain(); o.type = 'sine'; o.frequency.value = f; l.frequency.value = 38; lg.gain.value = 90; l.connect(lg).connect(o.frequency); e.gain.setValueAtTime(0, a); e.gain.linearRampToValueAtTime(0.5, a + 0.015); e.gain.setValueAtTime(0.5, a + d - 0.04); e.gain.linearRampToValueAtTime(0, a + d); o.connect(e).connect(b); o.start(a); l.start(a); o.stop(a + d); l.stop(a + d); } nz(b, a, d, 0.25, 'bandpass', 2600, 2600, 3, 0.01); }; w(t, 0.38); }); },
   beep(hi: boolean) { go(t => { const b = bus(0.22, undefined, undefined, 0.3); tn(b, t, hi ? 0.5 : 0.16, 0.5, hi ? 1046 : 523, hi ? 1046 : 523, 'square'); tn(b, t, hi ? 0.5 : 0.16, 0.5, hi ? 1568 : 784, hi ? 1568 : 784); }); },
   horn() { go(t => { const b = bus(0.4, undefined, undefined, 0.5); for (const f of [233, 294, 349, 466]) tn(b, t, 0.95, 0.24, f, f * 0.995, 'sawtooth', 0.03); }); },
@@ -42,17 +54,24 @@ export const sfx = {
   gate(n: number) { go(t => { const b = bus(0.3, undefined, undefined, 0.2), f = 523 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][n % 11] / 12); tn(b, t, 0.22, 0.5, f, f, 'triangle'); tn(b, t + 0.05, 0.25, 0.35, f * 1.5, f * 1.5, 'triangle'); }); },
   up() { go(t => { const b = bus(0.35, undefined, undefined, 0.3); [523, 659, 784, 1046].forEach((f, i) => tn(b, t + i * 0.07, 0.35, 0.35, f, f, 'triangle')); }); },
   sad() { go(t => { const b = bus(0.3, undefined, undefined, 0.3); [440, 392, 330].forEach((f, i) => tn(b, t + i * 0.12, 0.4, 0.35, f, f * 0.99, 'triangle')); }); },
-  crowd(n: 'roar' | 'ooh' | 'clap', g = 1) { go(t => { if (!want) return; const v = C!.createGain(); v.gain.value = g; v.connect(crowdG); smp(v, n, t, 1, R(0.95, 1.05)); }); },
+  cheer(g = 1) { go(t => { const v = C!.createGain(); v.gain.value = g * 0.5; v.connect(fx); smp(v, 'roar', t, 1, R(0.95, 1.05)); smp(v, 'clap', t + 0.1, 0.8, 1); }); },
 };
-/** the crowd between the big moments, 0 where there is none */
-let want = 0; let beds: AudioBufferSourceNode | null = null;
-export function ambience(k: number) { want = k; if (!C || !S.crowd) return; if (!beds && k) { beds = C.createBufferSource(); beds.buffer = S.crowd; beds.loop = true; bed = C.createGain(); bed.gain.value = 0; beds.connect(bed).connect(crowdG); beds.start(); } if (bed) bed.gain.setTargetAtTime(k * 0.5, C.currentTime, 0.6); }
-/** 0 to 1: how excited they are */
-export function excite(k: number) { if (C && bed && want) bed.gain.setTargetAtTime(want * (0.32 + k * 0.75), C.currentTime, 0.35); }
+/** what you hear when nothing happens: wind up high, surf by the sea, a hum indoors */
+export type Around = '' | 'wind' | 'sea' | 'hall'; let bed: { stop(): void; g: GainNode; w: GainNode; k: Around } | null = null, want: Around = '';
+export function ambience(k: Around) {
+  want = k; if (!C) return; if (bed?.k === k) return; if (bed) { const o = bed; o.g.gain.setTargetAtTime(0, C.currentTime, 0.4); setTimeout(() => o.stop(), 2500); bed = null; } if (!k) return; const g = C.createGain(), w = C.createGain(), all: AudioScheduledSourceNode[] = []; g.gain.value = 0; g.gain.setTargetAtTime(1, C.currentTime, 0.8); g.connect(airG);
+  const layer = (type: BiquadFilterType, f: number, q: number, amp: number, rate: number, depth: number, sweep: number, to: AudioNode = g) => { const s = C!.createBufferSource(), fl = C!.createBiquadFilter(), v = C!.createGain(), l = C!.createOscillator(), lg = C!.createGain(), lf = C!.createGain(); s.buffer = noise; s.loop = true; s.playbackRate.value = 0.6 + Math.random() * 0.4; fl.type = type; fl.frequency.value = f; fl.Q.value = q; v.gain.value = amp; l.frequency.value = rate; lg.gain.value = amp * depth; lf.gain.value = sweep; l.connect(lg).connect(v.gain); l.connect(lf).connect(fl.frequency); s.connect(fl).connect(v).connect(to); s.start(0, Math.random()); l.start(); all.push(s, l); };
+  w.gain.value = 0.5; w.connect(g); if (k === 'sea') { layer('lowpass', 520, 0.5, 0.2, 0.11, 0.75, 260); layer('bandpass', 1900, 0.4, 0.06, 0.13, 0.9, 700); layer('lowpass', 180, 0.6, 0.22, 0.07, 0.5, 40); layer('bandpass', 620, 1.4, 0.07, 0.19, 0.7, 180, w); } else if (k === 'wind') { layer('bandpass', 380, 1.1, 0.14, 0.09, 0.7, 150, w); layer('bandpass', 760, 2.6, 0.05, 0.17, 0.85, 240, w); layer('lowpass', 210, 0.5, 0.12, 0.06, 0.4, 50); } else { layer('lowpass', 150, 0.7, 0.16, 0.05, 0.1, 6); layer('bandpass', 420, 0.8, 0.012, 0.21, 0.5, 60); }
+  bed = { g, w, k, stop: () => { for (const s of all) try { s.stop(); } catch { /* done */ } g.disconnect(); } };
+}
+/** stronger wind the higher you are, and a rush of it when you fall */
+export function gust(k: number) { if (C && bed) bed.w.gain.setTargetAtTime(0.35 + k * 1.6, C.currentTime, 0.15); }
 export const buzz = (ms: number | number[]) => { if (vol.buzz) try { navigator.vibrate?.(ms); } catch { /* not allowed yet */ } };
-// ---- a beat for the menus
+// ---- something quiet for the menus: a plucked line over long low notes
 let beat: ReturnType<typeof setInterval> | null = null, next = 0, st = 0;
 export function music(on: boolean) {
-  if (!on) { if (beat) clearInterval(beat); beat = null; return; } if (beat) return; st = 0; next = 0; const sp = 60 / 132 / 4, bass = [41.2, 41.2, 49, 36.7], K = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0], N = [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1], B = [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0];
-  beat = setInterval(() => { if (!C || C.state !== 'running') return; if (next < C.currentTime) next = C.currentTime + 0.05; while (next < C.currentTime + 0.18) { const i = st % 16, bar = Math.floor(st / 16), t = next, full = bar % 16 > 3; if (K[i]) tn(musicG, t, 0.2, 0.9, 130, 40); if (N[i] && bar > 1) { nz(musicG, t, 0.13, 0.4, 'bandpass', 1900, 1100, 0.7); tn(musicG, t, 0.08, 0.25, 210, 150, 'triangle'); } if (full && i % 2 === 0) nz(musicG, t, i % 4 === 2 ? 0.09 : 0.03, 0.13, 'highpass', 8000, 7000); if (B[i]) { const f = bass[Math.floor(bar / 2) % 4]; tn(musicG, t, 0.2, 0.3, f * 2, f * 2, 'sawtooth'); tn(musicG, t, 0.24, 0.5, f, f); } if (full && bar % 4 > 1 && (i === 3 || i === 6 || i === 11)) { const f = bass[Math.floor(bar / 2) % 4] * [8, 12, 9.5][(st >> 2) % 3]; tn(musicG, t, 0.16, 0.06, f, f, 'square'); } st++; next += sp; } }, 60);
+  if (!on) { if (beat) clearInterval(beat); beat = null; return; } if (beat) return; st = 0; next = 0; const sp = 60 / 84 / 4, roots = [110, 87.31, 130.81, 98], chord = [[0, 7, 12, 15, 19], [0, 7, 11, 16, 19], [0, 7, 12, 16, 19], [0, 7, 10, 14, 17]], line = [0, 2, 3, 1, 4, 2, 3, 2, 0, 3, 2, 4, 1, 3, 2, 3];
+  beat = setInterval(() => { if (!C || C.state !== 'running') return; if (next < C.currentTime) next = C.currentTime + 0.05; while (next < C.currentTime + 0.25) { const i = st % 16, bar = Math.floor(st / 16), c = Math.floor(bar / 2) % 4, r = roots[c], t = next + (i % 2 ? 0.018 : 0); if (bar > 0 || i % 4 === 0) { const f = r * 2 * Math.pow(2, chord[c][line[(i + bar * 3) % 16]] / 12); tn(musicG, t, 0.7, 0.13 + (i % 4 === 0 ? 0.06 : 0), f, f, 'triangle'); tn(musicG, t, 0.25, 0.04, f * 2, f * 2); nz(musicG, t, 0.012, 0.05, 'highpass', 5000, 4000); } if (i === 0) { tn(musicG, t, 3.2, 0.32, r / 2, r / 2, 'sine', 0.06); tn(musicG, t, 3, 0.05, r, r, 'triangle', 0.4); } if (bar % 8 > 3) { if (i % 8 === 0) tn(musicG, t, 0.18, 0.5, 110, 44); if (i % 8 === 4) nz(musicG, t, 0.09, 0.09, 'bandpass', 1900, 1300, 0.7); if (i % 2 === 0) nz(musicG, t, 0.025, 0.035, 'highpass', 8000, 7000); } st++; next += sp; } }, 80);
 }
+/** once sound is allowed, start whatever should already be playing */
+export const settle = () => { if (C && want && !bed) ambience(want); };
