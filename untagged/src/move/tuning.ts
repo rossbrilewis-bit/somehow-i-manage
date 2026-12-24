@@ -21,6 +21,6 @@ export function tune(s: Skills): Tuning {
     dashTop: k('dash', 7.5, 9), dashCool: k('dash', 2.4, 1.25), dashRest: k('dash', 0.26, 0.14),
     jumpV: k('jump', 3.15, 3.95), jumpSide: k('jump', 2.4, 3.8), vaultKeep: k('vault', 0.8, 0.98), vaultMin: k('vault', 3.4, 4.6),
     climbTime: k('climb', 1.2, 0.72), climbSpeed: k('climb', 1.7, 2.9), slideBoost: k('slide', 1, 1.07), slideDrag: k('slide', 3.6, 2), riseTime: k('slide', 0.3, 0.17),
-    spinPull: k('grip', 34, 58), spinKeep: k('grip', 0.8, 0.97), grabReach: k('grip', 0.9, 1.15), pump: k('grip', 2.4, 4.2), tagReach: k('reach', 0.9, 1.08), g: 10.4,
+    spinPull: k('grip', 34, 58), spinKeep: k('grip', 0.8, 0.97), grabReach: k('grip', 0.9, 1.15), pump: k('grip', 2.4, 4.2), tagReach: k('reach', 0.74, 0.92), g: 10.4,
   };
 }
