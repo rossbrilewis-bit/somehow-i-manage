@@ -1,6 +1,6 @@
 # Rubber Match
 
-First-person dodgeball, eight a side. Throw on the run for more power, catch to bring a teammate back, dodge everything else. Quick matches, a career from the gym to the World League, and up to eight phones over WiFi.
+First-person dodgeball, eight a side. Throw on the run for more power, catch to bring a teammate back, dodge everything else. Quick matches, a career that starts on the bench and climbs five divisions, with training, traits and scouts, and up to eight phones over WiFi.
 
 ## [Download for Android](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/rubber-match/RubberMatch.apk) (15 MB)
 
