@@ -39,7 +39,7 @@ export function App({ game }: { game: Game }) {
 }
 
 function Home(p: { go: (s: Scr) => void; lesson: () => void; tide: () => void }) {
-  const done = ROUTES.filter(r => save.best[r.id]).length, it = (f: () => void, t: string, d: string, big = false) => <button class={big ? 'big' : ''} onClick={tap(f, 1)}><b>{t}</b><span>{d}</span></button>;
+  const done = ROUTES.filter(r => save.best[r.id]).length, it = (f: () => void, t: string, d: string, big = false) => <button class={big ? 'main' : ''} onClick={tap(f, 1)}><b>{t}</b><span>{d}</span></button>;
   return <section class="scr home"><div class="logo"><b>CRUX</b><span>Left hand, right hand, jump.</span></div><nav>{!save.learned && it(p.lesson, 'Learn to climb', 'Two minutes on the practice wall', true)}{it(() => p.go('routes'), 'Routes', done ? `${done} of ${ROUTES.length} climbed` : `${ROUTES.length} climbs in ${PLACES.length} places`, save.learned)}{it(() => p.go('race'), 'Race', 'Side by side to the bell')}{it(p.tide, 'High water', save.tide ? `Best ${save.tide.toFixed(0)} m` : 'The sea is rising. How high can you go?')}{it(() => p.go('who'), 'Climber', star(save.me).name)}{it(() => p.go('set'), 'Settings', 'Controls and sound')}{save.learned && it(p.lesson, 'Practice wall', 'The basics again')}</nav></section>;
 }
 
@@ -57,7 +57,7 @@ function Done(p: { over: Over; again: () => void; next?: () => void; nextName?: 
   const o = p.over; let title = '', body = null, go = null;
   if (o.k === 'route') { const r = routeById(o.id), want = o.medal === 1 ? 0 : o.medal ? o.medal - 1 : 3; title = r.name; body = <><div class="time"><Medal n={o.medal} /><b>{secs(o.t)}</b></div><p class={o.isBest ? 'good' : 'dim'}>{o.isBest ? 'Your best time' : `Your best is ${secs(o.best)}`}</p><p class="dim">{o.falls ? `${o.falls} ${o.falls === 1 ? 'fall' : 'falls'}. ` : 'No falls. '}{want ? `${medalName[want]} is ${r.medals[want - 1]} s.` : 'Nothing left to win here but time.'}</p></>; go = <><Btn on={p.out}>Leave</Btn><Btn kind={p.next ? '' : 'go'} on={p.again}>Again</Btn>{p.next && <Btn kind="go" on={p.next}>Next route</Btn>}</>; }
   else if (o.k === 'race') { title = o.won ? 'You win' : 'Beaten'; body = <><div class="time"><b>{o.t ? secs(o.t) : 'No time'}</b></div><p class="dim">{o.them ? `They took ${secs(o.them)}.` : 'They were still climbing.'}{o.best ? ` Your best is ${secs(o.best)}.` : ''}</p></>; go = <><Btn on={p.out}>Leave</Btn><Btn kind="go" on={p.again}>Again</Btn></>; }
-  else if (o.k === 'tide') { title = 'High water'; body = <><div class="time"><b>{o.m.toFixed(0)} m</b></div><p class={o.isBest ? 'good' : 'dim'}>{o.isBest ? 'Your highest yet' : `Your best is ${o.best.toFixed(0)} m`}</p></>; go = <><Btn on={p.out}>Leave</Btn><Btn kind="go" on={p.again}>Again</Btn></>; }
+  else if (o.k === 'tide') { title = 'High water'; body = <><div class="time"><b>{o.m.toFixed(0)} m</b></div><p class={o.isBest ? 'good' : 'dim'}>{o.isBest ? 'Your highest yet' : o.best >= 1 ? `Your best is ${o.best.toFixed(0)} m` : 'Get on the rock before the water does.'}</p></>; go = <><Btn on={p.out}>Leave</Btn><Btn kind="go" on={p.again}>Again</Btn></>; }
   else { title = 'You can climb'; body = <p class="say">Everything else is the same moves on worse holds. Start in the gym.</p>; go = <><Btn on={p.out}>Menu</Btn><Btn kind="go" on={p.routes}>Routes</Btn></>; }
   return <div class="veil end"><div class="box res" role="dialog" aria-label={title}><h2>{title}</h2>{body}<div class="btns">{go}</div></div></div>;
 }
