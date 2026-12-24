@@ -23,13 +23,19 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Lower the sharpness in menus too, not only in play.** Crux's menu always drew at full sharpness, and frames slower than 1.5 seconds were skipped as loading gaps, so the slowest phones never got help.
 
-**The emulator's `swiftshader_indirect` graphics can crash** (`RenderThread segfault` in `sudo dmesg`). Crux uses `-gpu swangle_indirect` instead.
+**The emulator's `swiftshader_indirect` graphics can crash** (`RenderThread segfault` in `sudo dmesg`). Crux and Rubber Match use `-gpu swangle_indirect` instead. Redline and Untagged still use the old one.
 
 **Do not share one counter between two jobs.** Rubber Match used one for drawing and for sending positions. At a steady 60 frames a second, positions stopped being sent.
 
 **Give every external command in a test a time limit,** and each emulator step a `timeout-minutes`. A frozen `adb` once held a release for half an hour.
 
 **Only count the game's own crashes.** Other apps on the emulator crash too, so check the package name in the crash log.
+
+**Load graphics behind the loading screen.** The first picture drawn after loading compiles shaders and uploads textures, which froze slow phones just as a match began. Rubber Match draws one hidden picture first (`warm` in `src/app/game.ts`).
+
+**The owner's phone is a POCO F7:** 2772 x 1280 at 3 pixels to the point, 120 Hz, Android 15, a camera hole. `rubber-match/test/android.mjs` and its workflow shape the emulator like it. Copy from there. It also deals with these:
+- Play services restart soon after an emulator boots, and Android closes every WebView app with them. Switch them off for the test.
+- The emulator's home screen locks up and its "isn't responding" pop-up takes the game's touches. Have failures print which window is in front.
 
 ## Releasing
 

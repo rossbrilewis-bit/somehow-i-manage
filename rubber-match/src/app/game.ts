@@ -237,7 +237,7 @@ export class Game {
   }
   /** Keep it smooth: draw fewer pixels on a phone that cannot keep up, and act fast when it is far behind. */
   private watch(dt: number, whole: number) {
-    this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high') return; if (whole > 1.5) { this.frames = this.slowFrames = this.spent = 0; return; } this.frames++; this.spent += whole; if (dt > 1 / 48) this.slowFrames++;
+    this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high') return; if (whole > 6) { this.frames = this.slowFrames = this.spent = 0; return; } this.frames++; this.spent += whole; if (dt > 1 / 48) this.slowFrames++;
     if (this.spent < 2.5) return; const rate = this.frames / this.spent, r = this.slowFrames / this.frames, q = this.quality; if (rate < 32) this.quality = Math.max(0.4, q - 0.25); else if (r > 0.3) this.quality = Math.max(0.5, q - 0.1); else if (r < 0.02 && q < 1 && rate > 58) this.quality = Math.min(1, q + 0.04); this.view.eco = this.quality < 0.8; this.frames = this.slowFrames = this.spent = 0;
   }
 }
