@@ -36,7 +36,10 @@ jobs:
         timeout-minutes: 15
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          # As near to a POCO F7 as an emulator gets. test/android.mjs sets its screen.
+          api-level: 35
+          cores: 4
+          ram-size: 6144M
           target: google_apis
           arch: x86_64
           profile: pixel_6
