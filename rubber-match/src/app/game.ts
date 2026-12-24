@@ -73,7 +73,13 @@ export class Game {
   }
   /** face the other side */
   private square() { const m = this.me; if (!m) return; this.yaw = m.team ? Math.PI : 0; this.pitch = -0.02; m.b.yaw = this.yaw; }
-  private async enter(id: string, name: string, f: (on: () => boolean) => Promise<void>) { this.loading = true; this.ctl.show(false); this.hud.mode('off'); this.onLoad(true, name); const j = ++this.job, on = () => j === this.job; try { this.clear(); await this.hall(id); if (on()) await f(on); if (on()) this.view.R.compile(this.view.scene, this.view.cam); } finally { if (on()) { this.loading = false; this.last = 0; } this.onLoad(false, name); } return on(); } // leaving while it loads calls the whole thing off
+  /** Hand everything to the graphics chip while the loading screen is still up. Left to the first picture of the match, it froze a slow phone for many seconds just after "go". */
+  private async warm(on: () => boolean) {
+    const { R, scene, cam } = this.view, breath = () => new Promise(ok => setTimeout(ok)), culled: THREE.Object3D[] = [], texs = new Set<THREE.Texture>(); R.compile(scene, cam); await breath(); if (!on()) return;
+    scene.traverse(o => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const v of Object.values(m)) if ((v as THREE.Texture)?.isTexture && !(v as any).isRenderTargetTexture) texs.add(v as THREE.Texture); });
+    try { for (const t of texs) { if ((t.image as any)?.width) R.initTexture(t); await breath(); if (!on()) return; } this.view.size(innerWidth, innerHeight, Math.min(devicePixelRatio, 2) * this.quality); R.shadowMap.needsUpdate = true; this.view.draw(); R.getContext().finish(); } finally { for (const o of culled) o.frustumCulled = true; }
+  }
+  private async enter(id: string, name: string, f: (on: () => boolean) => Promise<void>) { this.loading = true; this.ctl.show(false); this.hud.mode('off'); this.onLoad(true, name); const j = ++this.job, on = () => j === this.job; try { this.clear(); await this.hall(id); if (on()) await f(on); if (on()) await this.warm(on); } finally { if (on()) { this.loading = false; this.last = 0; } this.onLoad(false, name); } return on(); } // leaving while it loads calls the whole thing off
   async startMatch(cfg: MatchCfg, net: Link | null = null) {
     this.net = net; this.told = false; const here = await this.enter(cfg.venue, venue(cfg.venue).name, async on => { await this.cast(cfg); if (!on()) return; this.mode = 'match'; this.hud.sides({ name: cfg.sides[0].name, col: cfg.sides[0].kit.shirt }, { name: cfg.sides[1].name, col: cfg.sides[1].kit.shirt }, this.me?.team ?? 0); this.hud.mode('match'); music(false); ambience(this.place.crowd); });
     if (!here) return; this.pt = 0; if (net) { this.waiting = !this.told; this.phase = 'play'; this.ctl.show(true); if (this.waiting) this.hud.toast('Waiting for the other phones…', 60000); net.ready(); for (const [f, s] of this.early.splice(0)) this.receive(f, s); } else { this.phase = 'intro'; }
@@ -231,7 +237,7 @@ export class Game {
   }
   /** Keep it smooth: draw fewer pixels on a phone that cannot keep up, and act fast when it is far behind. */
   private watch(dt: number, whole: number) {
-    this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high') return; if (whole > 1.5) { this.frames = this.slowFrames = this.spent = 0; return; } this.frames++; this.spent += whole; if (dt > 1 / 48) this.slowFrames++;
+    this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high') return; if (whole > 6) { this.frames = this.slowFrames = this.spent = 0; return; } this.frames++; this.spent += whole; if (dt > 1 / 48) this.slowFrames++;
     if (this.spent < 2.5) return; const rate = this.frames / this.spent, r = this.slowFrames / this.frames, q = this.quality; if (rate < 32) this.quality = Math.max(0.4, q - 0.25); else if (r > 0.3) this.quality = Math.max(0.5, q - 0.1); else if (r < 0.02 && q < 1 && rate > 58) this.quality = Math.min(1, q + 0.04); this.view.eco = this.quality < 0.8; this.frames = this.slowFrames = this.spent = 0;
   }
 }
