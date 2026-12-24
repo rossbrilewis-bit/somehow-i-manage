@@ -1,0 +1,11 @@
+// Opens the real game in a phone-sized page. Helpers for looking at it and driving it.
+const { chromium } = require('playwright'); exports.S = (process.env.SHOTS || '/tmp/crux-shots') + '/'; require('fs').mkdirSync(exports.S, { recursive: true });
+exports.open = async (o = {}) => {
+  const b = o.browser ?? await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] }), c = await b.newContext({ viewport: o.tall ? { width: 390, height: 844 } : { width: 844, height: 390 }, hasTouch: !o.desk, isMobile: !o.desk, deviceScaleFactor: 1 }), p = await c.newPage(); p.errs = [];
+  p.on('pageerror', e => { p.errs.push(e.message); console.log('ERR', e.stack?.split('\n').slice(0, 4).join(' | ')); }); p.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall|GroupMarker/.test(m.text()) && (p.errs.push(m.text()), console.log(m.type(), m.text().slice(0, 400))));
+  if (o.save) await p.addInitScript(s => { if (!localStorage.getItem('crux-1')) localStorage.setItem('crux-1', s); }, JSON.stringify(o.save)); p.setDefaultTimeout(60000); await p.goto(o.url ?? 'http://127.0.0.1:5199/'); await p.waitForSelector('.home'); await exports.freeze(p); return { b, p, shot: n => p.screenshot({ path: exports.S + n + '.png' }) };
+};
+/** stop the clock so only run() moves it */
+exports.freeze = p => p.evaluate(() => { const g = window.__game; g.live = g.step; g.step = () => {}; });
+/** run the game by hand: secs of play in 1/60 steps, drawing only the last. `drive` is 'bot' to let the robot press the buttons */
+exports.run = (p, secs, drive) => p.evaluate(([secs, drive]) => { const g = window.__game, d = g.view.draw; g.view.draw = () => {}; if (drive === 'bot' && !g.__bot) { const B = g.rival?.bot?.constructor ?? g.botClass; g.__bot = new B(g.me.cl, { pause: 0.12, doubt: 0 }, 5); g.__for = g.me; const read = g.ctl.read; g.ctl.read = () => { if (!g.__drive) return read.call(g.ctl); if (g.__for !== g.me) { g.__bot = new B(g.me.cl, { pause: 0.12, doubt: 0 }, 5); g.__for = g.me; } return g.__bot.think(g.me.now, 1 / 60); }; } g.__drive = drive === 'bot'; for (let i = 0; i < secs * 60; i++) g.live(1 / 60); g.view.draw = d; g.live(1 / 60); }, [secs, drive]);

@@ -1,0 +1,4 @@
+// A quick walk through the game with pictures: node dev/look.cjs [tall]
+const { open, run } = require('./lib.cjs'), tall = process.argv[2] === 'tall', T = tall ? 't-' : '';
+(async () => { const t0 = Date.now(), { b, p, shot } = await open({ tall }), S = n => shot(T + n), say = s => console.log(s, ((Date.now() - t0) / 1000).toFixed(1) + 's');
+  await run(p, 1); await S('home'); say('home'); await p.click('text=Routes'); await p.waitForTimeout(400); await S('routes'); await p.click('.list button:nth-child(2)'); await p.waitForSelector('.load', { state: 'detached' }); say('g2'); await run(p, 0.5); await S('g2-0'); await run(p, 3.2, 'bot'); await S('g2-1'); await run(p, 1.6, 'bot'); await S('g2-2'); await run(p, 9, 'bot'); await S('g2-3'); await p.waitForTimeout(300); await S('g2-4'); console.log(JSON.stringify(p.errs)); await b.close(); say('done'); })().catch(e => { console.error(e.message); process.exit(1); });

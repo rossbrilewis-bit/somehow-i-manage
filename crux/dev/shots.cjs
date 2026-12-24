@@ -1,0 +1,7 @@
+// Looks at every mode: node dev/shots.cjs name [tall] ; each name is one little visit
+const { open, run } = require('./lib.cjs'), [, , what, shape] = process.argv, tall = shape === 'tall', T = tall ? 't-' : '';
+const DO = {
+  async route(p, S, id, times) { await p.evaluate(id => { window.__p = window.__game.startRoute(id); }, id); await p.evaluate(() => window.__p); await p.evaluate(() => { document.querySelector('.home')?.remove(); }); let n = 0; for (const t of times) { await run(p, t, 'bot'); await p.waitForTimeout(80); await S(`${id}-${n++}`); } },
+  async mode(p, S, f, name, times) { await p.evaluate(f => window.__game[f[0]](...f.slice(1)), f); await p.evaluate(() => { document.querySelector('.home')?.remove(); }); let n = 0; for (const t of times) { await run(p, t, 'bot'); await p.waitForTimeout(80); await S(`${name}-${n++}`); } },
+};
+(async () => { const t0 = Date.now(), { b, p, shot } = await open({ tall }), S = n => shot(T + n); for (const w of what.split(',')) { const [k, ...a] = w.split(':'); if (k === 'race') await DO.mode(p, S, ['startRace', 1], 'race', a.map(Number)); else if (k === 'tide') await DO.mode(p, S, ['startTide'], 'tide', a.map(Number)); else if (k === 'lesson') await DO.mode(p, S, ['startLesson'], 'lesson', a.map(Number)); else await DO.route(p, S, k, a.map(Number)); } console.log(what, 'errors', JSON.stringify(p.errs), ((Date.now() - t0) / 1000).toFixed(1) + 's'); await b.close(); })().catch(e => { console.error(e.message); process.exit(1); });

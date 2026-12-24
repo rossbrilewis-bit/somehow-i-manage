@@ -21,6 +21,10 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 - A player leaving, both host and guest, during loading and during play.
 - Joining many times in a row while the host is sending. Queue the welcome message before adding the guest to the list that gets every message.
 
+**Lower the sharpness in menus too, not only in play.** Crux's menu always drew at full sharpness, and frames slower than 1.5 seconds were skipped as loading gaps, so the slowest phones never got help.
+
+**The emulator's `swiftshader_indirect` graphics can crash** (`RenderThread segfault` in `sudo dmesg`). Crux uses `-gpu swangle_indirect` instead.
+
 **Do not share one counter between two jobs.** Rubber Match used one for drawing and for sending positions. At a steady 60 frames a second, positions stopped being sent.
 
 **Give every external command in a test a time limit,** and each emulator step a `timeout-minutes`. A frozen `adb` once held a release for half an hour.
