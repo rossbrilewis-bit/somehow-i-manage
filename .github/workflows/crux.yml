@@ -63,6 +63,7 @@ jobs:
           ls -la ../Crux.apk
       - uses: actions/upload-artifact@v4
         with: { name: crux, path: crux/Crux.apk }
+      # Drawn with swangle: the emulator's other software renderer (swiftshader_indirect) crashes during a climb.
       # The real app on an Android emulator: it has to start, climb with touches, turn, pause and restart.
       - name: Test build
         run: cd android && ./gradlew --no-daemon assembleDebug
@@ -78,7 +79,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           working-directory: crux
           # Three tries, because a freshly started emulator is unsteady.

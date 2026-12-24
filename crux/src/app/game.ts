@@ -53,7 +53,7 @@ export class Game {
     document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden && this.mode !== 'menu') this.pause(); this.last = 0; });
   }
   settings() { const s = save.set; vol.fx = s.fx; vol.around = s.around; vol.music = s.music; vol.buzz = s.buzz; levels(); this.ctl.left = s.left; this.ctl.size = s.size; this.ctl.layout(); this.cam.sens = s.sens; }
-  async boot() { const [j, b] = await Promise.all([bytes('a/moves.json'), bytes('a/moves.bin')]); this.clips = new Clips(JSON.parse(new TextDecoder().decode(j)), b); await this.stage(); this.ready = true; this.loading = false; requestAnimationFrame(this.frame); }
+  async boot() { const [j, b] = await Promise.all([bytes('a/moves.json'), bytes('a/moves.bin')]); this.clips = new Clips(JSON.parse(new TextDecoder().decode(j)), b); await this.stage(); this.gauge(); this.ready = true; this.loading = false; requestAnimationFrame(this.frame); }
 
   // ------------------------------------------------------------------ setting up
   private async place(id: SiteId, plan: Plan, key: string, water?: number) { this.safety = plan.safety; if (this.loaded === key && this.view.site) { this.world = new RockWorld(this.wall); this.site.water = water ?? -1e9; return; } const wall = build(plan), site = await Site.load(this.view.R, id, wall, { fine: this.view.fine, water }); this.wall = wall; this.world = new RockWorld(wall); this.view.use(site); this.site = site; this.loaded = key; }
@@ -63,6 +63,8 @@ export class Game {
   }
   private async enter(name: string, f: () => Promise<void>) { this.loading = true; this.ticket++; this.ctl.show(false); this.hud.mode('off'); this.onLoad(true, name); try { this.clear(); await f(); this.warm(); } finally { this.loading = false; this.last = 0; this.onLoad(false, name); } }
   /** build everything in sight before the first frame */
+  /** Time one small frame before the first real one, so a weak phone starts at a sharpness it can manage. */
+  private gauge() { if (save.set.fine === 'high') return; const V = this.view, gl = V.R.getContext(), px = new Uint8Array(4), one = () => { V.draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }; V.size(innerWidth, innerHeight, 0.5); one(); const t = performance.now(); one(); const ms = performance.now() - t; this.quality = ms > 45 ? 0.3 : ms > 22 ? 0.6 : 1; }
   private warm() { const y = this.me?.now.b.y ?? 0; for (let i = 0; i < 14; i++) { this.site.update(0, this.view.cam.position, y, IDLE_CLIMB, null, 2); this.twin?.update(0, this.view.cam.position, y, IDLE_CLIMB, null, 2); if (!this.site.busy) break; } this.view.R.compile(this.view.scene, this.view.cam); }
   /** somebody climbing behind the menus */
   private async stage() { const t = ++this.ticket, r = routeById('c2'), key = 'c2'; if (this.stageId === save.me && this.loaded === key && this.mode === 'menu' && this.me) return; await this.place(r.place, r.plan, key); if (t !== this.ticket) return; const a = await this.climber(save.me, -1e9, () => {}); if (t !== this.ticket) { a.ath.dispose(); this.view.scene.remove(a.ath.mesh); return; } this.clear(); this.me = a; this.view.scene.add(a.ath.mesh); a.bot = new Bot(a.cl, { pause: 0.55, doubt: 0.5 }, 7); this.stageId = save.me; this.mode = 'menu'; for (let i = 0; i < 330; i++) { a.press = a.bot.think(a.now, DT); a.cl.step(a.now, a.press, DT); } a.jump(); this.cam.snap(a.now.b); this.warm(); }
