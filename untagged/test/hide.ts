@@ -1,0 +1,9 @@
+// Nobody is safe by standing still: a chaser goes for somebody parked on every raised surface. SHOW=1 vite-node test/hide.ts course...
+import { readFileSync } from 'fs'; import { COURSES } from '../src/courses'; import { World } from '../src/move/world'; import { Nav } from '../src/play/nav'; import { Bot } from '../src/play/bot'; import { evenSkills, tune } from '../src/move/tuning'; import { NO_INPUT, newBody } from '../src/move/body'; import { Chase, P } from '../src/play/rules';
+export function hide(id: string, lv = 5, wits = 0.42) {
+  const c = COURSES.find(q => q.id === id)!, w = new World(c.boxes, c.pipes), nav = new Nav(JSON.parse(readFileSync(new URL(`../public/a/nav/${id}.json`, import.meta.url), 'utf8'))), tun = tune(evenSkills(lv)), spots: [number, number, number][] = [], res: { at: string; t: number }[] = [];
+  for (let k = 0; k < nav.n; k++) if (nav.d.y[k] > 0.5 && !spots.some(s => Math.hypot(s[0] - nav.d.x[k], s[2] - nav.d.z[k]) < 1.5 && Math.abs(s[1] - nav.d.y[k]) < 0.3)) spots.push([nav.d.x[k], nav.d.y[k], nav.d.z[k]]);
+  for (const [x, y, z] of spots) for (const seed of [1, 2]) { const ch = new Chase(w, c, [tun, tun], 0, () => {}, 1200), bot = new Bot(nav, w, tun, true, { wits, flair: 0.5 }, seed); while (ch.s.p <= P.Go) { const r = ch.s.b[1]; if (ch.s.p === P.Ready) Object.assign(r, newBody(1, x, y, z, 0)); ch.step([ch.s.p === P.Go ? bot.think(ch.s.b[0], r, 1 / 60) : NO_INPUT, NO_INPUT]); } res.push({ at: `${x.toFixed(1)},${y.toFixed(2)},${z.toFixed(1)}`, t: ch.s.p === P.Tagged ? ch.s.since / 60 : 99 }); }
+  return res;
+}
+if (process.env.SHOW) for (const id of process.argv.slice(2)) { const r = hide(id), t = r.map(q => q.t).sort((a, b) => a - b); console.log(id, `${r.length} tries, never caught ${r.filter(q => q.t > 20).length}, median ${t[t.length >> 1].toFixed(1)}, slow:`, r.filter(q => q.t > 9).map(q => q.at + '=' + q.t.toFixed(0)).join('  ')); }

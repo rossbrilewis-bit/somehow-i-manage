@@ -109,8 +109,8 @@ def props(b,c):
                 for k in range(m): b.box(*at(-w/2+(k+.5)*w/m,y0+g-.022,0),w/m-.022,.022,d,'planks',(1.25,1.16,1.0)+rng.uniform(-.1,.1,3)*0+rng.uniform(-.09,.06),yaw=yaw,r=.003 if i==n-1 else 0,dens=1 if i==n-1 else .4)
         elif lk=='barrier': # concrete road barrier, squared off to match what they can vault
             L=max(w,d); ly=yaw if w>=d else yaw+math.pi/2; D=min(w,d); prof=[(-D/2,0),(-D/2,.18),(-D/2+.1,.36),(-D/2+.14,h-.02),(-D/2+.16,h),(D/2-.16,h),(D/2-.14,h-.02),(D/2-.1,.36),(D/2,.18),(D/2,0)]; R=V(math.cos(ly),0,-math.sin(ly)); N=V(math.sin(ly),0,math.cos(ly)); o=V(x,0,z)
-            for (p0,h0),(p1,h1) in zip(prof,prof[1:]): b.quad(o-R*L/2+N*p1+V(0,h1,0),o-R*L/2+N*p0+V(0,h0,0),o+R*L/2+N*p0+V(0,h0,0),o+R*L/2+N*p1+V(0,h1,0),'concrete',tint=(1.7,1.66,1.58))
-            for g in(-1,1): pts=[o+R*g*L/2+N*p+V(0,q,0) for p,q in prof]; m=len(pts)//2; [b.quad(*( (pts[i],pts[i+1],pts[-2-i],pts[-1-i]) if g<0 else (pts[-1-i],pts[-2-i],pts[i+1],pts[i]) ),'concrete',tint=(1.7,1.66,1.58),dens=.6) for i in range(m)]
+            for (p0,h0),(p1,h1) in zip(prof,prof[1:]): b.quad(o+R*L/2+N*p1+V(0,h1,0),o+R*L/2+N*p0+V(0,h0,0),o-R*L/2+N*p0+V(0,h0,0),o-R*L/2+N*p1+V(0,h1,0),'concrete',tint=(1.7,1.66,1.58))
+            for g in(-1,1): pts=[o+R*g*L/2+N*p+V(0,q,0) for p,q in prof]; m=len(pts)//2; [b.quad(*( (pts[i],pts[i+1],pts[-2-i],pts[-1-i]) if g>0 else (pts[-1-i],pts[-2-i],pts[i+1],pts[i]) ),'concrete',tint=(1.7,1.66,1.58),dens=.6) for i in range(m)]
             for g in(-1,1): b.decal('chev',*(o+N*g*(D/2-.118)+V(0,h*.7,0)),min(1.5,L*.7),yaw=ly+(0 if g>0 else math.pi))
         elif lk=='grate': b.box(x,y,z,w,h,d,'grate',(1.5,1.5,1.55),r=.006,**a); [b.box(*at(sx*(w/2-.03),h-.16 if not pit else 0,0),.06,.16 if not pit else h,d,'steel',hexc(0xe6a91a),yaw=yaw,pitch=pit,r=.006,dens=.5) for sx in(-1,1)]
     seen=set()

@@ -17,10 +17,10 @@ export const need = (level: number) => 100 + (level - 1) * 10; // XP to get from
 /** Points to raise a skill from n. The last steps are the hard ones. */
 export const cost = (n: number) => (n >= 9 ? 3 : n >= 7 ? 2 : 1);
 function rivals(div: number, r: Rnd, you: string): Rival[] {
-  const D = DIVS[div], out: Rival[] = [], used = new Set([you]); const bodies = STARS.map(s => s.id).sort(() => r.next() - 0.5);
+  const D = DIVS[div], out: Rival[] = [], used = new Set<string>(); const bodies = STARS.map(s => s.id).sort(() => r.next() - 0.5);
   for (let i = 0; i < RIVALS; i++) {
-    const strong = (i - 2) * 0.35; if (div === 4) { const s = STARS.filter(q => q.id !== you)[(i * 2 + r.int(2)) % 9]; if (!used.has(s.name)) { used.add(s.name); out.push({ name: s.name, id: s.id, kit: s.kit, skills: Object.fromEntries(SKILLS.map(k => [k, Math.min(10, Math.max(7, Math.round(s.skills[k] + 2.6 + strong)))])) as Skills, wits: Math.min(1, D.wits + strong * 0.06), w: 0, l: 0, pf: 0 }); continue; } }
-    let name = ''; do name = `${r.pick(FIRST)} ${r.pick(LAST)}`; while (used.has(name)); used.add(name); const best = r.int(10), next = (best + 1 + r.int(9)) % 10, worst = (best + 5) % 10;
+    const strong = (i - 2) * 0.35; if (div === 4) { const s = STARS.filter(q => q.id !== you)[(i * 2 + r.int(2)) % 9]; if (!used.has(s.name)) { used.add(s.name); used.add(s.name.split(' ')[1]); out.push({ name: s.name, id: s.id, kit: s.kit, skills: Object.fromEntries(SKILLS.map(k => [k, Math.min(10, Math.max(7, Math.round(s.skills[k] + 2.6 + strong)))])) as Skills, wits: Math.min(1, D.wits + strong * 0.06), w: 0, l: 0, pf: 0 }); continue; } }
+    let name = ''; do name = `${r.pick(FIRST)} ${r.pick(LAST)}`; while (used.has(name) || used.has(name.split(' ')[1]) || used.has(name.split(' ')[0])); for (const q of [name, ...name.split(' ')]) used.add(q); const best = r.int(10), next = (best + 1 + r.int(9)) % 10, worst = (best + 5) % 10;
     const shirt = HUES[(r.int(12) + i * 5) % 12], dark = ['#1b1e25', '#8a1f2b', '#7a3fc4', '#1f5fd0'].includes(shirt);
     out.push({ name, id: bodies[i % 10] === you ? bodies[9] : bodies[i], kit: { shirt, legs: r.next() < 0.6 ? '#191c22' : '#2b3350', shoes: r.next() < 0.6 ? '#f2f2f2' : '#22242a', trim: dark ? '#ffffff' : '#15171c', num: 2 + r.int(97), style: r.int(7) }, skills: Object.fromEntries(SKILLS.map((k, j) => [k, Math.min(10, Math.max(1, Math.round(D.skill + strong + (j === best ? 2.4 : j === next ? 1.4 : j === worst ? -1.8 : 0) + (r.next() - 0.5) * 1.4)))])) as Skills, wits: Math.max(0, D.wits + strong * 0.1), w: 0, l: 0, pf: 0 });
   }

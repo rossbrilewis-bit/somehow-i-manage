@@ -63,7 +63,7 @@ export class Mover {
   peek(b: Body, i: Input): { jump: string; slide: string; grab: string } {
     const o = { jump: '', slide: '', grab: '' }, w = this.world, sp = speedOf(b), m = len(i.x, i.z); if (b.s === S.Hang) return { jump: 'up', slide: 'drop', grab: '' }; if (b.s === S.Bar) return { jump: 'let go', slide: 'drop', grab: 'hold' }; if (b.s === S.Pole) return { jump: 'leap', slide: 'drop', grab: 'hold' }; if (b.s === S.Spin) return { jump: 'jump', slide: '', grab: 'hold' };
     if (b.s !== S.Run && b.s !== S.Air && b.s !== S.Dash && b.s !== S.Cut) return o; const a = sp > 1.5 ? headingOf(b.vx, b.vz) : m > 0.1 ? headingOf(i.x, i.z) : b.yaw, dx = sin(a), dz = cos(a), far = 1.1 + sp * 0.32;
-    const e = b.on ? this.ahead(b, dx, dz, far) : null; if (e && -(e.nx * dx + e.nz * dz) > 0.3) { if (e.h <= 1.36) { o.jump = e.depth > 1.5 ? 'step up' : 'vault'; if (e.pipe >= 0 && e.h > 0.75) o.slide = 'under'; } else if (e.grip && e.h <= 3.15) o.jump = o.grab = 'climb'; }
+    const e = b.on ? this.ahead(b, dx, dz, far) : null; if (e && -(e.nx * dx + e.nz * dz) > 0.3) { if (e.h <= 1.36) { o.jump = e.depth > 1.5 || (e.pipe < 0 && e.depth > 0.7 && speedOf(b) < 2.4) ? 'step up' : 'vault'; if (e.pipe >= 0 && e.h > 0.75) o.slide = 'under'; } else if (e.grip && e.h <= 3.15) o.jump = o.grab = 'climb'; }
     for (const p of w.poles) { const x = p.ax - b.x, z = p.az - b.z, d = len(x, z), y0 = Math.min(p.ay, p.ay + p.uy * p.len); if (y0 > b.y + 0.9 || y0 + p.len < b.y + 1.5 || d > this.tun.grabReach + sp * 0.12 || (sp > 2.4 && x * dx + z * dz < -0.2)) continue; o.grab = sp > 2.6 ? 'spin' : 'climb'; }
     if (!o.grab) for (const p of w.bars) { const h = p.ay - b.y; if (h < 1.25 || h > 2.95) continue; const t = this.meet(b, p, dx, dz); if (t < 0 || t > far) continue; o.grab = h > 1.9 ? 'swing' : 'under'; if (h <= 1.9) o.slide = 'under'; }
     return o;
@@ -133,8 +133,8 @@ export class Mover {
   // ------------------------------------------------------------------ dash
   private startDash(b: Body, T: Tuning, sp: number) {
     const a = this.m ? this.wa : sp > 1 ? headingOf(b.vx, b.vz) : b.yaw, off = Math.abs(angleBetween(sp > 1.5 ? headingOf(b.vx, b.vz) : b.yaw, a));
-    const top = off < 0.8 ? Math.max(T.dashTop, Math.min(sp + 1.4, T.dashTop + 0.5)) : off < 2.2 ? T.dashTop * 0.86 : T.dashTop * 0.74;
-    this.go(b, S.Dash); b.db = 0; b.dx = sin(a); b.dz = cos(a); b.bx = b.vx; b.bz = b.vz; b.v0 = sp; b.v1 = Math.max(top, sp * 0.96 * (off < 0.8 ? 1 : 0)); b.T = 0.24; b.kind = off < 0.8 ? 0 : off < 2.2 ? 1 : 2; b.side = angleBetween(sp > 1.5 ? headingOf(b.vx, b.vz) : b.yaw, a) >= 0 ? 1 : -1; b.p = off; b.cool = T.dashCool; this.say(b, 'dash', b.v1);
+    const top = off < 0.8 ? Math.max(T.dashTop, Math.min(sp + 2.3, T.dashTop + 1.5)) : off < 2.2 ? T.dashTop * 0.86 : T.dashTop * 0.74;
+    this.go(b, S.Dash); b.db = 0; b.dx = sin(a); b.dz = cos(a); b.bx = b.vx; b.bz = b.vz; b.v0 = sp; b.v1 = Math.max(top, sp * 0.96 * (off < 0.8 ? 1 : 0)); b.T = off < 0.8 ? 0.28 : 0.24; b.kind = off < 0.8 ? 0 : off < 2.2 ? 1 : 2; b.side = angleBetween(sp > 1.5 ? headingOf(b.vx, b.vz) : b.yaw, a) >= 0 ? 1 : -1; b.p = off; b.cool = T.dashCool; this.say(b, 'dash', b.v1);
   }
   private dash(b: Body, i: Input, dt: number, T: Tuning) {
     const up = b.kind === 0 ? 0.07 : b.kind === 1 ? 0.09 : 0.12, u = sat(b.t / up), k = u * (2 - u), fade = b.t > 0.15 ? 1 - (b.t - 0.15) * 0.7 : 1; b.vx = lerp(b.bx, b.dx * b.v1, k) * fade; b.vz = lerp(b.bz, b.dz * b.v1, k) * fade;
@@ -207,7 +207,7 @@ export class Mover {
     const w = this.world, dx = sin(dir), dz = cos(dir), square = -(o.nx * dx + o.nz * dz), top = b.y + o.h;
     if (o.h <= 1.36 && square > 0.3) {
       const start = 0.42 + sp * 0.1; if (o.d > start + RADIUS * 0.4) return false;
-      const on = o.depth > 1.5 || !w.room(b.x + dx * (o.d + o.depth + 0.5), Math.max(top - 0.35, b.y + o.far), b.z + dz * (o.d + o.depth + 0.5), 1.1, 0.22, o.box, o.pipe), v = Math.max(sp * T.vaultKeep, T.vaultMin);
+      const on = o.depth > 1.5 || (o.pipe < 0 && o.depth > 0.7 && sp < 2.4) || !w.room(b.x + dx * (o.d + o.depth + 0.5), Math.max(top - 0.35, b.y + o.far), b.z + dz * (o.d + o.depth + 0.5), 1.1, 0.22, o.box, o.pipe), v = Math.max(sp * T.vaultKeep, T.vaultMin);
       if (on && (o.pipe >= 0 || !w.room(o.x + dx * 0.5, top + 0.02, o.z + dz * 0.5, 1.3, 0.2))) return false;
       if (!on && !w.room(o.x + dx * o.depth * 0.5, top + 0.08, o.z + dz * o.depth * 0.5, 0.85, 0.2, o.box, o.pipe)) return false;
       const span = on ? o.d + 0.5 : o.d + o.depth + 0.42 + sp * 0.045; this.go(b, S.Vault); b.jb = 0; b.on = 0; b.bx = b.x; b.by = b.y; b.bz = b.z; b.dx = dx; b.dz = dz; b.kind = on ? 1 : o.pipe >= 0 ? 2 : 0; b.v0 = v; b.v1 = on ? Math.min(v, 5) : v; b.T = span / (on ? Math.max(3.2, v * 0.8) : v); b.p = (o.d + (on ? 0 : o.depth * 0.5)) / span; b.q = on ? top : b.y + o.h - 0.56; b.r = span;
