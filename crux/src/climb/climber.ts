@@ -11,6 +11,8 @@ import { KINDS, type Hold, type RockWorld, type Wall } from './wall';
 export interface Press { x: number; y: number; l: boolean; r: boolean; jump: boolean; slide: boolean }
 export const NONE: Press = { x: 0, y: 0, l: false, r: false, jump: false, slide: false };
 /** The body, for scale: hips above the feet, shoulders above the hips and out from the middle, and shoulder to grip. */
+/** seconds a cracked block will hold you */
+export const LOOSE = 1.9;
 export const HIP = 0.95, SH = 0.5, HALF = 0.19, ARM = 0.67, G = 10.4;
 export enum H { Free, On, Moving }
 export interface Hand { s: H; /** the hold it is on or going to, and the one it left */ h: number; from: number; x: number; y: number; z: number; t: number; /** 0 fresh, 1 finished */ pump: number; /** a press, waiting for its moment */ buf: number; was: boolean; /** a hold it has just left, and for how long to leave it alone */ off: number; offT: number }
@@ -37,6 +39,8 @@ export class Climber {
     if (b.y < this.water - 0.6 && b.s !== S.Out) { this.say(c, 'splash', -b.vy); c.falls++; this.free(c); b.s = S.Out; b.t = 0; b.vx = b.vz = 0; b.vy = -1; }
     if (b.on && b.s === S.Run) { if (this.wall.ledges.some(l => Math.abs(l.y - b.y) < 0.05) && b.y >= c.safe.y) c.safe = { x: b.x, y: b.y, z: b.z }; if (!c.topped && b.y > 1 && b.y >= this.wall.top - 0.05) { c.topped = true; this.say(c, 'top'); } }
   }
+  /** stand on a ledge somewhere, rope clipped just below */
+  put(c: Climb, x: number, y: number) { const l = this.wall.ledges.find(q => Math.abs(q.y - y) < 0.3); c.safe = l && y > 0.3 ? { x, y: l.y, z: l.back + 1 } : { ...this.wall.start, y: 0 }; c.clip = -1; this.wall.bolts.forEach((b, j) => { if (y > 0.3 && b.y < y + 0.5) c.clip = j; }); c.topped = false; this.again(c); }
   /** back to the last ledge, after a swim */
   again(c: Climb) { const s = c.safe, pump = c.hands.map(h => h.pump); Object.assign(c.b, newBody(0, s.x, s.y, s.z, Math.PI)); c.hands.forEach((h, k) => Object.assign(h, hand(), { was: h.was, pump: pump[k] * 0.3 })); c.rope = 0; c.load = 0; c.broke = []; c.weight = {}; }
 
@@ -106,7 +110,7 @@ export class Climber {
     // arms tire: one hand more than two, small holds more than big, steep rock more than slabs
     c.idle += dt; const steep = clamp(1 + lean * 1.1, 0.35, 2.4), rest = n === 2 && c.idle > 0.35 && steep < 1.25 && c.load === 0;
     for (const k of [0, 1] as const) { const q = c.hands[k]; if (q.s !== H.On) continue; const h = W.holds[q.h], kd = KINDS[h.kind]; q.pump = clamp(q.pump + dt * (stood ? -0.6 : rest && kd.tire < 0.8 ? -0.14 : 0.072 * kd.tire * steep * (n === 1 ? 1 : 0.42) * (c.load > 0 ? 1.6 : 1)), 0, 1);
-      if (h.kind === 'loose') { const was = c.weight[h.i] ?? 0, t = (c.weight[h.i] = was + dt); if (was === 0 || (was < 0.6 && t >= 0.6)) this.say(c, 'crack', t, k, h.i); if (t > 1.15) { c.broke = [...c.broke, h.i]; this.say(c, 'break', 0, k, h.i); q.s = H.Free; q.h = -1; q.t = 0; continue; } }
+      if (h.kind === 'loose') { const was = c.weight[h.i] ?? 0, t = (c.weight[h.i] = was + dt); if (was === 0 || (was < 1 && t >= 1)) this.say(c, 'crack', t, k, h.i); if (t > LOOSE) { c.broke = [...c.broke, h.i]; this.say(c, 'break', 0, k, h.i); q.s = H.Free; q.h = -1; q.t = 0; continue; } }
       if (q.pump >= 1) { q.s = H.Free; q.off = h.i; q.offT = 0.8; q.h = -1; q.t = 0; q.pump = 0.86; this.say(c, 'slip', 1, k, h.i); } }
     if (!this.count(c) && L.s !== H.Moving && R.s !== H.Moving) this.fly(c, 0);
   }
@@ -130,7 +134,8 @@ export class Climber {
     let got = false; for (const k of [0, 1] as const) { const q = c.hands[k]; if (q.s === H.On || !(q.buf > 0 || (!fresh && (k ? i.r : i.l)))) continue; const h = this.snatch(c, k, i, r, 0.45); if (!h) continue; const b = c.b, x = h.x - (b.x + SIDE[k] * HALF * 0.6), y = h.y - (b.y + HIP + SH), closing = x * b.vx + y * b.vy; if (q.buf > 0 || x * x + y * y < 0.2 || closing <= 0) { if (got) this.take(c, k, h, 0); else this.board(c, k, h); got = true; } } return got;
   }
   private leap(c: Climb, i: Press, dt: number) {
-    const b = c.b, W = this.wall; b.vy = Math.max(-16, b.vy - G * dt); b.vx += i.x * 2.4 * dt; const face = Math.max(W.z(b.x, b.y + HIP + SH), W.z(b.x, b.y + HIP)) + 0.36, gap = b.z - face; if (Math.abs(gap) < 1.1) b.vz += (-gap * 38 - (b.vz - W.lean(b.x, b.y + HIP + 0.3) * b.vy) * 10) * dt; else b.vz *= 1 - dt;
+    const b = c.b, W = this.wall; b.vy = Math.max(-16, b.vy - G * dt); b.vx += i.x * 2.4 * dt; const face = Math.max(W.z(b.x, b.y + HIP + SH), W.z(b.x, b.y + HIP)) + 0.36, gap = b.z - face; const cling = gap <= 0 || b.vy > -1 || ((i.l || i.r) && b.vy > -6); // falling with nothing pressed is a clean fall, not a slide back in under an overhang
+    if (cling && Math.abs(gap) < 1.1) b.vz += (-gap * 38 - (b.vz - W.lean(b.x, b.y + HIP + 0.3) * b.vy) * 10) * dt; else b.vz *= 1 - dt;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; this.push(b, 0.2); b.x = clamp(b.x, W.x0 + 0.6, W.x1 - 0.6); b.yaw = Math.PI; if (this.catch(c, i, 0.8)) return;
     if ((c.hands[0].buf > 0 || c.hands[1].buf > 0 || i.l || i.r) && b.let <= 0 && this.mover.airGrab(b, this.mover.tun, false)) { c.rope = 0; this.free(c); return; } b.let = Math.max(0, b.let - dt);
     const f = this.world.floor(b.x, b.z, b.y + 0.35, 0.4, hit); b.floor = Math.max(-20, this.world.floor(b.x, b.z, b.y + 0.4, 12, hit)); if (b.vy <= 0 && f > -1e8 && b.y <= f + 0.03) { b.y = f + 0.02; b.s = S.Air; b.kind = 1; b.v0 = 0; c.rope = 0; return; } this.tether(c);
@@ -139,8 +144,12 @@ export class Climber {
     const b = c.b, up = !b.on && b.s !== S.Climb && b.s !== S.Vault, press = c.hands[0].buf > 0 || c.hands[1].buf > 0, was = b.on; if (b.s === S.Out) { b.vy = toward(b.vy, 0.2, dt * 4); b.y += b.vy * dt; return; }
     if (b.s === S.Air || b.s === S.Wall) { if (this.catch(c, i, 0.82)) return; } else if ((b.s === S.Pole || b.s === S.Run || b.s === S.Cut || b.s === S.Land || b.s === S.Hang) && press && this.catch(c, i, up ? 0.9 : 0.98, true)) return;
     const pole = b.s === S.Pole && !i.jump; if (b.s === S.Pole) b.p = toward(headingOf(sin(b.p), cos(b.p)), 0, dt * 7); this.mover.step(b, { x: pole ? -sin(b.p) * i.y : i.x, z: pole ? -cos(b.p) * i.y : -i.y, jump: i.jump, slide: i.slide, grab: i.l || i.r, dash: false }, dt);
+    this.fence(b);
     if (b.s === S.Air) { if (was || !c.rope) c.rope = this.rig(c) ? Math.max(1.1, this.stretch(c) + 0.5) : 0; this.tether(c); } else c.rope = 0; // off a ledge: the rope is there as well
   }
+
+  /** the rock ends at its sides, and there is nothing to see far out in front */
+  private fence(b: Body) { const W = this.wall, x = clamp(b.x, W.x0 + 0.6, W.x1 - 0.6), z = Math.min(b.z, W.start.z + 9); if (x !== b.x) { b.x = x; b.vx = 0; } if (z !== b.z) { b.z = z; b.vz = 0; } }
 
   // ------------------------------------------------------------------ the rope
   private anchor(c: Climb) { const W = this.wall; if (this.safety === 'top') { const l = W.holds[W.holds.length - 1]; return { x: l.x, y: W.top + 1.4, z: l.z + 0.4 }; } return this.safety === 'lead' && c.clip >= 0 ? W.bolts[c.clip] : null; }

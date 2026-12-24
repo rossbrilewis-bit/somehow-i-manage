@@ -5,7 +5,7 @@ import { PLACES, ROUTES, routeById, type PlaceId } from '../play/routes';
 import { fresh, save, store } from '../save';
 import { Btn, Head, Medal, Seg, Slide, Switch, medalName, tap } from './bits';
 type Scr = 'home' | 'routes' | 'race' | 'who' | 'set' | 'play';
-const TIPS = ['Push the stick where you want the hand to go, then press that hand.', 'Two hands on a big hold is the best rest there is.', 'Wind up a jump longer to fly further.', 'Hold both hand buttons in the air and whichever arm can reach will catch.', 'Small holds tire you three times as fast as big ones.', 'On a ledge you can run, slide and jump.', 'A cracked block holds for about a second. Do not stop to think.', 'Falling only costs time.', 'You can skip holds. The longest reach is not always the fastest.', 'Hanging still from one arm wears it out. Moving is easier.'];
+const TIPS = ['Push the stick where you want the hand to go, then press that hand.', 'Two hands on a big hold is the best rest there is.', 'Wind up a jump longer to fly further.', 'Hold both hand buttons in the air and whichever arm can reach will catch.', 'Small holds tire you three times as fast as big ones.', 'On a ledge you can run, slide and jump.', 'A cracked block only holds for a moment. Do not stop to think.', 'Falling only costs time.', 'You can skip holds. The longest reach is not always the fastest.', 'Hanging still from one arm wears it out. Moving is easier.'];
 const secs = (t: number) => (t >= 60 ? `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}` : t.toFixed(2));
 
 export function App({ game }: { game: Game }) {

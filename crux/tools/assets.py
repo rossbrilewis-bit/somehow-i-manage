@@ -39,7 +39,7 @@ for name, f, az, gain in SKIES:
     print(name, info[name], os.path.getsize(f'{OUT}/sky/{name}.webp') // 1024, 'KB')
 json.dump(info, open(OUT + '/sky/sky.json', 'w'))
 # surfaces: colour, and one picture holding the slope (red, green) and roughness (blue)
-SURF = [('red', 'cliff_side', '2k', 2048, 1024), ('coast', 'marble_cliff_06', '2k', 2048, 1024), ('grey', 'marble_cliff_05', '2k', 2048, 1024), ('dark', 'marble_cliff_03', '2k', 2048, 1024), ('sand', 'red_sand', '1k', 1024, 512), ('scree', 'rocks_ground_02', '1k', 1024, 512), ('bark', 'bark_brown_02', '1k', 512, 512)]
+SURF = [('red', 'cliff_side', '2k', 2048, 1024), ('coast', 'marble_cliff_06', '2k', 2048, 1024), ('grey', 'marble_cliff_05', '2k', 2048, 1024), ('dark', 'marble_cliff_03', '2k', 2048, 1024), ('sand', 'red_sand', '1k', 1024, 512), ('scree', 'aerial_grass_rock', '1k', 1024, 512), ('bark', 'bark_brown_02', '1k', 512, 512)]
 for name, f, res, cs, ns in SURF:
     g = lambda k, m='RGB': Image.open(f'{SRC}/{f}_{k}_{res}.jpg').convert(m)
     c = np.asarray(g('diffuse')).astype(float) / 255; ao = np.asarray(g('ao', 'L').resize(g('diffuse').size)).astype(float)[..., None] / 255; c = c * (.45 + .55 * ao)

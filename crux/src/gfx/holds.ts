@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { noise, type Hold, type Kind, type Wall } from '../climb/wall';
+import { LOOSE } from '../climb/climber';
 type Shape = 'jug' | 'edge' | 'crimp' | 'sloper' | 'loose';
 const SHAPES: Shape[] = ['jug', 'edge', 'crimp', 'sloper', 'loose'], sat = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
 /** half sizes when the hold is one metre half-width: up and down, and out from the wall */
@@ -39,7 +40,7 @@ export class Holds {
   /** weight: how long each loose one has been held. broke: the ones that went */
   update(y: number, dt: number, weight: Record<number, number>, broke: number[], tell?: (h: Hold) => void) {
     for (const b of this.bins) b.m.visible = Math.abs(b.y - y) < 20;
-    for (const k in weight) { const i = +k, e = this.at.get(i), h = this.wall.holds[i]; if (!e) continue; if (broke.includes(i)) { if (this.gone.has(i)) continue; this.gone.add(i); this.M.makeScale(0, 0, 0); e[0].setMatrixAt(e[1], this.M); e[0].instanceMatrix.needsUpdate = true; this.drop(h, e); tell?.(h); } else if (!this.gone.has(i)) { const s = Math.min(1, weight[i] / 1.15); this.place(h, (Math.random() - 0.5) * 0.02 * s, (Math.random() - 0.5) * 0.2 * s); e[0].setMatrixAt(e[1], this.M); e[0].instanceMatrix.needsUpdate = true; } }
+    for (const k in weight) { const i = +k, e = this.at.get(i), h = this.wall.holds[i]; if (!e) continue; if (broke.includes(i)) { if (this.gone.has(i)) continue; this.gone.add(i); this.M.makeScale(0, 0, 0); e[0].setMatrixAt(e[1], this.M); e[0].instanceMatrix.needsUpdate = true; this.drop(h, e); tell?.(h); } else if (!this.gone.has(i)) { const s = Math.min(1, weight[i] / LOOSE); this.place(h, (Math.random() - 0.5) * 0.02 * s, (Math.random() - 0.5) * 0.2 * s); e[0].setMatrixAt(e[1], this.M); e[0].instanceMatrix.needsUpdate = true; } }
     for (const i of this.gone) if (!broke.includes(i)) { const e = this.at.get(i)!; this.gone.delete(i); this.place(this.wall.holds[i], 0, 0); e[0].setMatrixAt(e[1], this.M); e[0].instanceMatrix.needsUpdate = true; }
     this.falling = this.falling.filter(f => { f.t += dt; f.vy -= 10.4 * dt; f.m.position.y += f.vy * dt; f.m.position.z += (0.9 + f.w.x * 0.1) * dt; f.m.rotation.x += f.w.x * dt; f.m.rotation.y += f.w.y * dt; if (f.t > 3) { this.group.remove(f.m); return false; } return true; });
   }
