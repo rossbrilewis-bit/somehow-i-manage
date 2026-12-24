@@ -17,8 +17,8 @@ export class Match {
   /** 0 or 1 for a winner, -1 while it is still on, 2 for a draw */
   get winner(): -1 | 0 | 1 | 2 {
     const [a, b] = this.score, n = this.cfg.chases; if (this.no < n) return a > b + this.runsLeft(1) ? 0 : b > a + this.runsLeft(0) ? 1 : -1; if (a !== b) return a > b ? 0 : 1;
-    // level: one chase each, whoever lasts longer wins, three goes at most
-    const extra = this.log.slice(n); for (let k = 0; k + 1 < extra.length; k += 2) { const p = extra[k], q = extra[k + 1]; if (Math.abs(p.time - q.time) > 0.01) return p.time > q.time ? p.runner : q.runner; } return extra.length >= 6 ? 2 : -1;
+    // level: one chase each, whoever lasts longer wins, two goes at most
+    const extra = this.log.slice(n); for (let k = 0; k + 1 < extra.length; k += 2) { const p = extra[k], q = extra[k + 1]; if (Math.abs(p.time - q.time) > 0.01) return p.time > q.time ? p.runner : q.runner; } return extra.length >= 4 ? 2 : -1;
   }
   record(d: Done) { this.log.push(d); }
   time(who: 0 | 1) { return this.log.reduce((s, d) => s + (d.runner === who ? d.time : 0), 0); }

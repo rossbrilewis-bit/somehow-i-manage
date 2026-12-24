@@ -14,4 +14,4 @@ export class Stunt {
   step(dt: number, speed: number, busy: boolean): number { if (!this.chain.length) return 0; this.left -= busy ? dt * 0.4 : dt * (speed > 4.8 ? 0.85 : speed < 2.5 ? 2 : 1.25); return this.left <= 0 ? this.bank() : 0; }
   bank(): number { const p = this.pot * this.mult; this.total += p; this.best = Math.max(this.best, p); this.longest = Math.max(this.longest, this.chain.length); this.pot = 0; this.mult = 1; this.chain = []; this.left = 0; return p; }
 }
-export const STUNT_TIME = 60, STUNT_MEDALS: [number, number, number] = [20000, 13000, 7000];
+export const STUNT_TIME = 60, STUNT_MEDALS: [number, number, number] = [18000, 12000, 6000];

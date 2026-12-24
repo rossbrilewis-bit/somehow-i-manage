@@ -37,6 +37,15 @@ class Build:
                     A=np.zeros(3); A[a]=ga; B=np.zeros(3); B[b]=gb; K=np.zeros(3); K[k]=1; e=H[k]-r; p=[[A*H[a]+B*(H[b]-r)-K*e,A*H[a]+B*(H[b]-r)+K*e],[A*(H[a]-r)+B*H[b]-K*e,A*(H[a]-r)+B*H[b]+K*e]]; n=[[A,A],[B,B]]
                     if np.dot(np.cross(p[0][1]-p[0][0],p[1][0]-p[0][0]),A+B)<0: p=[q[::-1] for q in p]
                     s.F.append(dict(p=np.array([[P(q) for q in g] for g in p]),n=np.array([[q@M for q in g] for g in n]),uv=np.array([[[0,0],[2*e,0]],[[0,.02],[2*e,.02]]])/MATS[mat][0]+uo,m=mat,t=np.asarray(edge if edge is not None else np.asarray(tint)*1.04).clip(0,1),w=1,h=1,d=0,bake=False,emit=emit,host=(len(s.F),P(A*H[a]+B*(H[b]-r)))))
+        if r>.015: # and the little triangle where three roundings meet
+            for gx in(-1,1):
+                for gy in(-1,1):
+                    for gz in(-1,1):
+                        G=(gx,gy,gz)
+                        if any(f in skip for f,(a,g) in ax.items() if G[a]==g): continue
+                        q=[np.array([G[i]*(H[i]-(0 if i==j else r)) for i in range(3)]) for j in range(3)]
+                        if gx*gy*gz<0: q=[q[0],q[2],q[1]]
+                        n=np.array(G)/3**.5@M; s.F.append(dict(p=np.array([[P(q[0]),P(q[1])],[P(q[2]),P(q[2])]]),n=np.broadcast_to(n,(2,2,3)).copy(),uv=np.zeros((2,2,2))+uo,m=mat,t=np.asarray(edge if edge is not None else np.asarray(tint)*1.04).clip(0,1),w=1,h=1,d=0,bake=False,emit=emit,host=(len(s.F),P(q[0]))))
     def tube(s,a,b,r,mat='steel',tint=(1,1,1),n=10,dens=.35,cap=True,emit=0,r1=None):
         a,b=V(*a),V(*b); d=b-a; L=np.linalg.norm(d); d/=L; u=np.cross(d,V(0,1,0)) if abs(d[1])<.9 else np.cross(d,V(1,0,0)); u/=np.linalg.norm(u); w=np.cross(d,u); t=np.linspace(0,2*math.pi,n+1); N=np.stack([u*math.cos(k)+w*math.sin(k) for k in t]); r1=r if r1 is None else r1
         s.face([a+N*r,b+N*r1],mat,tint=tint,n=[N,N],dens=dens,emit=emit)
@@ -220,7 +229,7 @@ def gym(b,c,blue):
         else: b.quad((x0,H,-d/2),(x1,H,-d/2),(x1,H,d/2),(x0,H,d/2),'plaster',tint=(1.1,1.1,1.1),dens=.25)
     for z in np.linspace(-d/2,d/2,max(3,round(d/4))+1)[1:-1]: b.box(0,H-.42,z,w,.42,.2,'wood',(1.05,1.0,.92),r=.01,dens=.35)
     for g in c['signs']: 
-        y=math.radians(g['yaw']); b.box(g['x'],g['y']-.32,g['z']-.0,g['w'],.64,.05,'plain',tuple(ac*.5),yaw=y,r=.01,dens=.5); b.decal('sign_'+g['text'],g['x']+math.sin(y)*.03,g['y'],g['z']+math.cos(y)*.03,g['w']*.8,yaw=y)
+        y=math.radians(g['yaw']); b.box(g['x'],g['y']-.32,g['z']-.0,g['w'],.64,.05,'plain',tuple(ac*.5),yaw=y,r=.01,dens=.5); b.decal('sign_'+g['text'],g['x']+math.sin(y)*.03,g['y'],g['z']+math.cos(y)*.03,min(g['w']*.8,.44*(DEC['sign_'+g['text']][2]-DEC['sign_'+g['text']][0])/(DEC['sign_'+g['text']][3]-DEC['sign_'+g['text']][1])),yaw=y)
 # ------------------------------------------------------------------ baking and writing
 def pack(F,size,pad=3):
     R=[f for f in F if f['bake']]; lo,hi=1.,400.; best=None

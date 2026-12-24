@@ -47,3 +47,4 @@ input[type=range] { flex: 0 1 260px; height: 44px; accent-color: var(--hot); tou
 @media (max-height: 350px) { .home nav button { min-height: 46px; padding: 5px 12px; } .home nav b { font-size: 19px; } .logo { margin-bottom: 8px; } .bars div { line-height: 1.15; } }
 @media (orientation: portrait) { #ui::after { content: 'Turn your phone sideways'; position: fixed; inset: 0; background: var(--ink); display: grid; place-items: center; font: italic 900 28px 'Barlow Condensed'; z-index: 9; pointer-events: auto; } }
 @media (prefers-reduced-motion: reduce) { .scr, .veil, .big.on, .card { animation: none; } }
+.hud[data-m=solo] .tip { top: calc(80px + var(--st)); }

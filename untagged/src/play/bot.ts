@@ -9,7 +9,7 @@ import { Nav, type Link, type Sour } from './nav';
 export interface BotStyle { wits: number; /** likes the fancy way */ flair: number }
 /** What a runner looks for, found by playing thousands of chases (tools/learn.ts). */
 export const K = [1.6, 0.11, 0.8, 0.34, 0.1, 0.8, 1.4, 0.5, 0.06, 0.44, 0.36, 0.62, 0.6, 0.9];
-export const LEAD = { v: 0.12 }, CALM = { t: 9 };
+export const LEAD = { v: 0.07 }, CALM = { t: 9 }, SEE = { v: 0.3 }, CAP = { v: 0.75 };
 export class Bot {
   private seen: Body[] = []; private at = 0; private me = new Float32Array(1); private them: Float32Array; private viaMe: Int32Array; private viaThem: Int32Array; private link: (Link | null)[]; private wait = 0; private goal = -1; private path: Link[] = []; private pn: number[] = []; private step_ = 0;
   private press = { how: 0, t: 0, dir: 0 }; /** the move being tried, and the ones that have lately gone wrong */ private trying: { l: Link; from: number } | null = null; private sour: Sour[] = []; /** a run-up: where to start it from, and how long to bother */ private run = { x: 0, z: 0, t: 0, gap: 0 }; private stuck = 0; private lx = 0; private lz = 0; private aimX = 0; private aimZ = 0; private juke = 0; private ease = false; private jukeDir = 0; private dashGap = 1; private seed: number; private far: Float32Array; private age = 0; private wob = 0; private order: number[] = []; private room: Float32Array;
@@ -48,10 +48,10 @@ export class Bot {
   }
 
   private flee(b: Body, f: Body, out: Input) {
-    const w = this.style.wits, dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), sp = speedOf(b), closing = -((b.vx - f.vx) * dx + (b.vz - f.vz) * dz) / Math.max(d, 0.1);
+    const w = Math.min(this.style.wits, CAP.v), dx = b.x - f.x, dz = b.z - f.z, d = Math.hypot(dx, dz), sp = speedOf(b), closing = -((b.vx - f.vx) * dx + (b.vz - f.vz) * dz) / Math.max(d, 0.1);
     if (d < 2.1 && Math.abs(b.y - f.y) < 1 && b.s === S.Run && this.juke <= -0.25) { // side-step just as they reach
       const time = closing > 0.4 ? (d - 1) / closing : 9; if (time < lerp(0.12, 0.3, w) && this.rnd() < lerp(0.05, 0.3, w)) { const way = headingOf(b.vx, b.vz), cross = b.vx * dz - b.vz * dx > 0 ? 1 : -1; let best = 0, bs = -9; for (const o of [1.25 * cross, -1.25 * cross, 0.7 * cross, 2.3 * cross]) { const a = way + o, x = b.x + Math.sin(a) * 1.7, z = b.z + Math.cos(a) * 1.7, s = (Nav.clear(this.world, b.x, b.y, b.z, x, z) ? 1 : -2) + Math.hypot(x - f.x - f.vx * 0.25, z - f.z - f.vz * 0.25) * 0.8 + this.rnd() * 0.3; if (s > bs) { bs = s; best = a; } } this.juke = 0.22; this.jukeDir = best; this.wait = 0.1; if (b.cool <= 0) out.dash = true; } }
-    if (this.wait > 0) return; this.wait = lerp(0.3, 0.13, w); const nav = this.nav, a = nav.near(b.x + b.vx * 0.08, b.y, b.z + b.vz * 0.08), c = nav.near(f.x + f.vx * 0.1, f.y, f.z + f.vz * 0.1); if (a < 0 || c < 0) return;
+    if (this.wait > 0) return; this.wait = lerp(0.3, 0.13, w); const nav = this.nav, a = nav.near(b.x + b.vx * 0.08, b.y, b.z + b.vz * 0.08), ahead = lerp(0.1, SEE.v, w), c = nav.near(f.x + f.vx * ahead, f.y, f.z + f.vz * ahead); if (a < 0 || c < 0) return;
     nav.flood(c, this.them, this.viaThem, null, 7); const T = this.them, slow = Math.max(0, 5 - sp) * 0.09, slack = lerp(0.0, 0.16, w) + slow; nav.flood(a, this.me, this.viaMe, this.link, 3.2, (k, t) => T[k] - t > slack, T[a] > 1.7 ? 2.4 : lerp(1.7, 1.2, this.style.flair), this.sours()); const D = this.me, d_ = nav.d; let best = -1, bs = -1e9; const old = this.goal, vx = sp > 1 ? b.vx / sp : 0, vz = sp > 1 ? b.vz / sp : 0;
     const R = this.order, A = this.room; R.length = 0; for (let k = 0; k < nav.n; k++) if (D[k] < 1e8) { R.push(k); A[k] = 1; } R.sort((p, q) => D[q] - D[p]); for (const k of R) if (this.viaMe[k] >= 0) A[this.viaMe[k]] += A[k]; // how much open ground each way leads to
     const calm = T[a] > CALM.t; for (const k of R) if (D[k] > 0.35 || calm) { // somewhere they cannot get to first, with ways out of it
