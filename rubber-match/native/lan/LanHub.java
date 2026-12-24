@@ -104,7 +104,8 @@ public class LanHub {
             while (s.live) try {
                 Socket c = s.server.accept(); c.setTcpNoDelay(true);
                 if (s.peers.size() >= MAX_GUESTS) { quiet(c); continue; }
-                Peer p = new Peer(s.nextId++, c, token()); s.peers.put(p.id, p); p.out.offer("#" + p.id + " " + p.token + " " + s.udp.getLocalPort()); sink.open(p.id); s.run(p);
+                // The welcome goes in first: once the guest is in peers, anything said to everyone is queued for them too.
+                Peer p = new Peer(s.nextId++, c, token()); p.out.offer("#" + p.id + " " + p.token + " " + s.udp.getLocalPort()); s.peers.put(p.id, p); sink.open(p.id); s.run(p);
             } catch (IOException e) { if (!s.live) return; nap(50); }
         } });
         thread("lan-announce", new Runnable() { public void run() {
