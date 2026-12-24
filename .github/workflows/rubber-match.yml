@@ -73,6 +73,7 @@ jobs:
           mkdir -p hub && javac -d hub native/lan/LanHub.java native/test/HubCli.java native/test/JoinStress.java
           java -cp hub com.rubbermatch.game.JoinStress 1000
       - name: Run on an emulator
+        timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
