@@ -24,23 +24,23 @@ export class Room {
   async join(ip: string, port = PORT) { this.wire(); this.busy = true; this.err = ''; this.onChange(); try { const r = await lan()!.join({ ip: ip.trim(), port }); this.host = false; this.id = r.id; this.open = true; this.guests = []; this.stopSearch(); this.begin(); this.tell({ t: 'hello', v: VER, me: this.me }); } catch { this.err = 'Could not reach that phone. Check you are both on the same WiFi.'; } this.busy = false; this.onChange(); }
   private begin() { this.heard = Date.now(); this.playing = false; this.beat ??= setInterval(() => this.tick(), 1000); }
   /** a phone that is loading a hall may go quiet for a while */
-  private get wait() { return this.playing && !this.went ? 30000 : 9000; }
-  private tick() { const n = Date.now(), k = this.found.length; this.found = this.found.filter(f => n - f.at < 6000); if (k !== this.found.length) this.onChange(); if (!this.open) return; this.tell({ t: 'here' }); if (this.host) { for (const g of [...this.guests]) if (n - g.heard > this.wait) { void lan()?.kick({ id: g.id }); this.dropGuest(g.id); } if (this.readyAt && !this.went && n - this.readyAt > 25000) this.go(); } else if (n - this.heard > this.wait) this.gone('Lost touch with the host.'); }
+  private get wait() { return this.playing && !(this.went && this.mine) ? 45000 : 9000; }
+  private tick() { const n = Date.now(), k = this.found.length; this.found = this.found.filter(f => n - f.at < 6000); if (k !== this.found.length) this.onChange(); if (!this.open) return; this.tell({ t: 'here' }); if (this.host) { for (const g of [...this.guests]) if (n - g.heard > (this.playing && !g.ready ? 45000 : this.wait)) { void lan()?.kick({ id: g.id }); this.dropGuest(g.id); } if (this.readyAt && !this.went && this.mine && n - this.readyAt > 25000) this.go(); } else if (n - this.heard > this.wait) this.gone('Lost touch with the host.'); }
   /** reliable. The host tells everybody, or one guest; a guest tells the host */
   tell(m: object, to = this.host ? -1 : 0) { void lan()?.send({ to, data: JSON.stringify(m), fast: false }); }
   fast(s: string, to = this.host ? -1 : 0) { void lan()?.send({ to, data: s, fast: true }); }
   private dropGuest(id: number) { const g = this.guests.find(q => q.id === id); if (!g) return; this.guests = this.guests.filter(q => q !== g); this.share(); if (this.playing) this.onLeft(id, g.name); this.readied(); this.onChange(); }
   private gone(why: string) { const was = this.open; this.leave(false); if (was) this.onLost(why); this.onChange(); }
-  leave(say = true) { if (say && this.open) this.tell({ t: 'bye' }); const l = lan(); this.open = this.host = this.playing = false; this.guests = []; this.readyAt = 0; if (this.beat) { clearInterval(this.beat); this.beat = null; } setTimeout(() => { if (!this.open) void l?.stop(); }, 150); }
+  leave(say = true) { if (say && this.open) this.tell({ t: 'bye' }); const l = lan(); this.open = this.host = this.playing = this.mine = this.went = false; this.guests = []; this.readyAt = 0; if (this.beat) { clearInterval(this.beat); this.beat = null; } setTimeout(() => { if (!this.open) void l?.stop(); }, 150); }
   setMe(p: Pick) { this.me = p; if (this.open) { if (this.host) this.share(); else { const m = this.guests.find(g => g.id === this.id); if (m) Object.assign(m, p); this.tell({ t: 'me', me: p }); } } this.onChange(); }
   set(o: Partial<Setup>) { this.setup = { ...this.setup, ...o }; this.share(); this.onChange(); }
   private share() { if (!this.host) return; this.tell({ t: 'room', all: this.all, s: this.setup }); void lan()?.setInfo({ info: this.info() }); }
-  start(teams: [Entry[], Entry[]], rules: Rules, seed: number) { const s: Start = { t: 'start', teams, rules, setup: this.setup, seed }; for (const g of this.guests) g.ready = false; this.went = false; this.readyAt = Date.now(); this.playing = true; this.tell(s); this.share(); this.onStart(s); }
+  start(teams: [Entry[], Entry[]], rules: Rules, seed: number) { const s: Start = { t: 'start', teams, rules, setup: this.setup, seed }; for (const g of this.guests) g.ready = false; this.mine = this.went = false; this.readyAt = Date.now(); this.playing = true; this.tell(s); this.share(); this.onStart(s); }
   private mine = false;
   /** this phone has loaded the hall. When all have, the host says go. */
-  ready() { if (this.host) { this.mine = true; this.readied(); } else this.tell({ t: 'ready' }); }
+  ready() { this.mine = true; if (this.host) this.readied(); else this.tell({ t: 'ready' }); }
   private readied() { if (this.host && this.readyAt && !this.went && this.mine && this.guests.every(g => g.ready)) this.go(); }
-  private go() { this.went = true; const n = Date.now(); for (const g of this.guests) g.heard = n; this.readyAt = 0; this.mine = false; this.tell({ t: 'go' }); this.onGo(); }
+  private go() { this.went = true; const n = Date.now(); for (const g of this.guests) g.heard = n; this.readyAt = 0; this.tell({ t: 'go' }); this.onGo(); }
   /** back in the lobby after a match */
   finish() { this.playing = false; this.readyAt = 0; this.mine = this.went = false; this.heard = Date.now(); if (this.host) this.share(); }
   private msg(from: number, data: string) {
@@ -51,7 +51,7 @@ export class Room {
       case 'me': if (g) { Object.assign(g, p(m.me)); this.share(); } break; case 'ready': if (g) { g.ready = true; this.readied(); } return; case 'bye': this.dropGuest(from); return; case 'here': return; default: this.onPlay(from, data); return;
     } else switch (m.t) {
       case 'room': this.guests = (m.all as any[]).map(q => ({ ...p(q), id: +q.id, heard: 0, ready: false })); this.setup = m.s; this.hostName = this.guests[0]?.name ?? ''; { const me = this.guests.find(q => q.id === this.id); if (me) this.me = { name: me.name, star: me.star, team: me.team }; } break;
-      case 'start': this.playing = true; this.went = false; this.onStart(m); return; case 'go': this.went = true; this.onGo(); return; case 'bye': this.gone('The host closed the room.'); return; case 'no': this.leave(false); this.err = String(m.why); break; case 'here': return; default: this.onPlay(from, data); return;
+      case 'start': this.playing = true; this.mine = this.went = false; this.onStart(m); return; case 'go': this.went = true; this.onGo(); return; case 'bye': this.gone('The host closed the room.'); return; case 'no': this.leave(false); this.err = String(m.why); break; case 'here': return; default: this.onPlay(from, data); return;
     } this.onChange();
   }
 }
