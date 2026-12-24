@@ -1,4 +1,4 @@
-# Temporary: four single tries at once, to be sure the emulator test is steady.
+# Temporary: eight single tries at once, to be sure the emulator test is steady.
 name: Rubber Match probe
 on:
   push:
@@ -9,7 +9,7 @@ defaults:
 jobs:
   android:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
