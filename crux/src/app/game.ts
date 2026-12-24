@@ -47,7 +47,7 @@ export class Game {
   onOver: (o: Over) => void = () => {}; onPause: () => void = () => {}; onLoad: (on: boolean, name: string) => void = () => {};
   /** for the test tools */ botClass = Bot;
   /** ticks since the clock started, or -1 before the first move */ n = -1; private wait = 0; private done = -1; private told = false; private lesson = 0; private lessonOk = 0; private lessonT = 0; private rising = -7; private level = 0; private themT = 0; private splashT = 0; private beeps = 9;
-  private acc = 0; private last = 0; private quality = 1; private frames = 0; private slowFrames = 0; private spent = 0; private puffs!: Puffs; private v3 = new THREE.Vector3(); private stageId = ''; private loaded = ''; private ticket = 0; private ringT = 0; private lastPump = 0; private aside = 0;
+  private acc = 0; private last = 0; private quality = 1; private frames = 0; private slowFrames = 0; private spent = 0; private puffs!: Puffs; private v3 = new THREE.Vector3(); private stageId = ''; private loaded = ''; private ticket = 0; private ringT = 0; private lastPump = 0; private crawls = 0; private aside = 0;
   constructor(public canvas: HTMLCanvasElement, ui: HTMLElement) {
     const fine = save.set.fine === 'high' || (save.set.fine === 'auto' && !/Android [5-9]\b/.test(navigator.userAgent)); this.view = new View(canvas, fine); this.cam = new Cam(this.view.cam); this.hud = new Hud(ui); this.ctl = new Controls(ui); ui.appendChild(this.hud.root); this.hud.mode('off'); this.puffs = new Puffs(); this.view.scene.add(this.puffs.mesh); this.ctl.onAny = () => { wake(); settle(); }; this.hud.onPause = this.ctl.onPause = () => this.pause(); this.settings();
     document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden && this.mode !== 'menu') this.pause(); this.last = 0; });
@@ -129,7 +129,7 @@ export class Game {
   // ------------------------------------------------------------------ drawing
   private frame = (t: number) => { requestAnimationFrame(this.frame); const real = this.last ? Math.min(0.5, (t - this.last) / 1000) : DT; this.last = t; if (this.loading) return; this.step(Math.min(0.1, real), real); };
   step(dt: number, whole = dt) {
-    if (!this.me) return; const R = this.view, w = innerWidth, h = innerHeight; if (this.mode !== 'menu') this.watch(dt, whole); const cap = save.set.fine === 'low' ? 1 : save.set.fine === 'high' ? 2 : 1.75; R.size(w, h, Math.max(0.5, Math.min(devicePixelRatio || 1, cap) * this.quality));
+    if (!this.me) return; const R = this.view, w = innerWidth, h = innerHeight; this.watch(dt, whole); const cap = save.set.fine === 'low' ? 1 : save.set.fine === 'high' ? 2 : 1.75; R.size(w, h, Math.max(0.5, Math.min(devicePixelRatio || 1, cap) * this.quality));
     if (!this.paused) { this.acc += dt; let k = 0; while (this.acc >= DT && k++ < 6) { this.acc -= DT; this.tick(); } if (k >= 6) this.acc = 0; } const u = this.paused ? 1 : this.acc / DT, d = this.paused ? 0 : dt; if (!this.me) return;
     this.draw(this.me, u, d); if (this.ghost) this.draw(this.ghost, u, d); if (this.rival) this.draw(this.rival, u, d);
     const m = this.me, b = m.see.b, C = this.site, surf = (x: number, y: number) => C.cliff.z(clamp(x, this.wall.x0 - 20, this.wall.x1 + 20), Math.max(this.wall.low + 0.1, y)); const ox = this.ctl.orbitX, oy = this.ctl.orbitY; this.ctl.orbitX = this.ctl.orbitY = 0;
@@ -150,8 +150,9 @@ export class Game {
   }
   /** Keep it smooth: draw fewer pixels on a phone that cannot keep up. */
   private watch(dt: number, whole: number) {
-    this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high') return; if (whole > 1.5) { this.frames = this.slowFrames = this.spent = 0; return; } this.frames++; this.spent += whole; if (dt > 1 / 48) this.slowFrames++;
-    if (this.spent < 2.5) return; const rate = this.frames / this.spent, r = this.slowFrames / this.frames, q = this.quality; if (rate < 32) this.quality = Math.max(0.45, q - 0.22); else if (r > 0.3) this.quality = Math.max(0.55, q - 0.1); else if (r < 0.02 && q < 1 && rate > 58) this.quality = Math.min(1, q + 0.04); this.frames = this.slowFrames = this.spent = 0;
+    this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high') return; if (whole > 1.5) { this.frames = this.slowFrames = this.spent = 0; if (++this.crawls > 1) this.quality = 0.3; return; } this.crawls = 0; // one long gap is loading, two in a row is a device that cannot cope
+    this.frames++; this.spent += whole; if (dt > 1 / 48) this.slowFrames++;
+    if (this.spent < 2.5 && !(this.spent > 0.9 && this.frames < this.spent * 14)) return; const rate = this.frames / this.spent, r = this.slowFrames / this.frames, q = this.quality; if (rate < 14) this.quality = Math.max(0.3, q * 0.55); else if (rate < 32) this.quality = Math.min(q, Math.max(0.45, q - 0.22)); else if (r > 0.3) this.quality = Math.min(q, Math.max(0.55, q - 0.1)); else if (r < 0.02 && q < 1 && rate > 58) this.quality = Math.min(1, q + 0.04); this.frames = this.slowFrames = this.spent = 0;
   }
 }
 /** how far apart the two race walls stand */
