@@ -9,7 +9,7 @@ on:
     paths: [games/README.md, .github/workflows/games-page.yml, scripts/games-page.py]
   # Refresh the update times after any game is built. GitHub only honours this once the file is on main.
   workflow_run:
-    workflows: [Build, Retro racer, Tap Tap Revenge v2, Game Night, Cold Bore, Untagged, Crux]
+    workflows: [Build, Retro racer, Tap Tap Revenge v2, Game Night, Cold Bore, Untagged, Rubber Match, Crux]
     types: [completed]
   workflow_dispatch:
 

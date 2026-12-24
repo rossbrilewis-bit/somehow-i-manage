@@ -1,0 +1,7 @@
+node_modules/
+dist/
+android/
+*.apk
+hub/
+emulator*.png
+__pycache__/
