@@ -1,0 +1,13 @@
+// Two phones on a bad link: do they end up with the same chase?
+import { COURSES } from '../src/courses'; import { World } from '../src/move/world'; import { tune } from '../src/move/tuning'; import { Chase, P } from '../src/play/rules'; import { Duel, hash } from '../src/net/duel'; import { Bot } from '../src/play/bot'; import { Nav } from '../src/play/nav'; import { pack } from '../src/app/controls'; import { STARS } from '../src/play/roster'; import { readFileSync } from 'node:fs';
+export function duel(course: string, seed: number, lag: number, jitter: number, loss: number, poke = false) {
+  let r = seed * 77 + 5; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, c = COURSES.find(q => q.id === course)!, tun = [tune(STARS[seed % 10].skills), tune(STARS[(seed + 3) % 10].skills)] as [any, any], nav = new Nav(JSON.parse(readFileSync(`public/a/nav/${course}.json`, 'utf8'))); type M = { at: number; to: number; s: string }; let wire: M[] = [], now = 0; const D: Duel[] = [], B: Bot[] = [], ev = [0, 0];
+  for (const me of [0, 1] as const) { const w = new World(c.boxes, c.pipes), ch = new Chase(w, c, tun, 0); D.push(new Duel(ch, me, 1, me === 0, (s, fast) => { if (fast && rnd() < loss) return; wire.push({ at: now + lag + rnd() * jitter, to: 1 - me, s }); }, () => ev[me]++)); B.push(new Bot(nav, w, tun[me], me === 0, { wits: 0.7, flair: 0.7 }, seed + me)); }
+  let over = 0; for (now = 0; now < 40000 && over < 60; now += 1000 / 60) { // guest starts 5 ticks late and its clock runs a little slow
+    for (const m of wire.filter(q => q.at <= now)) { if (m.s[0] === 'I') D[m.to].receive(m.s); else D[m.to].fix(JSON.parse(m.s)); } wire = wire.filter(q => q.at > now); for (const me of [0, 1] as const) { if (me === 1 && (now < 80 || rnd() < 0.01)) continue; const d = D[me], b = d.chase.s.b; d.tick(d.chase.s.p === P.Go ? pack(B[me].think(b[me], b[1 - me], 1 / 60)) : pack({ x: 0, z: 0, jump: false, slide: false, grab: false, dash: false })); }
+    if (poke && Math.abs(now - 6000) < 9) D[1].chase.s.b[0].x += 0.05; if (D.every(d => d.agreed().p > P.Go)) over++;
+  }
+  const A = D.map(d => d.agreed()), same = A[0].p === A[1].p && A[0].since === A[1].since; return { same, p: P[A[0].p], since: A[0].since, frames: D.map(d => d.frame), apart: Math.abs(D[0].frame - D[1].frame), roll: D.map(d => d.rollbacks), deep: Math.max(...D.map(d => d.deepest)), stalls: D.map(d => d.stalls), fixes: D.map(d => d.fixes), ev };
+}
+if (process.env.SHOW) for (const [l, j, p] of [[5, 5, 0], [30, 30, 0.05], [60, 60, 0.15], [120, 80, 0.2]]) for (const c of ['quad', 'foundry']) console.log(l, j, p, c, JSON.stringify(duel(c, 3 + l, l, j, p)));
+if (process.env.SHOW) console.log('poked', JSON.stringify(duel('quad', 9, 30, 30, 0.05, true)));

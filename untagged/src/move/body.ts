@@ -59,6 +59,16 @@ export class Mover {
     b.yaw = wrap(b.yaw); b.floor = b.on ? b.y : Math.max(-20, this.world.floor(b.x, b.z, b.y + 0.4, 12, hit2));
   }
 
+  /** What each button would do right now, for showing on the controls. Changes nothing. */
+  peek(b: Body, i: Input): { jump: string; slide: string; grab: string } {
+    const o = { jump: '', slide: '', grab: '' }, w = this.world, sp = speedOf(b), m = len(i.x, i.z); if (b.s === S.Hang) return { jump: 'up', slide: 'drop', grab: '' }; if (b.s === S.Bar) return { jump: 'let go', slide: 'drop', grab: 'hold' }; if (b.s === S.Pole) return { jump: 'leap', slide: 'drop', grab: 'hold' }; if (b.s === S.Spin) return { jump: 'jump', slide: '', grab: 'hold' };
+    if (b.s !== S.Run && b.s !== S.Air && b.s !== S.Dash && b.s !== S.Cut) return o; const a = sp > 1.5 ? headingOf(b.vx, b.vz) : m > 0.1 ? headingOf(i.x, i.z) : b.yaw, dx = sin(a), dz = cos(a), far = 1.1 + sp * 0.32;
+    const e = b.on ? this.ahead(b, dx, dz, far) : null; if (e && -(e.nx * dx + e.nz * dz) > 0.3) { if (e.h <= 1.36) { o.jump = e.depth > 1.5 ? 'step up' : 'vault'; if (e.pipe >= 0 && e.h > 0.75) o.slide = 'under'; } else if (e.grip && e.h <= 3.15) o.jump = o.grab = 'climb'; }
+    for (const p of w.poles) { const x = p.ax - b.x, z = p.az - b.z, d = len(x, z), y0 = Math.min(p.ay, p.ay + p.uy * p.len); if (y0 > b.y + 0.9 || y0 + p.len < b.y + 1.5 || d > this.tun.grabReach + sp * 0.12 || (sp > 2.4 && x * dx + z * dz < -0.2)) continue; o.grab = sp > 2.6 ? 'spin' : 'climb'; }
+    if (!o.grab) for (const p of w.bars) { const h = p.ay - b.y; if (h < 1.25 || h > 2.95) continue; const t = this.meet(b, p, dx, dz); if (t < 0 || t > far) continue; o.grab = h > 1.9 ? 'swing' : 'under'; if (h <= 1.9) o.slide = 'under'; }
+    return o;
+  }
+
   private go(b: Body, s: S, keepT = 0) { b.s = s; b.t = keepT; }
   private say(b: Body, k: Move, v = 0) { this.tell({ k, v, x: b.x, y: b.y, z: b.z, who: b.who }); }
   private face(b: Body, to: number, rate: number, dt: number) { b.yaw += clamp(angleBetween(b.yaw, to), -rate * dt, rate * dt); }

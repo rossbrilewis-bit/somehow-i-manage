@@ -7,6 +7,8 @@ export interface Course {
 }
 export const RED = 0xc8322b, BLUE = 0x1f5fb8, YEL = 0xe6a91a, GRN = 0x2c9a5f, WHT = 0xe9e7e2, BLK = 0x23262b, ORG = 0xe0692a, TEAL = 0x1b9aa0;
 type Pt = [number, number];
+/** Phones may disagree about the last digit of a sine, and two players must share exactly the same course. */
+const R = (v: number) => Math.round(v * 1e5) / 1e5;
 export class Plan {
   boxes: BoxDef[] = []; pipes: PipeDef[] = []; trials: Trial[] = []; signs: Course['signs'] = [];
   constructor(public w: number, public d: number) {}
@@ -23,11 +25,11 @@ export class Plan {
   }
   /** slope climbing toward heading yaw (degrees). x,z is the middle of its foot edge */
   ramp(x: number, z: number, w: number, run: number, h: number, yaw: number, look = 'ply', tint?: number) {
-    const a = (yaw * Math.PI) / 180, L = Math.hypot(run, h), p = Math.atan2(h, run), t = 0.09, m = run / 2 + (Math.sin(p) * t) / 2; this.boxes.push({ x: x + Math.sin(a) * m, z: z + Math.cos(a) * m, y: h / 2 - (Math.cos(p) * t) / 2 - t / 2, w, h: t, d: L, yaw: a, pitch: -p, look, ...(tint === undefined ? {} : { tint }) }); return this;
+    const a = (yaw * Math.PI) / 180, L = Math.hypot(run, h), p = Math.atan2(h, run), t = 0.09, m = run / 2 + (Math.sin(p) * t) / 2; this.boxes.push({ x: R(x + Math.sin(a) * m), z: R(z + Math.cos(a) * m), y: R(h / 2 - (Math.cos(p) * t) / 2 - t / 2), w, h: t, d: R(L), yaw: a, pitch: R(-p), look, ...(tint === undefined ? {} : { tint }) }); return this;
   }
   /** wall with a gap to vault through */
   window(x: number, z: number, w: number, h: number, yaw: number, gap: number, sill = 0.95, head = 2.05, look = 'ply', tint?: number) {
-    const a = (yaw * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), t = 0.14, side = (w - gap) / 2, o = { yaw: a }; for (const k of [-1, 1]) this.box(x + c * k * (gap + side) / 2, z - s * k * (gap + side) / 2, side, h, t, look, tint, o); this.box(x, z, gap, sill, t, look, tint, o); this.box(x, z, gap, h - head, t, look, tint, { ...o, y: head }); return this;
+    const a = (yaw * Math.PI) / 180, c = R(Math.cos(a)), s = R(Math.sin(a)), t = 0.14, side = (w - gap) / 2, o = { yaw: a }; for (const k of [-1, 1]) this.box(x + c * k * (gap + side) / 2, z - s * k * (gap + side) / 2, side, h, t, look, tint, o); this.box(x, z, gap, sill, t, look, tint, o); this.box(x, z, gap, h - head, t, look, tint, { ...o, y: head }); return this;
   }
   /** draw something, then again turned half way round the middle, so both ends are fair */
   twice(f: (p: Plan) => void) {
