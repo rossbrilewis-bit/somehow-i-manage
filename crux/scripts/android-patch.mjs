@@ -10,7 +10,7 @@ let m = fs.readFileSync(man, 'utf8');
 if (!m.includes('screenOrientation')) m = m.replace(/<activity\b/, '<activity android:screenOrientation="fullUser"');
 // Without these, a display or font setting changing would restart the game mid-climb.
 m = m.replace(/android:configChanges="([^"]*)"/, (_, v) => `android:configChanges="${[...new Set([...v.split('|'), 'density', 'fontScale', 'layoutDirection', 'touchscreen', 'colorMode', 'fontWeightAdjustment'])].join('|')}"`); if (!m.includes('fontWeightAdjustment')) die('could not find configChanges');
-// AndroidX fetches an emoji font from Play services at launch. The game has no use for it, and the link means Android kills the game whenever Play services restarts.
+// AndroidX fetches an emoji font from Play services at launch. The game has no use for it, and the link means Android kills the game whenever Play services restarts. (The web view keeps a link of its own, which cannot be removed here, so it can still happen, but rarely.)
 if (!m.includes('EmojiCompatInitializer')) { if (!m.includes('xmlns:tools')) m = m.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" '); m = m.replace('</application>', `    <provider android:name="androidx.startup.InitializationProvider" android:authorities="\${applicationId}.androidx-startup" android:exported="false" tools:node="merge">
             <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove" />
         </provider>
