@@ -10,7 +10,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 - New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match`, `backspin`, `low-pass` and `warhorn`. Give each new game its own two ports (`PORT`, `FIND_PORT`): Low Pass and Backspin first picked the same ones. The next free pair is 48000 and 48001.
 - When you fix something in shared code, search every game for it and tell the owner which others have it. Before copying from a game, check the newest game for fixes it lacks.
 
-**Measure the old version beside the new one before saying what a fix did.** The tap fix was right and its reason was wrong, and only the comparison showed it.
+**Measure the old version beside the new one before saying what a fix did.** The tap fix was explained wrongly twice: first as a busy phone, then as a fault every phone had. Measure touch on Android before telling the owner; a desktop browser differs.
 
 **A check that passes on the second try has failed once.**
 - The emulator tests retry up to three times, so a green run can hide a failure. Read the log for `FAILED` before calling a build good.
@@ -31,7 +31,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **The place a finger lifts is its last move.** A busy phone may report only where the finger went down and where it lifted, with no move between. Warhorn ignored the second, so drags did nothing and counted as taps where they began. Handle `pointerup` as a move first. It showed only when the emulator repeated the failing swipe five times and printed every finger event; three likelier explanations were wrong.
 
-**The browser throws away a tap that comes straight after a swipe.** For about a second after a quick swipe over a place that does not scroll (the playing field, a stick), it takes the next tap for one that stops the sliding and never sends the "click": 10 of 10 lost in every game measured, fast computer or slow. It was first blamed on a busy phone, which was wrong: plain quick taps lost none, however slow the page. `warhorn/src/ui/press.ts` answers when the finger lifts instead, and drops the late click. Every game has a copy (Somehow I Manage's also covers rows and names; `game-night/www/press.js` and `tap-tap-revenge-v2/js/press.js` are the same in plain JavaScript); a new game needs one too.
+**A tap straight after a swipe can be lost, mostly on a computer.** Desktop Chromium takes it for a tap that stops the sliding and never sends the "click": all were lost, in every game. On the Android emulator it was 1 in 30, so a phone rarely shows it. `warhorn/src/ui/press.ts` answers when the finger lifts instead, and drops the late click. Every game has a copy (Somehow I Manage's also covers rows and names; `game-night/www/press.js` and `tap-tap-revenge-v2/js/press.js` are the same in plain JavaScript); a new game should have one too.
 - The first copy had two faults of its own. A finger that stopped a gliding list pressed the button under it, and when a press kept the page busy for over 0.8 seconds the browser's late click pressed again. Judge by the time the finger moved (`timeStamp`), not by when the news arrives.
 - `node scripts/press.cjs` checks taps in every built game. Run it after touching any copy, and keep the copies the same.
 
@@ -69,6 +69,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **The owner's phone is a POCO F7:** 2772 x 1280 at 3 pixels to the point, 120 Hz, Android 15, a camera hole. `rubber-match/test/android.mjs` and its workflow shape the emulator like it. Copy from there. It also deals with these:
 - Play services restart soon after an emulator boots, and Android closes every WebView app with them. Switch them off for the test.
 - The emulator's home screen locks up and its "isn't responding" pop-up takes the game's touches. Have failures print which window is in front.
+- Do not tap near the top edge in a test. Notifications slide down there, and a tap most likely landed on one: Settings opened over the game.
 
 **A thumb never comes back to exactly where it started.** In Drop In that left a slight steer on, and the rider drifted past every ramp. Let small offsets fade, and steer gently towards the next thing when nobody is steering.
 
