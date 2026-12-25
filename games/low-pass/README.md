@@ -1,6 +1,6 @@
 # Low Pass
 
-Jet racing close to the ground: the lower you fly, the faster your burner charges. A career of 30 events in five leagues mixes races with dogfights, team battles, chases and other challenges, with an ace to beat at the end of each league. Prize money buys seven planes, better parts and paint. WiFi for up to eight phones.
+Jet racing close to the ground: the lower you fly, the faster your burner charges. A career of 30 events in five leagues mixes races, dogfights, team battles, chases and other challenges, with an ace to beat at the end of each league. In a race, fire your guns ahead, fly through boxes for rockets, and roll to dodge the ones sent at you. Prize money buys seven planes, better parts and paint. WiFi for up to eight phones.
 
 ## [Download for Android](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/low-pass/LowPass.apk) (9 MB)
 

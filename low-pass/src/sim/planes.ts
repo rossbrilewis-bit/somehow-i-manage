@@ -3,7 +3,7 @@ import { clamp } from './num';
 export type Part = 'engine' | 'burner' | 'wings' | 'frame' | 'guns' | 'missiles';
 export const PARTS: { id: Part; name: string; does: string }[] = [
   { id: 'engine', name: 'Engine', does: 'Higher top speed' }, { id: 'burner', name: 'Burner', does: 'Bigger tank, more push' }, { id: 'wings', name: 'Wings', does: 'Tighter turns' },
-  { id: 'frame', name: 'Airframe', does: 'Takes more hits and scrapes' }, { id: 'guns', name: 'Guns', does: 'More damage, cooler barrels' }, { id: 'missiles', name: 'Missiles', does: 'Faster lock, carries more' }];
+  { id: 'frame', name: 'Airframe', does: 'Takes more hits and scrapes' }, { id: 'guns', name: 'Guns', does: 'More damage, cooler barrels' }, { id: 'missiles', name: 'Rockets', does: 'Faster lock, carries more' }];
 export const MAX = 5;
 export type Fit = Record<Part, number>;
 export const stock = (n = 0): Fit => ({ engine: n, burner: n, wings: n, frame: n, guns: n, missiles: n });

@@ -16,7 +16,7 @@ export const ACES: Ace[] = [
 const TOP3: [number, number, number] = [1, 2, 3];
 export const LEAGUES: League[] = [
   { name: 'Barnstormers', need: 0, wits: 0.16, gear: 0, events: [
-    { id: '1a', mode: 'race', place: 'fjord', laps: 1, n: 5, name: 'First Light', line: 'One lap of the fjord. Stay low and the burner fills itself.', pay: 1500, medals: TOP3 },
+    { id: '1a', mode: 'race', place: 'fjord', laps: 1, n: 5, name: 'First Light', line: 'One lap of the fjord. Stay low, and grab rockets from the boxes.', pay: 1500, medals: TOP3 },
     { id: '1b', mode: 'gates', place: 'salt', goal: 22, name: 'Hoops', line: 'Fly the rings. Each one buys you more time.', pay: 1300, medals: [16, 7, 0.01] },
     { id: '1c', mode: 'dog', place: 'gulch', goal: 3, n: 3, name: 'Red Dust', line: 'Your first dogfight. Three kills wins it.', pay: 1700, medals: TOP3 },
     { id: '1d', mode: 'race', place: 'salt', laps: 1, n: 7, name: 'Flat Out', line: 'Turbines, tow lines and top speed.', pay: 1800, medals: TOP3 },
@@ -24,7 +24,7 @@ export const LEAGUES: League[] = [
     { id: '1x', mode: 'duel', place: 'fjord', goal: 2, n: 1, ace: 0, name: 'Tilly Marsh', line: 'First to two.', pay: 3500, medals: [1, 1, 1] }] },
   { name: 'Coastal Cup', need: 8, wits: 0.36, gear: 1, events: [
     { id: '2a', mode: 'race', place: 'port', laps: 2, n: 7, name: 'City Lights', line: 'Two laps through the towers at dusk.', pay: 2800, medals: TOP3 },
-    { id: '2b', mode: 'armed', place: 'gulch', rev: true, laps: 2, n: 7, name: 'Hot Canyon', line: 'A race with the guns switched on. Grab the supplies.', pay: 3000, medals: TOP3 },
+    { id: '2b', mode: 'armed', place: 'gulch', rev: true, laps: 2, n: 7, name: 'Hot Canyon', line: 'Heavier guns, more boxes, and somebody always behind you.', pay: 3000, medals: TOP3 },
     { id: '2c', mode: 'strike', place: 'ember', goal: 7, name: 'Blackout', line: 'Seven radar sites. Fly low and they cannot fire.', pay: 2900, medals: [85, 45, 0.01] },
     { id: '2d', mode: 'knock', place: 'fjord', laps: 9, n: 6, name: 'Last One Out', line: 'Every few seconds, last place goes home.', pay: 3200, medals: TOP3 },
     { id: '2e', mode: 'team', place: 'salt', goal: 10, n: 5, name: 'Three a Side', line: 'You and two wingmen. First team to ten.', pay: 3100, medals: [1, 1, 1] },

@@ -7,13 +7,15 @@ export interface Cmd { x: number; y: number; burn: boolean; brake: boolean; fire
 export const rest = (): Cmd => ({ x: 0, y: 0, burn: false, brake: false, fire: false, missile: false, trick: false, flare: false });
 export interface Entry { name: string; plane: string; paint: string; fit: Fit; /** computer pilots: 0 to 1 */ wits: number; team: number; /** which phone flies it; none for a computer pilot */ phone?: number; ace?: boolean; /** flies like this plane, whatever it looks like (fair WiFi games) */ as?: string }
 export const SIZE = 5, LOW = 48;
+/** seconds from one roll to the next */
+export const ROLL = 1.4;
 export type Trick = '' | 'roll' | 'flip';
 export class Flyer {
   x = 0; y = 0; z = 0; yaw = 0; pitch = 0; roll = 0; v = 0; vx = 0; vy = 0; vz = 0; turning = 0; lift = 0;
   kit: Kit; hp: number; juice: number; burning = false; braking = false; low = 0; alt = 100; draft = 0; surge = 0;
   trick: Trick = ''; tt = 0; dir = 1; private y0 = 0; private p0 = 0; coolTrick = 0;
   heat = 0; jam = false; gunT = 0; firing = false; ammo: number; flares = 2; flareT = 0; missT = 0; target = -1; lock = 0;
-  /** seconds until back in the air; 0 is flying */ down = 0; ghost = 0; shake = 0; hurtBy = -1; hurtT = 9; scrape = 0;
+  /** seconds until back in the air; 0 is flying */ down = 0; ghost = 0; shake = 0; hurtBy = -1; hurtT = 9; /** when a rocket last hit it */ struck = -99; scrape = 0;
   i = 0; s = 0; lat = 0; lap = 0; /** metres flown along the course in all */ far = 0; done = 0; out = false; place = 1; kills = 0; deaths = 0; off = 0; best = 0; lapAt = 0; rings = 0;
   /** this phone works it out */ local = true; bot: boolean; was: { m: boolean; t: boolean; f: boolean } = { m: false, t: false, f: false };
   get team() { return this.e.team; }
@@ -23,7 +25,7 @@ export class Flyer {
   fx() { return Math.sin(this.yaw) * Math.cos(this.pitch); } fy() { return Math.sin(this.pitch); } fz() { return Math.cos(this.yaw) * Math.cos(this.pitch); }
   aim(yaw: number, pitch: number, v: number) { this.yaw = yaw; this.pitch = pitch; this.v = v; this.vx = this.fx() * v; this.vy = this.fy() * v; this.vz = this.fz() * v; }
   startTrick(c: Cmd, free: boolean) {
-    if (this.trick || this.coolTrick > 0) return false; if (free && c.y > 0.5 && Math.abs(c.x) < 0.6) { this.trick = 'flip'; this.y0 = this.yaw; this.p0 = this.pitch; this.coolTrick = 3; } else { this.trick = 'roll'; this.dir = c.x < -0.1 ? -1 : c.x > 0.1 ? 1 : this.dir; this.coolTrick = 1.1; } this.tt = 0; return true;
+    if (this.trick || this.coolTrick > 0) return false; if (free && c.y > 0.5 && Math.abs(c.x) < 0.6) { this.trick = 'flip'; this.y0 = this.yaw; this.p0 = this.pitch; this.coolTrick = 3; } else { this.trick = 'roll'; this.dir = c.x < -0.1 ? -1 : c.x > 0.1 ? 1 : this.dir; this.coolTrick = ROLL; } this.tt = 0; return true;
   }
   /** One step of flight. `boost` nudges the top speed (a tow, or keeping a race close). `free` is a dogfight: no course to follow. */
   fly(c: Cmd, C: Course, dt: number, o: { free: boolean; boost: number; assist: number; drain: boolean }) {

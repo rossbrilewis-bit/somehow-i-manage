@@ -89,12 +89,14 @@ export class Course {
   private file(s: Solid) { for (const c of this.cells(s)) { const l = this.map.get(c); if (l) l.push(s); else this.map.set(c, [s]); } }
   /** How deep a ball of radius r at this point is inside something solid, and which way is out. Null when clear. */
   hit(x: number, y: number, z: number, r: number): { n: [number, number, number]; d: number } | null {
-    const l = this.map.get(Math.floor(x / 160) * 1000 + Math.floor(z / 160)); if (!l) return null; let best: { n: [number, number, number]; d: number } | null = null; const take = (n: [number, number, number], d: number) => { if (d > 0 && (!best || d > best.d)) best = { n, d }; };
+    const l = this.map.get(Math.floor(x / 160) * 1000 + Math.floor(z / 160)); if (!l) return null; let bd = 0, nx = 0, ny = 0, nz = 0;
     for (const s of l) { const X = x - s.x, Z = z - s.z;
-      if (s.k === 0) { const Y = y - s.y, m = Math.hypot(X, Y, Z) || 1; take([X / m, Y / m, Z / m], s.r + r - m); }
-      else if (s.k === 1) { if (y > s.y + s.hy + r) continue; const m = Math.hypot(X, Z) || 1, side = s.r + r - m, up = s.y + s.hy + r - y; if (side > 0) take(up < side ? [0, 1, 0] : [X / m, 0, Z / m], Math.min(side, up)); }
-      else { const u = X * s.c - Z * s.s, v = X * s.s + Z * s.c, Y = y - s.y, dx = s.hx + r - Math.abs(u), dy = s.hy + r - Math.abs(Y), dz = s.hz + r - Math.abs(v); if (dx <= 0 || dy <= 0 || dz <= 0) continue; if (dy < dx && dy < dz) take([0, Math.sign(Y) || 1, 0], dy); else if (dx < dz) { const q = Math.sign(u) || 1; take([s.c * q, 0, -s.s * q], dx); } else { const q = Math.sign(v) || 1; take([s.s * q, 0, s.c * q], dz); } } } return best;
+      if (s.k === 0) { const Y = y - s.y, m = Math.hypot(X, Y, Z) || 1, d = s.r + r - m; if (d > bd) { bd = d; nx = X / m; ny = Y / m; nz = Z / m; } }
+      else if (s.k === 1) { if (y > s.y + s.hy + r) continue; const m = Math.hypot(X, Z) || 1, side = s.r + r - m, up = s.y + s.hy + r - y, d = Math.min(side, up); if (side > 0 && d > bd) { bd = d; if (up < side) { nx = nz = 0; ny = 1; } else { nx = X / m; ny = 0; nz = Z / m; } } }
+      else { const u = X * s.c - Z * s.s, v = X * s.s + Z * s.c, Y = y - s.y, dx = s.hx + r - Math.abs(u), dy = s.hy + r - Math.abs(Y), dz = s.hz + r - Math.abs(v), d = Math.min(dx, dy, dz); if (d <= bd) continue; bd = d; if (dy < dx && dy < dz) { nx = nz = 0; ny = Math.sign(Y) || 1; } else if (dx < dz) { const q = Math.sign(u) || 1; nx = s.c * q; ny = 0; nz = -s.s * q; } else { const q = Math.sign(v) || 1; nx = s.s * q; ny = 0; nz = s.c * q; } } }
+    if (!bd) return null; const o = this.found; o.n[0] = nx; o.n[1] = ny; o.n[2] = nz; o.d = bd; return o;
   }
+  /** the answer hit() gives, used again each time: it is asked thousands of times a second */ private found: { n: [number, number, number]; d: number } = { n: [0, 0, 0], d: 0 };
   // ---------------------------------------------------------------- the line
   private bestLine() { const p = this.pts, M = p.length, o = new Float32Array(M); for (let it = 0; it < 420; it++) { const g = it < 300 ? 5 : 2; for (let i = 0; i < M; i++) { const a = (i + M - g) % M, b = (i + g) % M, q = p[i], ax = p[a].x - p[a].tz * o[a], az = p[a].z + p[a].tx * o[a], bx = p[b].x - p[b].tz * o[b], bz = p[b].z + p[b].tx * o[b], mx = (ax + bx) / 2 - q.x, mz = (az + bz) / 2 - q.z, m = q.w * 0.56; o[i] = clamp(lerp(o[i], -mx * q.tz + mz * q.tx, 0.7), -m, m); } } for (let i = 0; i < M; i++) p[i].line = o[i]; }
   /** which of nine lanes across the course are blocked near the ground, a bit for each */

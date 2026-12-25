@@ -2,7 +2,7 @@
 
 Jet racing close to the ground, for Android. The lower you fly, the faster your burner charges.
 
-- **Career:** thirty events in five leagues, from the Barnstormers up. Races, armed races, knockouts, dogfights, team battles, ring runs, flying under the radar, strikes and chases. Each league ends with an ace. Prize money buys planes, upgrades and paint.
+- **Career:** thirty events in five leagues, from the Barnstormers up. Races with rockets to pick up, armed races, knockouts, dogfights, team battles, ring runs, flying under the radar, strikes and chases. Each league ends with an ace. Prize money buys planes, upgrades and paint.
 - **Quick flight:** any event on any course, either way round.
 - **WiFi:** up to eight phones on the same network, or one phone's hotspot. Computer pilots fill the empty places. No internet needed.
 - **First flight:** nine short lessons.
@@ -18,9 +18,9 @@ The left thumb steers from wherever it lands. Resting the right thumb between Bu
 | **Burner** | Much faster, but you turn wider. Fly low to charge it | Space |
 | **Brake** | Turns far tighter | C |
 | **Guns** | Aim at the small circle, where they are going to be. Hold too long and they jam | J |
-| **Missile** | Wait for LOCKED | K |
-| **Flares** | Lose a missile | L |
-| **Roll** | Slips you sideways and shakes off a missile that is close. Climb as you tap it and you flip right round | Q |
+| **Rocket** | In a race, tap it and it goes after whoever is in front. Get rockets by flying through the boxes. In a dogfight, wait for LOCKED | K |
+| **Flares** | Lose a rocket. Not in ordinary races | L |
+| **Roll** | Bullets miss you while you roll, and a rocket that is close loses you. The screen says ROLL NOW. Climb as you tap it and you flip right round | Q |
 
 On a computer, WASD or the arrow keys steer. Controllers and tilt work too.
 
@@ -36,6 +36,8 @@ TypeScript and three.js in an Android app (Capacitor). The WiFi link started in 
 | `src/gfx`, `src/app`, `src/ui` | Drawing, camera, controls, sound and menus |
 | `tools` | Makes the skies, ground, music and icon |
 
+`src/app/pace.ts` decides how often to draw and how sharply. **Settings → Show drawing speed** prints what it chose.
+
 How each plane flies is in `src/sim/planes.ts`. The courses are in `src/sim/courses.ts`, and the career's events and prizes in `src/play/career.ts`.
 
 ## Working on it
@@ -43,7 +45,7 @@ How each plane flies is in `src/sim/planes.ts`. The courses are in `src/sim/cour
 ```sh
 npm ci
 npm run dev          # play in a browser
-npm test             # flying, courses, rules, career, and up to eight phones on a bad link
+npm test             # flying, courses, rules, races, drawing pace, career, and up to eight phones on a bad link
 npm run build
 ```
 
