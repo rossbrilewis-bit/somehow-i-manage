@@ -25,6 +25,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **The emulator's `swiftshader_indirect` graphics can crash** (`RenderThread segfault` in `sudo dmesg`). Crux and Rubber Match use `-gpu swangle_indirect` instead. Redline and Untagged still use the old one.
 
+**Android can close any of these games when Google Play services restarts.** The log says `depends on provider com.google.android.gms/.fonts.provider.FontsProvider`. The emoji link is removed in `android-patch.mjs`; the one left seems to come from Android's own web view, so no game can remove it. It is rare on a phone but common just after an emulator boots. Check for that exact line, and count every other failure.
+
 **Do not share one counter between two jobs.** Rubber Match used one for drawing and for sending positions. At a steady 60 frames a second, positions stopped being sent.
 
 **Give every external command in a test a time limit,** and each emulator step a `timeout-minutes`. A frozen `adb` once held a release for half an hour.
