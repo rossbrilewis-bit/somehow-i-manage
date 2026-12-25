@@ -1,5 +1,6 @@
 // Does the riding work? npm test, or one part of it: vite-node test/run.ts routes|fuzz|ghosts|story|lessons|tricks|smooth
 import { Spirit, Tape } from '../src/app/ghost';
+import { Sharp } from '../src/app/sharp';
 import { COST, PAINTS, PART, STORY, bits, chapter, gain, goalText, isOpen, level, medalOf, nextOf, progress, skillsFor, type Goal } from '../src/play/career';
 import { street, yard } from '../src/play/lessons';
 import { MEDALS } from '../src/play/medals';
@@ -28,6 +29,9 @@ const T: Record<string, () => void> = {
     { const r = new Ride(get('bmx-maple'), flatSkills(3), () => {}, 2), q = new Ride(get('bmx-maple'), flatSkills(3), () => {}, 2); playThrough(r, 0.4, 7); playThrough(q, 0.4, 7); ok('the same run twice gives the same score', r.total === q.total && r.s === q.s); }
   },
   smooth() {
+    // how sharply it draws on slow phones and fast ones
+    const R = (n: number, v: number) => Array<number>(n).fill(v), Q = (l: number[]) => { const q = new Sharp(); for (const w of l) q.saw(Math.min(0.1, w), w); return q.quality; }, sharp = (name: string, l: number[], a: number, b: number) => { const q = Q(l); ok(name, q >= a && q <= b, q.toFixed(2)); };
+    sharp('one uneven picture a second drops the sharpness', [1.6, 1.2, 1.7, 1.1, 1.6], 0.3, 0.6); sharp('ten a second drops it', R(60, 0.1), 0.3, 0.4); sharp('twenty-five a second drops it', R(200, 0.04), 0.45, 0.6); sharp('forty a second drops it a little', R(300, 0.025), 0.55, 0.9); sharp('a 120 Hz screen managing 80 gives up a little', [...R(400, 1 / 120), ...R(800, 1 / 80)], 0.72, 0.95); sharp('steady 60 stays sharp', R(600, 1 / 60), 1, 1); sharp('steady 120 stays sharp', R(1500, 1 / 120), 1, 1); sharp('loading gaps change nothing', [3, ...R(60, 1 / 120), 3, ...R(900, 1 / 120)], 1, 1); sharp('it sharpens again when things ease', [...R(100, 0.04), ...R(6000, 1 / 60)], 0.8, 1);
     for (const s of SPORTS) for (const { name, m } of all(s)) ok(`${s} ${name} moves smoothly`, m.ok && m.jolt < 0.6 && m.judder < 9, `jolt ${m.jolt.toFixed(2)} (${m.at}), judder ${m.judder.toFixed(0)}%${m.ok ? '' : ', fell'}`);
     // both thumbs flicked off together, and put back
     for (const s of SPORTS) for (const [a, b, want] of [['d', 'd', 'Backflip'], ['u', 'u', 'Frontflip'], ['r', 'l', '360'], ['l', 'r', '360']] as const) { const c = draft(s, 5, 'concrete', 'ply').flat(300).done(), said: Said[] = [], r = new Ride(c, flatSkills(1), e => said.push(e)), i = idle(); r.put(20); r.mode = 'air'; r.y = c.y(20, 0) + 0.3; r.vy = 6; r.air = 0.13; for (let q = 0; q < 240 && !r.bails; q++) { i.f.on = q < 20 || q > 60; i.b.on = q < 24 || q > 64; if (q === 20) i.flicks.push({ who: 'f', dir: a, p: 0.8 }); if (q === 24) i.flicks.push({ who: 'b', dir: b, p: 0.8 }); r.step(i); } const got = said.filter(e => e.k === 'trick').map(e => (e as any).name).join(); ok(`${s} flicking both thumbs ${a}${b} is a ${want}`, got.toLowerCase().includes(want.toLowerCase()) && !r.bails, got || said.map(e => e.k).join()); }

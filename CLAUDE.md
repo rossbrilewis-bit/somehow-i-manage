@@ -74,6 +74,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Test touch on a made-up clock.** Desktop browsers draw too slowly here for a flick to be timed. `drop-in/dev/feel.cjs` stamps each touch and steps the game itself, 120 times a second.
 
+**A `//` comment in the middle of a long line switches off the rest of the line.** Nothing complains. Drop In's automatic sharpness was lost that way for an hour, with every check passing. Use `/* */` there, and give each piece of logic a check that fails without it.
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.

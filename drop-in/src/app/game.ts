@@ -17,6 +17,7 @@ import { draft, type Course, type Sport } from '../sim/course';
 import { DT, Ride, flatSkills, idle, type Said } from '../sim/ride';
 import { ambience, buzz, heat, hush, levels, music, rolling, sfx, still, vol, wake, type Around } from './audio';
 import { Between } from './between';
+import { Sharp } from './sharp';
 import { Spirit, Tape } from './ghost';
 import { Hud } from './hud';
 import { Touch } from './touch';
@@ -27,10 +28,10 @@ const AROUND: Record<PlaceId, Around> = { suburb: 'open', park: 'open', canyon: 
 const WORDS = ['Try again.', 'Up you get.', 'Shake it off.', 'Again.'];
 interface Extra { ride: Ride; gear: Gear }
 export class Game {
-  view: View; ctl: Touch; hud: Hud; mode: Mode = 'menu'; ready = false; loading = false; paused = false; ride!: Ride; course!: Course; world: World | null = null; garage!: Garage; gear!: Gear; fx = new Fx(); route: Route | null = null; chapter: string | null = null; auto = false; quality = 1; fps = 60;
+  view: View; ctl: Touch; hud: Hud; mode: Mode = 'menu'; ready = false; loading = false; paused = false; ride!: Ride; course!: Course; world: World | null = null; garage!: Garage; gear!: Gear; fx = new Fx(); route: Route | null = null; chapter: string | null = null; auto = false; 
   onLoad: (on: boolean, name: string) => void = () => {}; onPause: () => void = () => {}; onOver: (o: Over) => void = () => {};
   private acc = 0; private last = 0; private rolling = false; private over = -1; private told = false; private tape: Tape | null = null; private ghost: (Spirit & { gear?: Gear }) | null = null; private ghostGear: Gear | null = null; private rival: (Extra & { bot: Bot; name: string }) | null = null; private bot: Bot | null = null; private goals: Goal[] = []; private met: boolean[] = [];
-  private steps: Step[] = []; private at = 0; private n = 0; private m: Record<string, number> = {}; private wait = 0; private a = 0.55; private job = 0; private stand: Course; private skin: ReturnType<Course['skinAt']> = 'concrete'; private dust = new THREE.Color(); private spark = new THREE.Color('#ffc861'); private white = new THREE.Color('#ffffff'); private track = new THREE.MeshStandardMaterial({ color: '#b4c4dc', roughness: 1, transparent: true, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); private dustT = 0; private frames = 0; private slowFrames = 0; private spent = 0; private crawls = 0; private worldKey = ''; private front: { sport: Sport; look: Look | null } = { sport: 'bmx', look: null };
+  private steps: Step[] = []; private at = 0; private n = 0; private m: Record<string, number> = {}; private wait = 0; private a = 0.55; private job = 0; private stand: Course; private skin: ReturnType<Course['skinAt']> = 'concrete'; private dust = new THREE.Color(); private spark = new THREE.Color('#ffc861'); private white = new THREE.Color('#ffffff'); private track = new THREE.MeshStandardMaterial({ color: '#b4c4dc', roughness: 1, transparent: true, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); private dustT = 0; private worldKey = ''; private front: { sport: Sport; look: Look | null } = { sport: 'bmx', look: null };
   constructor(canvas: HTMLCanvasElement, play: HTMLElement) {
     const low = save.set.fine === 'low' || ((navigator as any).deviceMemory ?? 8) <= 3; this.view = new View(canvas, !low); quality.aniso = low ? 2 : 8; if (low) this.quality = 0.8; this.ctl = new Touch(play); this.hud = new Hud(play); this.ctl.onAny = wake; this.hud.onPause = () => this.pause(); this.hud.onAgain = () => { if (this.mode === 'run') this.restart(); };
     this.view.scene.add(this.fx.group); this.stand = draft('bmx', 5, 'concrete', 'ply').flat(40).done(); this.settings(); document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden) this.pause(); this.last = 0; });
@@ -165,13 +166,8 @@ export class Game {
     if (V) H.line('', `${V.name} ${num(V.ride.total)}`, r.total >= V.ride.total); else if (this.chapter) H.line(''); else H.line(best ? `Best ${num(best)}` : '', G && r.t < G.len ? `Ghost ${num(G.score)}` : '', !G || r.total >= G.score);
     if (this.goals.length) H.goal(this.goals.map((g, k) => { const [a, b] = progress(g, r, V?.ride.total ?? 0), f = g.k === 'air' ? a.toFixed(1) : num(Math.floor(a)); return { text: V && g.k === 'beat' ? `Beat ${V.name}` : goalText(g), done: this.met[k] || a >= b, at: ['beat', 'clean', 'finish', 'score'].includes(g.k) ? (g.k === 'clean' && r.bails ? 'fell' : '') : f }; }));
   }
-  /** Keep it smooth: draw fewer pixels on a phone that cannot keep up. In the menus too. */
-  private peak = 60; private roof = 1;
-  private watch(dt: number, whole: number) {
-    this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high') return; if (whole > 1.5) { this.frames = this.slowFrames = this.spent = 0; if (++this.crawls > 1) this.quality = 0.3; return; } if (whole < 0.4) this.crawls = 0; // one long gap is loading; two with nothing quick between them is a device that cannot cope
-    this.frames++; this.spent += whole; if (dt > 1 / 48) this.slowFrames++; if (this.spent < 2.5 && !(this.spent > 0.9 && this.frames < this.spent * 14)) return;
-    const rate = this.frames / this.spent, r = this.slowFrames / this.frames, q = this.quality; this.peak = Math.max(this.peak, rate); // the fastest this screen has shown itself to be: worth giving up a little sharpness for if (rate < 14) this.quality = Math.max(0.3, q * 0.55); else if (rate < 32) this.quality = Math.min(q, Math.max(0.45, q - 0.22)); else if (r > 0.3) this.quality = Math.min(q, Math.max(0.55, q - 0.1)); else if (this.peak > 100 && rate < 104) { if (q > 0.72) this.roof = this.quality = Math.max(0.72, q - 0.07); } else if (r < 0.02 && q < 1 && rate > 58) { this.roof = Math.min(1, this.roof + 0.008); this.quality = Math.max(q, Math.min(this.roof, q + 0.04)); } this.view.eco = this.quality < 0.7; this.frames = this.slowFrames = this.spent = 0;
-  }
+  private sharp = new Sharp(); get fps() { return this.sharp.fps; } get quality() { return this.sharp.quality; } set quality(q: number) { this.sharp.quality = q; }
+  private watch(dt: number, whole: number) { if (save.set.fine === 'high') return; this.sharp.saw(dt, whole); this.view.eco = this.quality < 0.7; }
 }
 const medalXp = (now: number, was: number) => { const v = (m: number) => (m ? [0, 220, 130, 60][m] : 0); return Math.max(0, v(now) - v(was)); };
 void STORY; void bits; void plain; void PLACES;
