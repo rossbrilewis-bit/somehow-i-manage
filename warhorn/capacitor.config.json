@@ -1,0 +1,9 @@
+{
+  "appId": "com.warhorn.game",
+  "appName": "Warhorn",
+  "webDir": "dist",
+  "backgroundColor": "#1d2a2b",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" },
+  "plugins": { "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#1d2a2b" } }
+}

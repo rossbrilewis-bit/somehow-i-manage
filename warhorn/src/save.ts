@@ -1,11 +1,11 @@
 // Everything the phone remembers.
 import { usual, type Setup as RoomSetup } from './net/room';
-export interface Settings { fx: number; music: number; buzz: boolean; fine: 'auto' | 'high' | 'low'; rate: boolean; bars: boolean; /** villagers with nothing to do find work */ busy: boolean; big: number; tips: boolean }
+export interface Settings { fx: number; music: number; buzz: boolean; fine: 'auto' | 'high' | 'low'; rate: boolean; /** villagers with nothing to do find work */ busy: boolean; big: number }
 export interface Quick { map: string; size: number; rich: number; age: number; nat: number; foes: { nat: number; level: number; team: number }[]; limit: number; wonder: boolean; fort: boolean; nomad: boolean; speed: number }
 export interface Record_ { played: number; won: number; best: number; taken: number; kills: number }
-export interface Save { v: 1; name: string; set: Settings; quick: Quick; /** missions finished, by chapter id, with the stars earned */ story: Record<string, number>; rec: Record_; wifi: { nat: number; setup: RoomSetup }; learned: boolean; last: string }
+export interface Save { v: 1; name: string; set: Settings; quick: Quick; /** missions finished, by chapter id, with the stars earned */ story: Record<string, number>; rec: Record_; wifi: { nat: number; setup: RoomSetup }; learned: boolean; last: string; /** story: 0 as written, -1 gentler, 1 harder */ hard: number }
 const KEY = 'warhorn-1', WAR = 'warhorn-war-1';
-export const fresh = (): Save => ({ v: 1, name: 'Player', set: { fx: 0.9, music: 0.5, buzz: true, fine: 'auto', rate: false, bars: true, busy: true, big: 1, tips: true }, quick: { map: 'fields', size: 1, rich: 1, age: 0, nat: 0, foes: [{ nat: 2, level: 1, team: 2 }], limit: 0, wonder: true, fort: false, nomad: false, speed: 1 }, story: {}, rec: { played: 0, won: 0, best: 0, taken: 0, kills: 0 }, wifi: { nat: 0, setup: usual() }, learned: false, last: '' });
+export const fresh = (): Save => ({ v: 1, name: 'Player', set: { fx: 0.9, music: 0.5, buzz: true, fine: 'auto', rate: false, busy: true, big: 1 }, quick: { map: 'fields', size: 1, rich: 1, age: 0, nat: 0, foes: [{ nat: 2, level: 1, team: 2 }], limit: 0, wonder: true, fort: false, nomad: false, speed: 1 }, story: {}, rec: { played: 0, won: 0, best: 0, taken: 0, kills: 0 }, wifi: { nat: 0, setup: usual() }, learned: false, last: '', hard: 0 });
 export const save: Save = (() => { const f = fresh(); try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.v === 1) return { ...f, ...s, set: { ...f.set, ...s.set }, quick: { ...f.quick, ...s.quick }, rec: { ...f.rec, ...s.rec }, wifi: { ...f.wifi, ...s.wifi, setup: { ...f.wifi.setup, ...s.wifi?.setup } } }; } catch { /* start again */ } return f; })();
 export const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* full or private */ } };
 /** the war that was left unfinished */

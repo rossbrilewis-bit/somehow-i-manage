@@ -7,7 +7,7 @@ import { Lock, PER } from '../net/lock';
 import type { Room, Start } from '../net/room';
 import { attach, find, type Goal, goals, type Mission } from '../play/story';
 import { Pace } from './pace';
-import { buzz, ear, sfx, tune } from './audio';
+import { buzz, ear, levels, sfx, tune, vol } from './audio';
 
 export interface Note { id: number; text: string; kind: '' | 'bad' | 'good'; x: number; y: number; t: number }
 export interface End { won: boolean; title: string; text: string; mission: string; time: number; stars: number }
@@ -15,6 +15,7 @@ export type Aim = '' | 'rally' | 'attack' | 'garrison' | 'move';
 export interface Hint { text: string; done: boolean }
 const STEP = 0.1;
 
+const SHARES: [number, number, number, number][] = [[60, 40, 0, 0], [46, 36, 14, 4], [44, 28, 20, 8], [44, 26, 22, 8]];
 export class Game {
   view: View; sim: Sim | null = null; me = 0; mode: 'menu' | 'play' = 'menu'; loading = false; part = 0; paused = false; over: End | null = null; speed = 1; sel = new Set<number>(); ghost: Ghost | null = null; aim: Aim = ''; boxing = false; groups: number[][] = [[], [], []]; notes: Note[] = []; focus = 0; mission: Mission | null = null; talk: { who: string; text: string } | null = null; pace: Pace; frozen = false; ready = false; fails = 0; frames = 0; steps = 0;
   /** the screens listen here */ onUi: () => void = () => {}; onLoad: (on: boolean, what: string) => void = () => {}; onEnd: (e: End) => void = () => {};
@@ -23,7 +24,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, private pad: HTMLElement) {
     this.view = new View(canvas); let kept = null; try { kept = JSON.parse(localStorage.getItem('warhorn-pace-1') || 'null'); } catch { /* none */ } this.pace = new Pace(kept); this.boxEl = document.createElement('div'); this.boxEl.className = 'band'; pad.appendChild(this.boxEl); this.fingers(); document.addEventListener('visibilitychange', () => { if (document.hidden) { this.keep(); if (!this.net && this.mode === 'play' && !this.over) { this.paused = true; this.onUi(); } } });
   }
-  async boot() { const bad = this.view.pen.trouble(); if (bad) throw new Error(bad.slice(0, 300)); this.view.size(this.dpr, 1, true); this.ready = true; requestAnimationFrame(this.frame); }
+  async boot() { const bad = this.view.pen.trouble(); if (bad) throw new Error(bad.slice(0, 300)); this.view.size(this.dpr, 1, true); this.settings(); this.ready = true; requestAnimationFrame(this.frame); }
 
   /* ---------- starting and stopping ---------- */
   /** Everything a war needs, behind the loading screen. */
@@ -40,9 +41,10 @@ export class Game {
   private async drawn(on: () => boolean) { const gl = this.view.pen.gl, s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (!s) return; for (const t = performance.now(); performance.now() - t < 25000 && on(); ) { await new Promise(ok => setTimeout(ok, 16)); if (gl.clientWaitSync(s, 0, 0) !== gl.TIMEOUT_EXPIRED) break; } gl.deleteSync(s); }
 
   async quick() { const q = save.quick, S: Setup = { map: q.map, seed: 1 + Math.floor(Math.random() * 1e9), size: q.size, rich: q.rich, age: q.age, pop: popFor(q.foes.length + 1), limit: q.limit * 600, wonder: q.wonder, fort: q.fort, nomad: q.nomad, seats: [{ nat: q.nat, team: 1, col: 0, name: save.name, bot: 0 }, ...q.foes.map((f, i) => ({ nat: f.nat, team: f.team === 1 ? 1 : f.team === 0 ? 10 + i : f.team, col: i + 1, name: NATIONS[f.nat].leader, bot: f.level }))] }; this.mission = null; this.net = null; this.speed = q.speed; if (await this.enter(() => new Sim(S), 0, S.map)) { this.begun(); tune('peace'); } }
-  async story(id: string) { const m = find(id); if (!m) return; this.net = null; this.speed = 1; if (await this.enter(() => { const w = new Sim(m.war(save.name)); attach(w, m, true); return w; }, 0, m.war('').map)) { this.mission = m; this.begun(); tune('peace'); } }
+  async story(id: string) { const m = find(id); if (!m) return; this.net = null; this.speed = 1; if (await this.enter(() => { const w = new Sim(m.war(save.name, save.hard)); attach(w, m, true); return w; }, 0, m.war('').map)) { this.mission = m; this.begun(); tune('peace'); } }
   async resume() { const k = keptWar(); if (!k) return; const m = k.mission ? find(k.mission) : null; this.net = null; this.speed = k.speed; if (await this.enter(() => { const w = Sim.load(k.war); if (m) attach(w, m, false); return w; }, k.me, '', k.seen, k.cam)) { this.mission = m ?? null; tune('peace'); this.paused = false; } }
-  private begun() { const w = this.sim!; if (save.set.busy) this.order({ c: 'want', w: [46, 34, 14, 6] }); void w; }
+  private begun() { if (save.set.busy) this.shares(); }
+  /** how villagers with nothing to do share themselves out at first: gold and stone are of no use yet in the Dark Age */ private shares() { this.order({ c: 'want', w: SHARES[this.sim!.s.players[this.me].age] }); }
   /** What a war over WiFi looks like is settled by the host; every phone builds the same one. */
   async wifi(room: Room, s: Start) {
     this.room = room; this.seats = s.who; const seat = s.who.find(q => q[0] === room.id)?.[1] ?? 0, N = new Lock(room, s.who, seat); this.net = N; this.mission = null; this.speed = s.speed; N.onTalk = (_f, m) => { if (m.t === 'speed') { this.speed = m.s; this.paused = !!m.p; this.onUi(); } }; N.onNeed = id => { if (this.sim) N.give(id, this.sim.save()); }; N.onSnap = text => { try { const w = Sim.load(text); this.sim = w; this.view.begin(w, this.me, this.view.sight); this.acc = 0; this.fails++; } catch { this.fails += 100; } }; room.onPlay = (f, d) => N.hear(f, d);
@@ -52,6 +54,7 @@ export class Game {
   /** those who dropped out, and where they sat */ private away: [string, number][] = []; /** loaded, and waiting for the others */ held = false;
   /** the host has gone: this phone can carry on by itself against the computer */
   alone() { const w = this.sim; if (!w || !this.net) return; const who = this.seats.map(q => q[1]).concat(this.away.map(a => a[1])); this.net = null; this.room = null; this.held = false; w.s.players.forEach((p, i) => { if (i !== this.me && !p.bot) this.cmds.push({ c: 'bot', p: i, k: 2 }); }); void who; this.waiting = ''; this.note('You carry on alone. The computer leads the others.', ''); this.onUi(); }
+  /** settings have been changed */ settings() { vol.fx = save.set.fx; vol.music = save.set.music; levels(); if (this.pace.fixed && save.set.fine !== 'high') this.pace.fixed = false; }
   menu() { if (this.loading) this.onLoad(false, ''); this.keep(); this.job++; this.loading = false; this.mode = 'menu'; this.net = null; this.sim = null; this.mission = null; this.over = null; this.reset(); tune('menu'); this.onUi(); }
   /** remember this war, to go on with later */
   keep() { const w = this.sim; if (!w || this.net || this.mode !== 'play' || this.over || w.s.over || this.loading) return; const v = this.view; this.savedAt = performance.now(); const k: Kept = { title: this.mission ? this.mission.title : `${NATIONS[w.s.players[this.me].nat].name}, ${clock(w.s.t)}`, at: Date.now(), me: this.me, speed: this.speed, mission: this.mission?.id ?? '', war: w.save(), seen: pack(v.sight), cam: [v.cx, v.cy, v.tile] }; keepWar(k); }
@@ -95,7 +98,7 @@ export class Game {
       case 'hit': if (near(e)) sfx.clash(e.x, e.y); break; case 'bash': if (near(e)) sfx.bash(e.x, e.y); break; case 'shoot': if (near(e)) { if (UNITS[e.k!].tags.includes('gun')) sfx.gun(e.x, e.y, e.k === UNITS.findIndex(u => u.id === 'bomb')); else if (Is.siege[e.k!]) sfx.sling(e.x, e.y); else sfx.arrow(e.x, e.y); } break; case 'boom': if (near(e)) sfx.boom(e.x, e.y); break; case 'die': if (near(e) && e.o! >= 0) sfx.fall(e.x, e.y); break; case 'ruin': if (near(e)) sfx.crash(e.x, e.y); if (mine(e.o) && !isWall(e.k!)) this.note(`${BLDS[e.k!].name} destroyed`, 'bad', e.x, e.y); break; case 'fell': if (near(e)) sfx.timber(e.x, e.y); break; case 'chant': if (near(e)) sfx.chant(e.x, e.y); break; case 'heal': break;
       case 'born': if (mine(e.o)) { sfx.born(e.k === VILL); } break; case 'built': if (mine(e.o) && !isWall(e.k!)) { sfx.built(); if (!isGate(e.k!) && e.k !== BI.farm && e.k !== BI.house) this.note(`${BLDS[e.k!].name} finished`, 'good', e.x, e.y); } break;
       case 'attacked': if (mine(e.p)) { this.war = S.t; sfx.horn(true); buzz(60); this.note('You are under attack!', 'bad', e.x, e.y); tune('war'); } break;
-      case 'age': if (mine(e.p)) { sfx.fanfare(); this.note(`Welcome to the ${AGES[S.players[me].age]}`, 'good'); } else this.note(`${who(e.p!)} has reached the ${AGES[S.players[e.p!].age]}`); break; case 'learnt': if (mine(e.p)) { sfx.learnt(); this.note(`${TECHS[e.k!].name} is ready`, 'good'); } break;
+      case 'age': if (mine(e.p)) { sfx.fanfare(); const now = S.players[me], was = SHARES[now.age - 1]; /* unless the player has settled the shares */ if (now.want && was && was.every((v, i) => v === now.want![i])) this.shares(); this.note(`Welcome to the ${AGES[S.players[me].age]}`, 'good'); } else this.note(`${who(e.p!)} has reached the ${AGES[S.players[e.p!].age]}`); break; case 'learnt': if (mine(e.p)) { sfx.learnt(); this.note(`${TECHS[e.k!].name} is ready`, 'good'); } break;
       case 'housed': if (mine(e.p)) this.note(e.n ? 'Your colony is as big as it may get' : 'Build houses to train more people', 'bad', e.x, e.y); break;
       case 'yield': if (mine(e.p) && near(e)) sfx.cheer(e.x, e.y); break; case 'taken': if (mine(e.p)) { sfx.taken(); buzz(40); this.note(e.o! < 0 ? 'A village has joined you' : `${BLDS[e.k!].name} taken!`, 'good', e.x, e.y); } else if (mine(e.o)) { sfx.horn(true); this.note(`${who(e.p!)} took your ${BLDS[e.k!].name.toLowerCase()}`, 'bad', e.x, e.y); } break;
       case 'turned': if (mine(e.p)) this.note(`${UNITS[e.k!].names[0]} won over`, 'good', e.x, e.y); else if (mine(e.o)) this.note(`${UNITS[e.k!].names[0]} has changed sides`, 'bad', e.x, e.y); break; case 'relicin': if (mine(e.o)) { sfx.learnt(); this.note('The relic is safe. It brings in gold.', 'good', e.x, e.y); } break; case 'sheep': if (mine(e.o)) sfx.sheep(); break;

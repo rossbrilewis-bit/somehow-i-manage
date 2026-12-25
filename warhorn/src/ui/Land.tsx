@@ -1,0 +1,9 @@
+// A picture of what a kind of map looks like, drawn from the real thing.
+import { useEffect, useRef } from 'preact/hooks';
+import { NODE } from '../sim/data';
+import { GR, MAPS, makeMap } from '../sim/map';
+const done = new Map<string, HTMLCanvasElement>();
+const SOIL: Record<string, Record<number, number[]>> = { green: { 0: [112, 140, 66] }, desert: { 0: [212, 184, 128] }, winter: { 0: [222, 228, 234] }, autumn: { 0: [156, 140, 70] }, savanna: { 0: [178, 160, 88] } };
+function paint(id: string) { const old = done.get(id); if (old) return old; const W = 96, m = makeMap(id, W, 4, 77), th = MAPS.find(q => q.id === id)!.theme, o = document.createElement('canvas'); o.width = o.height = W; const q = o.getContext('2d')!, im = q.createImageData(W, W); for (let i = 0; i < W * W; i++) { const g = m.ground[i], r = m.res[i], c = m.crag[i] ? [110, 100, 90] : r === NODE.tree ? (th === 'autumn' ? [168, 92, 36] : th === 'winter' ? [58, 88, 76] : [52, 84, 38]) : r === NODE.gold ? [236, 188, 48] : r === NODE.stone ? [150, 152, 158] : g === GR.water ? [58, 110, 138] : g === GR.ford ? [134, 170, 168] : g === GR.dirt && th !== 'winter' ? [150, 122, 78] : g === GR.sand ? [214, 188, 134] : SOIL[th][0]; im.data.set([c[0], c[1], c[2], 255], i * 4); } q.putImageData(im, 0, 0);
+  const c = document.createElement('canvas'); c.width = 288; c.height = 144; const x = c.getContext('2d')!, R = 1.5; x.setTransform(R, R / 2, -R, R / 2, 144, 0); x.drawImage(o, 0, 0); x.setTransform(1, 0, 0, 1, 0, 0); done.set(id, c); return c; }
+export function Land(p: { id: string }) { const r = useRef<HTMLCanvasElement>(null); useEffect(() => { const t = setTimeout(() => r.current?.getContext('2d')!.drawImage(paint(p.id), 0, 0), 10); return () => clearTimeout(t); }, [p.id]); return <canvas ref={r} key={p.id} class="land" width={288} height={144} aria-hidden="true" />; }
