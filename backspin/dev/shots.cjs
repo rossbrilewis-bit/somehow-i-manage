@@ -1,0 +1,3 @@
+// The little pictures of each hall for the menus -> public/a/shots
+const { page, OUT } = require('./lib.cjs'), { execFileSync } = require('child_process'), fs = require('fs');
+(async () => { fs.mkdirSync('public/a/shots', { recursive: true }); const { b, p } = await page('still'); for (const id of ['club', 'works', 'open', 'neon', 'final']) { const u = await p.evaluate(id => window.still(id, [-2.3, 1.9, -3.9], [0.25, 0.75, 0], 960, 540, 50), id), f = `${OUT}v_${id}.png`; fs.writeFileSync(f, Buffer.from(u.split(',')[1], 'base64')); execFileSync('python3', ['-c', `from PIL import Image; Image.open('${f}').convert('RGB').resize((480,270),Image.LANCZOS).save('public/a/shots/${id}.webp',quality=80,method=6)`]); } await b.close(); })();

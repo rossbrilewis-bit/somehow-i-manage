@@ -1,0 +1,24 @@
+// Several phones in one program, talking over a bad connection: everything Game does with the network, without the pictures.
+import { Match, TICK, idle, type Entry, type Ev, type Say, type State } from '../src/play/match'; import { Brains } from '../src/play/bot'; import { packMen, takeMen } from '../src/net/wire'; import { entry, mess } from '../src/play/people'; import { even } from '../src/play/skills';
+interface Post { at: number; from: number; to: number; s: string }
+export function air(o: { phones: number; doubles?: boolean; mode?: 'match' | 'rally'; lag: number; jitter: number; loss: number; pts: number; seed: number; /** second at which phone 1 goes */ leave?: number }) {
+  let r = o.seed; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, look = ['leo', 'mia', 'kai', 'axel'], mk = (i: number): Entry => entry(look[i], { name: 'P' + i, skills: even(6), wits: 0.5, ease: mess(0.5) }), sheets: [Entry[], Entry[]] = o.doubles ? [[mk(0), mk(1)], [mk(2), mk(3)]] : [[mk(0)], [mk(1)]], flat = o.doubles ? [sheets[0][0], sheets[1][0], sheets[0][1], sheets[1][1]] : [sheets[0][0], sheets[1][0]]; flat.forEach((e, i) => { if (i < o.phones) e.phone = i; });
+  const N = o.phones, mail: Post[] = [], order = new Map<string, number>(); let now = 0, big = 0, bytes = 0;
+  const post = (from: number, to: number, s: string, fast: boolean) => { bytes += s.length; if (fast) big = Math.max(big, s.length); if (fast && rnd() < o.loss) return; let at = now + (o.lag + rnd() * o.jitter + (!fast && rnd() < o.loss ? 200 : 0)) / 1000; if (!fast) { const k = from + '>' + to; at = Math.max(at, (order.get(k) ?? 0) + 1e-6); order.set(k, at); } mail.push({ at, from, to, s }); };
+  const P = Array.from({ length: N }, (_, id) => {
+    const M = new Match(JSON.parse(JSON.stringify(sheets)), { mode: o.mode ?? 'match', pts: o.pts, games: 1 }, o.seed + id * 7), me = M.men.find(m => m.e.phone === id) ?? null; M.first = 0; const p = { id, M, me, Q: new Brains(M), ev: [] as Ev[], seen: new Map<number, { t: number }>(), n: 0, gone: false, stuckAt: 0, key: '' }; return p;
+  });
+  const all = (from: number, s: string, fast: boolean) => { if (from) post(from, 0, s, fast); else for (let g = 1; g < N; g++) if (!P[g].gone) post(0, g, s, fast); };
+  for (const p of P) { p.M.own(p.id, !p.id); p.M.tell = e => p.ev.push(e); p.M.say = m => all(p.id, JSON.stringify(m), false); p.M.state = s => all(p.id, JSON.stringify(s), false); }
+  const H = P[0], faults: string[] = [], drift: number[] = []; let longest = 0;
+  for (let k = 0; k < 120 * 60 * 8; k++) {
+    now = k * TICK; const due = mail.filter(m => m.at <= now).sort((a, b) => a.at - b.at); for (const m of due) mail.splice(mail.indexOf(m), 1);
+    for (const m of due) { const p = P[m.to]; if (p.gone) continue; if (m.s[0] === 'P') { let q = p.seen.get(m.from); if (!q) p.seen.set(m.from, (q = { t: -1 })); takeMen(p.M.men, m.s, q, 0.03, p.id ? undefined : m.from); continue; } const j = JSON.parse(m.s); if (j.t === 'st') { if (p.id) p.M.take(j as State); continue; } if (p.id && j.t === 'end') continue; if (p.M.hear(m.from, j as Say) && !p.id && j.t !== 'end' && j.t !== 'let') all(0, m.s, false); }
+    for (const p of P) { if (p.gone) continue; p.M.step(m => (m.local ? p.Q.cmd(m) : idle())); if (++p.n % 4 === 0) { if (!p.id) all(0, packMen(p.n, p.M.men), true); else if (p.me) all(p.id, packMen(p.n, [p.me]), true); } const b = p.M.ball; if (![b.x, b.y, b.z, b.vx].every(Number.isFinite)) faults.push(`phone ${p.id}: the ball is lost`); }
+    if (o.leave && Math.abs(now - o.leave) < TICK / 2) { P[1].gone = true; H.M.takeOver(1, 0.5); }
+    { const k2 = `${H.M.id} ${H.M.phase} ${H.M.n}`; if (k2 !== H.key) { H.key = k2; H.stuckAt = now; } longest = Math.max(longest, now - H.stuckAt); if (now - H.stuckAt > 15) { faults.push(`stuck at ${now.toFixed(1)} s in ${H.M.phase}, next ${H.M.next}, server ${H.M.server}: ` + P.map(p => `${p.M.phase}/${p.M.id}/${p.M.n}`).join(' ')); break; } }
+    if (k % 24 === 0 && H.M.phase === 'rally') for (const p of P) if (p.id && !p.gone) for (const m of p.M.men) drift.push(Math.hypot(m.b.x - H.M.men[m.id].b.x, m.b.z - H.M.men[m.id].b.z));
+    if (P.every(p => p.gone || (p.M.phase === 'done' && p.M.t > 1))) break;
+  }
+  drift.sort((a, b) => a - b); const live = P.filter(p => !p.gone); return { done: live.map(p => p.M.phase), pts: live.map(p => p.M.pts.join('-')), best: live.map(p => p.M.best), win: live.map(p => p.M.winner), faults: [...new Set(faults)], big, kbs: bytes / now / 1024, secs: now, drift: drift[Math.floor(drift.length * 0.95)] ?? 0, longest, rally: Math.max(...H.M.men.map(m => m.s.rally)), mean: H.ev.filter(e => e.k === 'point').reduce((a, e, _, l) => a + e.v / l.length, 0), lost: H.ev.filter(e => e.k === 'point' && e.why === 'left').length, points: live.map(p => p.ev.filter(e => e.k === 'point').length) };
+}
