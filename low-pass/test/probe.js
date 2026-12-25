@@ -7,7 +7,7 @@
   const wait = gl => { const f = get.call(gl, gl.READ_FRAMEBUFFER_BINDING); bind.call(gl, gl.READ_FRAMEBUFFER, null); read.call(gl, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); bind.call(gl, gl.READ_FRAMEBUFFER, f); };
   const wrap = (f, key, before) => { const o = P[f]; P[f] = function (...a) { if (busy || window.__probe.off) return o.apply(this, a); busy = true; before?.(this, a); const k = key(this, a), t = performance.now(), r = o.apply(this, a); if (f === 'linkProgram') this.getProgramParameter(a[0], this.LINK_STATUS); wait(this); add(k, performance.now() - t); busy = false; return r; }; };
   const ss = P.shaderSource; P.shaderSource = function (s, t) { src.set(s, t); return ss.call(this, s, t); };
-  const at = P.attachShader; P.attachShader = function (p, s) { const t = src.get(s) ?? '', n = t.match(/#define SHADER_NAME (\w*)/)?.[1] || 'own:' + [...t.matchAll(/uniform \w+ ?\w* (u[A-Z]\w*)/g)].slice(0, 5).map(m => m[1]).join('+'); name.set(p, `${name.get(p)?.split(' ')[0] ?? n} ${((name.get(p)?.split(' ')[1] | 0) + t.length)}`); return at.call(this, p, s); };
+  const at = P.attachShader; P.attachShader = function (p, s) { const t = src.get(s) ?? '', n = t.match(/#define SHADER_NAME (\w*)/)?.[1] || 'own:' + [...t.matchAll(/\b(u[A-Z]\w*)\b/g)].slice(0, 5).map(m => m[1]).join('+'); name.set(p, `${name.get(p)?.split(' ')[0] ?? n} ${((name.get(p)?.split(' ')[1] | 0) + t.length)}`); return at.call(this, p, s); };
   const up = P.useProgram; P.useProgram = function (p) { cur = p; return up.call(this, p); };
   const draw = () => { const first = !drawn.has(cur); drawn.add(cur); return `${first ? 'first draw' : 'draw'} ${name.get(cur)}`; };
   wrap('linkProgram', (g, a) => 'link ' + name.get(a[0]));
