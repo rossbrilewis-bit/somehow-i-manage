@@ -24,6 +24,6 @@ export class Hud {
   /** what is on the ball that is coming */
   spin(t: string, cls = '', tip = '') { if (!this.once('spin', t + cls)) return; this.spinE.className = 'spin ' + cls + (t ? ' on' : ''); if (t) this.spinE.innerHTML = `<b>${t}</b>${tip ? `<span>${tip}</span>` : ''}`; }
   hurt() { this.flash.className = 'flash'; void this.flash.offsetWidth; this.flash.className = 'flash on'; }
-  /** a ring that closes on the place you will meet the ball: flick as it meets the inner one */
+  /** a ring that closes on the place you will meet the ball: be sweeping through as it meets the inner one */
   ring(c: { x: number; y: number; /** 1 far off, 0 now */ k: number; r: number; now: boolean; far: boolean } | null) { const e = this.ringE; if (this.once('ron', String(!!c))) e.classList.toggle('on', !!c); if (!c) return; e.style.transform = `translate(${c.x.toFixed(1)}px,${c.y.toFixed(1)}px)`; (e.children[0] as HTMLElement).style.transform = `translate(-50%,-50%) scale(${(1 + c.k * 2.4).toFixed(3)})`; e.style.setProperty('--r', c.r.toFixed(1) + 'px'); if (this.once('rok', `${c.now}${c.far}`)) { e.classList.toggle('now', c.now); e.classList.toggle('far', c.far); } }
 }

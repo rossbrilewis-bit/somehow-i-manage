@@ -76,6 +76,10 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **A `//` comment in the middle of a long line switches off the rest of the line.** Nothing complains. Drop In's automatic sharpness was lost that way for an hour, with every check passing. Use `/* */` there, and give each piece of logic a check that fails without it.
 
+**Help must not play the game.** Backspin's hand help pulled the racket to the ball, so a tap, or nothing at all, sent it back. Test the laziest player you can think of (`only: 'tap'` in `backspin/test/thumb.ts`) as well as a good one.
+
+**A new default does not reach a phone that already has the game.** Its saved settings win. When a setting changes meaning, raise the number in the save and drop the old value (`rev` in `backspin/src/save.ts`).
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.
