@@ -27,6 +27,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **A phone that has just joined a room knows nobody yet.** Its screen is drawn once before the list of players arrives. Backspin crashed there. Show "Joining…" until the list comes.
 
+**The place a finger lifts is its last move.** A busy phone may report only where the finger went down and where it lifted, with no move between. Warhorn ignored the second, so drags did nothing and counted as taps where they began. Handle `pointerup` as a move first. It showed only when the emulator repeated the failing swipe five times and printed every finger event; three likelier explanations were wrong.
+
 **A busy phone can lose a tap.** The page sees the finger go down and up, but the browser never sends the "click". With the computer loaded, 7 of 24 taps on Warhorn's Build button did nothing. `warhorn/src/ui/press.ts` answers when the finger lifts instead, and drops the late click. Every other game here still waits for `click`; copy the file. To see the fault, run four browser tests at once.
 
 **Never let a button move when it is pressed.** In Warhorn the list of people in training opened to the left of the villager button and pushed it along, so a second tap took the first villager off again. Tap ten times in one place and count ten.
