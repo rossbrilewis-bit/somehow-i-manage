@@ -73,13 +73,14 @@ jobs:
           mkdir -p hub && javac -d hub native/lan/LanHub.java native/test/*.java
           java -cp hub com.untagged.game.SlowHost
       - name: Run on an emulator
+        timeout-minutes: 45
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           working-directory: untagged
           # Three tries, because a freshly started emulator is unsteady.

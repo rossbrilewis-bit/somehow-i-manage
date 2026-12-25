@@ -31,7 +31,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Lower the sharpness in menus too, not only in play.** Crux's menu always drew at full sharpness, and frames slower than 1.5 seconds were skipped as loading gaps, so the slowest phones never got help.
 
-**The emulator's `swiftshader_indirect` graphics can crash** (`RenderThread segfault` in `sudo dmesg`). Crux and Rubber Match use `-gpu swangle_indirect` instead. Redline and Untagged still use the old one.
+**The emulator's `swiftshader_indirect` graphics can crash** (`RenderThread segfault` in `sudo dmesg`). Crux and Rubber Match use `-gpu swangle_indirect` instead. Redline still uses the old one.
 
 **Buy when the finger lifts, not when it lands.** Otherwise a scroll that starts on a button spends money. In First Fire the buttons are down the right side, where a thumb scrolls.
 
