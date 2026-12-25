@@ -104,7 +104,7 @@ export class Draft {
   /** rounded bumps right across */
   rollers(n: number, h = 0.6, len = 7) { this.mark(); for (let i = 0; i < n; i++) { const s = this.s; this.feats.push({ k: 'roll', s0: s, s1: s + len, u: 0, w: this.half * 2 + 2, h: x => (h * (1 - Math.cos((x / len) * Math.PI * 2))) / 2, top: h, skin: 'none' }); this.go(len); } return this; }
   /** walls either side: ride up one, fly, come back down and cross to the other */
-  pipe(len: number, o: { flat?: number; r?: number; h?: number; skin?: Skin; slope?: number } = {}) { this.mark(); const g = this.g; if (o.slope !== undefined) this.g = -o.slope; const s0 = this.s; this.go(len); for (let q = s0 + 12; q < s0 + len - 6; q += 14) this.safe.push(q); this.pipes.push({ s0, s1: this.s, flat: o.flat ?? 2.2, r: o.r ?? 3.2, h: o.h ?? 2.6, ease: 9, skin: o.skin ?? this.ramp }); this.g = g; return this; }
+  pipe(len: number, o: { flat?: number; r?: number; h?: number; skin?: Skin; slope?: number } = {}) { this.mark(); const g = this.g; if (o.slope !== undefined) this.g = -o.slope; const s0 = this.s; this.go(len); for (let q = s0 + 12; q < s0 + len - 6; q += 14) this.safe.push(q); const r = o.r ?? 3.2, h = Math.min(o.h ?? 2.6, r * 0.98), q = 1 - h / r, lip = r * Math.sqrt(1 - q * q); /* the walls have to fit inside the edges */ this.pipes.push({ s0, s1: this.s, flat: Math.max(0.8, Math.min(o.flat ?? 2.2, this.half - lip - 0.35)), r, h, ease: 9, skin: o.skin ?? this.ramp }); this.g = g; return this; }
   /** moves on without marking a restart point, for pieces placed `beside` */
   pass(len: number) { return this.go(len); }
   done() { this.mark(); this.go(26, Math.max(this.g, -0.02)); return new Course(this.sport, this.half, this.skin, this); }
