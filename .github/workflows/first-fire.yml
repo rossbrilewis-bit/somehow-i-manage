@@ -1,0 +1,105 @@
+# Builds First Fire, the empire game (first-fire/), as an Android APK.
+# Separate from build.yml, which is for Somehow I Manage.
+name: First Fire
+
+on:
+  push:
+    branches: [main, claude/inspiring-brown-sehon0]
+    paths: ['first-fire/**', '.github/workflows/first-fire.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: first-fire-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run: { working-directory: first-fire }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: first-fire/package-lock.json }
+      - run: npm ci
+      - run: npm test
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: first-fire/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run build
+      - run: npm i --no-audit --no-fund --no-save @capacitor/cli@^7 @capacitor/android@^7 @capacitor/assets@^3
+      - run: npx cap add android
+      - name: App icon and splash
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#5d3570' --iconBackgroundColorDark '#5d3570' --splashBackgroundColor '#2a1f3d' --splashBackgroundColorDark '#2a1f3d'
+      - name: Signing key
+        env: { KEYSTORE_B64: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/key.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/key.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key set: building a debug APK. Updating means uninstalling first, which clears the town."
+          fi
+      - run: node scripts/android-patch.mjs
+        env: { BUILD_NUMBER: "${{ github.run_number }}" }
+      - run: npx cap sync android
+      - name: Build APK
+        env: { KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" }
+        run: |
+          cd android
+          if [ -n "$KEYSTORE_FILE" ]; then ./gradlew --no-daemon assembleRelease; cp app/build/outputs/apk/release/app-release.apk ../FirstFire.apk
+          else ./gradlew --no-daemon assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk ../FirstFire.apk; fi
+          ls -la ../FirstFire.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: first-fire, path: first-fire/FirstFire.apk }
+      # The real app on an Android emulator: it has to start, take taps, build, fight, change age and come back.
+      - name: Test build
+        run: cd android && (./gradlew --no-daemon assembleDebug || (sleep 45; ./gradlew --no-daemon assembleDebug)) # the package server sometimes says "too many requests"
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run on an emulator
+        timeout-minutes: 40
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          # As near to a POCO F7 as an emulator gets. test/android.mjs sets its screen.
+          api-level: 35
+          cores: 3
+          ram-size: 4096M
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          working-directory: first-fire
+          # Three tries, because a freshly started emulator is unsteady.
+          script: node test/android.mjs || node test/android.mjs || node test/android.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: first-fire-emulator, path: "first-fire/emulator*", if-no-files-found: ignore }
+
+  release:
+    # From main only: a pre-release of its own, so the Somehow I Manage "latest" page is left alone.
+    if: github.ref == 'refs/heads/main'
+    needs: [test, android]
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: . } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: first-fire }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          gh release delete first-fire --cleanup-tag -y || true
+          gh release create first-fire --prerelease --target "${{ github.sha }}" --title "First Fire (build ${{ github.run_number }})" --notes "Download FirstFire.apk on your Android phone and open it." FirstFire.apk

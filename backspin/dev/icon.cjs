@@ -1,0 +1,2 @@
+// node dev/icon.cjs OUT.png
+const { page } = require('./lib.cjs'), fs = require('fs'); (async () => { const { b, p } = await page('icon', 1024, 1024), d = await p.evaluate(() => window.icon()); fs.writeFileSync(process.argv[2], Buffer.from(d.split(',')[1], 'base64')); await b.close(); })();

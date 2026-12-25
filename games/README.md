@@ -12,6 +12,9 @@
 | **Untagged** | Indoor tag: chase or be chased, with a career, time trials, stunts and two-player Wi-Fi | [**Download** (16 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/untagged/Untagged.apk) |
 | **Crux** | Rock climbing with a stick for each hand: 12 routes, races, and a cliff with the sea rising behind you | [**Download** (17 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/crux/Crux.apk) |
 | **Rubber Match** | First-person 8v8 dodgeball: work your way off the bench and up five divisions, or play over Wi-Fi with up to eight phones | [**Download** (15 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/rubber-match/RubberMatch.apk) |
+| **First Fire** | Build an empire from a caveman's campfire to a starship, and defend the wall yourself | [**Download** (19 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/first-fire/FirstFire.apk) |
+| **Drop In** | BMX, skateboard, snowboard and skis with two thumbs: flick and catch tricks, 32 routes, your own ghost, and a story for each sport | [**Download** (20 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/drop-in/DropIn.apk) |
+| **Backspin** | First-person table tennis: one thumb walks, the other is your racket. A career with rackets to buy, doubles, and Wi-Fi for up to eight phones | [**Download** (15 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/backspin/Backspin.apk) |
 
 **First time installing?** Android will ask you to allow "install unknown apps" for your browser or Files app. Play Protect may also warn you, because these games don't come from the Play Store.
 
