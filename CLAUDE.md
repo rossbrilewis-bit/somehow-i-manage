@@ -13,6 +13,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **A check that passes on the second try has failed once.**
 - The emulator tests retry up to three times, so a green run can hide a failure. Read the log for `FAILED` before calling a build good.
 - Find the cause before blaming the emulator. If a failure comes back after a fix, the fix was for something else.
+- After a tap or drag, wait for the result instead of reading it at once. The emulator can take a second to draw the next picture, and a Rubber Match release was held up by a test that looked too early.
 - When a wait times out, have the test print what the app was doing. A bare "did not arrive" cannot be diagnosed later.
 
 **Test slow phones and bad WiFi from the start.** Most WiFi bugs only showed up there.
