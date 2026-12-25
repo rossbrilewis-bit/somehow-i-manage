@@ -1,0 +1,9 @@
+{
+  "appId": "com.firstfire.game",
+  "appName": "First Fire",
+  "webDir": "dist",
+  "backgroundColor": "#2a1f3d",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" },
+  "plugins": { "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#2a1f3d" }, "LocalNotifications": { "smallIcon": "ic_stat_fire", "iconColor": "#f3553f" } }
+}
