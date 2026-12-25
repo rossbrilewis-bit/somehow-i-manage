@@ -43,7 +43,7 @@ export class View {
   private ground() {
     const { sim, W, paint } = this; if (!sim) return; const r = new Uint8Array(W * W * 4), m = sim.map, add = (x: number, y: number, c: number, v: number) => { if (x < 0 || y < 0 || x >= W || y >= W) return; const i = (y * W + x) * 4 + c; if (r[i] < v) r[i] = v; }; for (let y = 1; y < W - 1; y++) for (let x = 1; x < W - 1; x++) if (sim.map.res[y * W + x] === NODE.tree) { let n = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (m.res[(y + b) * W + x + a] === NODE.tree) n++; add(x, y, 2, 120 + n * 14); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) add(x + a, y + b, 2, 70); } else if (m.res[y * W + x] === NODE.gold || m.res[y * W + x] === NODE.stone || m.crag[y * W + x]) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) add(x + a, y + b, 0, a || b ? 90 : 170);
     for (const b of sim.s.blds) { if (b.k === BI.farm) { for (let y = -1; y <= b.h; y++) for (let x = -1; x <= b.w; x++) add(b.x + x, b.y + y, 0, 90); continue; } const wall = isWall(b.k) || isGate(b.k), town = BLDS[b.k].group === 0 && !wall, big = b.k === BI.castle || b.k === BI.centre || b.k === BI.wonder || b.k === BI.market || b.k === BI.monastery || b.k === BI.university; for (let y = -1; y <= b.h; y++) for (let x = -1; x <= b.w; x++) { const e = x < 0 || y < 0 || x >= b.w || y >= b.h, c = (x < 0 || x >= b.w) && (y < 0 || y >= b.h); add(b.x + x, b.y + y, 0, wall ? (e ? 0 : 150) : e ? (c ? 70 : 170) : 235); if (big && b.done >= 1) add(b.x + x, b.y + y, 1, e ? (c ? 60 : 150) : 230); } void town; }
-    paint.set(r); this.pen.paintAll(paint);
+    paint.set(r); this.pen.paintTop(paint);
   }
   /** what my side can see. seen: 1 where anybody has ever been */
   look(me: number) {

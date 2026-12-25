@@ -80,6 +80,8 @@ export class Pen {
   gone(...t: (WebGLTexture | undefined)[]) { for (const q of t) if (q) this.gl.deleteTexture(q); }
   /** the three small pictures of the map: kinds of ground, paint on it, and fog */
   chart(W: number, kinds: Uint8Array) { const gl = this.gl; this.W = W; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.bindTexture(gl.TEXTURE_2D, this.kind); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, W, W, 0, gl.RED, gl.UNSIGNED_BYTE, kinds); this.paintAll(new Uint8Array(W * W * 4)); this.fogAll(new Uint8Array(W * W)); }
+  /** the same size as before, so nothing new is set up on the graphics chip */
+  paintTop(d: Uint8Array) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.paint); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.W, gl.RGBA, gl.UNSIGNED_BYTE, d); }
   paintAll(d: Uint8Array) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.paint); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, this.W, this.W, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); }
   fogAll(d: Uint8Array) { const gl = this.gl; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.bindTexture(gl.TEXTURE_2D, this.fog); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, this.W, this.W, 0, gl.RED, gl.UNSIGNED_BYTE, d); }
   fogTop(d: Uint8Array) { const gl = this.gl; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.bindTexture(gl.TEXTURE_2D, this.fog); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, this.W, this.W, gl.RED, gl.UNSIGNED_BYTE, d); }
