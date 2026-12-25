@@ -6,13 +6,16 @@ import type { Gear } from './gear';
 import type { Stage } from './garage';
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k, clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v), wrap = (a: number) => a - Math.PI * 2 * Math.floor((a + Math.PI) / (Math.PI * 2)), PI = Math.PI;
 const F = new THREE.Vector3(), Rt = new THREE.Vector3(), U = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), T = new THREE.Vector3();
+const LAST = new WeakMap<Gear, { q: THREE.Quaternion; off: THREE.Quaternion; how: string; s: number; k: number }>();
 /** everything needed to draw one rider's machine at one moment; also what a ghost is made of */
-export function seat(g: Gear, r: Ride) {
+export function seat(g: Gear, r: Ride, dt = 0) {
   const c = r.c, w = c.world(r.s, r.u), h = w.t + r.psi, up = g.root;
   if (r.inPipe && r.mode === 'air') { /* off a half-pipe wall: up nose first, half a turn along the way, and down nose first */ const sd = Math.sign(r.u) || 1, v0 = Math.sqrt(Math.max(0.01, r.vy * r.vy + 2 * G * Math.max(0, r.y - r.y0))), k = clamp(0.5 - (0.5 * r.vy) / v0, 0, 1), a = lerp(0.2, PI - 0.2, k * k * (3 - 2 * k)), ct = Math.cos(w.t), st = Math.sin(w.t); F.set(st * Math.sin(a), Math.cos(a), -ct * Math.sin(a)); U.set(-sd * ct, 0.12, -sd * st).normalize(); }
   else { const cp = Math.cos(r.pitch); F.set(Math.sin(h) * cp, Math.sin(r.pitch), -Math.cos(h) * cp); Rt.set(Math.cos(h), Math.tan(clamp(r.roll, -1.45, 1.45)), Math.sin(h)); U.crossVectors(Rt, F).normalize(); }
   Rt.crossVectors(F, U).normalize(); U.crossVectors(Rt, F).normalize(); M.makeBasis(Rt, U, F.negate()); up.quaternion.setFromRotationMatrix(M);
-  const fl = r.mode === 'ground' ? r.flip : r.flip; Q.setFromEuler(E.set(0, 0, -r.lean)); const air = r.mode === 'air' || r.mode === 'bail' || r.mode === 'hang', mid = air ? g.mid : 0; Q.multiply(new THREE.Quaternion().setFromEuler(E.set(fl, 0, 0))); Q.multiply(new THREE.Quaternion().setFromEuler(E.set(0, -r.spin + r.revA, 0)));
+  // changing from one way of standing to another (up a wall and off it, on to a rail) starts from where it was, and the difference melts away
+  const how = (r.inPipe && r.mode === 'air' ? 'p' : '') + r.mode, L = (LAST.get(g) ?? (LAST.set(g, { q: up.quaternion.clone(), off: new THREE.Quaternion(), how, s: r.s, k: 0 }), LAST.get(g)!)); if (Math.abs(r.s - L.s) > 1.5 || !dt) { L.k = 0; L.how = how; } if (how !== L.how) { L.off.copy(up.quaternion).invert().premultiply(L.q); L.k = 1; L.how = how; } if (L.k > 0) { L.k = Math.max(0, L.k - dt / 0.3); const e = L.k * L.k * (3 - 2 * L.k); up.quaternion.premultiply(Q.identity().slerp(L.off, e)); } L.q.copy(up.quaternion); L.s = r.s;
+  Q.setFromEuler(E.set(0, 0, -r.lean)); const mid = (r.airW ?? (r.mode === 'air' ? 1 : 0)) * g.mid; Q.multiply(new THREE.Quaternion().setFromEuler(E.set(r.flip, 0, 0))); Q.multiply(new THREE.Quaternion().setFromEuler(E.set(0, -r.spin + r.revA, 0)));
   // turn about its middle, not its wheels
   T.set(0, mid, 0).applyQuaternion(up.quaternion); up.position.set(w.x, r.y - Math.max(0, r.squash) * 0.03, w.z).add(T); up.quaternion.multiply(Q); T.set(0, -mid, 0).applyQuaternion(up.quaternion); up.position.add(T);
 }
