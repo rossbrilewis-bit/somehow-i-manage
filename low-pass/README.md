@@ -2,12 +2,14 @@
 
 Jet racing close to the ground, for Android. The lower you fly, the faster your burner charges.
 
-- **Career:** thirty events in five leagues, from the Barnstormers up. Races with rockets to pick up, armed races, knockouts, dogfights, team battles, ring runs, flying under the radar, strikes and chases. Each league ends with an ace. Prize money buys planes, upgrades and paint.
+- **Career:** a story in six chapters. You start in a glider and work up through a propeller racer, a warbird, a trainer jet and a fighter to a record breaker. Each chapter has five events (races, dogfights, team battles, ring runs, flying under the radar, strikes, chases) and then a boss. Beat the boss and you are given a better sort of plane. Prize money buys parts and paint.
 - **Quick flight:** any event on any course, either way round.
 - **WiFi:** up to eight phones on the same network, or one phone's hotspot. Computer pilots fill the empty places. No internet needed.
-- **First flight:** nine short lessons.
+- **First flight:** ten short lessons.
 
-Seven planes, each with six parts to upgrade five times. Six courses: Skarn Fjord, Copper Gulch, Port Vesper, Whitecap Pass, Cinder Isle and Saltline.
+Every course has walls and cliffs to climb over, slabs to dive under and corners that need the brake. Planes are light: a few hits and you start again from the last safe place.
+
+Ten planes, each with six parts to upgrade five times. Six courses: Skarn Fjord, Copper Gulch, Port Vesper, Whitecap Pass, Cinder Isle and Saltline.
 
 ## Controls
 
@@ -20,7 +22,7 @@ The left thumb steers from wherever it lands. Resting the right thumb between Bu
 | **Guns** | Aim at the small circle, where they are going to be. Hold too long and they jam | J |
 | **Rocket** | In a race, tap it and it goes after whoever is in front. Get rockets by flying through the boxes. In a dogfight, wait for LOCKED | K |
 | **Flares** | Lose a rocket. Not in ordinary races | L |
-| **Roll** | Bullets miss you while you roll, and a rocket that is close loses you. The screen says ROLL NOW. Climb as you tap it and you flip right round | Q |
+| **Roll** | Bullets miss you while you roll. A rocket misses only if you tap in the third of a second when the closing ring is on the band. Too early and it still hits. Climb as you tap it and you flip right round | Q |
 
 On a computer, WASD or the arrow keys steer. Controllers and tilt work too.
 
@@ -45,10 +47,12 @@ How each plane flies is in `src/sim/planes.ts`. The courses are in `src/sim/cour
 ```sh
 npm ci
 npm run dev          # play in a browser
-npm test             # flying, courses, rules, races, drawing pace, career, and up to eight phones on a bad link
+npm test             # flying, courses, rules, races, drawing pace, career, every event winnable, lazy players punished, and up to eight phones on a bad link
 npm run build
 ```
 
-With `npx vite --port 5199` running, `test/play.cjs` flies with real touches and `test/wifi.cjs` plays between browser pages over real sockets. `test/android.mjs` runs the app on an emulator shaped like a POCO F7. Pushing builds the APK, plays it on that emulator, and on `main` publishes it.
+`npx vite-node dev/story.ts 3` flies chapter 3 with pretend players of four abilities and prints how often each wins: use it after changing how anything flies.
+
+With `npx vite --port 5199` running, `dev/tale.cjs` takes pictures of the story, `dev/cues.cjs` of the signs in the air, `test/play.cjs` flies with real touches and `test/wifi.cjs` plays between browser pages over real sockets. `test/android.mjs` runs the app on an emulator shaped like a POCO F7. Pushing builds the APK, plays it on that emulator, and on `main` publishes it.
 
 Work by others is listed in [LICENSES.md](LICENSES.md).
