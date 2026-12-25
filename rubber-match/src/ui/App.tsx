@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Game, Link, MatchCfg, Over, Side } from '../app/game';
 import { Room, type Start } from '../net/room';
 import type { Entry } from '../play/bout';
@@ -31,7 +31,7 @@ export function App({ game }: { game: Game }) {
   }, []);
   const back = (): Scr => (kind.current === 'career' || kind.current === 'drill' ? 'career' : kind.current === 'wifi' ? 'wifi' : kind.current === 'quick' ? 'setup' : 'home');
   // the phone's Back button
-  useEffect(() => { const f = () => { if (load) return; if (scr === 'play') { if (over) home(back()); else if (paused) { setPaused(false); game.resume(); } else game.pause(); } else if (scr === 'setup') go('quick'); else if (scr !== 'home') { if (scr === 'wifi') room.current!.leave(); go('home'); } }; document.addEventListener('appback', f); return () => document.removeEventListener('appback', f); });
+  /* Back must know at once what is on the screen: an ordinary effect waits for the next picture, and a quick second press was lost */ useLayoutEffect(() => { const f = () => { if (load) return; if (scr === 'play') { if (over) home(back()); else if (paused) { setPaused(false); game.resume(); } else game.pause(); } else if (scr === 'setup') go('quick'); else if (scr !== 'home') { if (scr === 'wifi') room.current!.leave(); go('home'); } }; document.addEventListener('appback', f); return () => document.removeEventListener('appback', f); });
   // who is standing in the background
   useEffect(() => { if (load === 'boot' || scr === 'play') return; const c = save.career, mine = scr === 'career' && c, id = mine ? c.look : q.me, k = club(mine ? c.club : q.club); void game.present(id, kitOf(k, k.home, mine ? c.name : star(id).name, mine ? c.num : NUMS[id] ?? 12), scr === 'home' || scr === 'quick' || scr === 'setup' ? 1 : 1.9); });
   const run = (k: typeof kind.current, f: () => Promise<void>) => { kind.current = k; again.current = () => run(k, f); setOver(null); setNews(null); setPaused(false); go('play'); void f().catch(e => { console.error(e); setNote('That did not load. Try again.'); home(); }); };

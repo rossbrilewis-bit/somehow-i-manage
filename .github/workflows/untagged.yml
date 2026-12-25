@@ -70,7 +70,8 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          mkdir -p hub && javac -d hub native/lan/LanHub.java native/test/HubCli.java
+          mkdir -p hub && javac -d hub native/lan/LanHub.java native/test/*.java
+          java -cp hub com.untagged.game.SlowHost
       - name: Run on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

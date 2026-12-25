@@ -1,4 +1,5 @@
 // Runs the show: loads a hall, puts sixteen people in it, turns thumbs into throws and ticks into pictures.
+import { Pace } from './pace';
 import * as THREE from 'three';
 import { Animator, type Act } from '../anim/animator';
 import { Clips } from '../anim/pose';
@@ -43,19 +44,20 @@ class Actor {
 /** numbers kept for each player and ball, each tick, for the replay */
 const MN = 25, QN = 6, KEEP = 220;
 
+const kept = () => { try { return JSON.parse(localStorage.getItem('rubber-pace') || 'null'); } catch { return null; } };
 export class Game {
-  view: View; ctl: Controls; hud: Hud; clips!: Clips; mode: Mode = 'menu'; place!: Venue; world = new World(boxes()); paused = false; frozen = false; fps = 60; ready = false; loading = true; bout: Bout | null = null; brains: Brains | null = null; actors: Actor[] = []; me: Man | null = null; yaw = 0; pitch = 0;
+  view: View; ctl: Controls; hud: Hud; clips!: Clips; mode: Mode = 'menu'; place!: Venue; world = new World(boxes()); paused = false; frozen = false; ready = false; loading = true; bout: Bout | null = null; brains: Brains | null = null; actors: Actor[] = []; me: Man | null = null; yaw = 0; pitch = 0;
   onOver: (o: Over) => void = () => {}; onPause: () => void = () => {}; onLoad: (on: boolean, name: string) => void = () => {}; /** tests can drive the player */ auto: ((m: Man) => Cmd) | null = null;
   private cfg: MatchCfg | null = null; private net: Link | null = null; private waiting = false; private seen = new Map<number, { t: number; ahead: Map<number, number> }>(); private early: [number, string][] = []; private news: Ev[] = []; private finals: Tally[] | null = null;
-  private balls: BallSet | null = null; private bx: { x: number; y: number; z: number; px: number; py: number; pz: number; ox: number; oy: number; oz: number; k: number; key: string }[] = []; private acc = 0; private last = 0; private phase: 'intro' | 'play' = 'play'; private pt = 0; private fast = false; private inp = { x: 0, y: 0, throw: false, catch: false, dodge: false, jump: false }; private over = false; private clean = 0; private wasOut = false; private ends = 0;
+  private balls: BallSet | null = null; private bx: { x: number; y: number; z: number; px: number; py: number; pz: number; ox: number; oy: number; oz: number; k: number; key: string }[] = []; private acc = 0; private phase: 'intro' | 'play' = 'play'; private pt = 0; private fast = false; private inp = { x: 0, y: 0, throw: false, catch: false, dodge: false, jump: false }; private over = false; private clean = 0; private wasOut = false; private ends = 0;
   private eye = new THREE.Vector3(); private seat = 0; private bump = 0; private roll = 0; private wide = 0; private dip = 0; private kick = 0; private look = new THREE.Vector3(); private spot = new THREE.Vector3(); private tmp = new THREE.Vector3(); private rr = 20; private ripe = false; private stick: { id: number; a: number } | null = null; private outAt = -1;
   private tape = new Float32Array(0); private tn = 0; private lastOut: { tick: number; who: number; by: number; flew: number } | null = null; private flew = new Map<number, number>(); private rp: { from: number; to: number; at: number; side: number; bodies: Body[] } | null = null; private replayed = 0;
-  private quality = 1; private frames = 0; private slowFrames = 0; private spent = 0; private busy = 0; private show = 0; private stage: { a: Athlete; an: Animator } | null = null; private shown = ''; private spotSide = 0; private drawn = 0; /** own-player packets, counted by themselves: sharing this with anything else once stopped them going out */ private sent = 0;
+  private busy = 0; private show = 0; private stage: { a: Athlete; an: Animator } | null = null; private shown = ''; private spotSide = 0; private drawn = 0; /** own-player packets, counted by themselves: sharing this with anything else once stopped them going out */ private sent = 0;
   private step_ = { i: 0, done: 0, n: 0, moved: 0, turned: 0, feed: 0, ax: 0, az: 0, ay: 0 };
   private session: Session | null = null;
   constructor(public canvas: HTMLCanvasElement, ui: HTMLElement) {
     const fine = save.set.fine === 'high' || (save.set.fine === 'auto' && !/Android [5-9]\b/.test(navigator.userAgent)); this.view = new View(canvas, fine); this.hud = new Hud(ui); this.ctl = new Controls(ui); ui.append(this.hud.root); this.hud.mode('off'); this.ctl.onAny = () => { wake(); this.skip(); }; addEventListener('pointerdown', () => this.skip()); this.hud.onPause = this.ctl.onPause = () => this.pause(); this.hud.onFast = on => (this.fast = on); this.settings();
-    document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden && this.mode !== 'menu' && !this.net) this.pause(); this.last = 0; });
+    document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden && this.mode !== 'menu' && !this.net) this.pause(); });
   }
   private skip() { if (this.phase === 'intro' && this.pt > 0.4) this.pt = 99; if (this.rp && this.rp.at > 0.3) this.endReplay(); }
   settings() { const s = save.set; vol.fx = s.fx; vol.crowd = s.crowd; vol.music = s.music; vol.buzz = s.buzz; levels(); this.ctl.left = s.left; this.ctl.size = s.size; this.ctl.layout(); if (this.me) this.me.e.assist = s.assist; if (this.mode === 'menu') music(s.music > 0 && this.ready); }
@@ -67,7 +69,7 @@ export class Game {
   private clear() { for (const a of this.actors) { this.view.scene.remove(a.ath.mesh); a.ath.dispose(); } this.actors = []; if (this.stage) { this.view.scene.remove(this.stage.a.mesh); this.stage.a.dispose(); this.stage = null; this.shown = ''; } if (this.balls) { this.view.scene.remove(this.balls.group); this.balls.dispose(); this.balls = null; } this.bout = null; this.brains = null; this.session = null; this.me = null; this.cfg = null; this.rp = null; this.lastOut = null; this.tn = 0; this.acc = 0; this.paused = false; this.over = false; this.fast = false; this.clean = 0; this.wasOut = false; this.ends = 0; this.seat = 0; this.replayed = 0; this.outAt = -1; this.phase = 'play'; this.news = []; this.seen.clear(); this.finals = null; this.waiting = false; this.hud.say(''); this.hud.hint(''); }
   /** the athlete standing behind the menus */
   async present(id: string, kit: Kit, side: number) { this.spotSide = side; const key = id + JSON.stringify(kit); if (this.mode !== 'menu' || this.shown === key || !this.clips) return; this.shown = key; const n = ++this.show, a = await Athlete.load(id, kit); if (n !== this.show || this.mode !== 'menu') { a.dispose(); return; } if (this.stage) { this.view.scene.remove(this.stage.a.mesh); this.stage.a.dispose(); } this.view.scene.add(a.mesh); this.stage = { a, an: new Animator(this.clips, a.rig) }; }
-  menu() { this.job++; this.mode = 'menu'; this.net = null; this.early = []; this.clear(); this.ctl.show(false); this.hud.mode('off'); ambience(0); music(vol.music > 0); const j = this.job; this.loading = true; void this.hall('school').finally(() => { if (j === this.job) { this.loading = false; this.last = 0; } }); }
+  menu() { /* leaving in the middle of loading: take its screen away now, not when that load ends */ if (this.loading) this.onLoad(false, ''); this.job++; this.mode = 'menu'; this.net = null; this.early = []; this.clear(); this.ctl.show(false); this.hud.mode('off'); ambience(0); music(vol.music > 0); const j = this.job; this.loading = true; void this.hall('school').finally(() => { if (j === this.job) { this.loading = false; } }); }
   private async cast(cfg: MatchCfg) {
     this.cfg = cfg; const B = (this.bout = new Bout([cfg.sides[0].men, cfg.sides[1].men], cfg.rules, cfg.seed)), boss = !this.net || this.net.host; if (cfg.on) B.join(cfg.on.set, cfg.on.won); B.own(cfg.phone, boss); this.brains = boss ? new Brains(B) : null; this.me = B.men.find(m => m.e.phone === cfg.phone) ?? null; if (this.me) this.me.e.assist = save.set.assist; B.tell = e => this.happen(e); B.claim = c => this.net?.tell({ t: 'claim', ...c }); B.threw = q => { if (this.net && !this.net.host) this.net.tell(throwMsg(q)); };
     const size = this.view.fine ? 1024 : 512; const all = await Promise.all(B.men.map(m => Athlete.load(m.e.look, { ...cfg.sides[m.team].kit, name: last(m.e.name), num: m.e.num }, m === this.me ? 1024 : size))); if (this.bout !== B) { all.forEach(a => a.dispose()); return; } all.forEach((a, i) => { this.view.scene.add(a.mesh); this.actors.push(new Actor(B.men[i], a, new Animator(this.clips, a.rig), cfg.sides[B.men[i].team].kit.shirt)); });
@@ -79,12 +81,14 @@ export class Game {
   private async warm(on: () => boolean) {
     const { R, scene, cam } = this.view, breath = () => new Promise(ok => setTimeout(ok)), culled: THREE.Object3D[] = [], texs = new Set<THREE.Texture>(); R.compile(scene, cam); await breath(); if (!on()) return;
     scene.traverse(o => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } for (const m of [(o as THREE.Mesh).material ?? []].flat()) for (const v of Object.values(m)) if ((v as THREE.Texture)?.isTexture && !(v as any).isRenderTargetTexture) texs.add(v as THREE.Texture); });
-    try { for (const t of texs) { if ((t.image as any)?.width) R.initTexture(t); await breath(); if (!on()) return; } this.view.size(innerWidth, innerHeight, Math.min(devicePixelRatio, 2) * this.quality); R.shadowMap.needsUpdate = true; this.view.draw(); R.getContext().finish(); } finally { for (const o of culled) o.frustumCulled = true; }
+    try { for (const t of texs) { if ((t.image as any)?.width) R.initTexture(t); await breath(); if (!on()) return; } this.view.size(innerWidth, innerHeight, 0.2); R.shadowMap.needsUpdate = true; this.view.draw(); await this.settled(on); } finally { for (const o of culled) o.frustumCulled = true; }
   }
-  private async enter(id: string, name: string, f: (on: () => boolean) => Promise<void>) { this.loading = true; this.ctl.show(false); this.hud.mode('off'); this.onLoad(true, name); const j = ++this.job, on = () => j === this.job; try { this.clear(); await this.hall(id); if (on()) await f(on); if (on()) await this.warm(on); } finally { if (on()) { this.loading = false; this.last = 0; } this.onLoad(false, name); } return on(); } // leaving while it loads calls the whole thing off
+  /** Wait until the graphics chip has really finished. gl.finish() does not wait in a browser. */
+  private async settled(on: () => boolean) { const gl = this.view.R.getContext() as WebGL2RenderingContext, s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (!s) return; for (const t = performance.now(); performance.now() - t < 25000 && on(); ) { await new Promise(ok => setTimeout(ok, 16)); const r = gl.clientWaitSync(s, 0, 0); if (r !== gl.TIMEOUT_EXPIRED) break; } gl.deleteSync(s); }
+  private async enter(id: string, name: string, f: (on: () => boolean) => Promise<void>) { this.loading = true; this.ctl.show(false); this.hud.mode('off'); this.tempo.fresh(); this.onLoad(true, name); const j = ++this.job, on = () => j === this.job; try { this.clear(); await this.hall(id); if (on()) await f(on); if (on()) await this.warm(on); } finally { if (on()) { this.loading = false; this.onLoad(false, name); } } return on(); } // leaving while it loads calls the whole thing off
   async startMatch(cfg: MatchCfg, net: Link | null = null) {
-    this.net = net; this.told = false; const here = await this.enter(cfg.venue, venue(cfg.venue).name, async on => { await this.cast(cfg); if (!on()) return; this.mode = 'match'; this.hud.sides({ name: cfg.sides[0].name, col: cfg.sides[0].kit.shirt }, { name: cfg.sides[1].name, col: cfg.sides[1].kit.shirt }, this.me?.team ?? 0); this.hud.mode('match'); music(false); ambience(this.place.crowd); });
-    if (!here) return; this.pt = 0; if (net) { this.waiting = !this.told; this.phase = 'play'; this.ctl.show(true); if (this.waiting) this.hud.toast('Waiting for the other phones…', 60000); net.ready(); for (const [f, s] of this.early.splice(0)) this.receive(f, s); } else { this.phase = 'intro'; }
+    this.net = net; this.told = false; this.gone = []; const here = await this.enter(cfg.venue, venue(cfg.venue).name, async on => { await this.cast(cfg); if (!on()) return; this.mode = 'match'; this.hud.sides({ name: cfg.sides[0].name, col: cfg.sides[0].kit.shirt }, { name: cfg.sides[1].name, col: cfg.sides[1].kit.shirt }, this.me?.team ?? 0); this.hud.mode('match'); music(false); ambience(this.place.crowd); });
+    if (!here) return; this.pt = 0; if (net) { this.waiting = !this.told; this.phase = 'play'; this.ctl.show(true); if (this.waiting) this.hud.toast('Waiting for the other phones…', 60000); net.ready(); for (const [f, s] of this.early.splice(0)) this.receive(f, s); for (const [f, n] of this.gone.splice(0)) this.left(f, n); } else { this.phase = 'intro'; }
   }
   /** WiFi: every phone has loaded, or has had long enough. A slow phone can hear this while it is still loading, so it is remembered. */
   private told = false;
@@ -101,7 +105,7 @@ export class Game {
 
   // ------------------------------------------------------------------ playing
   pause() { if (this.mode === 'menu' || this.loading || this.paused || this.over) return; if (!this.net) this.paused = true; this.ctl.release(); if (document.pointerLockElement) document.exitPointerLock?.(); this.onPause(); }
-  resume() { this.paused = false; this.last = 0; hush(false); }
+  resume() { this.paused = false; hush(false); }
   quit() { this.finish(true); }
   private cmd(): Cmd { const m = this.me!; if (this.auto) { const c = this.auto(m); this.yaw = c.yaw; this.pitch = c.pitch; return c; } const i = this.inp, s = Math.sin(this.yaw), c = Math.cos(this.yaw); return { x: -c * i.x + s * i.y, z: s * i.x + c * i.y, yaw: this.yaw, pitch: this.pitch, throw: i.throw, catch: i.catch, dodge: i.dodge, jump: i.jump }; }
   private tick() {
@@ -127,7 +131,8 @@ export class Game {
   /** news from another phone moves people: slide them there instead of jumping */
   private eased(f: () => void) { const o = this.actors.map(a => [a.m.b.x, a.m.b.y, a.m.b.z]); f(); this.actors.forEach((a, i) => { const dx = o[i][0] - a.m.b.x, dy = o[i][1] - a.m.b.y, dz = o[i][2] - a.m.b.z; if (dx || dy || dz) { const far = Math.hypot(dx, dy, dz) > 1.8; a.ex = far ? 0 : a.ex + dx; a.ey = far ? 0 : a.ey + dy; a.ez = far ? 0 : a.ez + dz; a.was.x = a.m.b.x; a.was.y = a.m.b.y; a.was.z = a.m.b.z; } }); }
   /** a guest has gone: the computer takes over */
-  left(phone: number, name: string) { const B = this.bout; const m = B?.men.find(q => q.e.phone === phone); if (m) { m.bot = m.local = true; m.e.phone = undefined; m.e.wits = 0.5; } this.hud.toast(`${name} left. The computer plays on.`, 2600); }
+  /** guests who left while this phone was still loading */ private gone: [number, string][] = [];
+  left(phone: number, name: string) { if (this.loading) { this.gone.push([phone, name]); return; } const B = this.bout; const m = B?.men.find(q => q.e.phone === phone); if (m) { m.bot = m.local = true; m.e.phone = undefined; m.e.wits = 0.5; } this.hud.toast(`${name} left. The computer plays on.`, 2600); }
 
   // ------------------------------------------------------------------ hearing, seeing and saying what happened
   private col(m: Man) { return this.cfg!.sides[m.team].kit.shirt; }
@@ -175,8 +180,13 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ drawing
+  /** When to draw, and how sharply. Evenly: see pace.ts. */ private tempo = new Pace(kept()); private wasKept = ''; get quality() { return this.tempo.q; } get fps() { return this.tempo.rate; }
+  /** says when the last picture is finished */ private mark: WebGLSync | null = null; private drop() { if (this.mark) { (this.view.R.getContext() as WebGL2RenderingContext).deleteSync(this.mark); this.mark = null; } }
   private frame = (t: number) => {
-    requestAnimationFrame(this.frame); if (document.hidden || this.frozen) return; const whole = this.last ? (t - this.last) / 1000 : TICK, real = Math.min(0.1, whole); this.last = t; if (this.loading) return; this.watch(real, whole); this.step(real);
+    requestAnimationFrame(this.frame); if (document.hidden || this.frozen || this.loading) { this.tempo.rest(); this.drop(); return; }
+    const p = this.tempo, gl = this.view.R.getContext() as WebGL2RenderingContext; p.calm = this.mode === 'menu'; p.fixed = save.set.fine === 'high'; const dt = p.tick(t, !this.mark || gl.getSyncParameter(this.mark, gl.SYNC_STATUS) === gl.SIGNALED); if (!dt) return;
+    const k = JSON.stringify(p.kept); if (k !== this.wasKept) { this.wasKept = k; this.view.eco = p.q < 0.8; try { localStorage.setItem('rubber-pace', k); /* a slow phone starts where it left off */ } catch { /* full */ } }
+    this.step(dt); this.drop(); this.mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
   };
   /** one picture. Split out so tests can drive it without a clock. */
   step(real: number) {
@@ -242,11 +252,6 @@ export class Game {
   private boardT = 0; private board(dt: number) {
     this.boardT -= dt; const a = this.view.arena, g = a?.screen; if (!a?.screens || !g || this.boardT > 0) return; this.boardT = 0.25; g.fillStyle = '#080a10'; g.fillRect(0, 0, 512, 292); g.textAlign = 'center'; const F = (s: number) => `italic 900 ${s}px "Barlow Condensed", sans-serif`, B = this.bout, c = this.cfg;
     if (B && c && this.mode === 'match') { [0, 1].forEach(k => { const x = k ? 384 : 128, n = B.alive(k); g.fillStyle = c.sides[k].kit.shirt; g.fillRect(k ? 262 : 10, 14, 240, 10); g.fillStyle = '#fff'; g.font = F(46); g.fillText(c.sides[k].name.toUpperCase(), x, 70, 230); g.font = F(120); g.fillText(String(B.won[k]), x, 176); for (let i = 0; i < SIDE; i++) { g.fillStyle = i < n ? '#ffd24a' : 'rgba(255,255,255,.14)'; g.fillRect((k ? 270 : 18) + i * 29, 194, 23, 14); } }); g.fillStyle = B.phase === 'sudden' ? '#ff5a36' : '#fff'; g.font = F(76); g.fillText(B.phase === 'sudden' ? 'NEXT OUT' : `${Math.floor(Math.ceil(B.clock) / 60)}:${String(Math.ceil(B.clock) % 60).padStart(2, '0')}`, 256, 280); } else { g.fillStyle = '#e8452c'; g.fillRect(0, 92, 512, 108); g.fillStyle = '#fff'; g.font = F(86); g.fillText('RUBBER MATCH', 256, 176, 480); } a.screens.needsUpdate = true;
-  }
-  /** Keep it smooth: draw fewer pixels on a phone that cannot keep up, and act fast when it is far behind. */
-  private watch(dt: number, whole: number) {
-    this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high') return; if (whole > 6) { this.frames = this.slowFrames = this.spent = 0; return; } this.frames++; this.spent += whole; if (dt > 1 / 48) this.slowFrames++;
-    if (this.spent < 2.5) return; const rate = this.frames / this.spent, r = this.slowFrames / this.frames, q = this.quality; if (rate < 32) this.quality = Math.max(0.4, q - 0.25); else if (r > 0.3) this.quality = Math.max(0.5, q - 0.1); else if (r < 0.02 && q < 1 && rate > 58) this.quality = Math.min(1, q + 0.04); this.view.eco = this.quality < 0.8; this.frames = this.slowFrames = this.spent = 0;
   }
 }
 export { BOARD };

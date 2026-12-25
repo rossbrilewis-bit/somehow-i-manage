@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Game, Link, MatchCfg, Over, Side } from '../app/game';
 import type { Drill } from '../app/lessons';
 import { Room, type Pick, type Start } from '../net/room';
@@ -36,7 +36,7 @@ export function App({ game }: { game: Game }) {
   }, []);
   const back = (): Scr => (kind.current === 'career' ? 'career' : kind.current === 'wifi' ? 'wifi' : kind.current === 'quick' ? 'setup' : 'home');
   // the phone's Back button
-  useEffect(() => { const f = () => { if (load) return; if (note) { setNote(''); return; } if (scr === 'play') { if (over) home(back()); else if (paused) { setPaused(false); game.resume(); } else game.pause(); } else if (scr === 'setup') go('quick'); else if (scr !== 'home') { if (scr === 'wifi') room.current!.leave(); go('home'); } }; document.addEventListener('appback', f); return () => document.removeEventListener('appback', f); });
+  /* Back must know at once what is on the screen: an ordinary effect waits for the next picture, and a quick second press was lost */ useLayoutEffect(() => { const f = () => { if (load) return; if (note) { setNote(''); return; } if (scr === 'play') { if (over) home(back()); else if (paused) { setPaused(false); game.resume(); } else game.pause(); } else if (scr === 'setup') go('quick'); else if (scr !== 'home') { if (scr === 'wifi') room.current!.leave(); go('home'); } }; document.addEventListener('appback', f); return () => document.removeEventListener('appback', f); });
   // who is standing in the background
   useEffect(() => { if (load === 'boot' || scr === 'play') return; const c = scr === 'career' ? save.career : null, s = star(c ? c.look : q.me); void game.present(s.id, { ...(c ? kitBy(c.kit) : s.kit), name: last(c ? c.name : s.name) }, c ? myRacket(c) : racket(q.racket === 'own' ? s.racket : q.racket), scr === 'home' || scr === 'quick' || scr === 'setup' ? 1 : c ? 2.05 : 1.75); });
   const run = (k: typeof kind.current, f: () => Promise<void>) => { kind.current = k; again.current = () => run(k, f); setOver(null); setNews(null); setPaused(false); go('play'); void f().catch(e => { console.error(e); setNote('That did not load. Try again.'); home(back()); }); };

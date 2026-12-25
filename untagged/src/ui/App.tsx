@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { sfx } from '../app/audio';
 import { TRIAL_SKILLS, type Game, type Over } from '../app/game';
 import type { Kit } from '../gfx/athlete';
@@ -28,7 +28,7 @@ export function App({ game }: { game: Game }) {
     if (import.meta.env.DEV) (window as any).__room = r; return () => clearInterval(t);
   }, []);
   // the phone's Back button
-  useEffect(() => { const f = () => { if (load) return; if (scr === 'play') { if (over) home(back()); else if (paused) { setPaused(false); game.resume(); } else game.pause(); } else if (scr === 'setup') go('quick'); else if (scr !== 'home') { if (scr === 'wifi') room.current!.leave(); go('home'); } }; document.addEventListener('appback', f); return () => document.removeEventListener('appback', f); });
+  /* Back must know at once what is on the screen: an ordinary effect waits for the next picture, and a quick second press was lost */ useLayoutEffect(() => { const f = () => { if (load) return; if (scr === 'play') { if (over) home(back()); else if (paused) { setPaused(false); game.resume(); } else game.pause(); } else if (scr === 'setup') go('quick'); else if (scr !== 'home') { if (scr === 'wifi') room.current!.leave(); go('home'); } }; document.addEventListener('appback', f); return () => document.removeEventListener('appback', f); });
   // who is standing in the background
   useEffect(() => { if (load === 'boot') return; const c = save.career, id = scr === 'career' && c ? c.id : scr === 'setup' ? q.foe : q.me, kit = scr === 'career' && c ? c.kit : star(id).kit; if (scr !== 'play') void game.present(id, kit, scr === 'home' || scr === 'quick' || scr === 'free' || scr === 'setup' ? 1 : 1.9); });
   const back = (): Scr => (kind.current === 'career' ? 'career' : kind.current === 'wifi' ? 'wifi' : kind.current === 'quick' ? 'setup' : over?.k === 'trial' || over?.k === 'stunt' ? 'trials' : 'home');

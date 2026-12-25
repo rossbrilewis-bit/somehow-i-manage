@@ -122,19 +122,23 @@ public class LanHub {
     public void setInfo(String info) { Session s = now; if (s != null) s.info = info; }
 
     /** Join a room. Blocks until connected or fails. Returns the id the host gave us. */
-    public synchronized int join(String ip, int port) throws IOException {
-        stop(); Session s = new Session(); Socket c = new Socket();
+    /** How long to wait for a host, in milliseconds. It was 4 seconds once, and a slow phone that is still loading can take longer than that to answer. */
+    static final int PATIENCE = 10000;
+    private volatile Socket trying;
+    public int join(String ip, int port) throws IOException { stop(); return enter(ip, port); }
+    private synchronized int enter(String ip, int port) throws IOException {
+        Session s = new Session(); Socket c = new Socket(); trying = c;
         try {
             try { binder.bind(c); } catch (IOException e) { /* default route */ }
-            InetAddress host = InetAddress.getByName(ip); c.connect(new InetSocketAddress(host, port), 4000); c.setTcpNoDelay(true); c.setSoTimeout(4000);
+            InetAddress host = InetAddress.getByName(ip); c.connect(new InetSocketAddress(host, port), PATIENCE); c.setTcpNoDelay(true); c.setSoTimeout(PATIENCE);
             String hi = line(c.getInputStream()); if (hi == null || !hi.startsWith("#")) throw new IOException("The room is full");
-            c.setSoTimeout(0); String[] w = hi.substring(1).split(" "); final int id = Integer.parseInt(w[0]);
+            c.setSoTimeout(0); trying = null; String[] w = hi.substring(1).split(" "); final int id = Integer.parseInt(w[0]);
             s.udp = new DatagramSocket(); try { binder.bind(s.udp); } catch (IOException e) { /* default route */ }
             final Peer p = new Peer(0, c, w[1]); final InetSocketAddress to = new InetSocketAddress(host, Integer.parseInt(w[2])); s.peers.put(0, p); now = s; s.startUdp(); s.run(p);
             final Session f = s; final byte[] hello = p.token.getBytes(UTF8);
             thread("lan-hello", new Runnable() { public void run() { while (f.live && !p.dead) { f.udpOut.offer(new Out(hello, to)); nap(p.udp == null ? 200 : 1000); } } });
             return id;
-        } catch (IOException | RuntimeException e) { quiet(c); s.end(); if (now == s) now = null; throw e instanceof IOException ? (IOException) e : new IOException("Bad reply from host"); }
+        } catch (IOException | RuntimeException e) { trying = null; quiet(c); s.end(); if (now == s) now = null; throw e instanceof IOException ? (IOException) e : new IOException("Bad reply from host"); }
     }
 
     /** to: a guest's id, 0 for the host, -1 for everyone. fast: may be lost, for positions. */
@@ -148,7 +152,7 @@ public class LanHub {
         }
     }
     public void kick(int id) { Session s = now; if (s == null) return; Peer p = s.peers.get(id); if (p != null) s.drop(p); }
-    public synchronized void stop() { Session s = now; now = null; if (s != null) s.end(); }
+    public void stop() { Socket t = trying; if (t != null) quiet(t); /* joining holds the lock while it waits, so end that first */ synchronized (this) { Session s = now; now = null; if (s != null) s.end(); } }
 
     private final class Finder { volatile boolean live = true; DatagramSocket in, ask; }
     public synchronized void scan() {

@@ -1,4 +1,5 @@
 // Runs the show: loads a hall, puts athletes in it, turns thumbs into inputs and ticks into pictures.
+import { Pace } from './pace';
 import * as THREE from 'three';
 import { Animator } from '../anim/animator';
 import { Clips } from '../anim/pose';
@@ -46,33 +47,37 @@ type Mode = 'menu' | 'match' | 'free' | 'trial' | 'stunt' | 'lesson';
 interface Frame { b: [Body, Body] }
 const KEEP = 150;
 
+const kept = () => { try { return JSON.parse(localStorage.getItem('untagged-pace') || 'null'); } catch { return null; } };
+/** thrown to stop a load that is no longer wanted */ const OFF = new Error('called off');
 export class Game {
-  view: View; cam: Cam; ctl: Controls; hud: Hud; clips!: Clips; mode: Mode = 'menu'; course!: Course; world!: World; nav: Nav | null = null; actors: Actor[] = []; paused = false; fps = 60; ready = false; loading = true;
+  view: View; cam: Cam; ctl: Controls; hud: Hud; clips!: Clips; mode: Mode = 'menu'; course!: Course; world!: World; nav: Nav | null = null; actors: Actor[] = []; paused = false; ready = false; loading = true;
   onOver: (o: Over) => void = () => {}; onPause: () => void = () => {}; onLoad: (on: boolean, name: string) => void = () => {}; onCard: (m: Match, me: 0 | 1, go: () => void) => void = (_m, _q, go) => go();
   match: Match | null = null; me: 0 | 1 = 0; chase: Chase | null = null; private bots: (Bot | null)[] = [null, null]; private wits = 0.4; private tally = noTally(); private stunt = new Stunt();
   duel: Duel | null = null; private net: { host: boolean; send(s: string, fast: boolean): void; ready(): void } | null = null; private early: string[] = [];
   private solo: { mover: Mover; body: Body; n: number; wait: number; trial: Trial | null; gate: number; run: number[]; ghost: { mover: Mover; body: Body; run: number[] } | null; left: number; done: number } | null = null; private lesson = 0; private lessonDone = 0; private lessonHold = 0; private sparring: 'none' | 'chase' | 'flee' = 'none'; private tun!: Tuning;
-  private acc = 0; private last = 0; private slow = 1; private phase: 'intro' | 'play' | 'replay' | 'card' = 'play'; private pt = 0; private told = false; private tape: Frame[] = []; private rp = 0; private gates: THREE.Group | null = null; private quality = 1; private frames = 0; private slowFrames = 0; private spent = 0; private kickoff = -1; private hintN = 0; private heartN = 0; private busy = 0; private show = 0; private stage: { a: Athlete; an: Animator } | null = null; private shown = ''; private spot = { x: 0, z: 0, side: 0 };
+  private acc = 0; private slow = 1; private phase: 'intro' | 'play' | 'replay' | 'card' = 'play'; private pt = 0; private told = false; private tape: Frame[] = []; private rp = 0; private gates: THREE.Group | null = null; private kickoff = -1; private hintN = 0; private heartN = 0; private busy = 0; private show = 0; private stage: { a: Athlete; an: Animator } | null = null; private shown = ''; private spot = { x: 0, z: 0, side: 0 };
   constructor(public canvas: HTMLCanvasElement, ui: HTMLElement) {
     const fine = save.set.fine === 'high' || (save.set.fine === 'auto' && !/Android [5-9]\b/.test(navigator.userAgent)); this.view = new View(canvas, fine); this.cam = new Cam(this.view.cam); this.ctl = new Controls(ui); this.hud = new Hud(ui); this.hud.mode('off'); this.ctl.onAny = () => { wake(); if (this.phase === 'replay' && this.pt > 0.35) this.pt = 99; }; addEventListener('pointerdown', () => { if (this.phase === 'intro' && this.pt > 0.4) this.pt = 99; else if (this.phase === 'replay' && this.pt > 0.35) this.pt = 99; }); this.hud.onPause = this.ctl.onPause = () => this.pause(); this.settings();
-    document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden && this.mode !== 'menu' && !this.net) this.pause(); this.last = 0; });
+    document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden && this.mode !== 'menu' && !this.net) this.pause(); });
   }
   settings() { const s = save.set; vol.fx = s.fx; vol.crowd = s.crowd; vol.music = s.music; vol.buzz = s.buzz; levels(); this.ctl.left = s.left; this.ctl.size = s.size; this.ctl.layout(); this.cam.sens = s.sens; }
   async boot() { const [j, b] = await Promise.all([new Promise<any>((ok, no) => { const x = new XMLHttpRequest(); x.open('GET', 'a/moves.json'); x.onload = () => { try { ok(JSON.parse(x.responseText)); } catch (e) { no(e); } }; x.onerror = no; x.send(); }), bytes('a/moves.bin')]); this.clips = new Clips(j, b); await this.hall('quad'); this.ready = true; this.loading = false; requestAnimationFrame(this.frame); }
 
   // ------------------------------------------------------------------ setting up
-  private async hall(id: string) { if (this.course?.id === id && this.view.arena) return; const c = courseById(id), a = await Arena.load(this.view.R, id, { fine: this.view.fine }); this.view.use(a, c.hall); this.course = c; this.world = new World(c.boxes, c.pipes); this.nav = null; }
-  private async navs() { if (!this.nav) { const t = new TextDecoder().decode(await bytes(`a/nav/${this.course.id}.json`)); this.nav = new Nav(JSON.parse(t)); } }
+  /** Leaving while it loads calls the whole thing off: `job` counts up, and whatever was waiting for a file stops there. */
+  private job = 0; private asked = 0; private still(j: number) { if (j !== this.job) throw OFF; }
+  private async hall(id: string) { const n = ++this.asked; if (this.course?.id === id && this.view.arena) return; const c = courseById(id), a = await Arena.load(this.view.R, id, { fine: this.view.fine }); if (n !== this.asked) { a.dispose(); return; } this.view.use(a, c.hall); this.course = c; this.world = new World(c.boxes, c.pipes); this.nav = null; }
+  private async navs() { if (!this.nav) { const j = this.job, t = new TextDecoder().decode(await bytes(`a/nav/${this.course.id}.json`)); this.still(j); this.nav = new Nav(JSON.parse(t)); } }
   private clear() { for (const a of this.actors) { this.view.scene.remove(a.ath.mesh); a.ath.dispose(); } this.actors = []; if (this.stage) { this.view.scene.remove(this.stage.a.mesh); this.stage.a.dispose(); this.stage = null; this.shown = ''; } if (this.gates) { this.view.scene.remove(this.gates); this.gates = null; } this.chase = null; this.match = null; this.duel = null; this.solo = null; this.bots = [null, null]; this.tape = []; this.phase = 'play'; this.slow = 1; this.paused = false; this.told = false; this.acc = 0; this.kickoff = -1; this.hud.say(''); this.hud.hint(''); }
-  private async actor(s: { id: string; kit: Side['kit'] }, b: Body, ghost = false) { const a = await Athlete.load(s.id, s.kit); if (ghost) { a.mat.transparent = true; a.mat.opacity = 0.32; a.mat.alphaTest = 0; a.mat.depthWrite = false; a.mesh.castShadow = false; } this.view.scene.add(a.mesh); const q = new Actor(a, new Animator(this.clips, a.rig), b); this.actors.push(q); return q; }
-  private async enter(id: string, name: string, f: () => Promise<void>) { this.loading = true; this.ctl.show(false); this.hud.mode('off'); this.onLoad(true, name); try { this.clear(); await this.hall(id); await f(); } finally { this.loading = false; this.last = 0; this.onLoad(false, name); } }
+  private async actor(s: { id: string; kit: Side['kit'] }, b: Body, ghost = false) { const j = this.job, a = await Athlete.load(s.id, s.kit); if (j !== this.job) a.dispose(); this.still(j); if (ghost) { a.mat.transparent = true; a.mat.opacity = 0.32; a.mat.alphaTest = 0; a.mat.depthWrite = false; a.mesh.castShadow = false; } this.view.scene.add(a.mesh); const q = new Actor(a, new Animator(this.clips, a.rig), b); this.actors.push(q); return q; }
+  private async enter(id: string, name: string, f: () => Promise<void>) { this.loading = true; this.ctl.show(false); this.hud.mode('off'); this.tempo.fresh(); this.onLoad(true, name); const j = ++this.job; try { this.clear(); await this.hall(id); this.still(j); await f(); this.still(j); } catch (e) { if (e !== OFF) throw e; } finally { if (j === this.job) { this.loading = false; this.onLoad(false, name); } } return j === this.job; }
   /** the athlete standing behind the menus */
   async present(id: string, kit: Side['kit'], side: number) { this.spot.side = side; const key = id + JSON.stringify(kit); if (this.mode !== 'menu' || this.shown === key || !this.clips) return; this.shown = key; const n = ++this.show, a = await Athlete.load(id, kit); if (n !== this.show || this.mode !== 'menu') { a.dispose(); return; } if (this.stage) { this.view.scene.remove(this.stage.a.mesh); this.stage.a.dispose(); } this.view.scene.add(a.mesh); this.stage = { a, an: new Animator(this.clips, a.rig) }; }
-  menu() { this.mode = 'menu'; this.net = null; this.early = []; this.clear(); this.ctl.show(false); this.hud.mode('off'); ambience(0); music(vol.music > 0); if (this.course && this.course.id !== 'quad' && !this.loading) { this.loading = true; void this.hall('quad').finally(() => { this.loading = false; this.last = 0; }); } }
+  menu() { /* leaving in the middle of loading: take its screen away now, not when that load ends */ if (this.loading) this.onLoad(false, ''); this.job++; this.mode = 'menu'; this.net = null; this.early = []; this.clear(); this.ctl.show(false); this.hud.mode('off'); ambience(0); music(vol.music > 0); const j = this.job; this.loading = true; void this.hall('quad').finally(() => { if (j === this.job) this.loading = false; }); }
 
   async startMatch(cfg: MatchCfg, me: 0 | 1, wits: number, net: Game['net'] = null) {
-    await this.enter(cfg.course, courseById(cfg.course).name, async () => { if (!net) await this.navs(); this.match = new Match(cfg); this.me = me; this.wits = wits; this.net = net; this.tally = noTally(); for (const k of [0, 1] as const) await this.actor(cfg.sides[k], newBody(k, 0, 0, 0, 0)); this.mode = 'match'; const col = (s: Side) => s.kit.shirt; this.hud.sides({ name: lastName(cfg.sides[0].name), col: col(cfg.sides[0]) }, { name: lastName(cfg.sides[1].name), col: col(cfg.sides[1]) }, me); this.hud.mode('match'); music(false); ambience(this.course.hall === 'arena' ? 1 : this.course.hall === 'neon' ? 0.9 : 0.35); });
-    this.next(true); if (net) net.ready(); else { this.phase = 'intro'; this.pt = 0; this.ctl.show(false); }
+    const here = await this.enter(cfg.course, courseById(cfg.course).name, async () => { if (!net) await this.navs(); this.match = new Match(cfg); this.me = me; this.wits = wits; this.net = net; this.tally = noTally(); for (const k of [0, 1] as const) await this.actor(cfg.sides[k], newBody(k, 0, 0, 0, 0)); this.mode = 'match'; const col = (s: Side) => s.kit.shirt; this.hud.sides({ name: lastName(cfg.sides[0].name), col: col(cfg.sides[0]) }, { name: lastName(cfg.sides[1].name), col: col(cfg.sides[1]) }, me); this.hud.mode('match'); music(false); ambience(this.course.hall === 'arena' ? 1 : this.course.hall === 'neon' ? 0.9 : 0.35); });
+    if (!here) return; this.next(true); if (net) net.ready(); else { this.phase = 'intro'; this.pt = 0; this.ctl.show(false); }
   }
   /** set the next chase up. On WiFi it waits for both phones. */
   private next(first = false) {
@@ -108,7 +113,7 @@ export class Game {
 
   // ------------------------------------------------------------------ playing
   pause() { if (this.mode === 'menu' || this.loading || this.paused) return; if (!this.net) this.paused = true; this.ctl.release(); this.onPause(); }
-  resume() { this.paused = false; this.last = 0; hush(false); }
+  resume() { this.paused = false; hush(false); }
   quit() { const m = this.match; if (m && this.mode === 'match') this.onOver({ k: 'match', match: m, me: this.me, tally: this.tally, quit: true }); }
   /** what the player is asking for, turned to face the way the camera does */
   input(): Input { const r = this.ctl.read(), s = Math.sin(this.cam.yaw), c = Math.cos(this.cam.yaw); return unpack(pack({ x: r.x * -c + r.y * s, z: r.x * s + r.y * c, jump: r.jump, slide: r.slide, grab: r.grab, dash: r.dash })); }
@@ -164,8 +169,13 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ drawing
+  /** When to draw, and how sharply. Evenly: see pace.ts. */ private tempo = new Pace(kept()); private wasKept = ''; get quality() { return this.tempo.q; } get fps() { return this.tempo.rate; }
+  /** says when the last picture is finished */ private mark: WebGLSync | null = null; private drop() { if (this.mark) { (this.view.R.getContext() as WebGL2RenderingContext).deleteSync(this.mark); this.mark = null; } }
   private frame = (t: number) => {
-    requestAnimationFrame(this.frame); if (document.hidden) return; const whole = this.last ? (t - this.last) / 1000 : TICK, real = Math.min(0.1, whole); this.last = t; if (this.loading) return; this.watch(real, whole); const w = innerWidth, h = innerHeight; this.view.size(w, h, Math.min(devicePixelRatio, 2) * this.quality); this.step(real);
+    requestAnimationFrame(this.frame); if (document.hidden || this.loading) { this.tempo.rest(); this.drop(); return; }
+    const p = this.tempo, gl = this.view.R.getContext() as WebGL2RenderingContext; p.calm = this.mode === 'menu'; p.fixed = save.set.fine === 'high'; const dt = p.tick(t, !this.mark || gl.getSyncParameter(this.mark, gl.SYNC_STATUS) === gl.SIGNALED); if (!dt) return;
+    const k = JSON.stringify(p.kept); if (k !== this.wasKept) { this.wasKept = k; try { localStorage.setItem('untagged-pace', k); /* a slow phone starts where it left off */ } catch { /* full */ } }
+    this.view.size(innerWidth, innerHeight, Math.min(devicePixelRatio, 2) * this.quality); this.step(dt); this.drop(); this.mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
   };
   /** one picture. Split out so tests can drive it without a clock. */
   step(real: number) {
@@ -198,13 +208,6 @@ export class Game {
   }
   /** the scoreboard hanging over the court */
   private boardT = 0; private board(dt: number) { this.boardT -= dt; const a = this.view.arena, g = a?.screen; if (!a?.screens || !g || this.boardT > 0) return; this.boardT = 0.2; g.fillStyle = '#080a10'; g.fillRect(0, 0, 512, 292); g.textAlign = 'center'; const F = (s: number, w = 'italic 900') => `${w} ${s}px "Barlow Condensed", sans-serif`; const m = this.match; if (m && this.chase) { const s = m.score; [0, 1].forEach(k => { const x = k ? 384 : 128; g.fillStyle = m.cfg.sides[k].kit.shirt; g.fillRect(k ? 262 : 10, 14, 240, 8); g.fillStyle = '#fff'; g.font = F(44); g.fillText(lastName(m.cfg.sides[k].name).toUpperCase(), x, 66, 230); g.font = F(130); g.fillText(String(s[k]), x, 184); }); g.fillStyle = this.chase.left < 5 ? '#ff5a36' : '#ffd24a'; g.font = F(92); g.fillText(this.chase.left.toFixed(1), 256, 276); } else { g.fillStyle = '#e8452c'; g.fillRect(0, 100, 512, 92); g.fillStyle = '#fff'; g.font = F(96); g.fillText('UNTAGGED', 256, 180); } a.screens.needsUpdate = true; }
-  /** Keep it smooth: draw fewer pixels on a phone that cannot keep up, and act fast when it is far behind. */
-  private watch(dt: number, whole: number) {
-    this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high') return; if (whole > 1.5) { this.frames = this.slowFrames = this.spent = 0; return; } this.frames++; // back from another app
-    this.spent += whole; if (dt > 1 / 48) this.slowFrames++;
-    if (this.spent < 2.5) return; const rate = this.frames / this.spent, r = this.slowFrames / this.frames, q = this.quality; if (rate < 32) this.quality = Math.max(0.4, q - 0.25); else if (r > 0.3) this.quality = Math.max(0.5, q - 0.1); else if (r < 0.02 && q < 1 && rate > 58) this.quality = Math.min(1, q + 0.04);
-    this.frames = this.slowFrames = this.spent = 0;
-  }
 }
 /** everyone runs the clock with the same body, so a time is a time */
 export const TRIAL_SKILLS = evenSkills(8);
