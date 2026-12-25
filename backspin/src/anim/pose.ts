@@ -52,14 +52,16 @@ export class Clips {
 export class Rig {
   off = new Float64Array(NJ * 3); g = new Float64Array(NJ * 4); p = new Float64Array(NJ * 3); leg: number; ankle: number; arm: number;
   constructor(rest: number[][], public parent = PARENT) { for (let j = 0; j < NJ; j++) for (let k = 0; k < 3; k++) this.off[j * 3 + k] = rest[j][k] - (parent[j] < 0 ? 0 : rest[parent[j]][k]); this.leg = this.bone(J.LCalf) + this.bone(J.LFoot); this.arm = this.bone(J.LFore) + this.bone(J.LHand); this.ankle = rest[J.LFoot][1]; }
-  bone(j: number) { return Math.hypot(this.off[j * 3], this.off[j * 3 + 1], this.off[j * 3 + 2]); }
+  /** how much longer the arms are drawn. Seen from your own eyes they need to be, or the shoulder end comes into view */ long = 1;
+  private far(j: number) { return this.long !== 1 && (j === J.LFore || j === J.LHand || j === J.RFore || j === J.RHand) ? this.long : 1; }
+  bone(j: number) { return Math.hypot(this.off[j * 3], this.off[j * 3 + 1], this.off[j * 3 + 2]) * this.far(j); }
   /** local rotations + root placement -> world rotations and positions. tilt (a rotation) is applied about the root point. */
   solve(pose: Pose, x: number, y: number, z: number, root: A) {
     const { g, p } = this; qmul(g, 0, root, 0, pose.q, 0); rot(p, 0, root, 0, pose.h[0] * this.leg, pose.h[1] * this.leg, pose.h[2] * this.leg); p[0] += x; p[1] += y; p[2] += z; for (let j = 1; j < NC; j++) this.child(j, pose);
   }
   private loc = new Float64Array(NC * 4);
   private child(j: number, pose: Pose) { const a = this.parent[j]; qmul(this.g, j * 4, this.g, a * 4, pose.q, j * 4); this.place(j); }
-  place(j: number) { const a = this.parent[j], { g, p, off } = this; rot(p, j * 3, g, a * 4, off[j * 3], off[j * 3 + 1], off[j * 3 + 2]); p[j * 3] += p[a * 3]; p[j * 3 + 1] += p[a * 3 + 1]; p[j * 3 + 2] += p[a * 3 + 2]; }
+  place(j: number) { const a = this.parent[j], { g, p, off } = this, n = this.far(j); rot(p, j * 3, g, a * 4, off[j * 3] * n, off[j * 3 + 1] * n, off[j * 3 + 2] * n); p[j * 3] += p[a * 3]; p[j * 3 + 1] += p[a * 3 + 1]; p[j * 3 + 2] += p[a * 3 + 2]; }
   /** Moves a limb so its end reaches a point. The joint keeps bending the way it already does. keep = leave hand or foot facing as it was */
   reach(up: number, tx: number, ty: number, tz: number, w = 1, keep = true) {
     if (w <= 0) return; const { g, p } = this, mid = up + 1, end = up + 2, U = up * 3, M = mid * 3, E = end * 3; tx = p[E] + (tx - p[E]) * w; ty = p[E + 1] + (ty - p[E + 1]) * w; tz = p[E + 2] + (tz - p[E + 2]) * w;

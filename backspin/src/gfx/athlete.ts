@@ -1,6 +1,6 @@
 // Loads an athlete, paints their kit and drives the skinned mesh from a Rig.
 import * as THREE from 'three';
-import { NJ, Rig } from '../anim/pose';
+import { J, NJ, Rig } from '../anim/pose';
 export interface Kit { shirt: string; legs: string; shoes: string; trim: string; name?: string; num?: number | string; style?: number }
 interface Head { nv: number; ni: number; bind: number[][]; rest: number[][]; align: number[][]; parent: number[]; top: number }
 interface Model { head: Head; geo: THREE.BufferGeometry; base: HTMLImageElement; mask: HTMLImageElement; nrm: THREE.Texture }
@@ -59,6 +59,8 @@ export class Athlete {
   }
   static async load(id: string, kit: Kit, size = 2048) { return new Athlete(await loadModel(id), kit, size); }
   /** copy the rig onto the mesh */
-  pose() { const { g, p } = this.rig; for (let j = 0; j < NJ; j++) { const e = this.bones[j].matrixWorld.elements, k = j * 4, x = g[k], y = g[k + 1], z = g[k + 2], w = g[k + 3]; e[0] = 1 - 2 * (y * y + z * z); e[1] = 2 * (x * y + z * w); e[2] = 2 * (x * z - y * w); e[4] = 2 * (x * y - z * w); e[5] = 1 - 2 * (x * x + z * z); e[6] = 2 * (y * z + x * w); e[8] = 2 * (x * z + y * w); e[9] = 2 * (y * z - x * w); e[10] = 1 - 2 * (x * x + y * y); e[12] = p[j * 3]; e[13] = p[j * 3 + 1]; e[14] = p[j * 3 + 2]; } }
+  pose() { const { g, p } = this.rig; for (let j = 0; j < NJ; j++) { const e = this.bones[j].matrixWorld.elements, k = j * 4, x = g[k], y = g[k + 1], z = g[k + 2], w = g[k + 3]; e[0] = 1 - 2 * (y * y + z * z); e[1] = 2 * (x * y + z * w); e[2] = 2 * (x * z - y * w); e[4] = 2 * (x * y - z * w); e[5] = 1 - 2 * (x * x + z * z); e[6] = 2 * (y * z + x * w); e[8] = 2 * (x * z + y * w); e[9] = 2 * (y * z - x * w); e[10] = 1 - 2 * (x * x + y * y); e[12] = p[j * 3]; e[13] = p[j * 3 + 1]; e[14] = p[j * 3 + 2]; } if (this.rig.long !== 1) for (const j of [J.LArm, J.LFore, J.RArm, J.RFore]) this.stretch(j, this.rig.long); }
+  /** draw a bone longer, along its own length */
+  private stretch(j: number, k: number) { const e = this.bones[j].matrixWorld.elements, o = this.rig.off, c = (j + 1) * 3, l = Math.hypot(o[c], o[c + 1], o[c + 2]), x = o[c] / l, y = o[c + 1] / l, z = o[c + 2] / l; for (let r = 0; r < 3; r++) { const d = (e[r] * x + e[r + 4] * y + e[r + 8] * z) * (k - 1); e[r] += d * x; e[r + 4] += d * y; e[r + 8] += d * z; } }
   dispose() { this.kit.dispose(); this.mat.dispose(); this.mesh.skeleton.dispose(); }
 }
