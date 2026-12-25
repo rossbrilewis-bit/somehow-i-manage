@@ -9,6 +9,7 @@ import { evenSkills, tune as moveTune } from '../move/tuning';
 import { World } from '../move/world';
 import { ATTACK, D, W, ballSpot, benchSpot, boxes } from '../venues';
 import { type Skills, type Tune, tune } from './skills';
+import type { TraitId, Traits } from './traits';
 
 export const TICK = 1 / 60, BALL = 0.105, SIDE = 8, HOLD = 10, WARN = 7;
 /** What one player wants this tick. x,z: which way to go, in the world, length 0 to 1. Buttons are true while held. */
@@ -16,9 +17,9 @@ export interface Cmd { x: number; z: number; yaw: number; pitch: number; throw: 
 export const idle = (yaw = 0): Cmd => ({ x: 0, z: 0, yaw, pitch: 0, throw: false, catch: false, dodge: false, jump: false });
 /** In: playing. Going: just hit, on the way off. Bench: waiting. Back: caught in, on the way on. */
 export type Where = 'in' | 'going' | 'bench' | 'back';
-export interface Tally { throws: number; hits: number; catches: number; dodges: number; blocks: number; outs: number; saves: number; best: number }
-export const noTally = (): Tally => ({ throws: 0, hits: 0, catches: 0, dodges: 0, blocks: 0, outs: 0, saves: 0, best: 0 });
-export interface Entry { name: string; num: number; skills: Skills; /** which body and face */ look: string; wits: number; /** played by a person: which phone */ phone?: number; assist?: number }
+export interface Tally { throws: number; hits: number; catches: number; dodges: number; blocks: number; outs: number; saves: number; best: number; /** thrown with a perfect release */ perfect: number; /** hits from a run-up */ runs: number }
+export const noTally = (): Tally => ({ throws: 0, hits: 0, catches: 0, dodges: 0, blocks: 0, outs: 0, saves: 0, best: 0, perfect: 0, runs: 0 });
+export interface Entry { name: string; num: number; skills: Skills; /** which body and face */ look: string; wits: number; /** played by a person: which phone */ phone?: number; assist?: number; traits?: Traits; /** came on from the bench */ sub?: boolean }
 export interface Man {
   id: number; team: number; e: Entry; tn: Tune; b: Body; pitch: number; where: Where;
   /** simulated here (true) or told about by another phone */ local: boolean; bot: boolean;
@@ -26,11 +27,12 @@ export interface Man {
   /** since Catch was pressed, big when not catching */ grab: number; tired: number; caught: number; block: number; duck: boolean; hurt: number; hx: number; hz: number; picked: number; cool: number; safe: number;
   /** the order they went out in */ order: number; wait: number; stuck: number; pt: boolean; pc: boolean; pd: boolean; pj: boolean; lock: boolean; buffer: number;
   /** computer players say exactly where they mean to throw */ aimAt: [number, number, number] | null;
+  /** seconds left of a hot hand */ hot: number; /** one of the last few standing, or just on from the bench: levels of the traits that wake up then */ few: number; keen: number;
   s: Tally; seen: Set<number>;
 }
 export type BallState = 'held' | 'live' | 'pop' | 'loose';
 /** live: thrown and can put someone out. pop: came off a player and can still be caught. loose: anybody's. */
-export interface Ball { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; st: BallState; by: number; /** who it came off */ off: number; /** counts throws, so late news about an old throw is ignored */ n: number; cold: boolean; t: number; spin: number; perfect: boolean; from: [number, number]; still: number }
+export interface Ball { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; st: BallState; by: number; /** who it came off */ off: number; /** counts throws, so late news about an old throw is ignored */ n: number; cold: boolean; t: number; spin: number; perfect: boolean; /** thrown on the run */ run?: boolean; from: [number, number]; still: number }
 export type EvKind = 'throw' | 'hit' | 'catch' | 'block' | 'bounce' | 'pick' | 'dash' | 'step' | 'jump' | 'land' | 'fake' | 'grab' | 'clear' | 'back' | 'in' | 'warn' | 'late' | 'count' | 'whistle' | 'sudden' | 'set' | 'done' | 'near' | 'drop' | 'vault' | 'duck';
 export interface Ev { k: EvKind; who: number; by: number; ball: number; x: number; y: number; z: number; v: number; /** extra: 1 for a perfect throw, a save off a pop, and so on */ a: number }
 export type Claim = { k: 'hit' | 'catch' | 'block' | 'near'; who: number; ball: number; n: number };
@@ -40,16 +42,20 @@ const NEVER = 9;
 /** The way the eyes point, and what is to the right of them. */
 export const ahead = (yaw: number, pitch: number) => { const c = cos(pitch); return [sin(yaw) * c, sin(pitch), cos(yaw) * c] as const; };
 export const EYE = 1.62;
+/** the level of a trait somebody has switched on, 0 for none */
+const lv = (m: Man, t: TraitId) => m.e.traits?.[t] ?? 0;
 
 export class Bout {
-  men: Man[] = []; balls: Ball[] = []; phase: Phase = 'line'; t = 0; clock: number; tick = 0; set = 1; won: [number, number] = [0, 0]; last = -1; outs = 0; winner = -1; world = new World(boxes()); hold = 3.2;
+  /** the set the match is joined at: later than 1 for somebody who starts on the bench */ first = 1; men: Man[] = []; balls: Ball[] = []; phase: Phase = 'line'; t = 0; clock: number; tick = 0; set = 1; won: [number, number] = [0, 0]; last = -1; outs = 0; winner = -1; world = new World(boxes()); hold = 3.2;
   boss = true; /** practice: nobody goes out and no clock runs */ drill = false; tell: (e: Ev) => void = () => {}; claim: (c: Claim) => void = () => {}; /** a throw made on this phone, for the host */ threw: (b: Ball, m: Man) => void = () => {}; /** the last few things to happen, for the computer players */ alarm = -9; volley: [number, number] = [-9, -9];
   private mover: Mover; private seed: number; private counted = 9; log: { set: number; win: number; left: [number, number]; time: number }[] = [];
   constructor(teams: [Entry[], Entry[]], public rules: Rules, seed = 1) {
     this.seed = seed >>> 0 || 1; this.clock = rules.clock; this.mover = new Mover(this.world, moveTune(evenSkills(6)), e => { if (e.k === 'step' || e.k === 'vault' || e.k === 'land') this.say(e.k, e.who, -1, -1, e.x, e.y, e.z, e.v); });
-    teams.forEach((T, team) => T.forEach(e => this.men.push({ id: this.men.length, team, e, tn: tune(e.skills), b: newBody(this.men.length, 0, 0, 0, 0), pitch: 0, where: 'in', local: true, bot: e.phone === undefined, ball: -1, held: 0, charge: -1, thrown: NEVER, follow: NEVER, grab: NEVER, tired: 0, caught: NEVER, block: 0, duck: false, hurt: NEVER, hx: 0, hz: 0, picked: NEVER, cool: 0, safe: 0, order: 0, wait: 0, stuck: 0, pt: false, pc: false, pd: false, pj: false, lock: false, buffer: 0, aimAt: null, s: noTally(), seen: new Set() })));
+    teams.forEach((T, team) => T.forEach(e => this.men.push({ id: this.men.length, team, e, tn: Bout.tuned(e), b: newBody(this.men.length, 0, 0, 0, 0), pitch: 0, where: 'in', local: true, bot: e.phone === undefined, ball: -1, held: 0, charge: -1, thrown: NEVER, follow: NEVER, grab: NEVER, tired: 0, caught: NEVER, block: 0, duck: false, hurt: NEVER, hx: 0, hz: 0, picked: NEVER, cool: 0, safe: 0, order: 0, wait: 0, stuck: 0, pt: false, pc: false, pd: false, pj: false, lock: false, buffer: 0, aimAt: null, hot: 0, few: 0, keen: 0, s: noTally(), seen: new Set() })));
     this.lineUp();
   }
+  /** skills, and the traits that are always at work */
+  static tuned(e: Entry): Tune { const T = tune(e.skills), t = e.traits; if (t?.sticky) T.window *= t.sticky > 1 ? 1.2 : 1.12; if (t?.magnet) T.pick *= t.magnet > 1 ? 1.45 : 1.25; return T; }
   /** Which players this phone runs. The host is phone 0 and runs the computer players too. */
   own(phone: number, boss: boolean) { this.boss = boss; for (const m of this.men) m.local = boss ? m.bot || m.e.phone === phone : m.e.phone === phone; }
   rnd() { let t = (this.seed = (this.seed + 0x6d2b79f5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -63,12 +69,14 @@ export class Bout {
   queue(team: number) { return this.men.filter(m => m.team === team && (m.where === 'bench' || m.where === 'going')).sort((a, b) => a.order - b.order); }
   get live() { return this.phase === 'play' || this.phase === 'sudden'; }
 
+  /** Start part way through a match: this set, with this many won. */
+  join(set: number, won: readonly [number, number]) { this.set = this.first = set; this.won = [won[0], won[1]]; this.lineUp(); }
   /** Everybody to their back line, balls to the middle. */
   lineUp() {
     const n = [0, 0], N = [0, 1].map(t => this.men.filter(m => m.team === t).length); this.phase = 'line'; this.t = 0; this.clock = this.rules.clock; this.outs = 0; this.counted = 9; this.volley = [-9, -9]; this.alarm = -9;
     for (const m of this.men) {
       const c = N[m.team], j = n[m.team]++, i = j < 1 ? c >> 1 : j <= c >> 1 ? j - 1 : j, w = 8.4 / Math.max(1, N[m.team]), z = (m.team ? 1 : -1) * (D / 2 - 0.55), b = newBody(m.id, (-4.2 + w * (i + 0.5)) * (m.team ? 1 : -1), 0, z, m.team ? PI : 0); b.free = 1; b.ph = (i * 0.37) % 1;
-      Object.assign(m, { b, pitch: 0, where: 'in', ball: -1, held: 0, charge: -1, thrown: NEVER, follow: NEVER, grab: NEVER, tired: 0, caught: NEVER, block: 0, duck: false, hurt: NEVER, picked: NEVER, cool: 0, safe: 0, order: 0, wait: 0, stuck: 0, lock: false, buffer: 0 }); m.seen.clear();
+      Object.assign(m, { b, pitch: 0, where: 'in', ball: -1, held: 0, charge: -1, thrown: NEVER, follow: NEVER, grab: NEVER, tired: 0, caught: NEVER, block: 0, duck: false, hurt: NEVER, picked: NEVER, cool: 0, safe: 0, order: 0, wait: 0, stuck: 0, lock: false, buffer: 0, hot: 0, few: 0, keen: m.e.sub && this.set === this.first ? lv(m, 'supersub') : 0 }); m.seen.clear();
     }
     const nb = this.rules.balls; this.balls = Array.from({ length: nb }, (_, i) => ({ id: i, x: ballSpot(i, nb), y: BALL, z: 0, vx: 0, vy: 0, vz: 0, st: 'loose' as BallState, by: -1, off: -1, n: (this.balls[i]?.n ?? 0) + 1, cold: true, t: 0, spin: 0, perfect: false, from: [0, 0] as [number, number], still: 0 }));
   }
@@ -97,14 +105,14 @@ export class Bout {
   }
 
   // ------------------------------------------------------------------ a player on the court
-  private age(m: Man, dt: number) { m.thrown += dt; m.follow += dt; m.grab += dt; m.caught += dt; m.hurt += dt; m.picked += dt; m.cool = Math.max(0, m.cool - dt); m.tired = Math.max(0, m.tired - dt); m.safe = Math.max(0, m.safe - dt); m.buffer = Math.max(0, m.buffer - dt); if (m.charge >= 0 && !m.local) m.charge += dt; }
+  private age(m: Man, dt: number) { m.thrown += dt; m.follow += dt; m.grab += dt; m.caught += dt; m.hurt += dt; m.picked += dt; m.cool = Math.max(0, m.cool - dt); m.tired = Math.max(0, m.tired - dt); m.safe = Math.max(0, m.safe - dt); m.buffer = Math.max(0, m.buffer - dt); m.hot = Math.max(0, m.hot - dt); if (m.charge >= 0 && !m.local) m.charge += dt; }
   /** a player some other phone is moving: carry on the way they were going until it says more */
   private coast(m: Man, dt: number) {
     const b = m.b; this.age(m, dt); b.t += dt; b.x += b.vx * dt; b.z += b.vz * dt; if (b.s === S.Air || b.y > 0) { b.vy -= 10.4 * dt; b.y = Math.max(0, b.y + b.vy * dt); } if (m.where !== 'in') { if (b.s === S.Run) this.legs(b, dt); return; } b.free = 1; if (b.s === S.Air && b.y <= 0) b.s = S.Run; if (b.s === S.Dash && b.t > 0.3) b.s = S.Run; this.keep(m); this.legs(b, dt);
     m.block = toward(m.block, m.pc && m.ball >= 0 ? 1 : 0, dt * 9);
   }
   private drive(m: Man, c: Cmd, dt: number) {
-    const b = m.b, T = m.tn, ready = this.live; this.age(m, dt); b.t += dt; b.n++; b.free = 1; b.yaw = wrap(c.yaw); m.pitch = clamp(c.pitch, -1.2, 1.1); let ix = c.x, iz = c.z, im = len(ix, iz); if (im > 1) { ix /= im; iz /= im; im = 1; } if (im < 0.08) ix = iz = im = 0;
+    const b = m.b, T = m.tn, ready = this.live; this.age(m, dt); const cl = lv(m, 'clutch'); m.few = cl && this.alive(m.team) <= cl + 1 ? cl : 0; b.t += dt; b.n++; b.free = 1; b.yaw = wrap(c.yaw); m.pitch = clamp(c.pitch, -1.2, 1.1); let ix = c.x, iz = c.z, im = len(ix, iz); if (im > 1) { ix /= im; iz /= im; im = 1; } if (im < 0.08) ix = iz = im = 0;
     const hit = (now: boolean, was: boolean) => now && !was, dodge = hit(c.dodge, m.pd), jump = hit(c.jump, m.pj), grab = hit(c.catch, m.pc), th = hit(c.throw, m.pt); m.pd = c.dodge; m.pj = c.jump; m.pc = c.catch; m.pt = c.throw; if (!c.throw) { if (m.charge < 0) m.lock = false; }
     // ---- legs
     const fx = sin(b.yaw), fz = cos(b.yaw), f = ix * fx + iz * fz, r = -ix * fz + iz * fx; // forward and right of the eyes
@@ -117,7 +125,7 @@ export class Bout {
     } else if (b.s === S.Air) {
       b.vy -= 10.4 * dt; b.y += b.vy * dt; b.vx += ix * 5 * dt; b.vz += iz * 5 * dt; b.h = toward(b.h, c.dodge ? 1.35 : TALL, dt * 6); if (b.y <= 0) { b.y = 0; b.q = -b.vy; b.vy = 0; b.on = 1; b.s = S.Run; b.t = 0; this.say('land', m.id, -1, -1, b.x, 0, b.z, b.q); }
     } else {
-      const slow = (m.duck ? 0.36 : 1) * (m.charge >= 0 ? 0.9 : 1) * (m.block > 0.3 ? 0.7 : 1) * (m.hurt < 0.3 ? 0.4 : 1), top = f >= 0 ? T.fwd : T.back, n = Math.abs(f) + Math.abs(r) || 1, vmax = ((Math.abs(f) * top + Math.abs(r) * T.side) / n) * slow, tx = ix * vmax, tz = iz * vmax, dx = tx - b.vx, dz = tz - b.vz, d = len(dx, dz), a = (im ? T.push : T.stop) * dt * (d > 3 ? 1.15 : 1), k = d > a ? a / d : 1; b.vx += dx * k; b.vz += dz * k; b.h = toward(b.h, m.duck ? DUCK : TALL, dt * 9);
+      const slow = (m.duck ? 0.36 : 1) * (m.charge >= 0 ? 0.9 : 1) * (m.block > 0.3 && lv(m, 'wall') < 2 ? 0.7 : 1) * (m.hurt < 0.3 ? 0.4 : 1) * (this.phase === 'play' && this.t < 5 ? 1 + [0, 0.1, 0.16][lv(m, 'burst')] : 1) * (1 + [0, 0.05, 0.09][m.keen]), top = f >= 0 ? T.fwd : T.back, n = Math.abs(f) + Math.abs(r) || 1, vmax = ((Math.abs(f) * top + Math.abs(r) * T.side) / n) * slow, tx = ix * vmax, tz = iz * vmax, dx = tx - b.vx, dz = tz - b.vz, d = len(dx, dz), a = (im ? T.push : T.stop) * dt * (d > 3 ? 1.15 : 1), k = d > a ? a / d : 1; b.vx += dx * k; b.vz += dz * k; b.h = toward(b.h, m.duck ? DUCK : TALL, dt * 9);
     }
     b.x += b.vx * dt; b.z += b.vz * dt; this.keep(m); this.legs(b, dt);
     // ---- hands
@@ -141,13 +149,13 @@ export class Bout {
   /** How much a run-up is helping: 1 flat out at the target, below 0 going backward. */
   static runup(m: Man) { const b = m.b, f = b.vx * sin(b.yaw) + b.vz * cos(b.yaw); return f >= 0 ? sat(f / (m.tn.fwd * 0.88)) : -sat(-f / m.tn.back); }
   static perfect(m: Man, h = m.charge) { const T = m.tn.fill; return h >= T * 0.86 && h <= T + 0.2; }
-  static shaky(m: Man, h = m.charge) { return sat((h - m.tn.fill - 0.45) / 1.1); }
+  static shaky(m: Man, h = m.charge) { return sat((h - m.tn.fill - 0.45) / 1.1) * [1, 0.5, 0][lv(m, 'steady')]; }
   /** Half the width of the cone the ball leaves in, in radians. This is what the ring on screen shows. */
   static spread(m: Man, h = m.charge) {
     const b = m.b, run = Bout.runup(m), side = sat(Math.abs(-b.vx * cos(b.yaw) + b.vz * sin(b.yaw)) / m.tn.side), p = Bout.power(m, h);
-    return m.tn.spread * (run >= 0 ? 1 - 0.58 * run : 1 - 0.75 * run) * (1 + 0.45 * side * (1 - Math.max(0, run))) * (Bout.perfect(m, h) ? 0.6 : lerp(1.25, 0.95, p)) * (1 + 1.6 * Bout.shaky(m, h)) * (b.s === S.Air ? 1.35 : 1) * (m.duck ? 1.15 : 1);
+    return m.tn.spread * (run >= 0 ? 1 - 0.58 * run : 1 - 0.75 * run) * (1 + 0.45 * side * (1 - Math.max(0, run))) * (Bout.perfect(m, h) ? 0.6 : lerp(1.25, 0.95, p)) * (1 + 1.6 * Bout.shaky(m, h)) * (b.s === S.Air ? 1.35 : 1) * (m.duck ? 1.15 : 1) * (m.hot > 0 ? [1, 0.7, 0.6][lv(m, 'hothand')] : 1) * [1, 0.86, 0.78][m.few] * (len(b.vx, b.vz) < 0.7 ? [1, 0.8, 0.68][lv(m, 'sniper')] : 1);
   }
-  static speed(m: Man, h = m.charge) { const run = Bout.runup(m), p = Bout.power(m, h); return lerp(8, m.tn.throwV, Math.pow(p, 0.85)) * (run >= 0 ? 1 + 0.22 * run : 1 + 0.2 * run) * (Bout.perfect(m, h) ? 1.04 : 1) * (m.b.s === S.Air ? 1.04 : 1); }
+  static speed(m: Man, h = m.charge) { const run = Bout.runup(m), p = Bout.power(m, h); return lerp(8, m.tn.throwV, Math.pow(p, 0.85)) * (run >= 0 ? 1 + [0.22, 0.27, 0.31][lv(m, 'freight')] * run : 1 + 0.2 * run) * (Bout.perfect(m, h) ? [1.04, 1.09, 1.12][lv(m, 'heater')] : 1) * [1, 1.04, 1.06][Math.max(m.few, m.keen)] * (m.b.s === S.Air ? 1.04 : 1); }
   hand(m: Man): [number, number, number] { const b = m.b, fx = sin(b.yaw), fz = cos(b.yaw), k = b.h / TALL; return [b.x + fx * 0.42 - fz * 0.2, b.y + 1.66 * k, b.z + fz * 0.42 + fx * 0.2]; }
   /** Where the eyes land: an opponent in the way, else a point across the court. */
   look(m: Man, yaw = m.b.yaw, pitch = m.pitch): [number, number, number] {
@@ -171,7 +179,7 @@ export class Bout {
     this.launch(m, q, from, [vx, vy, vz], perfect); this.threw(q, m);
   }
   launch(m: Man, q: Ball, p: readonly number[], v: readonly number[], perfect: boolean) {
-    q.st = 'live'; q.by = m.id; q.off = -1; q.n++; q.x = p[0]; q.y = p[1]; q.z = p[2]; q.vx = v[0]; q.vy = v[1]; q.vz = v[2]; q.t = 0; q.cold = false; q.perfect = perfect; q.from = [m.b.x, m.b.z]; m.ball = -1; m.held = 0; m.charge = -1; m.thrown = 0; m.follow = 0; m.s.throws++; const sp = Math.hypot(v[0], v[1], v[2]); m.s.best = Math.max(m.s.best, sp); this.volley[m.team] = this.tick; this.say('throw', m.id, -1, q.id, q.x, q.y, q.z, sp, +perfect);
+    q.st = 'live'; q.by = m.id; q.off = -1; q.n++; q.x = p[0]; q.y = p[1]; q.z = p[2]; q.vx = v[0]; q.vy = v[1]; q.vz = v[2]; q.t = 0; q.cold = false; q.perfect = perfect; q.run = Bout.runup(m) > 0.55; if (perfect) m.s.perfect++; q.from = [m.b.x, m.b.z]; m.ball = -1; m.held = 0; m.charge = -1; m.thrown = 0; m.follow = 0; m.s.throws++; const sp = Math.hypot(v[0], v[1], v[2]); m.s.best = Math.max(m.s.best, sp); this.volley[m.team] = this.tick; this.say('throw', m.id, -1, q.id, q.x, q.y, q.z, sp, +perfect);
   }
   private drop(m: Man, vx: number, vy: number, vz: number) { const q = this.balls[m.ball]; if (!q) return; m.ball = -1; m.held = 0; m.charge = -1; q.st = 'loose'; q.vx = vx; q.vy = vy; q.vz = vz; q.by = -1; q.t = 0; m.picked = -0.35; this.say('drop', m.id, -1, q.id, q.x, q.y, q.z); }
   private carry(m: Man) { if (m.ball < 0) return; const q = this.balls[m.ball], h = this.hand(m); q.st = 'held'; q.x = h[0]; q.y = h[1] - (m.charge >= 0 ? 0 : 0.5); q.z = h[2]; q.vx = m.b.vx; q.vy = 0; q.vz = m.b.vz; q.by = m.id; if (this.boss && q.cold && Math.abs(m.b.z) >= ATTACK) { q.cold = false; this.say('clear', m.id); } }
@@ -188,7 +196,7 @@ export class Bout {
     }
     q.spin += sp * dt * 6; if (q.st === 'loose' && Math.abs(q.z) < 0.35 && len(q.vx, q.vz) < 0.2 && this.live) { q.still += dt; if (q.still > 4 && this.t > 8) { q.vz = (q.id + this.tick) % 2 ? 1.6 : -1.6; q.still = 0; } } else q.still = 0; // nobody wants one sitting on the line
   }
-  private dead(q: Ball) { if (q.st === 'live') { if (q.off < 0 && q.t < 3) { for (const m of this.men) if (m.seen.has(q.n * 16 + q.id)) { m.seen.delete(q.n * 16 + q.id); if (m.where === 'in' && m.local) { m.s.dodges++; if (!this.boss) this.claim({ k: 'near', who: m.id, ball: q.id, n: q.n }); this.say('near', m.id, q.by, q.id, q.x, q.y, q.z, 0); } } } q.st = 'loose'; } else if (q.st === 'pop') q.st = 'loose'; }
+  private dead(q: Ball) { if (q.st === 'live') { if (q.off < 0 && q.t < 3) { for (const m of this.men) if (m.seen.has(q.n * 16 + q.id)) { m.seen.delete(q.n * 16 + q.id); if (m.where === 'in' && m.local) { m.s.dodges++; m.cool *= [1, 0.5, 0][lv(m, 'ghost')]; if (!this.boss) this.claim({ k: 'near', who: m.id, ball: q.id, n: q.n }); this.say('near', m.id, q.by, q.id, q.x, q.y, q.z, 0); } } } q.st = 'loose'; } else if (q.st === 'pop') q.st = 'loose'; }
   /** Does this ball, moving from (x,y,z) to where it is now, meet anybody whose fate is decided on this phone? */
   private meet(q: Ball, x: number, y: number, z: number): boolean {
     const th = this.men[q.by]; if (!th || !this.live) return false; const sx = q.x - x, sy = q.y - y, sz = q.z - z, ss = sx * sx + sz * sz, v = Math.hypot(q.vx, q.vy, q.vz);
@@ -198,7 +206,7 @@ export class Bout {
       // hands first: they reach further than the body
       if (m.grab < m.tn.window * clamp(1.3 - v * 0.024, 0.66, 1.12) && m.ball < 0 && d < m.tn.catchR && face > 0.12 && py > b.y + 0.12 && py < top + 0.5) { this.decide({ k: 'catch', who: m.id, ball: q.id, n: q.n }); return true; }
       if (q.st === 'pop') continue; if (d < 0.95 || (d < 2.8 && m.cool > m.tn.dashCool - 0.7)) m.seen.add(q.n * 16 + q.id);
-      if (m.block > 0.45 && m.ball >= 0 && d < 0.5 && face > 0.3 && py > b.y + 0.55 && py < top + 0.25) { this.decide({ k: 'block', who: m.id, ball: q.id, n: q.n }); return true; }
+      const wall = lv(m, 'wall'); if (m.block > 0.45 && m.ball >= 0 && d < 0.5 + wall * 0.05 && face > 0.3 - wall * 0.15 && py > b.y + 0.55 && py < top + 0.25) { this.decide({ k: 'block', who: m.id, ball: q.id, n: q.n }); return true; }
       if (d < 0.2 + BALL && py > b.y - BALL && py < top + BALL * 0.4) { this.decide({ k: 'hit', who: m.id, ball: q.id, n: q.n }); return true; }
     }
     return false;
@@ -209,12 +217,13 @@ export class Bout {
     const q = this.balls[c.ball], m = this.men[c.who]; if (c.k === 'near') { if (m && !m.local) m.s.dodges++; return; } if (!q || !m || q.n !== c.n || (q.st !== 'live' && q.st !== 'pop' && q.t > 1.7) || m.where !== 'in') return; const th = this.men[q.by]; if (!th) return; const fx = sin(m.b.yaw), fz = cos(m.b.yaw); if (this.boss && !m.local) { q.x = m.b.x + fx * 0.3; q.y = m.b.y + m.b.h * 0.65; q.z = m.b.z + fz * 0.3; } const v = Math.hypot(q.vx, q.vy, q.vz);
     if (c.k === 'catch') {
       const pop = q.off; m.seen.delete(q.n * 16 + q.id); q.st = 'held'; q.off = -1; q.n++; q.cold = false; m.ball = q.id; m.held = 0; m.grab = NEVER; m.tired = 0; m.caught = 0; m.lock = m.pt; m.s.catches++; this.say('catch', m.id, th.id, q.id, q.x, q.y, q.z, v, +(pop >= 0)); if (!this.boss) return;
-      if (th.where === 'in') this.out(th, m, q, true); const back = pop >= 0 && this.men[pop].where !== 'in' ? this.men[pop] : this.queue(m.team)[0]; if (back && back.where !== 'back') { m.s.saves++; this.recall(back, m); }
-    } else if (c.k === 'block') { q.st = 'loose'; q.n++; const k = 0.32; q.vx = fx * v * k + this.bell() * 2.5; q.vz = fz * v * k + this.bell() * 1.5; q.vy = 1.5 + this.rnd() * 2.5; q.t = 0; m.s.blocks++; this.say('block', m.id, th.id, q.id, q.x, q.y, q.z, v); if (this.boss && v > 20 && this.rnd() < (v - 20) * 0.07) this.drop(m, fx * 1.5 + this.bell() * 2, 1.5, fz * 1.5); }
+      if (th.where === 'in') this.out(th, m, q, true); const back = pop >= 0 && this.men[pop].where !== 'in' ? this.men[pop] : this.queue(m.team)[0], many = lv(m, 'rally') > 0 && this.queue(m.team).length >= (lv(m, 'rally') > 1 ? 3 : 5); if (back && back.where !== 'back') { m.s.saves++; this.recall(back, m); } const two = many ? this.queue(m.team)[0] : null; if (two) { m.s.saves++; this.recall(two, m); }
+    } else if (c.k === 'block') { q.st = 'loose'; q.n++; const k = 0.32; q.vx = fx * v * k + this.bell() * 2.5; q.vz = fz * v * k + this.bell() * 1.5; q.vy = 1.5 + this.rnd() * 2.5; q.t = 0; m.s.blocks++; this.say('block', m.id, th.id, q.id, q.x, q.y, q.z, v); if (this.boss && v > 20 && !lv(m, 'wall') && this.rnd() < (v - 20) * 0.07) this.drop(m, fx * 1.5 + this.bell() * 2, 1.5, fz * 1.5); }
     else { q.st = 'pop'; q.off = m.id; q.t = 0; const nx = q.x - m.b.x, nz = q.z - m.b.z, d = len(nx, nz) || 1, dot = (q.vx * nx + q.vz * nz) / d; q.vx = (q.vx - (1.5 * dot * nx) / d) * 0.42 + this.bell(); q.vz = (q.vz - (1.5 * dot * nz) / d) * 0.42 + this.bell(); q.vy = Math.max(1.2, 1.8 + this.rnd() * 3.2 + q.vy * 0.2); if (!this.boss) return; this.out(m, th, q, false); }
   }
+  private scored(by: Man, q: Ball) { by.s.hits++; if (q.run) by.s.runs++; const h = lv(by, 'hothand'); if (h) by.hot = h > 1 ? 12 : 8; }
   private out(m: Man, by: Man, q: Ball, caught: boolean) {
-    if (m.where !== 'in') return; const v = Math.hypot(q.vx, q.vz) || 1; if (this.drill) { if (!caught) { by.s.hits++; m.hurt = 0; m.hx = q.vx / v; m.hz = q.vz / v; } this.say('hit', m.id, by.id, q.id, m.b.x, m.b.y + 1.1, m.b.z, v, +caught); return; } if (m.ball >= 0) this.drop(m, m.b.vx * 0.4 + this.bell(), 1, m.b.vz * 0.4 + this.bell()); m.where = 'going'; m.wait = caught ? 0.7 : 0.55; m.stuck = 0; m.order = ++this.outs + this.set * 1000; m.hurt = caught ? NEVER : 0; m.hx = q.vx / v; m.hz = q.vz / v; m.charge = -1; m.block = 0; m.duck = false; m.grab = NEVER; m.s.outs++; if (!caught) by.s.hits++; this.last = by.team; this.alarm = this.tick;
+    if (m.where !== 'in') return; const v = Math.hypot(q.vx, q.vz) || 1; if (this.drill) { if (!caught) { this.scored(by, q); m.hurt = 0; m.hx = q.vx / v; m.hz = q.vz / v; } this.say('hit', m.id, by.id, q.id, m.b.x, m.b.y + 1.1, m.b.z, v, +caught); return; } if (m.ball >= 0) this.drop(m, m.b.vx * 0.4 + this.bell(), 1, m.b.vz * 0.4 + this.bell()); m.where = 'going'; m.wait = caught ? 0.7 : 0.55; m.stuck = 0; m.order = ++this.outs + this.set * 1000; m.hurt = caught ? NEVER : 0; m.hx = q.vx / v; m.hz = q.vz / v; m.charge = -1; m.block = 0; m.duck = false; m.grab = NEVER; m.s.outs++; if (!caught) this.scored(by, q); this.last = by.team; this.alarm = this.tick;
     this.say('hit', m.id, by.id, q.id, m.b.x, m.b.y + 1.1, m.b.z, v, +caught);
   }
   /** Somebody caught one: back in you come. */

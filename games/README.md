@@ -10,8 +10,8 @@
 | **Tap Tap Revenge v2** | Rhythm game with 100 songs | [**Download** (about 140 MB, use Wi-Fi)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/tap-tap-revenge-v2/TapTapRevengeV2.apk) |
 | **Cold Bore** | First-person sniper, with a career and Wi-Fi multiplayer | [**Download** (about 160 MB, use Wi-Fi)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/cold-bore/ColdBore.apk) |
 | **Untagged** | Indoor tag: chase or be chased, with a career, time trials, stunts and two-player Wi-Fi | [**Download** (16 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/untagged/Untagged.apk) |
-| **Crux** | Rock climbing with a button for each hand: 12 routes, races, and a cliff with the sea rising behind you | [**Download** (17 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/crux/Crux.apk) |
-| **Rubber Match** | First-person 8v8 dodgeball, with a career and Wi-Fi for up to eight phones | [**Download** (15 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/rubber-match/RubberMatch.apk) |
+| **Crux** | Rock climbing with a stick for each hand: 12 routes, races, and a cliff with the sea rising behind you | [**Download** (17 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/crux/Crux.apk) |
+| **Rubber Match** | First-person 8v8 dodgeball: work your way off the bench and up five divisions, or play over Wi-Fi with up to eight phones | [**Download** (15 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/rubber-match/RubberMatch.apk) |
 
 **First time installing?** Android will ask you to allow "install unknown apps" for your browser or Files app. Play Protect may also warn you, because these games don't come from the Play Store.
 
