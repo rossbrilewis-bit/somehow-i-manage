@@ -1,0 +1,9 @@
+{
+  "appId": "com.lowpass.game",
+  "appName": "Low Pass",
+  "webDir": "dist",
+  "backgroundColor": "#0b1a2b",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" },
+  "plugins": { "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0b1a2b" } }
+}

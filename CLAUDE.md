@@ -7,7 +7,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 ## Lessons
 
 **Code copied between games carries its bugs along.**
-- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match` and `backspin`.
+- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match`, `backspin` and `low-pass`. Give each new game its own two ports (`PORT`, `FIND_PORT`): Low Pass and Backspin first picked the same ones. The next free pair is 47990 and 47991.
 - When you fix something in shared code, search every game for it and tell the owner which others have it. Before copying from a game, check the newest game for fixes it lacks.
 
 **A check that passes on the second try has failed once.**
@@ -20,7 +20,9 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **Test slow phones and bad WiFi from the start.** Most WiFi bugs only showed up there.
 - One phone taking over 30 seconds to load. A "go" message can arrive before a phone is ready for it, so remember it.
 - 15% of packets lost and the rest delayed.
-- A player leaving, both host and guest, during loading and during play.
+- A player leaving, both host and guest, during loading and during play. Two bugs hid in the loading part: a guest who left while the host was loading stayed in the match, frozen, because there was no match yet to take them out of. And when the host left, a guest still loading kept the loading screen for good. `rubber-match` still has both, and `backspin` reads the same but has not been tried (`left` and `menu` in `src/app/game.ts`); Low Pass has the fix and the test (`LOADLEAVE` in `test/wifi.cjs`).
+- Leaving a room and joining another at once, and going back while still joining. The first room's late `stop` closed the second, and going back left the phone in a room nobody could see. Low Pass has the fix (`turn` and `fresh` in `src/net/room.ts`) and the test (`REJOIN` in `test/wifi.cjs`). `untagged`, `rubber-match` and `backspin` have the same lines, not yet tried.
+- A host that is slow to answer. Joining gave up after 4 seconds in every game; Low Pass waits 10 (`PATIENCE` in `LanHub.java`, tested by `native/test/SlowHost.java`). Keep the phone's own reason for a failed join, so a test can print it.
 - Joining many times in a row while the host is sending. Queue the welcome message before adding the guest to the list that gets every message.
 
 **A phone that has just joined a room knows nobody yet.** Its screen is drawn once before the list of players arrives. Backspin crashed there. Show "Joining…" until the list comes.
@@ -45,7 +47,12 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Do not edit source files while a browser test runs.** The dev server swaps the new code into the open pages, and the app forgets it was in a match. Two WiFi tests failed that way with nothing wrong in the game.
 
-**Load graphics behind the loading screen.** The first picture drawn after loading compiles shaders and uploads textures, which froze slow phones just as a match began. Rubber Match draws one hidden picture first (`warm` in `src/app/game.ts`).
+**Load graphics behind the loading screen.** The first picture drawn after loading compiles shaders and uploads textures, which froze slow phones just as a match began. Rubber Match draws one hidden picture first (`warm` in `src/app/game.ts`). That picture turns everything on and then puts it back, so anything that changes what is visible while it is drawn gets put back wrong. Low Pass had holes in the ground that way. Look at a screenshot from high up, not only from where play starts. `gl.finish()` does not wait in a browser, so the loading screen went too soon and the freeze came back: wait on a fence instead (`drawn` in `low-pass/src/app/game.ts`). `rubber-match` still uses `finish`. Draw the picture small, and each piece of ground once.
+
+**Measure a slow load on the emulator before fixing it.** `low-pass/test/probe.js` times every graphics call there and prints what was slow at the end of each run; copy it. Several guesses about Low Pass moved little; the measurement found it in one go.
+- Many small uploads are slow, whatever their size. The ground went over in 1,200 pieces; in a dozen (`tile` in `low-pass/src/gfx/land.ts`) starts fell from about 50 seconds to 21.
+- three.js `PMREMGenerator` (reflections) never works smaller than 256, whatever size you ask for. Low Pass uses 64 (`src/gfx/view.ts`) and looks the same.
+- A start time close to its limit passes one run and fails the next. Get well under it before releasing.
 
 **The owner's phone is a POCO F7:** 2772 x 1280 at 3 pixels to the point, 120 Hz, Android 15, a camera hole. `rubber-match/test/android.mjs` and its workflow shape the emulator like it. Copy from there. It also deals with these:
 - Play services restart soon after an emulator boots, and Android closes every WebView app with them. Switch them off for the test.

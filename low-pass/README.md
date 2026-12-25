@@ -1,0 +1,52 @@
+# Low Pass
+
+Jet racing close to the ground, for Android. The lower you fly, the faster your burner charges.
+
+- **Career:** thirty events in five leagues, from the Barnstormers up. Races, armed races, knockouts, dogfights, team battles, ring runs, flying under the radar, strikes and chases. Each league ends with an ace. Prize money buys planes, upgrades and paint.
+- **Quick flight:** any event on any course, either way round.
+- **WiFi:** up to eight phones on the same network, or one phone's hotspot. Computer pilots fill the empty places. No internet needed.
+- **First flight:** nine short lessons.
+
+Seven planes, each with six parts to upgrade five times. Six courses: Skarn Fjord, Copper Gulch, Port Vesper, Whitecap Pass, Cinder Isle and Saltline.
+
+## Controls
+
+The left thumb steers from wherever it lands. Resting the right thumb between Burner and Guns holds both.
+
+| Button | What it does | Keys |
+|---|---|---|
+| **Burner** | Much faster, but you turn wider. Fly low to charge it | Space |
+| **Brake** | Turns far tighter | C |
+| **Guns** | Aim at the small circle, where they are going to be. Hold too long and they jam | J |
+| **Missile** | Wait for LOCKED | K |
+| **Flares** | Lose a missile | L |
+| **Roll** | Slips you sideways and shakes off a missile that is close. Climb as you tap it and you flip right round | Q |
+
+On a computer, WASD or the arrow keys steer. Controllers and tilt work too.
+
+## How it is made
+
+TypeScript and three.js in an Android app (Capacitor). The WiFi link started in [Rubber Match](../rubber-match).
+
+| Folder | What is in it |
+|---|---|
+| `src/sim` | Flying, courses, weapons, rules and computer pilots. No graphics, no browser |
+| `src/play` | The career |
+| `src/net`, `native/lan` | Packets, the lobby and the WiFi link |
+| `src/gfx`, `src/app`, `src/ui` | Drawing, camera, controls, sound and menus |
+| `tools` | Makes the skies, ground, music and icon |
+
+How each plane flies is in `src/sim/planes.ts`. The courses are in `src/sim/courses.ts`, and the career's events and prizes in `src/play/career.ts`.
+
+## Working on it
+
+```sh
+npm ci
+npm run dev          # play in a browser
+npm test             # flying, courses, rules, career, and up to eight phones on a bad link
+npm run build
+```
+
+With `npx vite --port 5199` running, `test/play.cjs` flies with real touches and `test/wifi.cjs` plays between browser pages over real sockets. `test/android.mjs` runs the app on an emulator shaped like a POCO F7. Pushing builds the APK, plays it on that emulator, and on `main` publishes it.
+
+Work by others is listed in [LICENSES.md](LICENSES.md).
