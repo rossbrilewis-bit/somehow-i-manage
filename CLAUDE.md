@@ -64,6 +64,9 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **Measure a slow load on the emulator before fixing it.** `low-pass/test/probe.js` times every graphics call there and prints what was slow at the end of each run; copy it. Several guesses about Low Pass moved little; the measurement found it in one go.
 - Many small uploads are slow, whatever their size. The ground went over in 1,200 pieces; in a dozen (`tile` in `low-pass/src/gfx/land.ts`) starts fell from about 50 seconds to 21.
 - three.js `PMREMGenerator` (reflections) never works smaller than 256, whatever size you ask for. Low Pass uses 64 (`src/gfx/view.ts`) and looks the same.
+- Every different shader costs a slow phone a second or two. Numbers written into a shader's text make a new one each time; hand them over as a uniform and one shader does for every surface (`surf` in `last-ups/src/gfx/mat.ts`). Last Ups went from 20 to 12.
+- Work reflections out beforehand and ship them (`last-ups/dev/env.cjs`). three.js 0.188 keeps them as a cube in several sizes, not the flat sheet of older versions.
+- Ask for every shader (`compileAsync`) before drawing anything. Drawing first builds the shadow shaders without the lamp, then again with it on the first picture in play.
 - A start time close to its limit passes one run and fails the next. Get well under it before releasing.
 
 **The owner's phone is a POCO F7:** 2772 x 1280 at 3 pixels to the point, 120 Hz, Android 15, a camera hole. `rubber-match/test/android.mjs` and its workflow shape the emulator like it. Copy from there. It also deals with these:
@@ -85,7 +88,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Every step down needs a way back up.** The pacing rule halved the pictures on a 60 Hz screen after one hard moment and stayed there until the game was closed.
 
-**Count what is built during play; it should be nothing.** Every shader compiled in the middle of a race is a freeze. Low Pass built two when a rival first came close and one for the first rocket. `race` in `low-pass/test/play.cjs` counts them. In three.js, switching `transparent` on a two-sided material rebuilds it: keep two materials and swap them.
+**Count what is built during play; it should be nothing.** Every shader compiled in the middle of a race is a freeze. Low Pass built two when a rival first came close and one for the first rocket. `race` in `low-pass/test/play.cjs` counts them. Start counting the instant the loading screen goes, and try every place: slow phones draw shadows every other picture, and when the hidden loading picture was one without, the players' shadow shader was built on the first picture in play (`built` in `last-ups/test/play.cjs`). In three.js, switching `transparent` on a two-sided material rebuilds it: keep two materials and swap them.
 
 **Check that every goal can be reached.** Have computer players of several abilities try each one. Low Pass does it for the whole career (`goals` in `low-pass/test/run.ts`, `low-pass/dev/story.ts`). It found a boss fight that never ended and radar sites in pits nobody could shoot into. Drop In asked for 50 metres of rail on routes where even the best rider gets 25. When how the game plays changes, work the medals out again (`drop-in/dev/mkmedals.sh`).
 
