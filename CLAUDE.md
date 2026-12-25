@@ -60,7 +60,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **A thumb never comes back to exactly where it started.** In Drop In that left a slight steer on, and the rider drifted past every ramp. Let small offsets fade, and steer gently towards the next thing when nobody is steering.
 
-**Even beats fast.** On a 120 Hz phone, Low Pass drew some pictures after one refresh and some after two. That averaged 94 a second and still looked like skipping. Draw on every refresh or every second one, never a mix, and raise the sharpness only between flights (`low-pass/src/app/pace.ts`). `backspin`, `rubber-match`, `untagged` and `drop-in` still raise it during play, the rule that did this in Low Pass; not tried there.
+**Even beats fast.** On a 120 Hz phone, Low Pass drew some pictures after one refresh and some after two. That averaged 94 a second and still looked like skipping. Draw on every refresh or every second one, never a mix, and raise the sharpness only between flights (`low-pass/src/app/pace.ts`). `backspin`, `rubber-match` and `untagged` still raise it during play, the rule that did this in Low Pass; not tried there. Drop In has its own rule for 120 Hz (`drop-in/src/app/sharp.ts`).
 
 **Count what is built during play; it should be nothing.** Every shader compiled in the middle of a race is a freeze. Low Pass built two when a rival first came close and one for the first rocket. `race` in `low-pass/test/play.cjs` counts them. In three.js, switching `transparent` on a two-sided material rebuilds it: keep two materials and swap them.
 
