@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "vite-node test/run.ts"
+    "test": "bash test/all.sh"
   },
   "dependencies": {
     "@capacitor/app": "^7.1.2",

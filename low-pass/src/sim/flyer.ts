@@ -34,7 +34,7 @@ export class Flyer {
     const K = this.kit, w = this.trick, speedy = clamp(this.v / K.top, 0.5, 1.5);
     this.braking = c.brake && !w; this.burning = c.burn && !this.braking && this.juice > 0; if (this.burning && o.drain) this.juice = Math.max(0, this.juice - 21 * dt); if (this.juice <= 0) this.burning = false;
     // speed
-    this.surge = Math.max(0, this.surge - dt); const want = K.top * o.boost * (this.burning ? K.push : this.braking ? 0.56 : 1) * (1 + 0.07 * this.draft) * (this.surge > 0 ? 1.12 : 1) * (this.off > 0.2 ? 0.8 : 1), gap = want - this.v; this.v += gap > 0 ? Math.min(gap, K.acc * (this.burning ? 2.1 : 1) * dt) : Math.max(gap, -(this.braking ? 105 : K.glide ? 15 : 34) * dt); this.v -= Math.sin(this.pitch) * (K.glide ? 24 : 13) * dt; if (this.v < K.top * 0.35) this.v = K.top * 0.35;
+    this.surge = Math.max(0, this.surge - dt); const want = K.top * o.boost * (this.burning ? K.push : this.braking ? 0.56 : 1) * (1 + 0.07 * this.draft) * (this.surge > 0 ? 1.12 : 1) * (this.off > 0.2 ? 0.8 : 1), gap = want - this.v; this.v += gap > 0 ? Math.min(gap, K.acc * (this.burning ? 2.1 : K.glide && this.v > K.top * 0.7 ? 0.35 : 1) * dt) : Math.max(gap, -(this.braking ? 105 : K.glide ? 5 : 34) * dt); this.v -= Math.sin(this.pitch) * (K.glide ? 60 : 13) * dt; if (this.v < K.top * 0.35) this.v = K.top * 0.35;
     // turning
     const rate = K.turn * (this.braking ? 1.95 : this.burning ? 0.74 : 1) * (1.12 - 0.12 * speedy), goal = c.x * rate; this.turning += (goal - this.turning) * near(this.braking ? 8 : 6.2, dt);
     if (w === 'flip') { // half a loop with a roll off the top
