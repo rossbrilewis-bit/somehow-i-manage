@@ -1,0 +1,24 @@
+// Fetching and unpacking. Every file is asked for once, and the loading bar is told how much has arrived.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+const at = import.meta.env.DEV ? '/' : '', base = at + 'a/';
+let ktx: KTX2Loader, glb: GLTFLoader; const kept = new Map<string, Promise<any>>();
+export let asked = 0, came = 0;
+export const progress = () => (asked ? came / asked : 0);
+export const recount = () => { asked = came = 0; };
+export function start(R: THREE.WebGLRenderer) { ktx = new KTX2Loader().setTranscoderPath(at + 'basis/').setWorkerLimit(3).detectSupport(R); glb = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); }
+/** try again a few times: phones drop things on the way */
+async function get(url: string): Promise<ArrayBuffer> { for (let t = 0; ; t++) { try { const r = await fetch(base + url); if (!r.ok) throw new Error(url + ' ' + r.status); return await r.arrayBuffer(); } catch (e) { if (t > 3) throw e; await new Promise(ok => setTimeout(ok, 300 * 2 ** t)); } } }
+const once = <T>(k: string, f: () => Promise<T>): Promise<T> => { let p = kept.get(k); if (!p) { asked++; p = f().then(v => { came++; return v; }, e => { kept.delete(k); came++; throw e; }); kept.set(k, p); } return p; };
+export const tex = (name: string, o: { srgb?: boolean; wrap?: boolean; aniso?: number } = {}) => once<THREE.CompressedTexture>('t' + name, async () => { const b = await get(name + '.ktx2'), t = await new Promise<THREE.CompressedTexture>((ok, no) => (ktx as any).parse(b, ok, no)); t.wrapS = t.wrapT = o.wrap === false ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping; t.anisotropy = o.aniso ?? 4; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; /* our shaders do their own sums on colours */ t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; });
+export const model = (name: string) => once<Record<string, THREE.BufferGeometry>>('m' + name, async () => { const g = await glb.parseAsync(await get(name + '.glb'), ''), o: Record<string, THREE.BufferGeometry> = {}; g.scene.updateMatrixWorld(true); g.scene.traverse(n => { const m = n as THREE.Mesh; if (!m.isMesh) return; const q = m.geometry; /* two levels of detail that came out the same share one shape: only undo it once */ if (!q.userData.done) { q.userData.done = true; plain(q, m.matrixWorld); } o[m.name] = q; }); return o; });
+/** undo the squeezing of positions, so that every mesh is in metres */
+function plain(g: THREE.BufferGeometry, m: THREE.Matrix4) { const p = g.getAttribute('position') as THREE.BufferAttribute, n = p.count, a = new Float32Array(n * 3), v = new THREE.Vector3(); for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); a[i * 3] = v.x; a[i * 3 + 1] = v.y; a[i * 3 + 2] = v.z; } g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const u = g.getAttribute('uv') as THREE.BufferAttribute | undefined; void u; g.computeBoundingSphere(); g.computeBoundingBox(); }
+export const json = <T>(name: string) => once<T>('j' + name, async () => JSON.parse(new TextDecoder().decode(await get(name + '.json'))));
+export const bin = (name: string) => once<ArrayBuffer>('b' + name, () => get(name));
+export const picture = (name: string) => once<THREE.Texture>('p' + name, async () => { const b = await createImageBitmap(new Blob([await get(name)], { type: 'image/webp' }), { imageOrientation: 'flipY', colorSpaceConversion: 'none' }), t = new THREE.Texture(b as any); t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; return t; });
+/** several pictures of one size as the layers of one: so that different plants can be drawn together */
+export async function stack(names: string[]): Promise<THREE.CompressedArrayTexture> { const T = await Promise.all(names.map(n => tex(n, { wrap: false }))), a = T[0], mips = a.mipmaps!.map((m, l) => { const one = (m as any).data.length, d = new Uint8Array(one * T.length); T.forEach((t, i) => d.set((t.mipmaps![l] as any).data, i * one)); return { data: d, width: m.width, height: m.height }; }), t = new THREE.CompressedArrayTexture(mips as any, a.image.width, a.image.height, T.length, a.format as any, a.type); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true; for (const n of names) kept.delete('t' + n); return t; }
+export const forget = (k: RegExp) => { for (const n of kept.keys()) if (k.test(n)) kept.delete(n); };

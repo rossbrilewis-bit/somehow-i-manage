@@ -1,0 +1,62 @@
+"""Wheels drawn from scratch, for the cars whose own were flat or bent. usage: python rims.py CARS_DIR   (changes the .npz files in place; run after cars.py, before pack.mjs)"""
+import sys, json, math, numpy as np
+d = sys.argv[1]
+KIND = {  # spokes, twist (radians from hub to rim), width at hub and rim, how far the middle sits in, thickness, colour, roughness, lip colour
+    'vela': dict(n=10, twist=.62, w=(.034, .062), dish=.035, t=.02, col=(.42, .235, .10), r=.24, lip=(.5, .3, .15), split=0, hub=.062, cap=(.02, .02, .022)),
+    'goblin': dict(n=10, twist=.0, w=(.026, .018), dish=.045, t=.026, col=(.045, .045, .05), r=.3, lip=(.35, .35, .36), split=.055, hub=.06, cap=(.5, .2, .02)),
+    'falke': dict(n=16, twist=.0, w=(.016, .017), dish=.03, t=.024, col=(.55, .56, .58), r=.26, lip=(.75, .75, .77), split=.0, hub=.07, cap=(.03, .03, .035), cross=.17),
+    'brannock': dict(n=5, twist=.0, w=(.058, .05), dish=.05, t=.035, col=(.06, .06, .065), r=.4, lip=(.82, .82, .84), split=0, hub=.066, cap=(.75, .75, .77)),
+}
+def shell(quads, col, mat, crease=38):  # quads or triangles of points to a mesh with soft normals across gentle bends
+    T = [];
+    for q in quads: q = [np.array(p, float) for p in q]; T += [(q[0], q[1], q[2])] + ([(q[0], q[2], q[3])] if len(q) == 4 else [])
+    T = np.array(T); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); l = np.linalg.norm(n, axis=1); T, n, l = T[l > 1e-10], n[l > 1e-10], l[l > 1e-10]; u = n / l[:, None]; at = {}
+    for i, t in enumerate(T):
+        for p in t: at.setdefault(tuple(p.round(5)), []).append(i)
+    P, N, I, seen = [], [], [], {}
+    for i, t in enumerate(T):
+        for p in t:
+            m = sum((n[j] for j in at[tuple(p.round(5))] if u[j] @ u[i] > math.cos(math.radians(crease))), np.zeros(3)); m /= np.linalg.norm(m) + 1e-12; k = (*p.round(5), *m.round(2))
+            if k not in seen: seen[k] = len(P); P.append(p); N.append(m)
+            I.append(seen[k])
+    P = np.array(P); return dict(P=P, N=np.array(N), U=np.zeros((len(P), 2)), I=np.array(I), col=np.tile(col, (len(P), 1)), mat=np.tile([mat, 1, 0], (len(P), 1)))
+def lathe(prof, seg, col, r): a = np.arange(seg + 1) / seg * 2 * math.pi; at = lambda x, q, t: (x, q * math.cos(t), q * math.sin(t)); return shell([(at(*p, a[i]), at(*q, a[i]), at(*q, a[i + 1]), at(*p, a[i + 1])) for p, q in zip(prof, prof[1:]) for i in range(seg)], col, r)
+def blade(K, rim, xf, th0, side, lean):  # one spoke from the hub to the rim
+    M = 7; rows = []
+    for k in range(M + 1):
+        t = k / M; r = K['hub'] * .8 + (rim - .012 - K['hub'] * .8) * t; th = th0 + K['twist'] * t ** 1.25 + side * K.get('split', 0) / max(rim, .1) * t * 1.7 + lean * K.get('cross', 0) * t; w = (K['w'][0] + (K['w'][1] - K['w'][0]) * t) / 2; x = xf - K['dish'] * (1 - t) ** 1.6 - .006 * math.sin(t * math.pi); c, s = math.cos(th), math.sin(th); o = np.array([0, c * r, s * r]); e = np.array([0, -s, c]); X = np.array([1., 0, 0]); tip = .012 if K['twist'] else 0; b = min(w * .45, .006); tk = K['t'] * (1.15 - .35 * t)
+        rows.append([o + X * (x - tk) - e * w * .8, o + X * (x - b) - e * w + X * -tip, o + X * (x - tip) - e * (w - b), o + X * x + e * (w - b), o + X * (x - b) + e * w, o + X * (x - tk) + e * w * .8])
+    return [(rows[k][i], rows[k][j], rows[k + 1][j], rows[k + 1][i]) for k in range(M) for i, j in ((0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0))]
+for key, K in KIND.items():
+    f = f'{d}/{key}.npz'; z = dict(np.load(f)); info = json.load(open(f'{d}/{key}.json')); w, rim = info['w'][0], info['rim']; h = w / 2; tyre = z['wheel_mat'].reshape(-1, 3)[:, 2] > 4.5; xf = h - .022; B = []
+    prof = [(h - .006, rim + .010), (h - .003, rim + .004), (h - .006, rim - .004), (h - .02, rim - .009), (h - .045, rim - .014), (h - .075, rim - .03), (-h + .04, rim - .035), (-h + .015, rim - .012), (-h + .006, rim + .006)]; B.append(lathe(prof[:5], 48, K['lip'], .16)); B.append(lathe(prof[4:], 32, tuple(c * .5 for c in K['col']), .45))
+    q = []
+    for i in range(K['n']):
+        th = i / K['n'] * 2 * math.pi
+        for side, lean in ([(0, 0)] if not K.get('split') and not K.get('cross') else [(-1, 0), (1, 0)] if K.get('split') else [(0, -1), (0, 1)]): q += blade(K, rim, xf, th, side, lean)
+    B.append(shell(q, K['col'], K['r'])); xh = xf - K['dish'] + .004; H = K['hub']; B.append(lathe([(xh - .05, H * 1.02), (xh, H), (xh + .006, H * .9), (xh + .005, H * .5)], 24, K['col'], K['r'])); B.append(lathe([(xh + .004, H * .52), (xh + .02, H * .48), (xh + .024, H * .38), (xh + .022, 0)], 20, K['cap'], .3))
+    for i in range(5):  # nuts
+        a = (i + .5) / 5 * 2 * math.pi; cy, cz = math.cos(a) * H * .73, math.sin(a) * H * .73; g = lathe([(xh, .0085), (xh + .014, .008), (xh + .016, 0)], 6, (.12, .12, .13), .35); g['P'][:, 1] += cy; g['P'][:, 2] += cz; B.append(g)
+    ty = np.flatnonzero(tyre); re = np.full(len(tyre), -1); re[ty] = np.arange(len(ty)); I = z['wheel_I'].reshape(-1, 3); I = re[I[tyre[I].all(1)]].reshape(-1); out = {k: [] for k in ('P', 'N', 'U', 'I', 'col', 'mat', 'ao')}; off = 0
+    for b in B: b['ao'] = np.clip(.3 + (b['P'][:, 0] - (h - .13)) / .12 * .7, .22, 1)
+    B.append(dict(P=z['wheel_P'].reshape(-1, 3)[ty], N=z['wheel_N'].reshape(-1, 3)[ty], U=z['wheel_U'].reshape(-1, 2)[ty], I=I, col=z['wheel_col'].reshape(-1, 3)[ty], mat=z['wheel_mat'].reshape(-1, 3)[ty], ao=z['wheel_ao'][ty]))
+    for b in B:
+        for k in out: out[k].append(b[k] + off if k == 'I' else b[k])
+        off += len(b['P'])
+    for k in out: z['wheel_' + k] = np.concatenate(out[k]).astype('u4' if k == 'I' else 'f4')
+    # the brake disc hides behind the spokes
+    P = z['disc_P'].reshape(-1, 3); P[:, 0] += -.03 - P[:, 0].mean(); P[:, 1:] *= rim * .74 / np.abs(P[:, 1]).max(); z['disc_P'] = P.astype('f4'); info['tris']['wheel'] = len(z['wheel_I']) // 3; np.savez_compressed(f, **z); json.dump(info, open(f'{d}/{key}.json', 'w')); print(key, len(z['wheel_I']) // 3)
+for key in ('cumbre', 'sorano'):
+    f = f'{d}/{key}.npz'; z = dict(np.load(f)); P = z['disc_P'].reshape(-1, 3); P[:, 0] += -.035 - P[:, 0].mean(); z['disc_P'] = P; np.savez_compressed(f, **z)
+# the muscle car's grille and the coupe's were bright metal
+for key, z0, y0, y1 in (('brannock', 2.18, .55, .95), ('falke', 1.75, .35, .85)):
+    f = f'{d}/{key}.npz'; z = dict(np.load(f)); P, c, m = z['trim_P'].reshape(-1, 3), z['trim_col'].reshape(-1, 3), z['trim_mat'].reshape(-1, 3); on = (P[:, 2] > z0) & (P[:, 1] > y0) & (P[:, 1] < y1) & (np.abs(P[:, 0]) < .62) & (m[:, 2] < .5)
+    if key == 'brannock': on &= P[:, 1] > .62
+    c[on] = np.minimum(c[on], .03); m[on, 0] = np.maximum(m[on, 0], .5); m[on, 1] = 0; z['trim_col'], z['trim_mat'] = c, m; np.savez_compressed(f, **z); print(key, 'grille', on.sum())
+def box(x0, x1, y0, y1, z0, z1, col, r, metal=0):
+    p = lambda i: (x1 if i & 1 else x0, y1 if i & 2 else y0, z1 if i & 4 else z0); b = shell([(p(4), p(5), p(7), p(6)), (p(1), p(0), p(2), p(3)), (p(5), p(1), p(3), p(7)), (p(0), p(4), p(6), p(2)), (p(6), p(7), p(3), p(2)), (p(0), p(1), p(5), p(4))], col, r); b['mat'][:, 1] = metal; b['ao'] = np.full(len(b['P']), .55); return b
+f = f'{d}/brannock.npz'; z = dict(np.load(f)); new = [box(-.62, .62, .58, .9, 2.02, 2.1, (.008, .008, .008), .7)] + [box(-.56, .56, .635 + i * .032, .645 + i * .032, 2.1, 2.17, (.09, .09, .095), .35, 1) for i in range(7)] + [box(-.012, .012, .62, .85, 2.12, 2.18, (.12, .12, .125), .35, 1)]; off = len(z['trim_P']) if z['trim_P'].ndim > 1 else len(z['trim_P']) // 3
+for b in new:
+    for k in ('P', 'N', 'U', 'I', 'col', 'mat', 'ao'): v = b[k].reshape(-1) + off if k == 'I' else b[k]; a = z['trim_' + k]; v = v.reshape(-1, 3) if k == 'I' and a.ndim > 1 else v; z['trim_' + k] = np.concatenate([a, v.astype(a.dtype)])
+    off += len(b['P'])
+np.savez_compressed(f, **z)
