@@ -126,7 +126,7 @@ export class Game {
   /** news from another phone moves people: slide them there instead of jumping */
   private eased(f: () => void) { const o = this.actors.map(a => [a.m.b.x, a.m.b.z, a.m.hx, a.m.hy]); f(); this.actors.forEach((a, i) => { const m = a.m; if (m.local) return; const dx = o[i][0] - m.b.x, dz = o[i][1] - m.b.z, far = Math.hypot(dx, dz) > 1.8; a.ex = far ? 0 : a.ex + dx; a.ez = far ? 0 : a.ez + dz; a.ox += o[i][2] - m.hx; a.oy += o[i][3] - m.hy; a.was.x = m.b.x; a.was.z = m.b.z; a.wx = m.hx; a.wy = m.hy; }); }
   /** somebody has gone: the computer takes over */
-  left(phone: number, name: string) { if (this.M?.takeOver(phone, 0.5)) this.hud.toast(`${name} left. The computer plays on.`, 2600); }
+  left(phone: number, name: string) { if (this.M?.takeOver(phone, 0.5)) this.hud.toast(`${name} left. The computer plays on.`, 2600, '', true); }
 
   // ------------------------------------------------------------------ hearing, seeing and saying what happened
   private happen(e: Ev) {
