@@ -9,3 +9,4 @@ wifi_*.png
 *.log
 *.bad
 hub
+*.timestamp-*.mjs
