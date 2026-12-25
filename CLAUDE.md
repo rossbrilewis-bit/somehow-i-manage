@@ -21,6 +21,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 - One phone taking over 30 seconds to load. A "go" message can arrive before a phone is ready for it, so remember it.
 - 15% of packets lost and the rest delayed.
 - A player leaving, both host and guest, during loading and during play. Two bugs hid in the loading part: a guest who left while the host was loading stayed in the match, frozen, because there was no match yet to take them out of. And when the host left, a guest still loading kept the loading screen for good. `rubber-match` still has both, and `backspin` reads the same but has not been tried (`left` and `menu` in `src/app/game.ts`); Low Pass has the fix and the test (`LOADLEAVE` in `test/wifi.cjs`).
+- Leaving a room and joining another at once, and going back while still joining. The first room's late `stop` closed the second, and going back left the phone in a room nobody could see. Low Pass has the fix (`turn` and `fresh` in `src/net/room.ts`) and the test (`REJOIN` in `test/wifi.cjs`). `untagged`, `rubber-match` and `backspin` have the same lines, not yet tried.
+- A host that is slow to answer. Joining gave up after 4 seconds in every game; Low Pass waits 10 (`PATIENCE` in `LanHub.java`, tested by `native/test/SlowHost.java`). Keep the phone's own reason for a failed join, so a test can print it.
 - Joining many times in a row while the host is sending. Queue the welcome message before adding the guest to the list that gets every message.
 
 **A phone that has just joined a room knows nobody yet.** Its screen is drawn once before the list of players arrives. Backspin crashed there. Show "Joining…" until the list comes.
