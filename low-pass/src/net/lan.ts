@@ -9,4 +9,4 @@ export interface LanApi {
 let api: LanApi | null = null;
 /** null where WiFi play is not possible. Tests plug real sockets in through window.__lan. */
 export const lan = (): LanApi | null => (api ??= (window as any).__lan ?? (Capacitor.isNativePlatform() ? registerPlugin<LanApi>('Lan') : null));
-export const PORT = 47970;
+export const PORT = 47980;

@@ -34,7 +34,7 @@ public class LanHub {
     public interface Binder { void bind(DatagramSocket s) throws IOException; void bind(Socket s) throws IOException; }
 
     static final Charset UTF8 = Charset.forName("UTF-8");
-    static final int PORT = 47970, FIND_PORT = 47971, MAX_LINE = 65536, MAX_GUESTS = 7, TOKEN = 8;
+    static final int PORT = 47980, FIND_PORT = 47981, MAX_LINE = 65536, MAX_GUESTS = 7, TOKEN = 8;
     static final String HERE = "LPAS!", WHO = "LPAS?";
 
     private final Sink sink;
