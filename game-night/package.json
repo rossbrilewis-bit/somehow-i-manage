@@ -1,0 +1,10 @@
+{
+  "name": "game-night",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/sim.mjs 300 && node test/ui.mjs all",
+    "apk": "bash scripts/build-apk.sh"
+  }
+}
