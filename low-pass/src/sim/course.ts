@@ -5,25 +5,34 @@ export const HALF = 3600, CELL = 8, N = (HALF * 2) / CELL, W1 = N + 1;
 export interface Samp { x: number; z: number; /** ground */ y: number; /** half width */ w: number; tx: number; tz: number; /** bend, 1 / radius, + to the left */ k: number; /** best line, metres off the middle, + to the right */ line: number; s: number }
 /** 0 ball, 1 upright post, 2 box turned by its yaw. y is the middle of a ball or box, the foot of a post. */
 export interface Solid { k: 0 | 1 | 2; x: number; y: number; z: number; r: number; hx: number; hy: number; hz: number; c: number; s: number }
-export interface Prop { k: 'arch' | 'bridge' | 'needle' | 'turbine' | 'crane' | 'rig' | 'ship' | 'balloon' | 'tower' | 'cone'; x: number; y: number; z: number; yaw: number; a: number; b: number; c: number; seed: number }
+export interface Prop { k: 'arch' | 'bridge' | 'needle' | 'turbine' | 'crane' | 'rig' | 'ship' | 'balloon' | 'wall' | 'roof' | 'tower' | 'cone'; x: number; y: number; z: number; yaw: number; a: number; b: number; c: number; seed: number }
 /** something to fly under or through, for a burst of charge */
 export interface Thread { x: number; y: number; z: number; tx: number; tz: number; hw: number; top: number }
+/** a wall to fly over (`lo`, the height of its top) or a slab to fly under (`hi`, its underside), all the way across the course */
+export interface Hop { s: number; lo: number | null; hi: number | null }
 export interface Tunnel { i0: number; i1: number; h: number }
 export interface Spot { x: number; y: number; z: number; tx: number; tz: number; s: number }
 export interface Where { i: number; s: number; lat: number }
+/** how steeply the way over or under a hop is worked out: metres up for each metre along */ const GRADE = 0.3; /** how far above the floor you may fly */ export const ROOF = 185;
 const run: Record<Land, number> = { fjord: 120, gulch: 62, port: 60, snow: 140, ember: 105, salt: 240 };
 
 export class Course {
-  pl: Place; pts: Samp[] = []; len = 0; H = new Float32Array(W1 * W1); /** metres from the course, for painting */ D = new Float32Array(W1 * W1).fill(9999); solids: Solid[] = []; props: Prop[] = []; threads: Thread[] = []; tunnels: Tunnel[] = []; cones: { x: number; y: number; z: number }[] = []; private map = new Map<number, Solid[]>(); lanes: Uint16Array;
+  pl: Place; pts: Samp[] = []; len = 0; H = new Float32Array(W1 * W1); /** metres from the course, for painting */ D = new Float32Array(W1 * W1).fill(9999); solids: Solid[] = []; props: Prop[] = []; threads: Thread[] = []; tunnels: Tunnel[] = []; cones: { x: number; y: number; z: number }[] = []; private map = new Map<number, Solid[]>(); lanes: Uint16Array; hops: Hop[] = [];
+  /** for each bit of the lap: how high you have to be, and how high you may be, to clear the walls and slabs ahead and behind */ lo!: Float32Array; hi!: Float32Array; /** 1 / the radius of the best line there: how hard the corner is */ bend!: Float32Array; /** the floor with every cliff and wall made into a slope you can fly: below this nobody can see you */ shade!: Float32Array;
   constructor(id: string, public rev = false) {
-    const pl = (this.pl = place(id)); this.loop(); this.land(); this.put(); this.city(); this.bestLine(); this.cone(); for (const s of this.solids) this.file(s); this.lanes = this.block(); void pl;
+    const pl = (this.pl = place(id)); this.loop(); this.land(); this.put(); this.city(); this.bestLine(); this.cone(); for (const s of this.solids) this.file(s); this.lanes = this.block(); this.ways(); void pl;
   }
   // ---------------------------------------------------------------- the loop
   private loop() {
-    let P = this.pl.pts; if (this.rev) P = [P[0], ...P.slice(1).reverse()]; const n = P.length, raw: number[][] = [], cr = (a: number, b: number, c: number, d: number, t: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
-    for (let i = 0; i < n; i++) for (let j = 0; j < 40; j++) { const t = j / 40, a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n], d = P[(i + 2) % n]; raw.push([0, 1, 2, 3].map(q => cr(a[q], b[q], c[q], d[q], t))); }
-    let L = 0; const at = [0]; for (let i = 0; i < raw.length; i++) { const a = raw[i], b = raw[(i + 1) % raw.length]; L += Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2); at.push(L); } this.len = L; const M = Math.round(L / 20); let j = 0;
-    for (let i = 0; i < M; i++) { const s = (i / M) * L; while (at[j + 1] <= s) j++; const t = (s - at[j]) / (at[j + 1] - at[j]), a = raw[j], b = raw[(j + 1) % raw.length]; this.pts.push({ x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t), y: lerp(a[2], b[2], t), w: lerp(a[3], b[3], t), tx: 0, tz: 0, k: 0, line: 0, s }); }
+    let P = this.pl.pts; if (this.rev) P = [P[0], ...P.slice(1).reverse()]; const n = P.length, raw: number[][] = [], leg = P.map((a, i) => { const b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return { x: (b[0] - a[0]) / l, z: (b[1] - a[1]) / l, l }; });
+    // straights joined by round corners. A corner with no size given is as wide as the straights beside it allow.
+    const cut = P.map((p, i) => { const u = leg[(i + n - 1) % n], v = leg[i], half = Math.acos(clamp(u.x * v.x + u.z * v.z, -1, 1)) / 2, t = Math.max(1e-6, Math.tan(half)); return { half, t: p[3] ? p[3] * t : -1, k: t }; }); cut.forEach((c, i) => { if (c.t >= 0) return; const a = cut[(i + n - 1) % n], b = cut[(i + 1) % n], la = leg[(i + n - 1) % n].l, lb = leg[i].l; c.t = Math.min(900 * c.k, P[(i + n - 1) % n][3] ? la - a.t - 5 : la * 0.49, P[(i + 1) % n][3] ? lb - b.t - 5 : lb * 0.49); });
+    cut.forEach((c, i) => { const over = c.t + cut[(i + 1) % n].t - leg[i].l; if (over > 0) throw new Error(`${this.pl.id}: corners ${i} and ${(i + 1) % n} overlap by ${over.toFixed(0)} m`); });
+    const corner = (i: number, from: number, to: number) => { const u = leg[(i + n - 1) % n], v = leg[i], c = cut[i], R = c.t / c.k, q = Math.sign(u.z * v.x - u.x * v.z) || 1, x0 = P[i][0] - u.x * c.t, z0 = P[i][1] - u.z * c.t, m = Math.max(2, Math.ceil((R * c.half * 2) / 6)); for (let j = 0; j <= m; j++) { const f = j / m; if (f < from || f > to) continue; const a = c.half * 2 * f, S = Math.sin(a) * R, C = (1 - Math.cos(a)) * R * q; raw.push([x0 + u.x * S + u.z * C, z0 + u.z * S - u.x * C, i + (f - 0.5) * 0.02]); } };
+    corner(0, 0.5, 1); for (let i = 1; i < n; i++) corner(i, 0, 1); corner(0, 0, 0.499); raw.forEach((p, i) => { if (i > n && p[2] < 0.5) p[2] += n; });
+    { /* fill in the straights */ const all: number[][] = []; for (let i = 0; i < raw.length; i++) { const a = raw[i], b = raw[(i + 1) % raw.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.round(l / 6)), e = i + 1 === raw.length ? n : b[2]; for (let j = 0; j < m; j++) all.push([lerp(a[0], b[0], j / m), lerp(a[1], b[1], j / m), lerp(a[2], e, j / m)]); } raw.length = 0; raw.push(...all); }
+    let L = 0; const at = [0]; for (let i = 0; i < raw.length; i++) { const a = raw[i], b = raw[(i + 1) % raw.length]; L += Math.hypot(a[0] - b[0], a[1] - b[1]); at.push(L); } this.len = L; const M = Math.round(L / 20), alt = this.rev ? this.pl.alt.map(([s, y]) => [1 - s, y]).reverse() : this.pl.alt; let j = 0, g = 0;
+    for (let i = 0; i < M; i++) { const s = (i / M) * L; while (at[j + 1] <= s) j++; while (g < alt.length - 2 && alt[g + 1][0] <= i / M) g++; const t = (s - at[j]) / (at[j + 1] - at[j]), a = raw[j], b = raw[(j + 1) % raw.length], k = clamp(lerp(a[2], j + 1 === raw.length ? n : b[2], t), 0, n - 1e-6), q = Math.floor(k), y = lerp(alt[g][1], alt[g + 1][1], ease(alt[g][0], alt[g + 1][0], i / M)); this.pts.push({ x: lerp(a[0], b[0], t), z: lerp(a[1], b[1], t), y, w: lerp(P[q][2], P[(q + 1) % n][2], k - q), tx: 0, tz: 0, k: 0, line: 0, s }); }
     const p = this.pts; for (let i = 0; i < M; i++) { const a = p[(i + M - 1) % M], b = p[(i + 1) % M], l = Math.hypot(b.x - a.x, b.z - a.z); p[i].tx = (b.x - a.x) / l; p[i].tz = (b.z - a.z) / l; } for (let i = 0; i < M; i++) { const a = p[(i + M - 2) % M], b = p[(i + 2) % M]; p[i].k = (a.tz * b.tx - a.tx * b.tz) / 80; }
     for (const [a, b, h] of this.pl.tunnels) { const [q, r] = this.rev ? [1 - b, 1 - a] : [a, b]; this.tunnels.push({ i0: Math.round(q * M), i1: Math.round(r * M), h }); } for (const t of this.tunnels) for (let i = t.i0 - 6; i <= t.i1 + 6; i++) p[i].w = lerp(p[i].w, 62, ease(-6, 0, Math.min(i - t.i0, t.i1 - i)));
   }
@@ -60,7 +69,7 @@ export class Course {
   tunnel(i: number) { for (const t of this.tunnels) if (i >= t.i0 && i <= t.i1) return t; return null; }
   // ---------------------------------------------------------------- things to fly round and under
   private solid(k: 0 | 1 | 2, x: number, y: number, z: number, r: number, hx = 0, hy = 0, hz = 0, yaw = 0) { this.solids.push({ k, x, y, z, r, hx, hy, hz, c: Math.cos(yaw), s: Math.sin(yaw) }); }
-  private put() {
+  private put() { const M = this.pts.length;
     let n = 0; for (const u of this.pl.put) {
       const s = (this.rev ? 1 - u.s : u.s) * this.len, a = this.at(s), off = (u.off ?? 0) * a.w * (this.rev ? -1 : 1), p = this.at(s, off), g = Math.max(this.ground(p.x, p.z), 0), yaw = Math.atan2(p.tx, p.tz), nx = -p.tz, nz = p.tx, seed = ++n * 7 + this.pl.seed, add = (k: Prop['k'], y: number, A = 0, B = 0, C = 0) => this.props.push({ k, x: p.x, y, z: p.z, yaw, a: A, b: B, c: C, seed });
       const thread = (hw: number, top: number) => this.threads.push({ x: p.x, y: g, z: p.z, tx: p.tx, tz: p.tz, hw, top });
@@ -72,9 +81,12 @@ export class Course {
         case 'crane': { const q = off > 0 ? -1 : 1, h = 82, L = 70; add('crane', g, h, L * q); this.solid(1, p.x, g, p.z, 9, 0, h); this.solid(2, p.x + nx * q * L * 0.5, g + h, p.z + nz * q * L * 0.5, 0, L * 0.5 + 14, 4, 5, yaw); break; }
         case 'rig': { add('rig', g, 34, 46); for (const [X, Z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) this.solid(1, p.x + nx * X * 30 + p.tx * Z * 24, g, p.z + nz * X * 30 + p.tz * Z * 24, 4.5, 0, 50); this.solid(2, p.x, g + 58, p.z, 0, 40, 9, 32, yaw); this.solid(1, p.x + nx * 18, g + 60, p.z + nz * 18, 6, 0, 62); thread(25, g + 48); break; }
         case 'ship': add('ship', 0, 78, 13); this.solid(2, p.x, 8, p.z, 0, 13, 9, 78, yaw); this.solid(2, p.x - p.tx * 52, 24, p.z - p.tz * 52, 0, 11, 12, 10, yaw); break;
+        /* across the whole course and into the sides, so the only way on is over it, or under it */
+        case 'wall': { const hw = a.w * 1.15 + 75, top = a.y + u.lo!; add('wall', a.y, hw, u.lo!); this.solid(2, p.x, top - 170, p.z, 0, hw, 170, 9, yaw); this.hops.push({ s: a.s, lo: top, hi: null }); break; }
+        case 'roof': { const hw = a.w * 1.15 + 75, low = a.y + u.hi!; add('roof', a.y, hw, u.hi!, a.w * 1.06); this.solid(2, p.x, low + 130, p.z, 0, hw, 130, 9, yaw); for (const q of [-1, 1]) this.solid(2, p.x + nx * (a.w * 1.06 + 40) * q, a.y, p.z + nz * (a.w * 1.06 + 40) * q, 0, 40, u.hi! + 4, 9, yaw); this.hops.push({ s: a.s, lo: null, hi: low }); thread(a.w * 1.06, low); break; }
         case 'balloon': add('balloon', g, 96, 12); this.solid(0, p.x, g + 96, p.z, 13); break;
       }
-    }
+    } void M;
   }
   private city() {
     if (this.pl.id !== 'port') return; const R = new Dice(this.pl.seed), p = this.pts, M = p.length, tall = (d: number) => 45 + d * d * 210;
@@ -98,9 +110,24 @@ export class Course {
   }
   /** the answer hit() gives, used again each time: it is asked thousands of times a second */ private found: { n: [number, number, number]; d: number } = { n: [0, 0, 0], d: 0 };
   // ---------------------------------------------------------------- the line
-  private bestLine() { const p = this.pts, M = p.length, o = new Float32Array(M); for (let it = 0; it < 420; it++) { const g = it < 300 ? 5 : 2; for (let i = 0; i < M; i++) { const a = (i + M - g) % M, b = (i + g) % M, q = p[i], ax = p[a].x - p[a].tz * o[a], az = p[a].z + p[a].tx * o[a], bx = p[b].x - p[b].tz * o[b], bz = p[b].z + p[b].tx * o[b], mx = (ax + bx) / 2 - q.x, mz = (az + bz) / 2 - q.z, m = q.w * 0.56; o[i] = clamp(lerp(o[i], -mx * q.tz + mz * q.tx, 0.7), -m, m); } } for (let i = 0; i < M; i++) p[i].line = o[i]; }
+  /** in wide, across the inside, out wide: the line that bends least. Coarse steps first, then finer ones. */
+  private bestLine() {
+    const p = this.pts, M = p.length, o = new Float32Array(M), X = new Float32Array(M), Z = new Float32Array(M), K = new Float32Array(M), put = (i: number) => { X[i] = p[i].x - p[i].tz * o[i]; Z[i] = p[i].z + p[i].tx * o[i]; }; for (let i = 0; i < M; i++) put(i);
+    const bend = (i: number, g: number) => { const a = (i + M - g) % M, b = (i + g) % M, ux = X[i] - X[a], uz = Z[i] - Z[a], vx = X[b] - X[i], vz = Z[b] - Z[i], wx = X[b] - X[a], wz = Z[b] - Z[a]; return (2 * (ux * vz - uz * vx)) / Math.max(1, Math.sqrt((ux * ux + uz * uz) * (vx * vx + vz * vz) * (wx * wx + wz * wz))); };
+    for (const [g, times] of [[8, 260], [5, 220], [3, 200], [2, 120]]) { const h2 = (g * 20) ** 2; for (let it = 0; it < times; it++) { for (let i = 0; i < M; i++) K[i] = bend(i, g); for (let i = 0; i < M; i++) { const k = K[i], m = p[i].w * 0.56, d = -(h2 / 9) * (K[(i + M - g) % M] + K[(i + g) % M] - 2 * k + 0.5 * h2 * k * k * k); o[i] = clamp(o[i] + clamp(d, -3, 3), -m, m); } for (let i = 0; i < M; i++) put(i); } }
+    for (let i = 0; i < M; i++) p[i].line = o[i];
+  }
   /** which of nine lanes across the course are blocked near the ground, a bit for each */
-  private block() { const M = this.pts.length, raw = new Uint16Array(M), out = new Uint16Array(M); this.pts.forEach((p, i) => { for (let j = 0; j < 9; j++) { const l = (j - 4) * 0.2 * p.w, x = p.x - p.tz * l, z = p.z + p.tx * l, g = this.top(x, z); if (g > p.y + 60 || [16, 30, 45].some(h => this.hit(x, g + h, z, 13))) raw[i] |= 1 << j; } }); for (let i = 0; i < M; i++) out[i] = raw[(i + M - 1) % M] | raw[i] | raw[(i + 1) % M]; return out; }
+  private block() { const M = this.pts.length, raw = new Uint16Array(M), out = new Uint16Array(M); this.pts.forEach((p, i) => { for (let j = 0; j < 9; j++) { const l = (j - 4) * 0.2 * p.w, x = p.x - p.tz * l, z = p.z + p.tx * l, g = this.top(x, z); if (g > p.y + 60 || (!this.hops.some(h => Math.abs(h.s - p.s) < 45) && [16, 30, 45].some(h => this.hit(x, g + h, z, 13)))) raw[i] |= 1 << j; } }); for (let i = 0; i < M; i++) out[i] = raw[(i + M - 1) % M] | raw[i] | raw[(i + 1) % M]; return out; }
+  /** the heights that clear every wall and slab, and how hard each corner is */
+  private ways() {
+    const p = this.pts, M = p.length, lo = (this.lo = new Float32Array(M).fill(-99)), hi = (this.hi = new Float32Array(M).fill(9999)), near = (a: number, b: number) => { const d = Math.abs(a - b); return Math.min(d, this.len - d); };
+    for (const h of this.hops) for (let i = 0; i < M; i++) { const d = Math.max(0, near(p[i].s, h.s) - 24); if (d > 700) continue; if (h.lo !== null) lo[i] = Math.max(lo[i], h.lo + 16 - d * GRADE); if (h.hi !== null) hi[i] = Math.min(hi[i], h.hi - 12 + d * GRADE); }
+    const sh = (this.shade = new Float32Array(M)); for (let i = 0; i < M; i++) { let v = Math.max(0, p[i].y, lo[i]); for (let k = 1; k < 36; k++) v = Math.max(v, p[(i + k) % M].y - k * 20 * GRADE, p[(i + M - k) % M].y - k * 20 * GRADE); sh[i] = v; }
+    const X = p.map(q => q.x - q.tz * q.line), Z = p.map(q => q.z + q.tx * q.line), g = 3, raw = new Float32Array(M); for (let i = 0; i < M; i++) { const a = (i + M - g) % M, b = (i + g) % M, A = Math.hypot(X[a] - X[i], Z[a] - Z[i]), B = Math.hypot(X[b] - X[i], Z[b] - Z[i]), D = Math.hypot(X[a] - X[b], Z[a] - Z[b]); raw[i] = (2 * Math.abs((X[i] - X[a]) * (Z[b] - Z[a]) - (Z[i] - Z[a]) * (X[b] - X[a]))) / (A * B * D); } this.bend = raw.map((v, i) => (raw[(i + M - 1) % M] + v * 2 + raw[(i + 1) % M]) / 4);
+  }
+  /** a height that is right for this bit of the lap: `up` metres over the land, higher over a wall and lower under a slab */
+  way(i: number, y: number) { return Math.min(Math.max(y, this.lo[i]), this.hi[i]); }
   /** rings for the time attack, or a line of supplies: spread along the lap, in clear air */
-  trail(n: number, seed: number, wide = 0.45, hi = 60): Spot[] { const R = new Dice(seed), o: Spot[] = []; for (let i = 0; i < n; i++) for (let k = 0; k < 20; k++) { const a = this.at(((i + 0.7) / n) * this.len + k * 11), l = R.in(-wide, wide) * a.w, p = this.at(a.s, l), y = this.top(p.x, p.z) + R.in(24, hi); if (this.hit(p.x, y, p.z, 24)) continue; o.push({ ...p, y, s: a.s }); break; } return o; }
+  trail(n: number, seed: number, wide = 0.45, hi = 60, part = 1): Spot[] { const R = new Dice(seed), o: Spot[] = []; for (let i = 0; i < n; i++) for (let k = 0; k < 20; k++) { const a = this.at(((i + 0.7) / n) * this.len * part + k * 11), l = R.in(-wide, wide) * a.w, p = this.at(a.s, l), i0 = Math.round((a.s / this.len) * this.pts.length) % this.pts.length, y = this.way(i0, this.top(p.x, p.z) + R.in(24, hi)); if (this.top(p.x, p.z) > y - 18) continue; if (this.hit(p.x, y, p.z, 24)) continue; o.push({ ...p, y, s: a.s }); break; } return o; }
 }
