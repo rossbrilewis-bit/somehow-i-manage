@@ -1,0 +1,4 @@
+// Pictures of the ballparks: node dev/parks.cjs [park ...]
+const L = require('./lib.cjs'), ids = process.argv.slice(2).length ? process.argv.slice(2) : ['yard', 'school', 'county', 'dock', 'metro', 'lantern'];
+const M = { yard: 11.5, school: 14, county: 16.6, dock: 18.4, metro: 18.4, lantern: 18.4 };
+(async () => { const { b, p, save } = await L.page('still', 924, 427); for (const id of ids) { const m = M[id], views = { plate: [[0.75, 1.85, 3.3], [0, 1.0, -m], 44], mound: [[-1.2, 2.6, -m - 4.5], [0, 1, 0], 40], high: [[-m * 1.6, m * 2.2, m * 3], [0, 0, -m * 2], 55], field: [[m * 1.1, 6, -m * 3.4], [-4, 4, 6], 60] }; for (const [k, [c, t, f]] of Object.entries(views)) { const t0 = Date.now(), r = await p.evaluate(([i, c, t, f]) => window.look(i, c, t, f), [id, c, t, f]); save(`${id}-${k}`, r.u); console.log(id, k, r.calls, 'drawings', Math.round(r.tris / 1000) + 'k triangles', Date.now() - t0, 'ms'); } } await b.close(); })();
