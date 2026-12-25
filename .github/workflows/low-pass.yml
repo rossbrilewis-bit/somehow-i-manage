@@ -35,7 +35,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: low-pass/package-lock.json }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 21 }
+        with: { distribution: temurin, java-version: 21, cache: gradle, cache-dependency-path: low-pass/package-lock.json } # fewer downloads, so the package server turns us away less
       - run: npm ci
       - run: npm run build
       - run: npm i --no-audit --no-fund --no-save @capacitor/cli@^7 @capacitor/android@^7 @capacitor/assets@^3
@@ -58,8 +58,9 @@ jobs:
         env: { KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" }
         run: |
           cd android
-          if [ -n "$KEYSTORE_FILE" ]; then ./gradlew --no-daemon assembleRelease; cp app/build/outputs/apk/release/app-release.apk ../LowPass.apk
-          else ./gradlew --no-daemon assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk ../LowPass.apk; fi
+          build() { ./gradlew --no-daemon "$1" || (sleep 60; ./gradlew --no-daemon "$1"); } # the package server sometimes says "too many requests"
+          if [ -n "$KEYSTORE_FILE" ]; then build assembleRelease; cp app/build/outputs/apk/release/app-release.apk ../LowPass.apk
+          else build assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk ../LowPass.apk; fi
           ls -la ../LowPass.apk
       - uses: actions/upload-artifact@v4
         with: { name: low-pass, path: low-pass/LowPass.apk }
