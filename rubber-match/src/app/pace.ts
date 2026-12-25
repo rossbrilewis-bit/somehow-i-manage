@@ -3,7 +3,7 @@ const KNOWN = [60, 90, 120, 144, 165];
 export interface Kept { every: number; q: number; /** how often a try at every refresh has failed */ no?: number }
 export class Pace {
   /** seconds between refreshes of the screen */ period = 1 / 60; /** draw on every one of these, or every second one */ every = 1; /** sharpness, 0.4 to 1 */ q = 1; /** never change the sharpness */ fixed = false; /** at most about 60 a second (menus) */ calm = false;
-  /** for the read-out */ worst = 0; rate = 60; private seen: number[] = []; private at = 0; private drawn = 0; private n = 0; private late = 0; private done = 0; private asked = 0; private behind = 0; private nudged = 0; private sum = 0; private big = 0; private good = 0; private tried = 0; private fell = false; private known = false;
+  /** for the read-out */ worst = 0; rate = 60; private seen: number[] = []; private at = 0; private drawn = 0; private n = 0; private late = 0; private done = 0; private asked = 0; private behind = 0; private nudged = 0; private sum = 0; private big = 0; private good = 0; private tried = 0; private fell = false; private back = 0; private known = false;
   constructor(kept?: Partial<Kept> | null) { if (kept && kept.q! >= 0.4 && kept.q! <= 1) this.q = kept.q!; if (kept?.every === 1) this.keen = true; this.no = Math.max(0, Math.min(9, Math.floor(kept?.no ?? 0) || 0)); }
   /** half a second of drawing on every refresh, to see whether it holds */ private trial = false; private no = 0;
   /** it managed every refresh last time */ private keen = false;
@@ -13,7 +13,7 @@ export class Pace {
   /** forget the clock: the game was stopped, or something was loading */
   rest() { this.at = this.drawn = 0; this.clear(); if (this.trial) { this.trial = false; this.every = 2; } }
   /** A new flight. The only time sharpness goes back up, because changing it holds up a picture. */
-  fresh() { if (!this.fell && this.good > 3 && this.q < 1) this.q = Math.min(1, +(this.q + 0.15).toFixed(2)); this.fell = false; this.good = this.nudged = 0; this.tried = Math.max(0, this.tried - 1); this.rest(); }
+  fresh() { if (!this.fell && this.good > 3 && this.q < 1) this.q = Math.min(1, +(this.q + 0.15).toFixed(2)); this.fell = false; this.back = 0; if (!this.quick) this.every = 1; this.good = this.nudged = 0; this.tried = Math.max(0, this.tried - 1); this.rest(); }
   private clear() { this.n = this.late = this.done = this.asked = this.behind = this.sum = this.big = 0; }
   /** The screen's own rate, from the shortest gaps between refreshes. It can change: phones slow the screen down to save power. */
   private learn(d: number) {
@@ -32,6 +32,7 @@ export class Pace {
     if (this.quick && every === 1) { if (late > 0.05 || (behind > 0.03 && behind < 0.97)) { this.every = 2; this.keen = false; this.tried += 2; this.good = 0; if (this.trial) this.no++; } else this.good++; this.trial = false; return; }
     if (late > 0.12) { if (this.q <= 0.55 && !this.fixed && this.every < 2) this.every = 2; down(mean > 1 / 32 ? 0.3 : 0.15); return; }
     /* on time to start but not to finish: pictures land now on one refresh, now on the next. A little less sharp settles it. Always late is fine: that is just as even. Twice at most, since not every phone reports this well */ if (behind > 0.06 && behind < 0.94 && this.nudged < 2 && this.q > 0.75) { this.nudged++; down(0.12); return; } if (late > 0.03) { this.good = 0; return; }
+    /* down to every second refresh on an ordinary screen, and every picture is finished with time to spare: that was one hard moment, so go back. It used to stay at 30 a second until the game was closed */ if (!this.quick && every === 2 && early > 0.97 && this.good >= 3 && this.back < 3) { this.every = 1; this.good = 0; this.back++; return; }
     this.good++; /* always finished by the refresh in between: every refresh will do. Not always? It may still hold, because the processor and the graphics chip work side by side. Try it, but only twice ever if it fails */ if (this.quick && !this.calm && (early > 0.97 || this.no < 2) && this.good >= 3 && this.tried < 2 && this.q >= 1) { this.every = 1; this.trial = true; this.good = 0; }
   }
 }

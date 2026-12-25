@@ -62,7 +62,15 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Even beats fast.** On a 120 Hz phone, Low Pass drew some pictures after one refresh and some after two. That averaged 94 a second and still looked like skipping. Draw on every refresh or every second one, never a mix, and raise the sharpness only between flights (`src/app/pace.ts`, tested on a pretend phone by `test/pace.ts`). `backspin`, `rubber-match` and `untagged` had the old rule and did the same. Their copy also tries every refresh for half a second when it is not sure. Drop In has its own rule for 120 Hz (`drop-in/src/app/sharp.ts`).
 
-**Back must know at once what is on the screen.** The listener was put on in `useEffect`, which waits for the next picture, so a quick second press was lost. Use `useLayoutEffect`. `crux`, `drop-in` and `low-pass` still have the old line in `src/ui/App.tsx`.
+**Back must know at once what is on the screen.** The listener was put on in `useEffect`, which waits for the next picture, so a quick second press was lost. Use `useLayoutEffect`. `crux` and `drop-in` still have the old line in `src/ui/App.tsx`.
+
+**Count the sounds.** In Low Pass a plane that had gone by once started its whoosh again with every picture. After 40 seconds 19,000 were playing and the game crawled, and no graphics check could see it. Cap how many play at once (`MOST` in `low-pass/src/app/audio.ts`) and count them in a real-time flight (`smooth` in `low-pass/test/play.cjs`). Running the game by hand, faster than the clock, hides it.
+
+**When frames are slow, look at everything before blaming the graphics.** Record a real flight with the processor slowed down four times and read what the time went on. Low Pass's names and sights were a second full-screen canvas, which cost a third of handing the page over; now they are drawn in the picture (`low-pass/src/gfx/over.ts`). A slow page also made the game blur the picture for nothing, and it remembered that: change the name of the saved value when such a fault is fixed.
+
+**Changing the size of the canvas in play is a freeze.** Low Pass draws in a corner of it and lets the page stretch that (`size` in `low-pass/src/gfx/view.ts`), so sharpness is free to change. The other games still resize.
+
+**Every step down needs a way back up.** The pacing rule halved the pictures on a 60 Hz screen after one hard moment and stayed there until the game was closed.
 
 **Count what is built during play; it should be nothing.** Every shader compiled in the middle of a race is a freeze. Low Pass built two when a rival first came close and one for the first rocket. `race` in `low-pass/test/play.cjs` counts them. In three.js, switching `transparent` on a two-sided material rebuilds it: keep two materials and swap them.
 

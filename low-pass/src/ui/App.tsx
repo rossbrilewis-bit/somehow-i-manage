@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { clock, type FlightCfg, type Game, type Over } from '../app/game';
 import type { Link } from '../net/wire';
 import { Room, type Pick, type Start } from '../net/room';
@@ -28,7 +28,7 @@ export function App({ game }: { game: Game }) {
     const t = setInterval(() => { if (game.ready) { clearInterval(t); setLoad(null); } }, 80), r = room.current!; r.onChange = redraw; r.onGo = () => game.go(); r.onPlay = (f, s) => game.receive(f, s); r.onStart = s => wifiStart(s); r.onLeft = (id, name) => game.left(id, name); r.onLost = why => { if (scrR.current === 'play') home('wifi'); setNote(why); }; (window as any).__room = r; return () => clearInterval(t);
   }, []);
   // the phone's Back button
-  useEffect(() => { const f = () => { if (load) return; if (note) setNote(''); else if (scr === 'play') { if (over) home(back()); else if (paused) { setPaused(false); game.resume(); } else game.pause(); } else if (scr === 'hangar') go(from.current); else if (scr === 'career' && document.querySelector('.ev')) (document.querySelector('.back') as HTMLElement).click(); else if (scr !== 'home') { if (scr === 'wifi') room.current!.leave(); go('home'); } }; document.addEventListener('appback', f); return () => document.removeEventListener('appback', f); });
+  /* Back must know at once what is on the screen: an ordinary effect waits for the next picture, and a quick second press was lost */ useLayoutEffect(() => { const f = () => { if (load) return; if (note) setNote(''); else if (scr === 'play') { if (over) home(back()); else if (paused) { setPaused(false); game.resume(); } else game.pause(); } else if (scr === 'hangar') go(from.current); else if (scr === 'career' && document.querySelector('.ev')) (document.querySelector('.back') as HTMLElement).click(); else if (scr !== 'home') { if (scr === 'wifi') room.current!.leave(); go('home'); } }; document.addEventListener('appback', f); return () => document.removeEventListener('appback', f); });
   // the plane flying behind the menus
   useEffect(() => { if (load === 'boot' || scr === 'play') return; const c = save.career, id = scr === 'hangar' ? see?.plane ?? c.plane : scr === 'quick' || scr === 'wifi' ? myPlane() : c.plane, paint = scr === 'hangar' && see ? see.paint : (c.own[id] ?? c.own[c.plane]).paint; game.present(id, paint, c.num, scr === 'career' ? 0.39 : scr === 'home' ? 0.28 : scr === 'hangar' ? 0.27 : 0.32, scr === 'career' || scr === 'quick' ? 1.15 : 1); });
   const run = (k: Kind, f: () => Promise<void>) => { kind.current = k; again.current = () => run(k, f); setOver(null); setRes(null); setPaused(false); go('play'); void f().catch(e => { console.error(e); setNote('That did not load. Try again.'); home(back()); }); };
