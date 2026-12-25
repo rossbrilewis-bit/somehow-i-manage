@@ -1,6 +1,6 @@
 # Crux
 
-Rock climbing with a button for each hand. Point the stick, press left or right, and that hand goes there. Jump for the holds you can't reach. Twelve routes in four places, races against the computer, and a cliff with the sea rising behind you.
+Rock climbing with a stick for each hand. Push a stick to move that hand, let go to grip, and always keep one hand on. Jump for the holds you can't reach. Twelve routes in four places, races against the computer, and a cliff with the sea rising behind you.
 
 ## [Download for Android](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/crux/Crux.apk) (17 MB)
 

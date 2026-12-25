@@ -1,6 +1,6 @@
 # Crux
 
-Rock climbing for Android and the browser. One button for each hand. Point the stick, press a hand, and it goes there.
+Rock climbing for Android and the browser. Two sticks, one for each hand. Push a stick to take that hand off and move it. Let go to grip.
 
 - **Routes:** 12 climbs in four places, with medals and a ghost of your best climb.
 - **Race:** the same wall twice, side by side, against a computer climber at four levels.
@@ -13,15 +13,20 @@ The places: The Hangar (indoor, rope from above), Red Canyon (ledges to run alon
 
 Hold the phone either way up.
 
-| Button | On the rock | On a ledge | In the air |
+| | On the rock | On a ledge | In the air |
 |---|---|---|---|
-| **Left**, **Right** | Move that hand to the hold the stick points at | Grab the rock, a rope or a bar | Catch a hold |
-| **Jump** | Hold to wind up, let go to leap | Jump, vault or climb | |
-| **Drop** | Let go | Slide | |
+| **Left stick** | Moves the left hand. Let go to grip | Walks | Reaches with the left hand. Let go to grip |
+| **Right stick** | Moves the right hand. Let go to grip | Reaches for the rock, a rope or a bar | Reaches with the right hand. Let go to grip |
+| **Jump** | Hold to wind up, let go to leap. Slide the thumb, or push a stick, to aim | Jump, vault or climb | |
+| **Drop** | | Slide | |
 
-The ring round each hand button fills as that arm tires. Rest with both hands on a big hold.
+- A stick at rest is a hand holding on, so with both thumbs off the glass you hang there safely.
+- One hand has to stay on. Move the only hand that is holding and you fall.
+- Pushing all the way reaches as far as the arms allow. Half way is half as far.
+- A bright ring means there is a hold to grip. A dashed ring means there is not: let go there and that hand has nothing.
+- The ring round each stick fills as that arm tires. Rest with both hands on a big hold.
 
-On a keyboard: WASD to aim, J and K (or the two mouse buttons) for the hands, Space to jump, L to drop. Gamepads work, with the shoulder buttons as hands.
+On a keyboard: WASD walks and moves the left hand, the arrows move the right, Space jumps, Shift drops. With a mouse, hold the left or right button and drag. On a gamepad each stick is a hand and any shoulder button jumps.
 
 ## How it is made
 
@@ -45,14 +50,14 @@ npx vite-node dev/bots.ts my-route   # can the computer climb it?
 npx vite-node dev/medals.ts          # how long do climbers of different speeds take?
 ```
 
-The same presses always give the same climb, which is what makes ghosts possible. If you change the movement in `src/climb` or `src/move`, old ghosts will go wrong, so change `KEY` in `src/save.ts`.
+The same presses always give the same climb, which is what makes ghosts possible. If you change the movement in `src/climb` or `src/move`, old ghosts will go wrong, so change `KEY` in `src/save.ts`, as was done when the two sticks came in.
 
 ## Working on it
 
 ```sh
 npm ci
 npm run dev
-npm test             # every route, ghosts, random thumbs, random walls, falls
+npm test             # every route, ghosts, the two sticks, random thumbs, random walls, falls
 npm run build
 ```
 

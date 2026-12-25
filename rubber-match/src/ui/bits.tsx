@@ -16,3 +16,7 @@ export const ord = (n: number) => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && 
 export const Medal = (p: { n: number }) => <i class={'medal m' + p.n} aria-hidden="true" />;
 /** a shirt in club colours */
 export const Shirt = (p: { id: string; big?: boolean }) => { const k = club(p.id).home; return <svg class={'shirt' + (p.big ? ' big' : '')} viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 2 4-2 6 4-2.500 4.500L17 10v11H7V10l-2.500 1.500L2 7z" fill={k.shirt} stroke={k.trim} stroke-width="1.200" stroke-linejoin="round" /><path d="M8.500 14h7" stroke={k.trim} stroke-width="2" /></svg>; };
+/** how much the coach trusts you, with a mark at each step up */
+export function Trust(p: { v: number; was?: number }) { const up = p.was === undefined ? 0 : p.v - p.was; return <div class="trust"><span>Coach's trust{p.was !== undefined && Math.abs(up) >= 0.5 && <em class={up > 0 ? 'good' : 'bad'}>{up > 0 ? '+' : '−'}{Math.abs(up).toFixed(0)}</em>}</span><i><u style={{ width: p.v + '%' }} />{[25, 50, 75, 90].map(x => <s style={{ left: x + '%' }} />)}</i></div>; }
+export const Pips = (p: { n: number; of: number }) => <span class="pips" aria-label={`${p.n} of ${p.of}`}>{Array.from({ length: p.of }, (_, i) => <i class={i < p.n ? 'on' : ''} />)}</span>;
+export const Star3 = (p: { n: number }) => <span class="st" aria-label={`${p.n} stars`}>{[0, 1, 2].map(i => <i class={i < p.n ? 'on' : ''} />)}</span>;

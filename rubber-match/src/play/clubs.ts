@@ -33,11 +33,21 @@ export const CLUBS: Club[] = [
   { id: 'crown', name: 'Crown City', short: 'CROWN', home: kit('#1a1b20', '#1a1b20', '#f0b41c', 1), away: kit('#f0b41c', '#1a1b20', '#1a1b20', 1) },
   { id: 'pink', name: 'Flamingos', short: 'FLAM', home: kit('#ff5fa2', '#2a1b2c', '#ffffff', 6), away: kit('#3ad0c0', '#2a1b2c', '#2a1b2c', 6) },
 ];
-export const club = (id: string) => CLUBS.find(c => c.id === id) ?? CLUBS[0];
 const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 export const apart = (a: string, b: string) => { const x = rgb(a), y = rgb(b); return Math.hypot((x[0] - y[0]) * 0.6, (x[1] - y[1]) * 0.9, (x[2] - y[2]) * 0.5); };
+/** the other thirty clubs of the career leagues, smallest first: name, shirt, legs, trim, pattern */
+const more = (rows: [string, string, string, string, string, number][]): Club[] => rows.map(([id, name, shirt, legs, trim, style]) => { const away = ['#f4f4f0', '#16181d', '#f4c430', '#1f5fd0', '#d9481f'].map(c => [apart(c, shirt), c] as const).sort((a, b) => b[0] - a[0])[0][1], dark = away === '#16181d' || away === '#1f5fd0'; return { id, name, short: name.toUpperCase().slice(0, 5), home: kit(shirt, legs, trim, style), away: kit(away, dark ? '#16181d' : legs === '#f2f2f2' ? shirt : legs, dark ? '#ffffff' : shirt, style) }; });
+export const LEAGUE_CLUBS: Club[] = more([
+  ['east', 'Eastgate', '#7a1f2b', '#22161a', '#f0d9a0', 1], ['mill', 'Millbrook', '#6fb7e8', '#1c2540', '#ffffff', 2], ['dock', 'Dockers', '#f07a1c', '#23262d', '#ffffff', 3], ['park', 'Parkside', '#2f7d32', '#f2f2f2', '#ffffff', 0], ['tram', 'Tramway', '#c9b037', '#26241a', '#26241a', 4], ['hill', 'Hillcrest', '#8e44ad', '#f2f2f2', '#ffffff', 5], ['quar', 'Quarry Road', '#8d9499', '#2a2d31', '#ffffff', 6], ['bake', 'Bakers Lane', '#f3e3c3', '#6b4a2b', '#6b4a2b', 2],
+  ['foun', 'Foundry', '#3a3f47', '#3a3f47', '#ff8a3d', 1], ['cana', 'Canal Street', '#0fa3b1', '#13262b', '#f7e08a', 5], ['owls', 'Night Owls', '#2b2350', '#2b2350', '#c9b8ff', 2], ['stag', 'Stags', '#7b4a24', '#f2e6d0', '#f2e6d0', 0],
+  ['falc', 'Falcons', '#b71c1c', '#16181d', '#ffd24a', 5], ['bear', 'Black Bears', '#101114', '#101114', '#e8e8e8', 3], ['pilo', 'Pilots', '#2d6cdf', '#f2f2f2', '#ffffff', 1], ['mona', 'Monarchs', '#4b1d8f', '#f4c430', '#f4c430', 4], ['sent', 'Sentinels', '#9aa86a', '#2b3020', '#2b3020', 6],
+  ['oslo', 'Oslo Frost', '#cfe9f7', '#1f3b57', '#1f3b57', 1], ['berl', 'Berlin Volts', '#ffe600', '#16181d', '#16181d', 5], ['lisb', 'Lisbon Tide', '#00695c', '#f2f2f2', '#ffd24a', 2], ['mila', 'Milan Forge', '#a3122a', '#16181d', '#16181d', 3], ['lyon', 'Lyon Royale', '#14307a', '#c4202f', '#ffffff', 4], ['warw', 'Warsaw Iron', '#e53946', '#f2f2f2', '#ffffff', 0],
+  ['toky', 'Tokyo Flash', '#ff2d55', '#16181d', '#ffffff', 5], ['sydn', 'Sydney Reef', '#00a9c7', '#ff7a59', '#ffffff', 2], ['auck', 'Auckland Fern', '#0b0c0e', '#0b0c0e', '#9be7b0', 1], ['newy', 'New York Skyline', '#23395b', '#f2f2f2', '#ff9d2e', 6], ['rio', 'Rio Sol', '#ffb300', '#0a7a3b', '#0a7a3b', 4], ['seou', 'Seoul Nova', '#e9e4ff', '#5b2fb3', '#5b2fb3', 3], ['cair', 'Cairo Kings', '#d9b45b', '#1b1b1b', '#1b1b1b', 0],
+]);
+export const ALL_CLUBS = [...CLUBS, ...LEAGUE_CLUBS];
+export const club = (id: string) => ALL_CLUBS.find(c => c.id === id) ?? CLUBS[0];
 /** The two kits, with the second side changing if they look alike. */
-export const kits = (a: Club, b: Club) => { const A = a.home; return [A, apart(A.shirt, b.home.shirt) > 85 && a.id !== b.id ? b.home : b.away] as const; };
+export const kits = (a: Club, b: Club) => { const A = a.home, plain = (shirt: string) => ({ ...b.away, shirt, trim: shirt === '#f4f4f0' ? '#16181d' : '#ffffff' }); return [A, (a.id !== b.id && apart(A.shirt, b.home.shirt) > 85 && b.home) || [b.away, plain('#f4f4f0'), plain('#16181d')].find(k => apart(A.shirt, k.shirt) > 85)!] as const; };
 
 export class Rnd { constructor(public s: number) { this.s = Math.max(1, Math.floor(Math.abs(s)) % 2147483646); } next() { this.s = (this.s * 16807) % 2147483647; return this.s / 2147483647; } int(n: number) { return Math.floor(this.next() * n); } pick<T>(a: readonly T[]) { return a[this.int(a.length)]; } shuffle<T>(a: T[]) { const o = [...a]; for (let i = o.length - 1; i > 0; i--) { const k = this.int(i + 1); [o[i], o[k]] = [o[k], o[i]]; } return o; } }
 const FIRST = 'Sam Alex Remi Noor Tane Aroha Luca Ines Omar Yuki Priya Nico Eli Zoe Marek Ana Hemi Skye Ravi Lena Jonah Mele Otis Freya Tomas Wren Kofi Niko Dani Ari'.split(' '), LAST = 'Walker Reyes Novak Hughes Moreau Haddad Sato Patel Vega Kowalski Silva Rangi Nakoa Iyer Fischer Fonoti Barnes Holm Petrov Finch Mensah Ivers Quinn Sol Baker Cruz Duarte Ellis Ford Grant Hart Imai Jones Kerr Lowe Mori'.split(' ');

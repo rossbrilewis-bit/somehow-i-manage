@@ -1,0 +1,22 @@
+// Stand-ins for a person, so whole drills and whole careers can be played without one. `k` from 0 (all thumbs) to 1 (very good).
+import { Bout, TICK, idle, noTally, passes, type Cmd, type Man } from '../src/play/bout'; import { Brains } from '../src/play/bot'; import { DRILLS, Session, partners, type Drill } from '../src/play/drills'; import type { Skills } from '../src/play/skills'; import type { Traits } from '../src/play/traits';
+import { DIVS, bench, clubSquad, dangerTrait, rivalId, strength, worn, type Career, type Played } from '../src/play/career'; import { Rnd, entry } from '../src/play/clubs'; import { rating } from '../src/play/skills';
+export function doDrill(d: Drill, skills: Skills, k: number, seed = 1, traits?: Traits) {
+  const B = new Bout([[{ name: 'You', num: 1, look: 'leo', skills, wits: 0, phone: 0, assist: 0.5, traits }], partners(d)], { sets: 1, clock: 900, balls: d.balls }, seed), m = B.men[0], S = new Session(B, d, m), r = new Rnd(seed * 7 + 5), bell = () => (r.next() + r.next() + r.next()) / 1.5 - 1, err = 0.05 + (1 - k) * 0.16; let secs = 0, wob = 0, seen = -1, off_ = 0, blind = false; B.tell = e => S.hear(e);
+  const you = (): Cmd => {
+    const c = idle(m.b.yaw), to = (x: number, z: number, p = 1) => { const dx = x - m.b.x, dz = z - m.b.z, l = Math.hypot(dx, dz) || 1, q = Math.min(1, l * 2) * p; c.x = (dx / l) * q; c.z = (dz / l) * q; }, at = (o: Man, t: number) => (c.yaw = Math.atan2(o.b.x + o.b.vx * t - m.b.x, o.b.z + o.b.vz * t - m.b.z) + wob * (0.02 + (1 - k) * 0.12)); if (B.tick % 40 === 0) wob = bell(); const news = B.balls.find(q => q.st === 'live' && q.by); if (news && news.n * 16 + news.id !== seen) { seen = news.n * 16 + news.id; off_ = bell() * err; blind = r.next() > 0.8 + k * 0.17; }
+    if (d.id === 'target' || d.id === 'rapid') { const o = B.men.slice(1).sort((a, b) => Math.abs(a.b.x - m.b.x) - Math.abs(b.b.x - m.b.x))[0]; at(o, 0.3); c.yaw += wob * (1 - k) * 0.16; c.pitch = -0.02; if (m.ball >= 0 && B.men.length) { if (m.b.z < -1.2 && m.charge >= 0) to(m.b.x, 0); else if (m.charge < 0 && m.b.z > -4) to(m.b.x, -5, 0.8); c.throw = m.charge < m.tn.fill + 0.03 + (0.08 + (1 - k) * 0.4) * wob; if (d.id === 'target' && m.charge < 0 && m.b.z > -2.6) c.throw = false; } else to(m.b.x, -5); return c; }
+    if (d.id === 'run') { const q = B.balls[0]; if (m.ball < 0) to(q.x, -0.4, 0.6 + 0.4 * k); else { to(m.b.x, -4, 0.6 + 0.4 * k); c.yaw = Math.PI; return c; } c.yaw = Math.atan2(c.x, c.z); return c; }
+    const live = B.balls.find(q => q.st === 'live' && passes(q, m, 0)[0] < 1.2); if (!live) { to(0, -6.5, 0.4); c.yaw = 0; return c; } const [t, off, , side] = passes(live, m, 0); c.yaw = Math.atan2(live.x - m.b.x, live.z - m.b.z);
+    if (d.id === 'catch') { if (off > 0.35) c.x = -side * Math.sign(live.vz || -1) * -0.8; c.catch = !blind && t < m.tn.window * 0.45 + off_ * 1.3; return c; } if (!blind && off < 0.8 && live.t > 0.24 + (1 - k) * 0.14 + Math.abs(off_)) { c.x = m.b.x > 0 ? -1 : 1; c.dodge = t < 0.4 + off_; } return c;
+  };
+  for (; !S.done && secs < 120; secs += TICK) { const mine = S.mine(k < 0 ? idle(0) : you()); B.step(q => (q === m ? mine : S.cmd(q))); S.tick(); } return { score: S.score, stars: S.stars, marks: S.marks, secs, done: S.done };
+}
+/** This week's match with the computer playing you, thinking as fast as `wits`. */
+export function doMatch(c: Career, wits: number, seed = 1): Played {
+  const D = DIVS[c.div], id = rivalId(c), n = c.str[id], sub = bench(c), wit = (x: number) => Math.max(0.05, Math.min(1, D.wits + (x - D.n) * 0.1)), foes = clubSquad(id, n).map((p, i) => ({ ...entry(p, wit(n)), traits: i ? undefined : dangerTrait(p, c.div) }));
+  const B = new Bout([[{ name: c.name, num: c.num, look: c.look, skills: c.skills, wits, traits: worn(c), sub: !!sub }, ...c.mates.slice(0, 7).map(m => entry(m, wit(rating(m.skills))))], foes], { sets: D.sets, clock: 150, balls: 8 }, seed), Q = new Brains(B), me = B.men[0]; if (sub) B.join(sub.set, sub.won); let out = false, clean = 0, i = 0;
+  B.tell = e => { if (e.k === 'whistle') out = false; if (e.k === 'hit' && e.who === 0) out = true; if (e.k === 'set' && !out) clean++; }; while (B.phase !== 'done' && i++ < 60 * 1200) B.step(m => Q.cmd(m)); void strength;
+  return { won: B.winner === 0, score: [B.won[0], B.won[1]], t: { ...noTally(), ...me.s }, clean, sets: B.set - B.first + 1, sub: !!sub, decider: B.set === D.sets };
+}
+export { DRILLS };

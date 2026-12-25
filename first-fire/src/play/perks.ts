@@ -1,0 +1,37 @@
+// What a level-up in battle can offer. Everything here lasts for one battle.
+export interface Perk { id: string; name: string; say: string; max: number; rare: 0 | 1 | 2; icon: string; need?: 'troops' | 'towers' }
+const p = (id: string, name: string, say: string, max: number, rare: 0 | 1 | 2, icon: string, need?: Perk['need']): Perk => ({ id, name, say, max, rare, icon, need });
+export const PERKS: Perk[] = [
+  p('atk', 'Sharper', '+30% damage', 6, 0, 'sword'),
+  p('spd', 'Quick Hands', '+20% attack speed', 5, 0, 'bolt'),
+  p('crit', 'Keen Eye', '+12% critical hits', 4, 0, 'eye'),
+  p('front', 'Twin Shot', 'One more shot side by side', 2, 2, 'twin'),
+  p('multi', 'Double Tap', 'Fire again straight after', 2, 2, 'again'),
+  p('fan', 'Spread', 'Two more shots at an angle', 2, 1, 'fan'),
+  p('side', 'Side Shots', 'Shots to the left and right', 1, 0, 'side'),
+  p('rear', 'Rear Guard', 'A shot behind you', 1, 0, 'rear'),
+  p('pierce', 'Piercing', 'Shots pass through one more raider', 3, 1, 'pierce'),
+  p('chain', 'Ricochet', 'Shots jump to another raider', 3, 2, 'chain'),
+  p('wallb', 'Bouncy', 'Shots bounce off walls', 2, 0, 'bounce'),
+  p('fire', 'Fire', 'Hits burn for a while', 3, 1, 'flame'),
+  p('ice', 'Frost', 'Hits slow raiders down', 2, 1, 'snow'),
+  p('zap', 'Lightning', 'Hits spark to raiders nearby', 3, 1, 'zap'),
+  p('orb', 'Guard Stones', 'Two stones circle you and hit raiders', 3, 1, 'orbit'),
+  p('spirit', 'Spirit Friend', 'A small friend fires with you', 2, 1, 'spirit'),
+  p('meteor', 'Falling Star', 'Something falls on a raider every few seconds', 3, 2, 'meteor'),
+  p('run', 'On the Move', 'Keep firing while you run, a little slower', 1, 2, 'boot'),
+  p('move', 'Light Feet', '+15% running speed', 2, 0, 'wing'),
+  p('hp', 'Tough', '+25% health, and heal that much', 4, 0, 'heart'),
+  p('heal', 'Second Wind', 'Heal half your health', 99, 0, 'plus'),
+  p('steal', 'Life Steal', 'Beaten raiders heal you a little', 3, 1, 'drop'),
+  p('shield', 'Bubble', 'Blocks one hit, comes back after 9 seconds', 2, 1, 'shield'),
+  p('mend', 'Masons', 'Mend 35% of the wall', 99, 0, 'brick'),
+  p('thorn', 'Spiked Wall', 'The wall hurts whoever hits it', 3, 0, 'spike'),
+  p('troop', 'Rally', 'Troops hit 60% harder and stand up again', 3, 0, 'banner', 'troops'),
+  p('tower', 'Quick Towers', 'Towers fire 50% faster', 3, 0, 'tower', 'towers'),
+  p('coin', 'Loot', '+25% coins from this battle', 3, 0, 'coin'),
+  p('giant', 'Giant Killer', '+40% damage to big raiders and bosses', 3, 1, 'crown'),
+  p('rage', 'Last Stand', 'Up to +80% damage when your health is low', 2, 1, 'rage'),
+  p('ultra', 'War Cry', 'Your big attack charges 40% faster', 2, 1, 'horn'),
+];
+export const perk = (id: string) => PERKS.find(x => x.id === id)!;
