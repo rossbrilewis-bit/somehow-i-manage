@@ -1,9 +1,9 @@
 {
-  "appId": "com.crux.game",
-  "appName": "Crux",
+  "appId": "com.dropin.game",
+  "appName": "Drop In",
   "webDir": "dist",
-  "backgroundColor": "#0c0f13",
+  "backgroundColor": "#101217",
   "android": { "allowMixedContent": false },
   "server": { "androidScheme": "https" },
-  "plugins": { "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0c0f13" } }
+  "plugins": { "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#101217" } }
 }

@@ -54,6 +54,8 @@ export class Ride {
     // turning: the front finger points it, and it settles back along the path by itself
     const want = !done ? clamp((i.f.on ? i.f.x : 0) * 1 + (i.b.on ? i.b.x : 0) * (i.f.on ? 0.25 : 0.8), -1, 1) : 0; this.steer = to(this.steer, want, ease(dt, 11)); const rate = STEER[this.sport] * Math.min(1, this.v / 3) * (1 - 0.35 * clamp(this.v / top, 0, 1));
     const f = c.featAt(this.s, this.u), climb = f && f.k === 'kick' ? 1 : 0; let dpsi = this.steer * rate * (climb ? 0.35 : 1); if (!pipe) dpsi += -Math.sin(this.psi) * (Math.abs(want) < 0.1 ? 2.6 : 0.5) + (climb ? -this.psi * 5 : 0); else { dpsi += Math.abs(hu) > 0.35 ? 0 : -Math.sin(this.psi) * 0.12; } this.psi += dpsi * dt - (pipe ? 0 : c.bend(this.s) * this.v * hv * dt * 0.18); this.psi = clamp(this.psi, pipe ? -1.45 : -0.95, pipe ? 1.45 : 0.95);
+    // hands off the steering: drift into line with the next thing to ride
+    if (!pipe && !done && !climb && Math.abs(want) < 0.1) { const a = this.ahead(); if (a !== null) this.psi += (clamp(a, -0.22, 0.22) - this.psi) * ease(dt, 2.4); }
     // edges of the course
     const lim = c.half - 0.35, turn = 1 / (1 - c.bend(this.s) * this.u); let s = this.s + this.v * hv * turn * dt, u = this.u + this.v * hw * dt; if (Math.abs(u) > lim && !pipe) { u = clamp(u, -lim, lim); if (Math.sign(this.psi) === Math.sign(u)) { if (Math.abs(this.psi) > 0.3) this.say({ k: 'bump', v: Math.abs(this.psi) * this.v }); this.psi *= -0.25; this.v *= 1 - 0.2 * Math.abs(this.psi); } }
     // side of a ramp: slide along it, not into it
@@ -73,6 +75,8 @@ export class Ride {
     for (const st of c.stairs) if (this.s > st.s0 && this.s < st.s1 && Math.abs(this.u - st.u) < st.w / 2) { this.v = Math.max(4, this.v - 5 * dt); if (this.rand() < dt * 18) this.say({ k: 'bump', v: 1.2 }); }
   }
   private pitchSlope = 0;
+  /** the way to the nearest ramp or rail just ahead, if there is one close to our line */
+  private ahead(): number | null { const c = this.c; let best = 99, o: number | null = null; const see = (s: number, u: number, slack: number) => { const d = s - this.s, e = Math.abs(u - this.u); if (d > 1 && d < 5 + this.v * 1.3 && e < 5 && e > slack && d + e * 6 < best) { best = d + e * 6; o = Math.atan2(u - this.u, d); } else if (d > 1 && d < 5 + this.v * 1.3 && e <= slack && d + e * 6 < best) { best = d + e * 6; o = null; } }; for (const f of c.feats) if (f.k === 'kick' && f.s0 > this.s) see(f.s0, f.u, Math.max(0.3, f.w / 2 - 0.9)); for (const r of c.rails) if (r.s0 > this.s) see(r.s0, r.pts[0][1], 0.12); return o; }
   /** is there a take-off lip just ahead? then hold the hop until we reach it */
   private lipNear() { const s = this.s; let f = this.c.featAt(s + 0.1, this.u); if (f?.k !== 'kick') f = this.c.featAt(s - 0.05, this.u); if (!f || f.k !== 'kick') { const p = this.c.pipeAt(s); return !!p && Math.abs(this.u) > p.flat + 0.5 && Math.sign(this.psi) === Math.sign(this.u) && this.t - this.popAt < 0.5; } return (f.s1 - s) / Math.max(3, this.vs) < 0.42; }
   private hop(p: number) { this.popP = 0; const v = HOP[this.sport] * (0.78 + 0.032 * this.k.pop + p * 0.16 + this.crouch * 0.18); this.say({ k: 'pop', v, perfect: false }); this.leave(Math.max(0, this.vy) * 0.6 + v); this.squash = -0.5; }

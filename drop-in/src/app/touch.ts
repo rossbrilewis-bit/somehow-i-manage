@@ -23,5 +23,7 @@ export class Touch {
   private sync() { const r = this.reach; for (const w of ['f', 'b'] as const) { const F = this.fs.find(q => q.who === w), H = this.input[w], D = this.dots[w]; H.on = D.on = !!F; if (F) { H.x = clamp((F.x - F.ax) / r, -1, 1); H.y = clamp(-(F.y - F.ay) / r, -1, 1); D.x = F.x; D.y = F.y; D.ax = F.ax; D.ay = F.ay; } else H.x = H.y = 0; } }
   /** leaving the ground or coming back to it: whatever the fingers are doing now counts as the middle */
   rest(k = 1) { for (const F of this.fs) { F.ax += (F.x - F.ax) * k; F.ay += (F.y - F.ay) * k; } this.sync(); }
+  /** on the ground a small lean on the thumb fades out by itself, so the middle never drifts away from you */
+  ease(dt: number) { const r = this.reach; let any = false; for (const F of this.fs) { const x = F.x - F.ax, k = Math.abs(x) / r; if (k > 0.004 && k < 0.45) { F.ax += x * (1 - Math.exp(-dt * 1.6)); any = true; } } if (any) this.sync(); }
   clear() { this.fs.length = 0; this.input.flicks.length = 0; this.sync(); } get held() { return this.fs.length; }
 }
