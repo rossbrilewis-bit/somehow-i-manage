@@ -7,7 +7,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 ## Lessons
 
 **Code copied between games carries its bugs along.**
-- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged` and `rubber-match`.
+- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match` and `backspin`.
 - When you fix something in shared code, search every game for it and tell the owner which others have it. Before copying from a game, check the newest game for fixes it lacks.
 
 **A check that passes on the second try has failed once.**
@@ -20,6 +20,10 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 - 15% of packets lost and the rest delayed.
 - A player leaving, both host and guest, during loading and during play.
 - Joining many times in a row while the host is sending. Queue the welcome message before adding the guest to the list that gets every message.
+
+**A phone that has just joined a room knows nobody yet.** Its screen is drawn once before the list of players arrives. Backspin crashed there. Show "Joining…" until the list comes.
+
+**Before a test presses a button, wait until it is showing.** A hidden button measures as 0 wide at the top left corner, so the press lands on nothing and looks like broken controls.
 
 **Lower the sharpness in menus too, not only in play.** Crux's menu always drew at full sharpness, and frames slower than 1.5 seconds were skipped as loading gaps, so the slowest phones never got help.
 
