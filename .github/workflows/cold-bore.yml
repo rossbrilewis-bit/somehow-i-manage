@@ -1,0 +1,88 @@
+# Builds the Cold Bore sniper game (cold-bore/) as an Android APK.
+# Separate from build.yml, which is for Somehow I Manage.
+name: Cold Bore
+
+on:
+  push:
+    branches: [main, claude/nice-planck-v0965j]
+    paths: ['cold-bore/**', '.github/workflows/cold-bore.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cold-bore-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run: { working-directory: cold-bore }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: cold-bore/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:lan
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: cold-bore/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npm run build
+      - run: npm i --no-audit --no-fund --no-save @capacitor/core@^7 @capacitor/cli@^7 @capacitor/android@^7 @capacitor/assets@^3
+      - run: npx cap add android
+      - name: App icon and splash
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#0b0d0e' --iconBackgroundColorDark '#0b0d0e' --splashBackgroundColor '#0b0d0e' --splashBackgroundColorDark '#0b0d0e'
+      - name: Signing key
+        env: { KEYSTORE_B64: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/key.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/key.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key set: building a debug APK. Updating means uninstalling first."
+          fi
+      - run: node scripts/android-patch.mjs
+        env: { BUILD_NUMBER: "${{ github.run_number }}" }
+      - run: npx cap sync android
+      - name: Build APK
+        env: { KEYSTORE_PASSWORD: "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" }
+        run: |
+          cd android
+          if [ -n "$KEYSTORE_FILE" ]; then ./gradlew --no-daemon assembleRelease; cp app/build/outputs/apk/release/app-release.apk ../ColdBore.apk
+          else ./gradlew --no-daemon assembleDebug; cp app/build/outputs/apk/debug/app-debug.apk ../ColdBore.apk; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: cold-bore, path: "cold-bore/ColdBore.apk" }
+
+  release:
+    # From main, or when a commit message says [release]. Never marked latest, so the Somehow I Manage page is left alone.
+    if: github.ref == 'refs/heads/main' || contains(github.event.head_commit.message, '[release]')
+    needs: [test, android]
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: . } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: cold-bore }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          gh release delete cold-bore --cleanup-tag -y || true
+          cat > notes.md <<'EOF'
+          A first-person sniper game for Android: a 24-mission career, plus Sniper 8v8 and One Man Army on eight maps.
+
+          **Install:** download **ColdBore.apk** below on your Android phone, open it, and allow the install if Android asks. It is about 155 MB.
+
+          **Play together:** everyone installs the same version and joins the same Wi-Fi. One phone hosts and the others join. Bots fill the empty places.
+
+          Asset credits and licences are in the game and in `cold-bore/LICENSES.md`.
+          EOF
+          gh release create cold-bore --latest=false --target "${{ github.sha }}" --title "Cold Bore (build ${{ github.run_number }})" --notes-file notes.md ColdBore.apk
