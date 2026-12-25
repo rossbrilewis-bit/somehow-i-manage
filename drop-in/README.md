@@ -19,6 +19,7 @@ Hold the phone upright. One thumb near the top of the board, one near the bottom
 | Flick a thumb off the screen in the air, then put it back | Do a trick, then catch it. Each thumb has four |
 | Slide one thumb left and the other right | Spin |
 | Slide both thumbs down, or both up | Flip backwards or forwards |
+| Flick both thumbs off the screen together | One whole flip or spin, the way you flicked |
 | Land on a rail or ledge | Grind. Slide to balance, lift a thumb to change it |
 | Lift the top thumb and pull the bottom one down | Manual, to keep a line of tricks alive |
 

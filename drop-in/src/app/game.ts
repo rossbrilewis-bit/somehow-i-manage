@@ -16,6 +16,8 @@ import { Bot } from '../sim/bot';
 import { draft, type Course, type Sport } from '../sim/course';
 import { DT, Ride, flatSkills, idle, type Said } from '../sim/ride';
 import { ambience, buzz, heat, hush, levels, music, rolling, sfx, still, vol, wake, type Around } from './audio';
+import { Between } from './between';
+import { Sharp } from './sharp';
 import { Spirit, Tape } from './ghost';
 import { Hud } from './hud';
 import { Touch } from './touch';
@@ -26,10 +28,10 @@ const AROUND: Record<PlaceId, Around> = { suburb: 'open', park: 'open', canyon: 
 const WORDS = ['Try again.', 'Up you get.', 'Shake it off.', 'Again.'];
 interface Extra { ride: Ride; gear: Gear }
 export class Game {
-  view: View; ctl: Touch; hud: Hud; mode: Mode = 'menu'; ready = false; loading = false; paused = false; ride!: Ride; course!: Course; world: World | null = null; garage!: Garage; gear!: Gear; fx = new Fx(); route: Route | null = null; chapter: string | null = null; auto = false; quality = 1; fps = 60;
+  view: View; ctl: Touch; hud: Hud; mode: Mode = 'menu'; ready = false; loading = false; paused = false; ride!: Ride; course!: Course; world: World | null = null; garage!: Garage; gear!: Gear; fx = new Fx(); route: Route | null = null; chapter: string | null = null; auto = false; 
   onLoad: (on: boolean, name: string) => void = () => {}; onPause: () => void = () => {}; onOver: (o: Over) => void = () => {};
   private acc = 0; private last = 0; private rolling = false; private over = -1; private told = false; private tape: Tape | null = null; private ghost: (Spirit & { gear?: Gear }) | null = null; private ghostGear: Gear | null = null; private rival: (Extra & { bot: Bot; name: string }) | null = null; private bot: Bot | null = null; private goals: Goal[] = []; private met: boolean[] = [];
-  private steps: Step[] = []; private at = 0; private n = 0; private m: Record<string, number> = {}; private wait = 0; private a = 0.55; private job = 0; private stand: Course; private skin: ReturnType<Course['skinAt']> = 'concrete'; private dust = new THREE.Color(); private spark = new THREE.Color('#ffc861'); private white = new THREE.Color('#ffffff'); private track = new THREE.MeshStandardMaterial({ color: '#b4c4dc', roughness: 1, transparent: true, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); private dustT = 0; private frames = 0; private slowFrames = 0; private spent = 0; private crawls = 0; private worldKey = ''; private front: { sport: Sport; look: Look | null } = { sport: 'bmx', look: null };
+  private steps: Step[] = []; private at = 0; private n = 0; private m: Record<string, number> = {}; private wait = 0; private a = 0.55; private job = 0; private stand: Course; private skin: ReturnType<Course['skinAt']> = 'concrete'; private dust = new THREE.Color(); private spark = new THREE.Color('#ffc861'); private white = new THREE.Color('#ffffff'); private track = new THREE.MeshStandardMaterial({ color: '#b4c4dc', roughness: 1, transparent: true, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); private dustT = 0; private worldKey = ''; private front: { sport: Sport; look: Look | null } = { sport: 'bmx', look: null };
   constructor(canvas: HTMLCanvasElement, play: HTMLElement) {
     const low = save.set.fine === 'low' || ((navigator as any).deviceMemory ?? 8) <= 3; this.view = new View(canvas, !low); quality.aniso = low ? 2 : 8; if (low) this.quality = 0.8; this.ctl = new Touch(play); this.hud = new Hud(play); this.ctl.onAny = wake; this.hud.onPause = () => this.pause(); this.hud.onAgain = () => { if (this.mode === 'run') this.restart(); };
     this.view.scene.add(this.fx.group); this.stand = draft('bmx', 5, 'concrete', 'ply').flat(40).done(); this.settings(); document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden) this.pause(); this.last = 0; });
@@ -106,7 +108,7 @@ export class Game {
 
   // ------------------------------------------------------------------ one tick, 120 a second
   private tick() {
-    const r = this.ride, i = this.bot ? this.bot.think(DT) : this.ctl.input; if (this.mode === 'menu') return;
+    const r = this.ride; this.now.keep(r); if (this.rival) this.then.keep(this.rival.ride); const i = this.bot ? this.bot.think(DT) : this.ctl.input; if (this.mode === 'menu') return;
     if (this.mode === 'run' && !this.rolling) { if (this.bot || (i.f.on && i.b.on)) { this.rolling = true; this.hud.ready(false); this.ctl.rest(); sfx.beep(true); wake(); } else { i.flicks.length = 0; return; } }
     if (r.mode === 'ground' && !r.man && !r.c.pipeAt(r.s)) this.ctl.ease(DT); if (this.over < 0 || r.mode !== 'bail') r.step(i, DT); if (this.tape && this.over < 0) this.tape.tick(); if (this.rival && this.rival.ride.mode !== 'done') this.rival.ride.step(this.rival.bot.think(DT), DT);
     if (this.steps.length && this.over < 0) this.lesson(i); if (this.mode === 'run' && this.over < 0) { this.goals.forEach((g, k) => { if (!this.met[k] && g.k !== 'beat' && g.k !== 'clean' && g.k !== 'finish') { const [a, b] = progress(g, r); if (a >= b) { this.met[k] = true; sfx.gap(); this.hud.small(goalText(g), 'good'); } } }); if (r.mode === 'done') this.finish(); }
@@ -114,9 +116,9 @@ export class Game {
   }
   private lesson(i: { f: { on: boolean }; b: { on: boolean } }) {
     const r = this.ride, S = this.steps[this.at], m = this.m; if (!S) return; if (this.wait > 0) { this.wait -= DT; return; } m.both = i.f.on && i.b.on ? m.both + DT : 0; m.since += DT; if (r.mode === 'ground') { m.dist += r.v * DT; m.left = Math.max(m.left, -r.steer); m.right = Math.max(m.right, r.steer); } if (this.mode === 'street') { r.score = 0; if (r.s > this.course.finish - 6 && r.mode !== 'bail') { r.bank(); r.put(6); this.view.cut(); } }
-    if (S.at?.(r, m)) this.stepDone(); if (this.mode === 'bench' && !i.f.on && !i.b.on && Math.abs(r.wSpin) + Math.abs(r.wFlip) < 0.6) { r.spin -= Math.round(r.spin / (Math.PI * 2)) * Math.PI * 2; r.flip -= Math.round(r.flip / (Math.PI * 2)) * Math.PI * 2; }
+    if (S.at?.(r, m)) this.stepDone(); if (this.mode === 'bench' && !i.f.on && !i.b.on && Math.abs(r.wSpin) + Math.abs(r.wFlip) < 0.6) r.unwind();
   }
-  private stepDone() { const S = this.steps[this.at], r = this.ride; this.n++; sfx.bank(this.n / S.n); buzz(12); if (this.mode === 'bench') { r.spin -= Math.sign(r.spin) * Math.PI * 2 * Math.round(Math.abs(r.spin) / (Math.PI * 2)); r.flip -= Math.sign(r.flip) * Math.PI * 2 * Math.round(Math.abs(r.flip) / (Math.PI * 2)); } if (this.n < S.n) { this.wait = 0.05; this.tellStep(); return; } this.hud.teach(S.say, S.n, S.n, 'none'); this.at++; this.n = 0; this.wait = 0.7; this.m = { left: 0, right: 0, dist: 0, since: 0, both: 0 }; if (this.at >= this.steps.length) { this.steps = []; this.pass(); } else setTimeout(() => this.tellStep(), 650); }
+  private stepDone() { const S = this.steps[this.at], r = this.ride; this.n++; sfx.bank(this.n / S.n); buzz(12); if (this.mode === 'bench') { r.unwind(); } if (this.n < S.n) { this.wait = 0.05; this.tellStep(); return; } this.hud.teach(S.say, S.n, S.n, 'none'); this.at++; this.n = 0; this.wait = 0.7; this.m = { left: 0, right: 0, dist: 0, since: 0, both: 0 }; if (this.at >= this.steps.length) { this.steps = []; this.pass(); } else setTimeout(() => this.tellStep(), 650); }
   private tellStep() { const S = this.steps[this.at]; if (S) this.hud.teach(S.say, this.n, S.n, S.demo); }
 
   // ------------------------------------------------------------------ the end of it
@@ -134,20 +136,21 @@ export class Game {
   }
 
   // ------------------------------------------------------------------ drawing
+  private now = new Between(); private then = new Between();
   private fit() { const cap = save.set.fine === 'low' ? 1.1 : save.set.fine === 'high' ? 2.5 : 1.9; this.view.size(innerWidth, innerHeight, Math.max(0.5, Math.min(devicePixelRatio || 1, cap) * this.quality)); }
   private frame = (t: number) => { requestAnimationFrame(this.frame); const real = this.last ? (t - this.last) / 1000 : DT; this.last = t; if (this.loading || !this.gear) return; this.step(Math.min(0.1, real), Math.min(5, real)); };
   /** put the camera and every machine where they belong for this picture */
   private pose(dt: number) {
     const V = this.view, r = this.ride, menu = this.mode === 'menu', tall = innerHeight > innerWidth;
-    if (menu || this.mode === 'bench') { this.gear.show(r, dt || 1e-3); seat(this.gear, r); const h = { bmx: 0.42, skate: 0.12, snow: 0.12, ski: 0.12 }[r.sport]; if (menu) { this.a += dt * 0.12; V.round(0, 0, -STAND, { a: Math.sin(this.a) * 0.75, h: r.sport === 'bmx' ? 1.12 : 1.15, d: (r.sport === 'bmx' ? 2.75 : r.sport === 'skate' ? 1.75 : 2.7) * (tall ? 1 : 0.8), ty: h, f: 50 }); if (tall) V.cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.2, innerWidth, innerHeight); else V.cam.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, 0, innerWidth, innerHeight); } else { if (V.cam.view?.enabled) V.cam.clearViewOffset(); const y = r.y; V.round(0, y, -STAND, { a: 0, h: r.sport === 'skate' ? 0.95 : 1.25, d: r.sport === 'bmx' ? 1.95 : r.sport === 'skate' ? 1.25 : 1.9, ty: r.sport === 'bmx' ? 0.42 : 0.05, f: 66 }); } V.shade(0, 0.5, -STAND, 0, 0, 5); return; }
-    if (V.cam.view?.enabled) V.cam.clearViewOffset(); const k = this.paused || !this.rolling ? 0 : this.acc, s = r.s, u = r.u, y = r.y; if (k && r.mode !== 'bail') { r.s += r.vs * k; r.u += r.vu * k; r.y += r.vy * k; if (r.mode === 'ground') r.y = this.course.y(r.s, r.u); } this.gear.show(r, dt || 1e-3); seat(this.gear, r); V.follow(r, dt || 1e-4); r.s = s; r.u = u; r.y = y;
-    if (this.ghost && this.ghostGear) { const g = this.ghost.at(r.t + k); this.ghostGear.show(g, dt || 1e-3); seat(this.ghostGear, g); this.fade(this.ghostGear, g.s - r.s); } if (this.rival) { const g = this.rival.ride; this.rival.gear.show(g, dt || 1e-3); seat(this.rival.gear, g); this.fade(this.rival.gear, g.s - r.s); }
+    if (menu || this.mode === 'bench') { this.now.draw(r, this.paused ? 1 : this.acc / DT, () => { this.gear.show(r, dt || 1e-3); seat(this.gear, r, dt); }); const h = { bmx: 0.42, skate: 0.12, snow: 0.12, ski: 0.12 }[r.sport]; if (menu) { this.a += dt * 0.12; V.round(0, 0, -STAND, { a: Math.sin(this.a) * 0.75, h: r.sport === 'bmx' ? 1.12 : 1.15, d: (r.sport === 'bmx' ? 2.75 : r.sport === 'skate' ? 1.75 : 2.7) * (tall ? 1 : 0.8), ty: h, f: 50 }); if (tall) V.cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.2, innerWidth, innerHeight); else V.cam.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, 0, innerWidth, innerHeight); } else { if (V.cam.view?.enabled) V.cam.clearViewOffset(); const y = r.y; V.round(0, y, -STAND, { a: 0, h: r.sport === 'skate' ? 0.95 : 1.25, d: r.sport === 'bmx' ? 1.95 : r.sport === 'skate' ? 1.25 : 1.9, ty: r.sport === 'bmx' ? 0.42 : 0.05, f: 66 }); } V.shade(0, 0.5, -STAND, 0, 0, 5); return; }
+    if (V.cam.view?.enabled) V.cam.clearViewOffset(); const part = clamp(this.acc / DT, 0, 1), k = this.rolling ? this.acc - DT : 0; this.now.draw(r, part, () => { if (r.mode === 'ground') r.y = this.course.y(r.s, r.u); this.gear.show(r, dt || 1e-3); seat(this.gear, r, dt); V.follow(r, dt || 1e-4); });
+    if (this.ghost && this.ghostGear) { const g = this.ghost.at(r.t + k); this.ghostGear.show(g, dt || 1e-3); seat(this.ghostGear, g, dt); this.fade(this.ghostGear, g.s - r.s); } if (this.rival) { const g = this.rival.ride; const V2 = this.rival; this.then.draw(g, part, () => { V2.gear.show(g, dt || 1e-3); seat(V2.gear, g, dt); }); this.fade(this.rival.gear, g.s - r.s); }
     this.world?.tick(dt, r.s, V.cam.position);
   }
   /** clearer when apart from you, fainter when it is in your way */
   private fade(g: Gear, d: number) { const a = Math.abs(d), o = d < -1.2 && d > -4 ? 0.07 : clamp(0.16 + a * 0.12, 0.16, 0.55); g.root.visible = d > -8 && d < 90; for (const m of g.mats) (m as THREE.MeshStandardMaterial).opacity = o; }
   step(dt: number, whole = dt) {
-    this.watch(dt, whole); this.fit(); if (!this.paused) { this.acc += dt; let k = 0; while (this.acc >= DT && k++ < 14) { this.acc -= DT; this.tick(); if (this.loading) return; } if (k >= 14) this.acc = 0; } const d = this.paused ? 0 : dt; this.pose(d); if (!this.paused) { this.trail(d); this.fx.tick(d, innerHeight * this.view.scale); if (this.mode !== 'menu') this.words(d); } this.view.draw();
+    this.watch(dt, whole); if (this.ride.mode !== 'air' || this.quality < 0.5) this.fit(); /* a change of sharpness costs a frame, so never in the middle of a trick */ if (!this.paused) { this.acc += dt; let k = 0; while (this.acc >= DT && k++ < 14) { this.acc -= DT; this.tick(); if (this.loading) return; } if (k >= 14) this.acc = 0; } const d = this.paused ? 0 : dt; this.pose(d); if (!this.paused) { this.trail(d); this.fx.tick(d, innerHeight * this.view.scale); if (this.mode !== 'menu') this.words(d); } this.view.draw();
   }
   /** dust, snow, sparks, sound: whatever the ground gives back */
   private trail(dt: number) {
@@ -163,12 +166,8 @@ export class Game {
     if (V) H.line('', `${V.name} ${num(V.ride.total)}`, r.total >= V.ride.total); else if (this.chapter) H.line(''); else H.line(best ? `Best ${num(best)}` : '', G && r.t < G.len ? `Ghost ${num(G.score)}` : '', !G || r.total >= G.score);
     if (this.goals.length) H.goal(this.goals.map((g, k) => { const [a, b] = progress(g, r, V?.ride.total ?? 0), f = g.k === 'air' ? a.toFixed(1) : num(Math.floor(a)); return { text: V && g.k === 'beat' ? `Beat ${V.name}` : goalText(g), done: this.met[k] || a >= b, at: ['beat', 'clean', 'finish', 'score'].includes(g.k) ? (g.k === 'clean' && r.bails ? 'fell' : '') : f }; }));
   }
-  /** Keep it smooth: draw fewer pixels on a phone that cannot keep up. In the menus too. */
-  private watch(dt: number, whole: number) {
-    this.fps += (1 / Math.max(dt, 0.001) - this.fps) * 0.05; if (save.set.fine === 'high') return; if (whole > 1.5) { this.frames = this.slowFrames = this.spent = 0; if (++this.crawls > 1) this.quality = 0.3; return; } this.crawls = 0; // one long gap is loading, two in a row is a device that cannot cope
-    this.frames++; this.spent += whole; if (dt > 1 / 48) this.slowFrames++; if (this.spent < 2.5 && !(this.spent > 0.9 && this.frames < this.spent * 14)) return;
-    const rate = this.frames / this.spent, r = this.slowFrames / this.frames, q = this.quality; if (rate < 14) this.quality = Math.max(0.3, q * 0.55); else if (rate < 32) this.quality = Math.min(q, Math.max(0.45, q - 0.22)); else if (r > 0.3) this.quality = Math.min(q, Math.max(0.55, q - 0.1)); else if (r < 0.02 && q < 1 && rate > 58) this.quality = Math.min(1, q + 0.04); this.view.eco = this.quality < 0.7; this.frames = this.slowFrames = this.spent = 0;
-  }
+  private sharp = new Sharp(); get fps() { return this.sharp.fps; } get quality() { return this.sharp.quality; } set quality(q: number) { this.sharp.quality = q; }
+  private watch(dt: number, whole: number) { if (save.set.fine === 'high') return; this.sharp.saw(dt, whole); this.view.eco = this.quality < 0.7; }
 }
 const medalXp = (now: number, was: number) => { const v = (m: number) => (m ? [0, 220, 130, 60][m] : 0); return Math.max(0, v(now) - v(was)); };
 void STORY; void bits; void plain; void PLACES;

@@ -70,6 +70,20 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Test timing from inside the page.** The emulator draws about 4 pictures a second, so fixed waits and checks every 300 ms miss things that last a moment. Wait in the page for the moment itself, then ask the game whether it counted.
 
+**Turn things by changing their speed, never by jumping their angle.** The owner found Drop In's tricks jumpy next to Touchgrind BMX, though every check passed.
+- Start, catch and land by easing the speed (`arrive` in `drop-in/src/sim/ride.ts`). Setting an angle to 0 on landing shows as a snap.
+- Draw every angle part way between two steps, not only the position (`between.ts`). At 120 Hz a screen otherwise gets no step, then two.
+- Move the part while the thumb is still sliding, not only once it lifts.
+- Measure it: `drop-in/test/smooth.ts` finds the biggest jump in speed between two pictures.
+
+**Test touch on a made-up clock.** Desktop browsers draw too slowly here for a flick to be timed. `drop-in/dev/feel.cjs` stamps each touch and steps the game itself, 120 times a second.
+
+**A `//` comment in the middle of a long line switches off the rest of the line.** Nothing complains. Drop In's automatic sharpness was lost that way for an hour, with every check passing. Use `/* */` there, and give each piece of logic a check that fails without it.
+
+**Help must not play the game.** Backspin's hand help pulled the racket to the ball, so a tap, or nothing at all, sent it back. Test the laziest player you can think of (`only: 'tap'` in `backspin/test/thumb.ts`) as well as a good one.
+
+**A new default does not reach a phone that already has the game.** Its saved settings win. When a setting changes meaning, raise the number in the save and drop the old value (`rev` in `backspin/src/save.ts`).
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.

@@ -1,5 +1,6 @@
-// Does the riding work? npm test, or one part of it: vite-node test/run.ts routes|fuzz|ghosts|story|lessons|tricks
+// Does the riding work? npm test, or one part of it: vite-node test/run.ts routes|fuzz|ghosts|story|lessons|tricks|smooth
 import { Spirit, Tape } from '../src/app/ghost';
+import { Sharp } from '../src/app/sharp';
 import { COST, PAINTS, PART, STORY, bits, chapter, gain, goalText, isOpen, level, medalOf, nextOf, progress, skillsFor, type Goal } from '../src/play/career';
 import { street, yard } from '../src/play/lessons';
 import { MEDALS } from '../src/play/medals';
@@ -9,6 +10,7 @@ import { Bot, playThrough } from '../src/sim/bot';
 import { draft, type Course, type Sport } from '../src/sim/course';
 import { DT, Ride, flatSkills, idle, type Input, type Said } from '../src/sim/ride';
 import { BOOK } from '../src/sim/tricks';
+import { all } from './smooth';
 const part = process.argv[2]; let bad = 0, n = 0; const ok = (name: string, yes: boolean, more = '') => { n++; if (!yes) bad++; if (!yes || more) console.log((yes ? 'ok   ' : 'FAIL ') + name + (more ? '  ' + more : '')); };
 const sane = (r: Ride) => [r.s, r.u, r.y, r.v, r.vs, r.vu, r.vy, r.psi, r.spin, r.flip, r.lean, r.score, r.bal].every(Number.isFinite), built = new Map<string, Course>(), get = (id: string) => { let c = built.get(id); if (!c) built.set(id, (c = build(route(id)))); return c; };
 const T: Record<string, () => void> = {
@@ -25,6 +27,14 @@ const T: Record<string, () => void> = {
   ghosts() {
     for (const id of ['bmx-canyon', 'skate-vert', 'snow-pipe', 'ski-final']) { const c = get(id), r = new Ride(c, flatSkills(5), () => {}, 4), b = new Bot(r, 0.6, 4), tape = new Tape(r), was: [number, number, number, number, number][] = []; while (r.mode !== 'done') { r.step(b.think(DT)); tape.tick(); was.push([r.t, r.s, r.u, r.y, r.total]); } const code = tape.pack(), g = new Spirit(c, code); let off = 0, far = 0; for (const [t, s, u, y] of was) { if (t > g.len) break; const q = g.at(t), e = Math.hypot(q.s - s, q.u - u, q.y - y); if (e > 3) far++; else off = Math.max(off, e); } ok(`${id} ghost only jumps when you are put back on`, far <= 8 * (r.bails + 1), `${far} moments, ${r.bails} falls`); const kinds = was.length / 120; ok(`${id} ghost follows the run`, off < 3.5 && Math.abs(g.len - kinds) < 0.2, `worst ${off.toFixed(2)} m, ${(code.length / 1024).toFixed(0)} KB`); }
     { const r = new Ride(get('bmx-maple'), flatSkills(3), () => {}, 2), q = new Ride(get('bmx-maple'), flatSkills(3), () => {}, 2); playThrough(r, 0.4, 7); playThrough(q, 0.4, 7); ok('the same run twice gives the same score', r.total === q.total && r.s === q.s); }
+  },
+  smooth() {
+    // how sharply it draws on slow phones and fast ones
+    const R = (n: number, v: number) => Array<number>(n).fill(v), Q = (l: number[]) => { const q = new Sharp(); for (const w of l) q.saw(Math.min(0.1, w), w); return q.quality; }, sharp = (name: string, l: number[], a: number, b: number) => { const q = Q(l); ok(name, q >= a && q <= b, q.toFixed(2)); };
+    sharp('one uneven picture a second drops the sharpness', [1.6, 1.2, 1.7, 1.1, 1.6], 0.3, 0.6); sharp('ten a second drops it', R(60, 0.1), 0.3, 0.4); sharp('twenty-five a second drops it', R(200, 0.04), 0.45, 0.6); sharp('forty a second drops it a little', R(300, 0.025), 0.55, 0.9); sharp('a 120 Hz screen managing 80 gives up a little', [...R(400, 1 / 120), ...R(800, 1 / 80)], 0.72, 0.95); sharp('steady 60 stays sharp', R(600, 1 / 60), 1, 1); sharp('steady 120 stays sharp', R(1500, 1 / 120), 1, 1); sharp('loading gaps change nothing', [3, ...R(60, 1 / 120), 3, ...R(900, 1 / 120)], 1, 1); sharp('it sharpens again when things ease', [...R(100, 0.04), ...R(6000, 1 / 60)], 0.8, 1);
+    for (const s of SPORTS) for (const { name, m } of all(s)) ok(`${s} ${name} moves smoothly`, m.ok && m.jolt < 0.6 && m.judder < 9, `jolt ${m.jolt.toFixed(2)} (${m.at}), judder ${m.judder.toFixed(0)}%${m.ok ? '' : ', fell'}`);
+    // both thumbs flicked off together, and put back
+    for (const s of SPORTS) for (const [a, b, want] of [['d', 'd', 'Backflip'], ['u', 'u', 'Frontflip'], ['r', 'l', '360'], ['l', 'r', '360']] as const) { const c = draft(s, 5, 'concrete', 'ply').flat(300).done(), said: Said[] = [], r = new Ride(c, flatSkills(1), e => said.push(e)), i = idle(); r.put(20); r.mode = 'air'; r.y = c.y(20, 0) + 0.3; r.vy = 6; r.air = 0.13; for (let q = 0; q < 240 && !r.bails; q++) { i.f.on = q < 20 || q > 60; i.b.on = q < 24 || q > 64; if (q === 20) i.flicks.push({ who: 'f', dir: a, p: 0.8 }); if (q === 24) i.flicks.push({ who: 'b', dir: b, p: 0.8 }); r.step(i); } const got = said.filter(e => e.k === 'trick').map(e => (e as any).name).join(); ok(`${s} flicking both thumbs ${a}${b} is a ${want}`, got.toLowerCase().includes(want.toLowerCase()) && !r.bails, got || said.map(e => e.k).join()); }
   },
   tricks() {
     for (const s of SPORTS) for (const [k, t] of Object.entries(BOOK[s])) { const c = draft(s, 5, 'concrete', 'ply').flat(300).done(), said: Said[] = [], r = new Ride(c, flatSkills(5), e => said.push(e)), i = idle(), who = k[0] as 'f' | 'b'; r.put(20); r.mode = 'air'; r.y = 12; r.vy = 3; r.air = 0.3; i.f.on = i.b.on = true; const go = (sec: number) => { for (let q = 0; q < sec * 120 && r.mode === 'air'; q++) r.step(i); }; go(0.05); i[who].on = false; i.flicks.push({ who, dir: k[1] as 'l', p: 0.8 }); go(0.02); const want = t.k === 'spin' ? Math.max(...t.ax.map(([, m]) => Math.abs(m))) : 0; let g = 0; if (want) { const [ax, m] = (t.k === 'spin' ? t.ax : []).reduce((a, b) => (Math.abs(b[1]) >= Math.abs(a[1]) ? b : a)), st = ax === 'yaw' ? 0.5 : 1; while (Math.abs(r.ax[ax]) < Math.abs(m) * st * 0.97 && g++ < 400) go(1 / 120); } else go(0.5); i[who].on = true; go(4); ok(`${s} ${t.name} can be done and landed`, said.some(e => e.k === 'trick' && e.name.toLowerCase().includes(t.name.toLowerCase())) && !r.bails, said.filter(e => e.k === 'trick').map(e => (e as any).name).join() || said.map(e => e.k).join()); }
