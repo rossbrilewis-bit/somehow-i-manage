@@ -9,7 +9,7 @@ import * as E from '../play/econ';
 import * as G from '../play/goals';
 import { copies, RARE, relic, relicMax, RELICS, statWords } from '../play/relics';
 import { Icon } from './icons';
-const f = E.fmt, pct = (x: number) => `${Math.round(Math.max(0, Math.min(1, x)) * 100)}%`;
+const many = (w: string) => (w.endsWith("man") ? w.slice(0, -2) + "en" : w.endsWith("ry") ? w.slice(0, -1) + "ies" : w + "s"); const f = E.fmt, pct = (x: number) => `${Math.round(Math.max(0, Math.min(1, x)) * 100)}%`;
 type P = { g: Game };
 const Btn = ({ on, kind = '', off, children, label }: { on: () => void; kind?: string; off?: boolean; children: ComponentChildren; label?: string }) => <button class={`btn ${kind} ${off ? 'off' : ''}`} aria-label={label} onClick={on}>{children}</button>;
 const Bar = ({ v, k = '' }: { v: number; k?: string }) => <i class={`bar ${k}`}><b style={{ width: pct(v) }} /></i>;
@@ -56,7 +56,7 @@ function Tools({ g }: P) {
 }
 const Power = ({ g, stage }: P & { stage: number }) => { const p = E.power(g.s), a = E.asks(stage, g.s.world), r = p / a; return <div class="power"><span><Icon n="rage" />Your power <b>{f(p)}</b></span><Bar v={r} k={r >= 0.95 ? '' : r > 0.7 ? 'gold' : 'fire'} /><span>Asks <b>{f(a)}</b></span></div>; };
 function Army({ g }: P) {
-  const s = g.s, a = ARMS[s.age], F = E.force(s), st = Math.min(s.stage, NAGE * 5 - 1), n: Record<E.ArmyId, [string, string, string]> = { weapon: [a.weapon, `${f(F.atk)} damage a shot`, 'hero'], suit: [a.suit, `${f(F.hp)} health`, 'hero'], wall: [AGES[s.age].wall, `${f(F.wall)} strength`, 'wall'], troop: [`${a.troop}s`, F.troops ? `${F.troops} beside you, ${f(F.troopAtk)} damage each` : 'One joins you at level 1, four by level 50', 'troop'], tower: [a.tower, F.towers ? `${F.towers} on the wall, ${f(F.towerAtk)} damage` : 'Fires from the wall. Two from level 15', 'tower'] };
+  const s = g.s, a = ARMS[s.age], F = E.force(s), st = Math.min(s.stage, NAGE * 5 - 1), n: Record<E.ArmyId, [string, string, string]> = { weapon: [a.weapon, `${f(F.atk)} damage a shot`, 'hero'], suit: [a.suit, `${f(F.hp)} health`, 'hero'], wall: [AGES[s.age].wall, `${f(F.wall)} strength`, 'wall'], troop: [many(a.troop), F.troops ? `${F.troops} beside you, ${f(F.troopAtk)} damage each` : 'One joins you at level 1, four by level 50', 'troop'], tower: [a.tower, F.towers ? `${F.towers} on the wall, ${f(F.towerAtk)} damage` : 'Fires from the wall. Two from level 15', 'tower'] };
   return <><Power g={g} stage={st} />{E.ARMY.map(x => { const c = E.armyCost(s, x.id), ok = s.coins >= c; return <div class={`card ${ok ? 'can' : ''}`}><Pic g={g} k={`${n[x.id][2]}-${s.age}`} /><div class="mid"><h3>{n[x.id][0]}<em>Lv {s.army[x.id]}</em></h3><p>{n[x.id][1]}</p></div><Hold kind="go" off={!ok} on={() => g.arm(x.id)}><b>+1</b><Price v={c} /></Hold></div>; })}</>;
 }
 function Relics({ g }: P) {

@@ -1,11 +1,11 @@
 // Sound. Music is recorded (see LICENSES.md); every effect is made on the spot, so taps answer at once and nothing repeats exactly.
-let C: AudioContext | null = null, out: GainNode, wet: ConvolverNode, noise: AudioBuffer; export const vol = { fx: 0.9, music: 0.55, buzz: true };
+let C: AudioContext | null = null, out: GainNode, wet: ConvolverNode, noise: AudioBuffer; export const vol = { fx: 0.9, music: 0.45, buzz: true };
 export function wake() {
   if (C) { if (C.state === 'suspended') void C.resume(); return; } try { C = new AudioContext({ latencyHint: 'interactive' }); } catch { return; }
-  const cp = C.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; cp.attack.value = 0.003; cp.release.value = 0.16; cp.connect(C.destination); out = C.createGain(); out.gain.value = vol.fx; out.connect(cp); noise = C.createBuffer(1, C.sampleRate, C.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const cp = C.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; cp.attack.value = 0.003; cp.release.value = 0.16; cp.connect(C.destination); out = C.createGain(); out.gain.value = vol.fx * 1.7; out.connect(cp); noise = C.createBuffer(1, C.sampleRate, C.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const ir = C.createBuffer(2, C.sampleRate * 1.3, C.sampleRate); for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let l = 0; for (let i = 0; i < q.length; i++) { const t = i / C.sampleRate; l += (Math.random() * 2 - 1 - l) * 0.4; q[i] = l * Math.exp(-t * 4.6); } } wet = C.createConvolver(); wet.buffer = ir; const g = C.createGain(); g.gain.value = 0.55; wet.connect(g).connect(out); play();
 }
-export const levels = () => { if (C) out.gain.setTargetAtTime(vol.fx, C.currentTime, 0.05); if (cur) cur.volume = Math.min(1, vol.music * gain * duck); if (vol.music <= 0.01) cur?.pause(); else play(); };
+export const levels = () => { if (C) out.gain.setTargetAtTime(vol.fx * 1.7, C.currentTime, 0.05); if (cur) cur.volume = Math.min(1, vol.music * gain * duck); if (vol.music <= 0.01) cur?.pause(); else play(); };
 export const hush = (on: boolean) => { hidden = on; if (C) void (on ? C.suspend() : C.resume()); if (on) cur?.pause(); else play(); };
 const lastAt: Record<string, number> = {};
 /** run a sound, but never the same one twice within `gap` seconds */

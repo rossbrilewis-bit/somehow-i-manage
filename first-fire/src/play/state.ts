@@ -15,7 +15,7 @@ export interface State {
 export const fresh = (now = Date.now()): State => ({
   v: 1, coins: 0, gems: 0, run: 0, age: 0, lv: Array(NLINE).fill(0), wonders: 0, tap: { hand: 1, luck: 0, fever: 0, help: 0, share: 0 }, store: 0, army: { weapon: 1, suit: 1, wall: 1, troop: 0, tower: 0 },
   stage: 0, relics: {}, dust: 0, world: 0, stars: 0, spent: {}, goal: 0, daily: { day: '', streak: 0, q: [] }, due: Array(NLINE).fill(0), last: now, visit: 0, tips: {},
-  set: { fx: 0.9, music: 0.55, buzz: true, fine: 'auto', notify: false, left: false, numbers: true },
+  set: { fx: 0.9, music: 0.45, buzz: true, fine: 'auto', notify: false, left: false, numbers: true },
   stats: { taps: 0, kills: 0, wins: 0, losses: 0, bosses: 0, earned: 0, arks: 0, visitors: 0, chests: 0, built: 0, time: 0, bestWave: 0, began: now }, boost: { until: 0, by: 1 },
 });
 const num = (x: unknown, d: number, lo = 0, hi = 1e300) => (typeof x === 'number' && isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d);
