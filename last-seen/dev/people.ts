@@ -1,0 +1,10 @@
+// A line-up of everybody, each in the middle of a different movement. ?m=walk,sprint shows only those; ?p=cop,swat only those people.
+import * as THREE from 'three'; import { openAssets, model, picture } from '../src/gfx/assets';
+const q = new URLSearchParams(location.search), W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ canvas: document.getElementById('c') as HTMLCanvasElement, antialias: true }); r.setSize(W, H); openAssets(r); r.toneMapping = THREE.ACESFilmicToneMapping;
+const s = new THREE.Scene(); s.background = new THREE.Color(0x9aa4ad); s.add(new THREE.HemisphereLight(0xcfe0ff, 0x8a7a60, 1.6)); const sun = new THREE.DirectionalLight(0xfff0d8, 3); sun.position.set(-3, 5, 6); s.add(sun);
+const P = (q.get('p') ?? 'kai,hood,track,marcus,tee,denim,knit,violet,pink,grey,crop,brown,green,suitf,suit,shirt,worker,courier,cop,cop2,chief,swat,pilot').split(','), mv = await model('p/moves'), M = q.get('m')?.split(',') ?? mv.animations.map(a => a.name);
+const n = Math.max(P.length, q.get('m') ? M.length : 0), cols = +(q.get('c') ?? 12);
+await Promise.all([...Array(n)].map(async (_, i) => { const p = P[i % P.length], g = await model('p/' + p), [map, normalMap] = await Promise.all([picture(`p/${p}_c`), picture(`p/${p}_n`, { data: true })]);
+  for (const t of [map, normalMap]) t.flipY = false; g.scene.traverse(o => { const m = o as THREE.SkinnedMesh; if (m.isMesh) { m.material = new THREE.MeshStandardMaterial({ map, normalMap, roughness: 0.75, alphaTest: 0.5, side: THREE.DoubleSide }); m.frustumCulled = false; } });
+  g.scene.position.set((i % cols) * 1.15, -Math.floor(i / cols) * 2.15, 0); g.scene.rotation.y = +(q.get('r') ?? 0.4); s.add(g.scene); const mix = new THREE.AnimationMixer(g.scene), clip = mv.animations.find(a => a.name === M[i % M.length])!; mix.clipAction(clip).play(); mix.setTime(clip.duration * +(q.get('t') ?? 0.35)); }));
+const rows = Math.ceil(n / cols), cam = new THREE.OrthographicCamera(-0.8, cols * 1.15 - 0.4, 2.1, -(rows - 1) * 2.15 - 0.1, -20, 20); r.render(s, cam); r.render(s, cam); (window as any).ready = 1;

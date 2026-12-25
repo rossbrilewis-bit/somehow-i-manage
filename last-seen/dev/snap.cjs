@@ -1,0 +1,3 @@
+// Takes a picture of any page once window.ready is set. node dev/snap.cjs URL OUT [W] [H]
+const { chromium } = require('playwright'); const [, , url, out, W = 1600, H = 800] = process.argv;
+(async () => { const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +W, height: +H } }); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => m.type() !== 'debug' && console.log(m.text().slice(0, 300))); await p.goto('http://127.0.0.1:5210/' + url); await p.waitForFunction(() => window.ready, null, { timeout: 60000 }).catch(e => console.log(e.message)); await p.screenshot({ path: out }); await b.close(); })();

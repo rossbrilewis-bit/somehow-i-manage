@@ -1,0 +1,8 @@
+import { makeCity } from '../src/world/city'; import { spot, type Spot } from '../src/world/ground'; import fs from 'fs';
+const t0 = performance.now(), c = makeCity(); console.log('ms', Math.round(performance.now() - t0), 'blocks', c.blocks.length, 'builds', c.builds.length, 'props', c.props.length, 'parked', c.parked.length); const n: Record<string, number> = {}; for (const p of c.props) n[p.k] = (n[p.k] ?? 0) + 1; console.log(n);
+const X0 = -780, Z0 = -680, W = 1520, D = 1380, b = Buffer.alloc(W * D * 3), S: Spot = { y: 0, on: 0, road: null }, C = [[70, 70, 74], [170, 165, 155], [60, 120, 60], [225, 205, 150], [60, 120, 160], [130, 140, 110], [70, 140, 70]], set = (x: number, z: number, c: number[]) => { x = Math.round(x - X0); z = Math.round(z - Z0); if (x >= 0 && z >= 0 && x < W && z < D) for (let k = 0; k < 3; k++) b[(z * W + x) * 3 + k] = c[k]; };
+for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) { spot(x + X0, z + Z0, S); set(x + X0, z + Z0, C[S.on]); }
+for (const B of c.builds) { const [w, d] = B.q % 2 ? [B.d, B.w] : [B.w, B.d]; for (let x = -w / 2; x < w / 2; x++) for (let z = -d / 2; z < d / 2; z++) set(B.x + x, B.z + z, [200 - B.h, B.style === 'house' ? 150 : 110, B.style === 'old' ? 80 : 130]); }
+for (const p of c.props) { const q = p.k === 'tree' ? [20, 80, 20] : p.k === 'palm' ? [90, 160, 40] : p.k === 'lamp' ? [255, 255, 120] : p.k === 'signal' ? [255, 0, 0] : p.k === 'container' ? [200, 90, 30] : [255, 255, 255]; for (let k = 0; k < 9; k++) set(p.x + (k % 3) - 1, p.z + Math.floor(k / 3) - 1, q); }
+for (const p of c.parked) for (let k = 0; k < 6; k++) set(p.x + (k % 2), p.z + Math.floor(k / 2), [30, 60, 220]);
+fs.writeFileSync(process.argv[2], Buffer.concat([Buffer.from(`P6 ${W} ${D} 255\n`), b]));
