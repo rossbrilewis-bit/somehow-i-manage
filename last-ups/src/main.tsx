@@ -2,10 +2,11 @@ import '@fontsource/rokkitt/500.css'; import '@fontsource/rokkitt/700.css'; impo
 import './ui/style.css'; import './ui/press';
 import { App as Cap } from '@capacitor/app';
 import { render } from 'preact';
+import { count } from './app/audio';
 import { Game } from './app/game';
 import { App } from './ui/App';
 (window as any).__errs = []; addEventListener('error', e => (window as any).__errs.push(e.message)); addEventListener('unhandledrejection', e => (window as any).__errs.push(String(e.reason?.message ?? e.reason)));
-const game = new Game(document.getElementById('c') as HTMLCanvasElement, document.getElementById('play')!); (window as any).__game = game;
+const game = new Game(document.getElementById('c') as HTMLCanvasElement, document.getElementById('play')!); (window as any).__game = game; (window as any).__sounds = count;
 render(<App game={game} />, document.getElementById('ui')!);
 void Cap.addListener('backButton', () => document.dispatchEvent(new Event('appback'))).catch(() => 0);
 void game.boot().catch(e => { document.body.insertAdjacentHTML('beforeend', `<p class="dead">The game could not start on this phone.<br>${String(e?.message ?? e).replace(/</g, '&lt;')}</p>`); });

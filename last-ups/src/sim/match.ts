@@ -12,7 +12,7 @@ export type Call = 'ball' | 'strike' | 'whiff' | 'foul' | 'play';
 /** Everything one pitch came to. This is what goes over the air. */
 export interface Result { n: number; call: Call; swing: Swing | null; play: Play | null }
 /** what the score was changed by, for signs and sounds */
-export interface News { call: Call; walk: boolean; k: boolean; /** struck out without swinging */ look: boolean; how: How | ''; runs: number; outs: number; side: boolean; over: boolean; bat: 0 | 1 }
+export interface News { call: Call; walk: boolean; k: boolean; /** struck out without swinging */ look: boolean; how: How | ''; runs: number; outs: number; side: boolean; /** it ended because ten runs were in */ full?: boolean; over: boolean; bat: 0 | 1 }
 export const begin = (c: Cfg): State => { const f = c.from; return { inning: f?.inning ?? 1, half: f?.half ?? 0, outs: f?.outs ?? 0, balls: 0, strikes: 0, bases: [...(f?.bases ?? [false, false, false])] as State['bases'], score: [...(f?.score ?? [0, 0])] as [number, number], up: [0, 0], thrown: [0, 0], line: [[], []], hits: [0, 0], n: 0, batters: 0, over: false, winner: -1 }; };
 /** Work out what a swing (or none) at a pitch comes to. */
 export function judge(c: Cfg, s: State, p: Pitch, sw: Swing | null): Result {
@@ -28,6 +28,7 @@ export const pitcher = (c: Cfg, s: State) => { const t = c.teams[1 - s.half]; re
 export const seats = (c: Cfg, s: State): [number, number] => { const b = c.teams[s.half], p = c.teams[1 - s.half]; return [b.phones?.[s.up[s.half] % b.men.length] ?? -1, p.phones?.[aceOf(p, s.inning)] ?? -1]; };
 export const tired = (c: Cfg, s: State) => (c.derby ? 0 : tiredAt(s.thrown[1 - s.half], pitcher(c, s).arm.stamina));
 /** Put a result on the scoreboard. */
+export const FULL = 10;
 export function score(c: Cfg, s: State, r: Result): News {
   const b = s.half, news: News = { call: r.call, walk: false, k: false, look: false, how: r.play?.how ?? '', runs: 0, outs: 0, side: false, over: false, bat: b }; s.n = r.n; s.thrown[1 - b]++;
   if (c.derby) { if (r.play?.how === 'homer') { s.score[b]++; s.hits[b]++; news.runs = 1; } if (s.n >= c.derby) { s.over = true; news.over = true; } return news; }
@@ -38,8 +39,8 @@ export function score(c: Cfg, s: State, r: Result): News {
     case 'foul': if (s.strikes < 2) s.strikes++; break;
     case 'play': { const p = r.play!; news.outs = p.outs; add(p.runs); s.bases = [...p.bases]; if (isHit(p.how)) s.hits[b]++; next(); break; }
   }
-  s.outs += news.outs; const last = s.inning >= c.innings, won = b === 1 && last && s.score[1] > s.score[0];
-  if (won || (c.batters && s.batters >= c.batters)) { s.over = news.over = true; } else if (s.outs >= 3) {
+  s.outs += news.outs; /* two good players could bat all day: ten runs and the sides swap */ const full = s.outs < 3 && !c.one && !c.batters && (s.line[b][s.inning - 1] ?? 0) >= FULL; const last = s.inning >= c.innings, won = b === 1 && last && s.score[1] > s.score[0];
+  if (won || (c.batters && s.batters >= c.batters)) { s.over = news.over = true; } else if (s.outs >= 3 || full) { news.full = full;
     const l = s.line[b]; while (l.length < s.inning) l.push(0); news.side = true; s.outs = 0; s.bases = [false, false, false]; s.balls = s.strikes = 0;
     if (c.one) s.over = news.over = true; else if (b === 0) { s.half = 1; if (last && s.score[1] > s.score[0]) s.over = news.over = true; } else if (last && s.score[0] !== s.score[1]) s.over = news.over = true; else { s.half = 0; s.inning++; if (s.inning > c.innings + 5) s.over = news.over = true; }
   }

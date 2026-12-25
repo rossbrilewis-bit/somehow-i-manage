@@ -31,7 +31,7 @@ export function throwIt(a: Arm, id: PitchId, tx: number, ty: number, q: number, 
   const miss = (0.03 + 0.028 * (10 - a.control)) * k.wild * lerp(1.45, 0.38, q) * (1 + tired * 0.8); let x = tx + r.bell() * miss * 0.62, y = ty + r.bell() * miss * 0.62;
   // a pitch let go badly drifts over the middle, where it gets hit
   const hang = sat(0.4 - q) * 1.3; x = clamp(lerp(x, 0, hang), -0.75, 0.75); y = clamp(lerp(y, MID + 0.06, hang), 0.12, 1.75); const rz = -(park.mound - 1.05), v = m * 0.447;
-  return { n, id, mph: Math.round(m), T: (-rz / v) * pace, x, y, bx: k.mx * mov * hand, by: k.my * mov, late: k.late, rx: -0.6 * hand, ry: 1.72, rz, q, seed };
+  return { n, id, mph: Math.round(m), /* never slower than anybody could wait for */ T: Math.min(1.12, -rz / v) * pace, x, y, bx: k.mx * mov * hand, by: k.my * mov, late: k.late, rx: -0.6 * hand, ry: 1.72, rz, q, seed };
 }
 /** Where the ball is, u from 0 at the hand to 1 at the plate and a little beyond. */
 export function path(p: Pitch, u: number, o: { x: number; y: number; z: number }) {
