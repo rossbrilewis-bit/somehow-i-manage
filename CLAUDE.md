@@ -7,7 +7,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 ## Lessons
 
 **Code copied between games carries its bugs along.**
-- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match`, `backspin` and `low-pass`. Give each new game its own two ports (`PORT`, `FIND_PORT`): Low Pass and Backspin first picked the same ones. The next free pair is 47990 and 47991.
+- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match`, `backspin`, `low-pass` and `warhorn`. Give each new game its own two ports (`PORT`, `FIND_PORT`): Low Pass and Backspin first picked the same ones. The next free pair is 48000 and 48001.
 - When you fix something in shared code, search every game for it and tell the owner which others have it. Before copying from a game, check the newest game for fixes it lacks.
 
 **A check that passes on the second try has failed once.**
@@ -93,6 +93,15 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **Help must not play the game.** Backspin's hand help pulled the racket to the ball, so a tap, or nothing at all, sent it back. Test the laziest player you can think of (`only: 'tap'` in `backspin/test/thumb.ts`) as well as a good one.
 
 **A new default does not reach a phone that already has the game.** Its saved settings win. When a setting changes meaning, raise the number in the save and drop the old value (`rev` in `backspin/src/save.ts`).
+
+**Let the computer play a whole game before you judge it.** In Warhorn it plays every story chapter (`dev/chapters.ts`), every nation against every other (`dev/sweep.ts`) and armies against single buildings (`dev/siege.ts`), without drawing anything.
+- It found six chapters nobody could win. One asked for four villages on a map with three.
+- One empty castle beat 30 soldiers. Nothing looked wrong until it was measured alone.
+- Seven games per nation is luck. Use at least twenty before changing a number.
+
+**When many things move in a WiFi game, send the orders, not the positions.** Warhorn's phones each work out the same war from the same taps and compare a number every few seconds (`src/net/lock.ts`). A phone that differs, or loads late, is sent the whole war. That needs rules with no `Math.random`, no clock and no `Math.sin`, which may differ between phones.
+
+**Two meanings for one CSS class hide things.** In Warhorn `thin` was both a narrow button and the settings page, so the page was centred and its first two rows could not be reached. Have a test check that the first row of every page shows.
 
 ## Releasing
 
