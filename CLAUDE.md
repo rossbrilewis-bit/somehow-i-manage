@@ -43,6 +43,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Rehearse the emulator script on the computer first.** `test/android.mjs` talks to a page through its debugging port, so a copy with `adb` stubbed out runs against desktop Chromium in two minutes. Three mistakes in Drop In's script were found that way, each worth a 20-minute build.
 
+**Test timing from inside the page.** The emulator draws about 4 pictures a second, so fixed waits and checks every 300 ms miss things that last a moment. Wait in the page for the moment itself, then ask the game whether it counted.
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.
