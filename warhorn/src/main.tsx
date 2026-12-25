@@ -1,5 +1,5 @@
 import '@fontsource/alegreya-sans/500.css'; import '@fontsource/alegreya-sans/700.css'; import '@fontsource/alegreya-sans/800.css'; import '@fontsource-variable/grenze-gotisch/index.css';
-import './ui/style.css';
+import './ui/style.css'; import './ui/press';
 import { App as Cap } from '@capacitor/app';
 import { render } from 'preact';
 import { Game } from './app/game';

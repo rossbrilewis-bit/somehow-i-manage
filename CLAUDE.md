@@ -27,6 +27,10 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **A phone that has just joined a room knows nobody yet.** Its screen is drawn once before the list of players arrives. Backspin crashed there. Show "Joining…" until the list comes.
 
+**A busy phone can lose a tap.** The page sees the finger go down and up, but the browser never sends the "click". With the computer loaded, 7 of 24 taps on Warhorn's Build button did nothing. `warhorn/src/ui/press.ts` answers when the finger lifts instead, and drops the late click. Every other game here still waits for `click`; copy the file. To see the fault, run four browser tests at once.
+
+**Never let a button move when it is pressed.** In Warhorn the list of people in training opened to the left of the villager button and pushed it along, so a second tap took the first villager off again. Tap ten times in one place and count ten.
+
 **A timer can overtake a finger.** Moves are handed to the page with the next picture, so on a stutter a "held still" timer fires before the move that was already waiting. In Warhorn a drag became a selection box. Look again after `requestAnimationFrame` before deciding. In a test, send a drag as one `input swipe`, not as separate `adb` commands.
 
 **Before a test presses a button, wait until it is showing.** A hidden button measures as 0 wide at the top left corner, so the press lands on nothing and looks like broken controls.
