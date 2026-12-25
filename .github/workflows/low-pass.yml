@@ -87,7 +87,7 @@ jobs:
           disable-animations: true
           working-directory: low-pass
           # Three tries, because a freshly started emulator is unsteady.
-          script: node test/android.mjs || node test/android.mjs || node test/android.mjs
+          script: PROBE=1 node test/android.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: low-pass-emulator, path: "low-pass/emulator*", if-no-files-found: ignore }
