@@ -28,7 +28,7 @@ const held = (w: Sim) => w.s.blds.reduce((a, b) => a + (b.o === 0 ? b.relics : 0
 const king = (w: Sim) => w.s.units.find(u => u.o === 0 && u.k === UI.king && u.hp > 0);
 const alive = (text: string): Aim => ({ text, keep: true, test: w => (king(w) || w.s.flags.safe ? 0 : -1) });
 const reach = (text: string, spot: (w: Sim) => [number, number], to?: number): Aim => ({ text, test: w => { const k = king(w), s = spot(w); if (!k || (k.x - s[0]) * (k.x - s[0]) + (k.y - s[1]) * (k.y - s[1]) >= 30) return 0; /* handed over: safe from now on */ if (to !== undefined) { k.o = to; w.s.flags.safe = 1; } return 1; }, way: spot });
-const wonder: Aim = { text: w => { const b = w.any(0, BI.wonder); return b ? `Keep the wonder standing (${Math.ceil((3000 - w.s.players[0].wonder) / 10)} seconds)` : 'Build a wonder and keep it standing for five minutes'; }, test: w => (w.s.players[0].wonder >= 2990 ? 1 : 0) };
+const wonder: Aim = { need: ['b', 'wonder', 1], text: w => { const b = w.any(0, BI.wonder); return b ? `Keep the wonder standing (${Math.ceil((3000 - w.s.players[0].wonder) / 10)} seconds)` : 'Build a wonder and keep it standing for five minutes'; }, test: w => (w.s.players[0].wonder >= 2990 ? 1 : 0) };
 const kills = (n: number): Aim => ({ text: w => `Beat ${n} enemy soldiers (${Math.min(n, w.s.players[0].stat.kills)})`, test: w => (w.s.players[0].stat.kills >= n ? 1 : 0) });
 /* ---- for a second and third star ---- */
 const quick = (m: number): Aim => ({ text: `Finish within ${m} minutes`, keep: true, test: w => (w.s.t > m * MIN ? -1 : 0) });
