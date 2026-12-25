@@ -16,7 +16,7 @@ export const BENCH: Record<Sport, Record<string, Step[]>> = {
 const RAIL: Record<Sport, string> = { bmx: 'Hop up to the rail. Then slide your thumbs a little left or right to stay on it.', skate: 'Pop up to the rail. Then slide your thumbs a little left or right to stay on it.', snow: 'Hop on to the rail. Then slide your thumbs a little left or right to stay on it.', ski: 'Hop on to the rail. Then slide your thumbs a little left or right to stay on it.' };
 export const street = (s: Sport): Step[] => [
   { say: 'Hold both thumbs down to roll.', demo: 'hold', n: 1, at: (_, m) => m.dist > 14 },
-  { say: 'Slide your top thumb left and right to steer.', demo: 'steer', n: 1, at: (_, m) => m.left > 0.9 && m.right > 0.9 },
+  { say: 'Slide your top thumb left and right to steer.', demo: 'steer', n: 1, at: (_, m) => m.left > 0.45 && m.right > 0.45 },
   { say: 'Flick a thumb up, off the screen, to hop. Put it straight back.', demo: 'hop', n: 2, on: e => e.k === 'pop' },
   { say: 'Ride up a ramp and flick up right at the top for a bigger jump.', demo: 'pop', n: 2, on: e => e.k === 'land' && e.air > 0.55 },
   { say: s === 'bmx' ? 'In the air, flick your top thumb right and catch the bars. Land it.' : s === 'skate' ? 'In the air, flick your bottom thumb left and catch the board. Land it.' : 'In the air, flick your top thumb right to grab. Let go before you land.', demo: s === 'skate' ? 'b:l' : 'f:r', n: 1, on: e => e.k === 'trick' && !/^(180|Manual|Revert|50-50|Double peg)$/.test(e.name) },

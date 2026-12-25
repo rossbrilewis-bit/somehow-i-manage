@@ -37,6 +37,12 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 - Play services restart soon after an emulator boots, and Android closes every WebView app with them. Switch them off for the test.
 - The emulator's home screen locks up and its "isn't responding" pop-up takes the game's touches. Have failures print which window is in front.
 
+**A thumb never comes back to exactly where it started.** In Drop In that left a slight steer on, and the rider drifted past every ramp. Let small offsets fade, and steer gently towards the next thing when nobody is steering.
+
+**Check that every goal can be reached.** Have computer players of several abilities try each one. Drop In asked for 50 metres of rail on routes where even the best rider gets 25. When how the game plays changes, work the medals out again (`drop-in/dev/mkmedals.sh`).
+
+**Rehearse the emulator script on the computer first.** `test/android.mjs` talks to a page through its debugging port, so a copy with `adb` stubbed out runs against desktop Chromium in two minutes. Three mistakes in Drop In's script were found that way, each worth a 20-minute build.
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.
