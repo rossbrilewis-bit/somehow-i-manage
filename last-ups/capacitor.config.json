@@ -1,0 +1,9 @@
+{
+  "appId": "com.lastups.game",
+  "appName": "Last Ups",
+  "webDir": "dist",
+  "backgroundColor": "#0d2018",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" },
+  "plugins": { "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#0d2018" } }
+}

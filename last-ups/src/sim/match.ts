@@ -5,7 +5,7 @@ import { park, type Park, type ParkId } from './parks';
 import { inZone, throwIt, tiredAt, type Arm, type Pitch, type PitchId } from './pitch';
 import { LEAD, strike, type Hit, type Hitter, type Swing } from './swing';
 export interface Man { name: string; look: string; num: number; hit: Hitter; arm: Arm }
-export interface Team { name: string; short: string; kit: string; men: Man[]; /** the pitcher, as a place in men */ ace: number; /** 0 to 1 */ glove: number }
+export interface Team { name: string; short: string; kit: string; men: Man[]; /** the pitcher, as a place in men */ ace: number; /** several pitchers take an inning each */ aces?: number[]; /** WiFi: whose thumb each man is on. Missing or -1 is the computer */ phones?: number[]; /** 0 to 1 */ glove: number }
 export interface Cfg { park: ParkId; teams: [Team, Team]; innings: number; /** seconds multiplier */ pace: number; seed: number; /** start in the middle of things */ from?: { inning: number; half: 0 | 1; outs: number; bases: [boolean, boolean, boolean]; score: [number, number] }; /** only this half is played, and it ends the game */ one?: boolean; /** home run showdown: this many pitches, nobody runs */ derby?: number; /** a livelier ball, for showdowns */ lively?: boolean; /** stop after this many batters */ batters?: number }
 export interface State { inning: number; half: 0 | 1; outs: number; balls: number; strikes: number; bases: [boolean, boolean, boolean]; score: [number, number]; /** who bats next on each side */ up: [number, number]; /** pitches thrown by each side */ thrown: [number, number]; /** runs in each inning */ line: [number[], number[]]; hits: [number, number]; n: number; batters: number; over: boolean; winner: -1 | 0 | 1 }
 export type Call = 'ball' | 'strike' | 'whiff' | 'foul' | 'play';
@@ -21,7 +21,11 @@ export function judge(c: Cfg, s: State, p: Pitch, sw: Swing | null): Result {
 }
 const tidy = (h: Hit): Hit => ({ ev: +h.ev.toFixed(3), la: +h.la.toFixed(3), spray: +h.spray.toFixed(3), q: +h.q.toFixed(3), seed: h.seed });
 export const batter = (c: Cfg, s: State) => c.teams[s.half].men[s.up[s.half] % c.teams[s.half].men.length];
-export const pitcher = (c: Cfg, s: State) => { const t = c.teams[1 - s.half]; return t.men[t.ace % t.men.length]; };
+/** where the pitcher is in men */
+export const aceOf = (t: Team, inning: number) => (t.aces?.length ? t.aces[(inning - 1) % t.aces.length] : t.ace) % t.men.length;
+export const pitcher = (c: Cfg, s: State) => { const t = c.teams[1 - s.half]; return t.men[aceOf(t, s.inning)]; };
+/** the phone that bats, and the one that pitches, or -1 */
+export const seats = (c: Cfg, s: State): [number, number] => { const b = c.teams[s.half], p = c.teams[1 - s.half]; return [b.phones?.[s.up[s.half] % b.men.length] ?? -1, p.phones?.[aceOf(p, s.inning)] ?? -1]; };
 export const tired = (c: Cfg, s: State) => (c.derby ? 0 : tiredAt(s.thrown[1 - s.half], pitcher(c, s).arm.stamina));
 /** Put a result on the scoreboard. */
 export function score(c: Cfg, s: State, r: Result): News {

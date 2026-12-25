@@ -28,7 +28,7 @@ export class Animator {
   reset() { this.born = true; this.tw = 0; this.sq = 0; this.lx = this.lz = this.ax = this.az = 0; this.gl.fill(0); for (const f of this.feet) f.on = f.w = 0; this.key = ''; }
   update(b: Body, dt: number, sc: Scene = {}) {
     dt = Math.min(dt, 0.05); this.time += dt; const p = this.a, C = this.clips, sp = Math.hypot(b.vx, b.vz), clip = sc.clip; let to = 0; if (b.free && sp > 0.5 && !clip) { to = wrap(Math.atan2(b.vx, b.vz) - b.yaw + (b.rev ? Math.PI : 0)); to = clamp(to, -1.2, 1.2) * smooth(sp / 1.6); } this.tw += (to - this.tw) * (1 - Math.exp(-dt * 13)); const hip = b.yaw + this.tw, fx = Math.sin(hip), fz = Math.cos(hip);
-    const k = 1 - Math.exp(-dt * 16), rx = clamp((b.vx - this.lvx) / dt, -40, 40), rz = clamp((b.vz - this.lvz) / dt, -40, 40); this.lvx = b.vx; this.lvz = b.vz; if (this.born) this.ax = this.az = 0; else { this.ax += (rx - this.ax) * k; this.az += (rz - this.az) * k; }
+    const k = 1 - Math.exp(-dt * 16), /* a pause, or the stop as the bat connects, is a picture with no time in it: never divide by that */ rx = dt > 0 ? clamp((b.vx - this.lvx) / dt, -40, 40) : this.ax, rz = dt > 0 ? clamp((b.vz - this.lvz) / dt, -40, 40) : this.az; this.lvx = b.vx; this.lvz = b.vz; if (this.born) this.ax = this.az = 0; else { this.ax += (rx - this.ax) * k; this.az += (rz - this.az) * k; }
     if (clip) { C.sample(p, clip.n, clip.t); if (clip.mirror) p.mirror(); this.brake = 0; } else {
       const along = sp > 0.5 ? (this.ax * b.vx + this.az * b.vz) / sp : 0, braking = along < -5.5 && sp > 0.4; if (braking && this.brake < 0.05) this.brakeV = Math.max(sp, 2.5); this.brake += ((braking ? 1 : 0) - this.brake) * (1 - Math.exp(-dt * (braking ? 18 : 10)));
       this.gait(p, sp, b.ph, sc); if (sp < 0.5 && sc.mood) { if (this.mood !== sc.mood) { this.mood = sc.mood; this.moodT = 0; } this.moodT += dt; }
@@ -39,7 +39,7 @@ export class Animator {
     let lx = 0, lz = 0; if (!clip && sp > 0.3) { const g = 0.052, ax = clamp(this.ax, -14, 14), az = clamp(this.az, -14, 14); lx = clamp((ax * fz - az * fx) * g, -0.55, 0.55); lz = clamp((ax * fx + az * fz) * g * 0.7, -0.3, 0.42); } const f = 1 - Math.exp(-dt * 15); this.lx += (lx - this.lx) * f; this.lz += (lz - this.lz) * f;
     const R = this.root, q = this.t4; qaxis(R, 0, 0, 1, 0, hip); qaxis(q, 0, 0, 0, 1, -this.lx); qmul(R, 0, R, 0, q, 0); qaxis(q, 0, 1, 0, 0, this.lz); qmul(R, 0, R, 0, q, 0); qnorm(R, 0);
     if (!clip || clip.n === 'stance' || clip.n === 'set') this.lookAt(b, sc, dt, clip ? 0.25 : 1); this.rig.solve(this.out, b.x, b.y, b.z, R); if (!clip) this.plant(b, dt, 1, sp); else this.above(b);
-    /* reach first: the fingers are put on the hand afterwards, or they stay behind and the hand stretches out to them */ this.reachOut(sc, dt); if (sc.bat) this.hold(b, sc.bat); else this.grip(0.3, 0.45, dt); this.born = false; this.lastDt = dt;
+    /* reach first: the fingers are put on the hand afterwards, or they stay behind and the hand stretches out to them */ this.reachOut(sc, dt); if (sc.bat) this.hold(b, sc.bat); else this.grip(0.3, 0.45, dt); this.born = false; if (dt > 0) this.lastDt = dt;
   }
   /** recorded moves keep their own feet; this only stops them going through the floor */
   private above(b: Body) { const G = this.rig, P = G.p; for (const up of [J.LThigh, J.RThigh]) { const a = (up + 2) * 3, t = (up + 3) * 3, low = Math.min(P[a + 1] - G.ankle, P[t + 1] - 0.015) - b.y; if (low < 0) { G.reach(up, P[a], P[a + 1] - low, P[a + 2]); G.place(up + 3); } } }
