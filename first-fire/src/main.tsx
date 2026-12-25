@@ -1,5 +1,5 @@
 import '@fontsource/lilita-one/400.css'; import '@fontsource/nunito/600.css'; import '@fontsource/nunito/700.css'; import '@fontsource/nunito/800.css';
-import './ui/style.css';
+import './ui/style.css'; import './ui/press';
 import { App as Cap } from '@capacitor/app';
 import { render } from 'preact';
 import { Game } from './app/game';

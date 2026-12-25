@@ -29,7 +29,9 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **The place a finger lifts is its last move.** A busy phone may report only where the finger went down and where it lifted, with no move between. Warhorn ignored the second, so drags did nothing and counted as taps where they began. Handle `pointerup` as a move first. It showed only when the emulator repeated the failing swipe five times and printed every finger event; three likelier explanations were wrong.
 
-**A busy phone can lose a tap.** The page sees the finger go down and up, but the browser never sends the "click". With the computer loaded, 7 of 24 taps on Warhorn's Build button did nothing. `warhorn/src/ui/press.ts` answers when the finger lifts instead, and drops the late click. Every other game here still waits for `click`; copy the file. To see the fault, run four browser tests at once.
+**A busy phone can lose a tap.** The page sees the finger go down and up, but the browser never sends the "click". With the computer loaded, 7 of 24 taps on Warhorn's Build button did nothing. `warhorn/src/ui/press.ts` answers when the finger lifts instead, and drops the late click. Every game has a copy (Somehow I Manage's also covers rows and names); a new game needs one too, imported in `main`. To see the fault, run four browser tests at once.
+- The first copy had two faults of its own. A finger that stopped a gliding list pressed the button under it, and when a press kept the page busy for over 0.8 seconds the browser's late click pressed again. Judge by the time the finger moved (`timeStamp`), not by when the news arrives.
+- `node scripts/press.cjs` checks taps in every built game. Run it after touching any copy, and keep the copies the same.
 
 **Never let a button move when it is pressed.** In Warhorn the list of people in training opened to the left of the villager button and pushed it along, so a second tap took the first villager off again. Tap ten times in one place and count ten.
 

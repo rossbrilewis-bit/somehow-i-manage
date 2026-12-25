@@ -1,4 +1,4 @@
-import '@fontsource/rubik-mono-one/latin-400.css'; import '@fontsource/barlow-semi-condensed/latin-500.css'; import '@fontsource/barlow-semi-condensed/latin-700.css'; import '@fontsource/share-tech-mono/latin-400.css'; import './style.css';
+import '@fontsource/rubik-mono-one/latin-400.css'; import '@fontsource/barlow-semi-condensed/latin-500.css'; import '@fontsource/barlow-semi-condensed/latin-700.css'; import '@fontsource/share-tech-mono/latin-400.css'; import './style.css'; import './ui/press';
 import { boot } from './ui/app';
 // Billboards are painted with the display font, so wait for it (briefly) before building the first world.
 const fonts = Promise.all([document.fonts.load('40px "Rubik Mono One"'), document.fonts.load('20px "Share Tech Mono"')]); void Promise.race([fonts, new Promise(r => setTimeout(r, 1500))]).catch(() => 0).then(() => { try { boot(); } catch (e) { document.getElementById('ui')!.innerHTML = '<div class="scr load"><h1>No 3D here</h1><p>Redline needs WebGL. Update your browser or Android System WebView and try again.</p></div>'; console.error(e); } });

@@ -1,5 +1,5 @@
 import '@fontsource/sofia-sans-extra-condensed/500.css'; import '@fontsource/sofia-sans-extra-condensed/700.css'; import '@fontsource/sofia-sans-extra-condensed/800.css'; import '@fontsource/sofia-sans-extra-condensed/900.css';
-import './ui/style.css';
+import './ui/style.css'; import './ui/press';
 import { App as Cap } from '@capacitor/app';
 import { render } from 'preact';
 import { Game } from './app/game';

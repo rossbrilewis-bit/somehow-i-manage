@@ -3,6 +3,7 @@ import { App } from './ui/app';
 import { ui, route, back } from './ui/store';
 import { save } from './ui/game';
 import './ui/styles.css';
+import './ui/press';
 
 ui.stack = [{ name: 'start' }];
 render(<App />, document.getElementById('app')!);
