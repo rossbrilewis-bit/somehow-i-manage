@@ -31,6 +31,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Only count the game's own crashes.** Other apps on the emulator crash too, so check the package name in the crash log.
 
+**Do not edit source files while a browser test runs.** The dev server swaps the new code into the open pages, and the app forgets it was in a match. Two WiFi tests failed that way with nothing wrong in the game.
+
 **Load graphics behind the loading screen.** The first picture drawn after loading compiles shaders and uploads textures, which froze slow phones just as a match began. Rubber Match draws one hidden picture first (`warm` in `src/app/game.ts`).
 
 **The owner's phone is a POCO F7:** 2772 x 1280 at 3 pixels to the point, 120 Hz, Android 15, a camera hole. `rubber-match/test/android.mjs` and its workflow shape the emulator like it. Copy from there. It also deals with these:
