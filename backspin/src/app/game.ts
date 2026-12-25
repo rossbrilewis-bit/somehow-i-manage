@@ -22,7 +22,7 @@ import { ambience, buzz, ear, excite, hush, levels, music, sfx, vol, wake } from
 import { Controls, type Thumbs } from './controls';
 import { Hud } from './hud';
 import { STEPS, type Drill, type Target } from './lessons';
-const KMH = 3.6;
+const KMH = 3.6, SLIPS: Record<string, string> = { early: 'Too soon', late: 'Too late', left: 'Too far left', right: 'Too far right', high: 'Over the top of it', low: 'Under it', none: 'No swing. Sweep through the ball', far: 'Out of reach' };
 
 export interface Side { name: string; kit: Omit<Kit, 'name' | 'num'>; men: Entry[] }
 export interface MatchCfg { sides: [Side, Side]; venue: string; rules: Rules; seed: number; /** this phone's number: the player whose entry carries it is yours */ phone: number; /** how fast time runs */ pace: number }
@@ -35,7 +35,7 @@ const WHY: Record<Why, string> = { net: 'into the net', long: 'long', wide: 'wid
 /** One person on screen: the body the rules know about, eased between ticks, and the figure you see. */
 class Actor {
   was: Body; see: Body; mood: 'ready' | 'stand' | 'win' | 'cheer' | 'pump' | 'taunt' | 'tired' = 'ready'; act: Act; ex = 0; ez = 0; owed = 0; hx: number; hy: number; wx: number; wy: number; ox = 0; oy = 0; paddle: Paddle;
-  constructor(public m: Man, public ath: Athlete, public anim: Animator, public col: string) { this.was = { ...m.b }; this.see = { ...m.b }; this.hx = this.wx = m.hx; this.hy = this.wy = m.hy; this.paddle = new Paddle(m.e.racket); this.act = { dir: m.dir, lat: m.hx, y: m.hy, back: false, wind: 0, since: 9, shot: null, hold: false, ball: { x: 0, y: 99, z: 0 }, first: false }; }
+  constructor(public m: Man, public ath: Athlete, public anim: Animator, public col: string) { this.was = { ...m.b }; this.see = { ...m.b }; this.hx = this.wx = m.hx; this.hy = this.wy = m.hy; this.paddle = new Paddle(m.e.racket); this.act = { dir: m.dir, lat: m.hx, y: m.hy, back: false, wind: 0, since: 9, shot: null, hold: false, ball: { x: 0, y: 99, z: 0 }, first: false, live: null }; }
   before() { copyBody(this.was, this.m.b); this.wx = this.m.hx; this.wy = this.m.hy; }
   jump() { copyBody(this.was, this.m.b); copyBody(this.see, this.m.b); this.ex = this.ez = this.ox = this.oy = 0; this.anim.reset(); }
   blend(k: number, dt: number) {
@@ -43,7 +43,7 @@ class Actor {
     const e = Math.exp(-dt * 12); this.ex *= e; this.ez *= e; this.ox *= e; this.oy *= e; s.x += this.ex; s.z += this.ez; this.hx = lerp(this.wx, this.m.hx, k) + this.ox; this.hy = lerp(this.wy, this.m.hy, k) + this.oy;
   }
   acts(M: Match) {
-    const m = this.m, a = this.act, S = m.shot, held = M.server === m.id && M.held && M.rules.mode !== 'drill' || (M.serving && m.id === 0 && M.held), up = M.phase === 'toss' && M.server === m.id; a.lat = this.hx; a.y = this.hy; a.back = m.back; a.since = m.since; a.hold = held; a.wind = up ? sat((M.ball.y - 0.9) * 4) : M.phase === 'rally' && M.next === m.id && m.meet ? sat((0.52 - m.meet.t) / 0.3) : 0; a.shot = S && S.kind !== 'feed' ? { sx: S.sx, sy: S.sy, soft: S.kind === 'block' || S.kind === 'push' || S.kind === 'drop', serve: S.kind === 'serve', lat: (this.see.x - S.x) * m.dir, y: S.y, depth: (S.z - this.see.z) * m.dir } : S ? { sx: 0, sy: 0.5, soft: true, serve: false, lat: (this.see.x - S.x) * m.dir, y: S.y, depth: (S.z - this.see.z) * m.dir } : null; if (held || (up && M.ball.vy > 0.4)) { a.ball.x = M.ball.x; a.ball.y = M.ball.y; a.ball.z = M.ball.z; } else a.ball.y = 99;
+    const m = this.m, a = this.act, S = m.shot, held = M.server === m.id && M.held && M.rules.mode !== 'drill' || (M.serving && m.id === 0 && M.held), up = M.phase === 'toss' && M.server === m.id; a.lat = this.hx; a.y = this.hy; a.back = m.back; a.since = m.since; a.hold = held; a.wind = up ? sat((M.ball.y - 0.9) * 4) : M.phase === 'rally' && M.next === m.id && m.meet ? sat((0.52 - m.meet.t) / 0.3) : 0; a.live = m.thumb && a.first ? { sx: m.sweep?.sx ?? 0, sy: m.sweep?.sy ?? 0 } : null; a.shot = S && S.kind !== 'feed' ? { sx: S.sx, sy: S.sy, soft: S.kind === 'block' || S.kind === 'push' || S.kind === 'drop', serve: S.kind === 'serve', lat: (this.see.x - S.x) * m.dir, y: S.y, depth: (S.z - this.see.z) * m.dir } : S ? { sx: 0, sy: 0.5, soft: true, serve: false, lat: (this.see.x - S.x) * m.dir, y: S.y, depth: (S.z - this.see.z) * m.dir } : null; if (held || (up && M.ball.vy > 0.4)) { a.ball.x = M.ball.x; a.ball.y = M.ball.y; a.ball.z = M.ball.z; } else a.ball.y = 99;
   }
 }
 
@@ -51,7 +51,7 @@ export class Game {
   view: View; ctl: Controls; hud: Hud; clips!: Clips; mode: Mode = 'menu'; place!: Venue; paused = false; frozen = false; fps = 60; ready = false; loading = true; M: Match | null = null; brains: Brains | null = null; actors: Actor[] = []; me: Man | null = null;
   onOver: (o: Over) => void = () => {}; onPause: () => void = () => {}; onLoad: (on: boolean, name: string) => void = () => {}; /** tests can drive the player */ auto: ((m: Man) => Cmd) | null = null;
   private cfg: MatchCfg | null = null; private net: Link | null = null; private waiting = false; private seen = new Map<number, { t: number }>(); private early: [number, string][] = []; private finals: Tally[] | null = null;
-  private bv: BallView | null = null; private netM: Net | null = null; private bp = new THREE.Vector3(); private bw = new THREE.Vector3(); private acc = 0; private last = 0; private phase: 'intro' | 'play' = 'play'; private pt = 0; private inp: Thumbs = { x: 0, y: 0, hx: REST[0], hy: REST[1], swing: null, grow: false, toss: false }; private swing: { s: [number, number]; grow: boolean } | null = null; private toss = false; private over = false; private idleT = 0;
+  private bv: BallView | null = null; private netM: Net | null = null; private bp = new THREE.Vector3(); private bw = new THREE.Vector3(); private acc = 0; private last = 0; private phase: 'intro' | 'play' = 'play'; private pt = 0; private inp: Thumbs = { x: 0, y: 0, hx: REST[0], hy: REST[1], swing: null, keys: false, toss: false }; private swing: [number, number] | null = null; /** the moment this tick stands for */ private when = 0; private slip = ''; private toss = false; private over = false; private idleT = 0;
   private look = new THREE.Vector3(); private tmp = new THREE.Vector3(); private eye = new THREE.Vector3(); private bump = 0; private quality = 1; private frames = 0; private slowFrames = 0; private spent = 0; private busy = 0; private show = 0; private stage: { a: Athlete; an: Animator; p: Paddle } | null = null; private shown = ''; private spotSide = 0; private drawn = 0; /** position packets, counted by themselves */ private sent = 0; private spin: keyof typeof SPIN = 'none';
   private les = { i: 0, done: 0, n: 0, fed: 0, moved: 0, hand: 0, hits: 0, x: 0, z: 0, hx: 0, hy: 0, targets: [] as Target[], ok: false, score: 0 }; private drill: Drill | null = null;
   constructor(public canvas: HTMLCanvasElement, ui: HTMLElement) {
@@ -59,7 +59,7 @@ export class Game {
     document.addEventListener('visibilitychange', () => { hush(document.hidden); if (document.hidden && this.mode !== 'menu' && !this.net) this.pause(); this.last = 0; });
   }
   private skip() { if (this.phase === 'intro' && this.pt > 0.4) this.pt = 99; }
-  settings() { const s = save.set; vol.fx = s.fx; vol.crowd = s.crowd; vol.music = s.music; vol.buzz = s.buzz; levels(); this.ctl.left = s.left; this.ctl.size = s.size; this.ctl.ease = s.flick; this.ctl.layout(); if (this.me) this.me.e.assist = s.assist; if (this.mode === 'menu') music(s.music > 0 && this.ready); }
+  settings() { const s = save.set; vol.fx = s.fx; vol.crowd = s.crowd; vol.music = s.music; vol.buzz = s.buzz; levels(); this.ctl.left = s.left; this.ctl.size = s.size; this.ctl.racket.ease = s.flick; this.ctl.layout(); if (this.me) this.me.e.assist = s.assist; if (this.mode === 'menu') music(s.music > 0 && this.ready); }
   async boot() { const [j, b] = await Promise.all([new Promise<any>((ok, no) => { const x = new XMLHttpRequest(); x.open('GET', 'a/moves.json'); x.onload = () => { try { ok(JSON.parse(x.responseText)); } catch (e) { no(e); } }; x.onerror = no; x.send(); }), bytes('a/moves.bin'), document.fonts?.load('italic 900 40px "Barlow Condensed"').catch(() => 0)]); this.clips = new Clips(j, b); await this.hall('club'); this.ready = true; this.loading = false; requestAnimationFrame(this.frame); }
 
   // ------------------------------------------------------------------ setting up
@@ -91,7 +91,7 @@ export class Game {
   go() { this.told = true; if (this.waiting) this.hud.toast(''); this.waiting = false; this.acc = 0; }
   /** the lesson, or a practice drill */
   async startPractice(you: Entry, coach: Entry, id: string, drill: Drill | null) {
-    this.net = null; const here = await this.enter(id, drill ? drill.name : venue(id).name, async on => { await this.cast({ sides: [{ name: 'You', kit: you.kit, men: [{ ...you, phone: 0 }] }, { name: 'Coach', kit: coach.kit, men: [coach] }], venue: id, rules: { mode: 'drill', pts: 11, games: 1 }, seed: 1 + Math.floor(Math.random() * 1e6), phone: 0, pace: drill ? save.set.pace : Math.min(0.8, save.set.pace) }); if (!on()) return; this.drill = drill; this.mode = drill ? 'drill' : 'lesson'; this.hud.mode('drill'); music(false); ambience(0); });
+    this.net = null; const here = await this.enter(id, drill ? drill.name : venue(id).name, async on => { await this.cast({ sides: [{ name: 'You', kit: you.kit, men: [{ ...you, phone: 0 }] }, { name: 'Coach', kit: coach.kit, men: [coach] }], venue: id, rules: { mode: 'drill', pts: 11, games: 1 }, seed: 1 + Math.floor(Math.random() * 1e6), phone: 0, pace: drill ? save.set.pace : Math.min(0.56, save.set.pace) }); if (!on()) return; this.drill = drill; this.mode = drill ? 'drill' : 'lesson'; this.hud.mode('drill'); music(false); ambience(0); });
     if (!here) return; Object.assign(this.les, { i: 0, score: 0, fed: 0 }); const M = this.M!; M.feeder = () => this.feeding(); if (drill) { M.practise(!!drill.serve, 0.75); M.id = 0; this.drilled = 0; this.les.targets = drill.targets?.(0) ?? []; this.hud.tally(0, drill.balls, drill.what); this.hud.toast(drill.line, 2600); } else this.teach(); this.pt = 0; this.ctl.show(true);
   }
 
@@ -100,9 +100,10 @@ export class Game {
   resume() { this.paused = false; this.last = 0; hush(false); }
   quit() { this.finish(true); }
   private cmd(): Cmd {
-    const m = this.me!, M = this.M!; if (this.auto) return this.auto(m); const i = this.inp, c: Cmd = { x: i.x, z: i.y, hx: i.hx, hy: i.hy, swing: this.swing?.s ?? null, grow: this.swing?.grow, toss: this.toss }; this.swing = null; this.toss = false;
+    const m = this.me!, M = this.M!; if (this.auto) return this.auto(m); const i = this.inp, c: Cmd = { x: i.x, z: i.y, hx: i.hx, hy: i.hy, swing: this.swing, toss: this.toss }; this.swing = null; this.toss = false;
+    if (!i.keys) { const h = this.ctl.racket.at(this.when), s = h.stroke; c.hx = REST[0] + h.dx; c.hy = REST[1] + h.dy; c.thumb = { live: h.live, held: h.held, stroke: s && { ...s, x0: REST[0] + s.x0, y0: REST[1] + s.y0 } }; }
     if (Math.hypot(i.x, i.y) < 0.12 && save.set.walk && this.brains) { const [x, z] = this.brains.feet(m); c.x = x; c.z = z; }
-    if (this.net && M.server === m.id && M.phase === 'serve' && M.t > 12) c.toss = true; if (this.net && M.server === m.id && M.phase === 'toss') { if (c.swing) this.idleT = 0; else if (this.idleT > 14 && M.ball.vy < 0 && M.ball.y < 1.03) { c.swing = [0, 0.35]; this.idleT = 0; } } // nobody has to wait for a phone left on a chair
+    if (this.net && M.server === m.id && M.phase === 'serve' && M.t > 12) c.toss = true; if (this.net && M.server === m.id && M.phase === 'toss') { if (c.swing || c.thumb?.stroke) this.idleT = 0; else if (this.idleT > 14 && M.ball.vy < 0 && M.ball.y < 1.03) { c.swing = [0, 0.35]; this.idleT = 0; } } // nobody has to wait for a phone left on a chair
     this.idleT = M.server === m.id && (M.phase === 'serve' || M.phase === 'toss') ? this.idleT + TICK : 0; return c;
   }
   private tick() {
@@ -137,7 +138,7 @@ export class Game {
         if (mine) { buzz(s.kind === 'smash' ? 28 : 10 + Math.round(s.q * 6)); this.bump = s.kind === 'smash' ? 0.8 : 0.2 * Math.min(1, e.v / 14); H.spin(''); const late = s.when > 0.012, soon = s.when < -0.03, say = s.kind === 'block' ? '' : s.q > 0.86 ? 'Perfect' : late ? 'Late' : soon ? 'Early' : s.q < 0.6 ? 'Stretching' : ''; H.shot(`${NAMES[s.kind]} <em>${Math.round(e.v * KMH)} km/h</em>`, say, s.q > 0.86 ? 'ok' : say ? 'meh' : ''); if (s.q > 0.86 && s.kind !== 'block') sfx.nice(); if (e.v > save.stats.best && !this.auto) save.stats.best = e.v; if (s.kind === 'smash') sfx.crowd('ooh', 0.4); }
         else if (me && save.set.spin && M.next === me.id && s.kind !== 'feed' || (me && this.mode === 'lesson')) { const k = this.spin; H.spin(k === 'back' ? 'Backspin' : k === 'top' ? 'Topspin' : k === 'side' ? 'Sidespin' : '', k, k === 'back' ? 'push it, or lift hard' : ''); } if (this.mode === 'rally') H.runs(M.run, Math.max(M.best, save.stats.together), M.lives); break; }
       case 'bounce': sfx.table(e.x, e.z, e.v); if (M.phase === 'rally') this.bv?.ring(e.x, e.y, e.z, SPIN[this.spin]); break; case 'floor': sfx.floor(e.x, e.z, e.v); break; case 'net': case 'cord': sfx.net(e.x, e.z, e.v, e.k === 'cord'); this.netM?.hit(e.x, e.v); if (e.k === 'cord' && M.phase === 'rally') sfx.crowd('ooh', 0.4); break;
-      case 'toss': H.say(''); H.toast(''); break; case 'catch': if (mine && e.k === 'catch') H.toast('Flick as it comes down', 1300); break; case 'whiff': sfx.whoosh(e.x, e.z, mine ? 0.3 : 0.15); if (mine) H.shot('Missed', 'Too soon', 'bad'); break; case 'let': H.say('LET', 'It touched the net. Serve again', 'small', 1200); break;
+      case 'toss': H.say(''); H.toast(''); break; case 'catch': if (mine && e.k === 'catch') H.toast('Swing through it as it comes down', 1500); break; case 'whiff': sfx.whoosh(e.x, e.z, mine ? 0.3 : 0.15); if (mine) { this.slip = e.how ?? 'early'; H.shot('Missed', SLIPS[this.slip], 'bad'); } break; case 'let': H.say('LET', 'It touched the net. Serve again', 'small', 1200); break;
       case 'land': this.landed(e); break; case 'miss': this.missed(e); break;
       case 'point': if (play) this.point(e); break;
       case 'phase': if (M.phase === 'ready' || M.phase === 'serve') { H.spin(''); for (const a of this.actors) a.mood = 'ready'; } if (M.phase === 'serve' && play) { const g = M.edge(), s = M.server; if (mine) H.toast(g ? `${g.what === 'match' ? 'Match' : 'Game'} point. Your serve` : 'Your serve', 1500); else if (g) H.toast(`${g.what === 'match' ? 'Match' : 'Game'} point`, 1500); void s; } break;
@@ -173,16 +174,18 @@ export class Game {
   /** one picture. Split out so tests can drive it without a clock. */
   step(real: number) {
     this.view.size(innerWidth, innerHeight, Math.min(devicePixelRatio, 2) * this.quality); const dt = this.paused ? 0 : real; this.pt += dt; if (this.mode === 'menu' || !this.M) { this.menuShot(real); return; } const M = this.M;
-    if (dt) { if (this.phase === 'intro') { if (this.pt > 3) { this.phase = 'play'; this.hud.say(''); this.ctl.show(true); this.acc = 0; } } else { this.read(dt); this.acc += dt * this.cfg!.pace; let n = 0; while (this.acc >= TICK && n++ < 14) { this.tick(); if (this.M !== M) return; this.acc -= TICK; } if (this.acc > TICK * 3) this.acc = 0; this.drills(); } }
-    const k = this.acc / TICK, slow = dt * this.cfg!.pace; for (const a of this.actors) { a.blend(k, dt); a.acts(M); } this.bp.set(M.ball.x, M.ball.y, M.ball.z); if (this.bp.distanceTo(this.bw) < 0.4) this.bp.lerpVectors(this.bw, this.bp, k); this.camera(dt); this.people(slow); this.balls(slow); this.overlay(); this.finishFrame(dt);
+    if (dt) { if (this.phase === 'intro') { if (this.pt > 3) { this.phase = 'play'; this.hud.say(''); this.ctl.show(true); this.acc = 0; } } else { this.read(dt); this.acc += dt * this.pace; let n = 0; const now = performance.now(), all = Math.max(1, Math.min(14, Math.floor(this.acc / TICK))); while (this.acc >= TICK && n++ < 14) { this.when = now - dt * 1000 * (1 - Math.min(1, n / all)); this.tick(); if (this.M !== M) return; this.acc -= TICK; } if (this.acc > TICK * 3) this.acc = 0; this.drills(); } }
+    const k = this.acc / TICK, slow = dt * this.pace; for (const a of this.actors) { a.blend(k, dt); a.acts(M); } this.bp.set(M.ball.x, M.ball.y, M.ball.z); if (this.bp.distanceTo(this.bw) < 0.4) this.bp.lerpVectors(this.bw, this.bp, k); this.camera(dt); this.people(slow); this.balls(slow); this.overlay(); this.finishFrame(dt);
   }
-  private read(dt: number) { const r = this.ctl.read(dt); this.inp = r; if (r.swing) this.swing = this.swing && !this.swing.grow && r.grow ? { s: r.swing, grow: false } : { s: r.swing, grow: r.grow }; if (r.toss) this.toss = true; }
+  /** The ball is slowed down. The walk back between points is not. */
+  private get pace() { const p = this.cfg!.pace, M = this.M!; return M.live || (this.mode !== 'match' && this.mode !== 'rally') ? p : Math.max(p, 0.9); }
+  private read(dt: number) { const r = this.ctl.read(dt); this.inp = r; if (r.swing) this.swing = r.swing; if (r.toss) this.toss = true; }
   private lens(f: number) { const c = this.view.cam; if (Math.abs(c.fov - f) > 0.02) { c.fov = f; c.updateProjectionMatrix(); } }
   private camera(dt: number) {
     const c = this.view.cam, m = this.me, M = this.M!, e = (r: number) => (dt ? 1 - Math.exp(-dt * r) : 0), fresh = this.eye.lengthSq() < 0.01; this.bump *= Math.exp(-dt * 9); c.up.set(0, 1, 0); if (this.phase === 'intro') { this.intro(c); return; } const end = M.phase === 'done' && M.t > 0.9 && this.mode === 'match';
     if (end) { const w = this.actors.find(a => a.m.team === M.winner)!, s = w.see, q = M.t * 0.22 + 0.5, d = w.m.dir; this.tmp.set(s.x + Math.sin(q) * 2.6, 1.55, s.z + d * Math.cos(q) * 2.6); this.eye.lerp(this.tmp, e(5)); this.look.lerp(this.tmp.set(s.x, 1.12, s.z), e(6)); this.lens(44); }
     else if (m) { // through your own eyes, or a touch behind them so the racket stays in view
-      const s = this.actors[m.id].see, d = m.dir, sp = Math.hypot(s.vx, s.vz), bob = Math.min(1, sp / 3) * 0.008; this.tmp.set(s.x * 0.97, 1.5 + Math.cos(s.ph * Math.PI * 4) * bob, s.z - d * 0.3); if (fresh) this.eye.copy(this.tmp); this.eye.lerp(this.tmp, e(22)); const live = M.phase === 'rally', by = live ? sat((this.bp.y - 1.25) / 1) : 0; this.tmp.set(s.x * 0.42 + (live ? clamp(this.bp.x, -1, 1) * 0.12 : 0), 0.67 + by * 0.5, d * 0.5); if (fresh) this.look.copy(this.tmp); this.look.lerp(this.tmp, e(7)); this.lens(save.set.fov); }
+      const s = this.actors[m.id].see, d = m.dir, sp = Math.hypot(s.vx, s.vz), bob = Math.min(1, sp / 3) * 0.008; this.tmp.set(s.x * 0.97, 1.5 + Math.cos(s.ph * Math.PI * 4) * bob, s.z - d * 0.52); if (fresh) this.eye.copy(this.tmp); this.eye.lerp(this.tmp, e(22)); const live = M.phase === 'rally', by = live ? sat((this.bp.y - 1.25) / 1) : 0; this.tmp.set(s.x * 0.42 + (live ? clamp(this.bp.x, -1, 1) * 0.12 : 0), 0.6 + by * 0.5, d * 0.35); if (fresh) this.look.copy(this.tmp); this.look.lerp(this.tmp, e(7)); this.lens(save.set.fov); }
     else { this.tmp.set(3.1, 2.15, -3.5); if (fresh) this.eye.copy(this.tmp); this.eye.lerp(this.tmp, e(3)); this.tmp.set(this.bp.x * 0.2, 0.75, clamp(this.bp.z, -2, 2) * 0.22); if (fresh) this.look.copy(this.tmp); this.look.lerp(this.tmp, e(3)); this.lens(48); }
     c.position.copy(this.eye); c.position.y += Math.sin(this.pt * 47) * this.bump * 0.012; c.lookAt(this.look); c.updateMatrixWorld();
   }
@@ -202,7 +205,7 @@ export class Game {
   private onScreen(x: number, y: number, z: number): [number, number, boolean] { const v = this.tmp.set(x, y, z).project(this.view.cam); return [(v.x + 1) * innerWidth * 0.5, (1 - v.y) * innerHeight * 0.5, v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.15]; }
   private overlay() {
     const M = this.M!, m = this.me, H = this.hud; if (this.mode === 'match') { const e = M.edge(); H.score({ pts: M.pts, won: M.won, serve: M.men[M.server]?.team ?? 0, games: M.rules.games }, e && M.phase !== 'game' && M.phase !== 'done' ? (e.what === 'match' ? 'Match point' : 'Game point') : ''); } if (this.mode === 'rally') H.runs(M.run, Math.max(M.best, save.stats.together), M.lives); if (!m || this.phase !== 'play') return;
-    this.ctl.hint(M.server === m.id && (M.phase === 'serve' || (M.phase === 'ready' && M.serving)) ? 'Touch to serve' : M.server === m.id && M.phase === 'toss' ? 'Flick' : ''); const q = m.meet; if (!q || M.phase !== 'rally' || M.next !== m.id || !save.set.ring || this.paused || q.t > 0.9) { H.ring(null); return; }
+    this.ctl.hint(M.server === m.id && (M.phase === 'serve' || (M.phase === 'ready' && M.serving)) ? 'Touch to serve' : M.server === m.id && M.phase === 'toss' ? 'Swing' : ''); const q = m.meet; if (!q || M.phase !== 'rally' || M.next !== m.id || !save.set.ring || this.paused || q.t > 0.9) { H.ring(null); return; }
     const x = Match.x(m, clamp(q.lat, -1.3, 1.5)), [px, py, ok] = this.onScreen(x, q.y, q.z), far = q.lat > 1.02 || q.lat < -0.8; H.ring(ok || far ? { x: clamp(px, 30, innerWidth - 30), y: clamp(py, 40, innerHeight - 24), k: sat((q.t - 0.05) / 0.6), r: 17, now: q.t < 0.115, far } : null);
   }
   private menuT = 0; private lookX = 0;

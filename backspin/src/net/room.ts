@@ -9,7 +9,7 @@ export interface Found { ip: string; port: number; name: string; what: string; f
 export interface Start { t: 'start'; teams: [Entry[], Entry[]]; rules: Rules; setup: Setup; seed: number }
 export const VER = 1, ROOM = 8;
 export class Room {
-  host = false; open = false; /** this phone's number: 0 is the host */ id = 0; hostName = ''; setup: Setup = { venue: 'open', kind: 'singles', games: 3, pts: 11, level: 1, fair: true, pace: 0.86, order: [0] }; me: Pick = { name: 'Player', star: 'leo', racket: 'own', team: 0 }; guests: Guest[] = []; ip = ''; err = ''; found: Found[] = []; searching = false; busy = false; playing = false; private heard = 0; private beat: ReturnType<typeof setInterval> | null = null; private wired = false; private readyAt = 0; private went = false;
+  host = false; open = false; /** this phone's number: 0 is the host */ id = 0; hostName = ''; setup: Setup = { venue: 'open', kind: 'singles', games: 3, pts: 11, level: 1, fair: true, pace: 0.62, order: [0] }; me: Pick = { name: 'Player', star: 'leo', racket: 'own', team: 0 }; guests: Guest[] = []; ip = ''; err = ''; found: Found[] = []; searching = false; busy = false; playing = false; private heard = 0; private beat: ReturnType<typeof setInterval> | null = null; private wired = false; private readyAt = 0; private went = false;
   onChange: () => void = () => {}; onStart: (s: Start) => void = () => {}; onLost: (why: string) => void = () => {}; onGo: () => void = () => {}; onLeft: (id: number, name: string) => void = () => {}; /** match traffic */ onPlay: (from: number, s: string) => void = () => {};
   get can() { return !!lan(); }
   /** everybody in the room, the host first */

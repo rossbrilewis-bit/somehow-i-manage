@@ -14,11 +14,13 @@ Five halls: Parish Hall, The Works, Riverside Arena, Afterglow and the Grand Hal
 | Thumb | What it does | Keys |
 |---|---|---|
 | **Left** | Walks: side to side, up to the table, back from it | WASD |
-| **Right, slide** | Moves the racket: right for forehand, left for backhand | Mouse |
-| **Right, flick** | Swings. Up hits over the ball, down cuts under it, sideways aims. A quicker flick hits harder | Arrows, Shift for soft |
-| **Right, touch** | When you serve, throws the ball up. Flick as it comes down | Space |
+| **Right, hold and slide** | The racket goes exactly where your thumb goes: right for forehand, left for backhand | Drag with the mouse, or IJKL |
+| **Right, sweep** | Swings. Pull back, then sweep through the ball. Up hits over it, down cuts under it, and the ball goes the way you sweep. Longer and quicker hits harder | Drag, or arrows (Shift for soft) |
+| **Right, touch** | When you serve, throws the ball up. Keep your thumb down, pull back, and sweep as it drops | Space |
 
-Flick as the ring closes on the ball. A racket simply held in the way blocks it back.
+Be sweeping through the ball as the ring closes on it. A tap does nothing, and a swing beside the ball misses. A racket held still in the way blocks a fast ball, but a slow one drops into the net. After a miss the game says why.
+
+**Ball speed** in the settings runs from Slow to Real. **Hand help** is how far off a swing can be and still hit. **Swing needed** is how big and quick it has to be.
 
 A ball with **backspin** drops off your racket into the net: push it back, or lift it hard. One with **topspin** jumps up and long. The tag under the score says which is coming.
 
@@ -38,7 +40,7 @@ TypeScript and three.js in an Android app (Capacitor). The athletes, crowd and W
 | `src/gfx`, `src/app`, `src/ui` | Drawing, camera, controls, sound and menus |
 | `tools` | Builds the halls, their floors and boards, and the icon |
 
-What skills and rackets do is in `src/play/skills.ts`. What each shot does to the ball is in `src/play/match.ts`.
+What skills and rackets do is in `src/play/skills.ts`. What each shot does to the ball is in `src/play/match.ts`. How a thumb becomes a swing is in `src/app/hand.ts`; `test/thumb.ts` is a pretend person who swings with human errors, for checking how hard the game is.
 
 ## Working on it
 
