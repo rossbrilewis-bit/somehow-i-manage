@@ -7,7 +7,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 ## Lessons
 
 **Code copied between games carries its bugs along.**
-- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match`, `backspin`, `low-pass` and `warhorn`. Give each new game its own two ports (`PORT`, `FIND_PORT`): Low Pass and Backspin first picked the same ones. The next free pair is 48000 and 48001.
+- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match`, `backspin`, `low-pass`, `warhorn` and `last-ups`. Give each new game its own two ports (`PORT`, `FIND_PORT`): Low Pass and Backspin first picked the same ones. The next free pair is 48010 and 48011.
 - When you fix something in shared code, search every game for it and tell the owner which others have it. Before copying from a game, check the newest game for fixes it lacks.
 
 **Measure the old version beside the new one before saying what a fix did.** The tap fix was explained wrongly twice: first as a busy phone, then as a fault every phone had. Measure touch on Android before telling the owner; a desktop browser differs.
@@ -89,7 +89,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Check that every goal can be reached.** Have computer players of several abilities try each one. Low Pass does it for the whole career (`goals` in `low-pass/test/run.ts`, `low-pass/dev/story.ts`). It found a boss fight that never ended and radar sites in pits nobody could shoot into. Drop In asked for 50 metres of rail on routes where even the best rider gets 25. When how the game plays changes, work the medals out again (`drop-in/dev/mkmedals.sh`).
 
-**Rehearse the emulator script on the computer first.** `test/android.mjs` talks to a page through its debugging port, so a copy with `adb` stubbed out runs against desktop Chromium in two minutes. Three mistakes in Drop In's script were found that way, each worth a 20-minute build.
+**Rehearse the emulator script on the computer first.** `test/android.mjs` talks to a page through its debugging port, so a copy with `adb` stubbed out runs against desktop Chromium in two minutes (`dev/rehearse.cjs` in `warhorn` and `last-ups`; copy it). Three mistakes in Drop In's script were found that way, each worth a 20-minute build.
 
 **Test timing from inside the page.** The emulator draws about 4 pictures a second, so fixed waits and checks every 300 ms miss things that last a moment. Wait in the page for the moment itself, then ask the game whether it counted.
 
@@ -98,6 +98,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 - Draw every angle part way between two steps, not only the position (`between.ts`). At 120 Hz a screen otherwise gets no step, then two.
 - Move the part while the thumb is still sliding, not only once it lifts.
 - Measure it: `drop-in/test/smooth.ts` finds the biggest jump in speed between two pictures.
+
+**While the page is served by `vite` and a source file has been edited, `import('/src/save.ts')` in a test gives a second copy,** not the one the game uses. Change saves through `localStorage` and reload, and reach the game through `window.__game`.
 
 **Test touch on a made-up clock.** Desktop browsers draw too slowly here for a flick to be timed. `drop-in/dev/feel.cjs` stamps each touch and steps the game itself, 120 times a second.
 
@@ -121,6 +123,14 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **A timed move is judged by what the player saw when they pressed,** not by where things are later. In Low Pass a roll moves the plane, so a rocket from the side came later than the ring said, and a well-timed roll was hit (`at` in `low-pass/src/sim/sim.ts`). Say "too early" or "too late" even when the hit shoots you down.
 
 **Press the phone's Back on the result screen too.** In Low Pass it skipped the promotion and the story after a boss.
+
+**A pause or a freeze-frame is a picture in which no time has passed: never divide by it.** Last Ups stops for a moment when the bat meets the ball. Movement was worked out as distance over time, so the skeleton became "not a number" and the screen went black, seconds later and only after ground balls. `last-ups/dev/hunt.cjs` plays whole games without drawing and looks for such numbers and for people who hop.
+
+**Anything turned a little in every picture must be turned about an axis exactly 1 long.** In Last Ups it was 1.02, so the ball stretched with each picture: fine at first, a white blade across the field after a game. Look at pictures from the end of a game, not only the start, and check that round things are still round (`built` in `last-ups/test/play.cjs`).
+
+**Two messages in one place: the last one wins.** "Desk left" was wiped off at once by "You pitch to the computer". Say the important one last, and have a test wait for its words.
+
+**Cap an inning, a round or a turn that skill can stretch.** Two good players could bat all day in Last Ups. A test with players who never miss found it: 36 runs and still the first inning.
 
 **Test what a plane or a car is said to do.** Low Pass's glider was meant to swap height for speed, and its engine rule quietly cancelled it.
 
