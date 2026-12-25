@@ -1,0 +1,5 @@
+import { draft, VREF, type Sport } from '../src/sim/course'; import { Ride, flatSkills } from '../src/sim/ride'; import { playThrough } from '../src/sim/bot';
+for (const sport of ['bmx','skate','snow','ski'] as Sport[]) { const snow = sport==='snow'||sport==='ski';
+  const c = draft(sport, 5, snow?'snow':'dirt', snow?'snow':'ply', snow?0.12:0.03).flat(20).jump(1.6,38).flat(14).rail(8,{h:.55}).turn(40,40).jump(2.4,45,{type:'gap'}).flat(12).ledge(8,{u:1}).steps(9,{rails:[0]}).flat(14).pipe(90,{flat:2.2,r:3.4,h:2.9}).flat(20).jump(3,48,{type:'gap'}).flat(20).done();
+  for (const sk of [0,.5,1]) for (const seed of [1,2]) { const log:Record<string,number>={}, why:string[]=[], tr:string[]=[]; const r = new Ride(c, flatSkills(sk*8), e=>{log[e.k]=(log[e.k]??0)+1; if(e.k==='bail')why.push(e.why+'@'+r.s.toFixed(0)); if(e.k==='trick')tr.push(`${e.name}:${e.pts}${e.q[0]}`)}, seed); playThrough(r, sk, seed); console.log(sport, sk, 'len',c.len.toFixed(0),'t',r.t.toFixed(1),'score',r.total,'bails',r.bails,why.join(),'air',r.longestAir.toFixed(2),'top',r.top.toFixed(1), 'grind', r.grindM.toFixed(0)); if(seed===1) console.log('   ',tr.join(' | ')); }
+}

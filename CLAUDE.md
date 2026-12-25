@@ -13,6 +13,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **A check that passes on the second try has failed once.**
 - The emulator tests retry up to three times, so a green run can hide a failure. Read the log for `FAILED` before calling a build good.
 - Find the cause before blaming the emulator. If a failure comes back after a fix, the fix was for something else.
+- After a tap or drag, wait for the result instead of reading it at once. The emulator can take a second to draw the next picture, and a Rubber Match release was held up by a test that looked too early.
+- Wait for panels to finish sliding before measuring a button. On the slow emulator, First Fire's test measured it before the slide had begun and tapped 46 points too low. `document.getAnimations()` tells you what is still moving; two equal measurements do not.
 - When a wait times out, have the test print what the app was doing. A bare "did not arrive" cannot be diagnosed later.
 
 **Test slow phones and bad WiFi from the start.** Most WiFi bugs only showed up there.
@@ -29,6 +31,10 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **The emulator's `swiftshader_indirect` graphics can crash** (`RenderThread segfault` in `sudo dmesg`). Crux and Rubber Match use `-gpu swangle_indirect` instead. Redline and Untagged still use the old one.
 
+**Buy when the finger lifts, not when it lands.** Otherwise a scroll that starts on a button spends money. In First Fire the buttons are down the right side, where a thumb scrolls.
+
+**Never define a component inside another one's function.** It is rebuilt on every redraw, so a switch or slider loses the finger that is on it. First Fire redraws eight times a second and its settings lost touches.
+
 **Android can close any of these games when Google Play services restarts.** The log says `depends on provider com.google.android.gms/.fonts.provider.FontsProvider`. The emoji link is removed in `android-patch.mjs`; the one left seems to come from Android's own web view, so no game can remove it. It is rare on a phone but common just after an emulator boots. Check for that exact line, and count every other failure.
 
 **Do not share one counter between two jobs.** Rubber Match used one for drawing and for sending positions. At a steady 60 frames a second, positions stopped being sent.
@@ -44,6 +50,14 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **The owner's phone is a POCO F7:** 2772 x 1280 at 3 pixels to the point, 120 Hz, Android 15, a camera hole. `rubber-match/test/android.mjs` and its workflow shape the emulator like it. Copy from there. It also deals with these:
 - Play services restart soon after an emulator boots, and Android closes every WebView app with them. Switch them off for the test.
 - The emulator's home screen locks up and its "isn't responding" pop-up takes the game's touches. Have failures print which window is in front.
+
+**A thumb never comes back to exactly where it started.** In Drop In that left a slight steer on, and the rider drifted past every ramp. Let small offsets fade, and steer gently towards the next thing when nobody is steering.
+
+**Check that every goal can be reached.** Have computer players of several abilities try each one. Drop In asked for 50 metres of rail on routes where even the best rider gets 25. When how the game plays changes, work the medals out again (`drop-in/dev/mkmedals.sh`).
+
+**Rehearse the emulator script on the computer first.** `test/android.mjs` talks to a page through its debugging port, so a copy with `adb` stubbed out runs against desktop Chromium in two minutes. Three mistakes in Drop In's script were found that way, each worth a 20-minute build.
+
+**Test timing from inside the page.** The emulator draws about 4 pictures a second, so fixed waits and checks every 300 ms miss things that last a moment. Wait in the page for the moment itself, then ask the game whether it counted.
 
 ## Releasing
 
