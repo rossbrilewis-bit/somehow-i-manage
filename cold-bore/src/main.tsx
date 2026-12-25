@@ -1,4 +1,4 @@
-import './ui/style.css'; import './ui/menu.css'; import { render } from 'preact'; import { Stage } from './game/stage'; import { Hud } from './ui/hud'; import { initInput } from './input'; import { hush, wake } from './audio'; import { Menu, type App } from './ui/menu'; import { store } from './save';
+import './ui/style.css'; import './ui/menu.css'; import './ui/press'; import { render } from 'preact'; import { Stage } from './game/stage'; import { Hud } from './ui/hud'; import { initInput } from './input'; import { hush, wake } from './audio'; import { Menu, type App } from './ui/menu'; import { store } from './save';
 const st = new Stage(document.getElementById('game') as HTMLCanvasElement), hud = new Hud(); initInput(); addEventListener('pointerdown', wake); addEventListener('keydown', wake);
 const app: App = { st, hud, game: null }; if (import.meta.env.DEV) { (window as any).cb = app; }
 render(<Menu app={app} />, document.getElementById('menu')!);
