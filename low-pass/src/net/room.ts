@@ -9,7 +9,7 @@ export interface Guest extends Pick { id: number; heard: number; ready: boolean 
 export interface Setup { mode: Mode; place: string; rev: boolean; laps: number; fair: boolean; fill: boolean; level: number }
 export interface Found { ip: string; port: number; name: string; what: string; full: boolean; at: number }
 export interface Start { t: 'start'; men: Entry[]; rules: Rules; place: string; rev: boolean }
-export const VER = 2, ROOM = 8;
+export const VER = 3, ROOM = 8;
 export class Room {
   host = false; open = false; /** this phone's number: 0 is the host */ id = 0; hostName = ''; setup: Setup = { mode: 'race', place: 'fjord', rev: false, laps: 2, fair: true, fill: true, level: 1 }; me: Pick = { name: 'Player', plane: 'finch', paint: 'signal', fit: stock(), team: 0 }; guests: Guest[] = []; ip = ''; err = ''; found: Found[] = []; searching = false; busy = false; playing = false; private heard = 0; private beat: ReturnType<typeof setInterval> | null = null; private wired = false; private readyAt = 0; private went = false; private mine = false;
   onChange: () => void = () => {}; onStart: (s: Start) => void = () => {}; onLost: (why: string) => void = () => {}; onGo: () => void = () => {}; onLeft: (id: number, name: string) => void = () => {}; /** race traffic */ onPlay: (from: number, s: string) => void = () => {};

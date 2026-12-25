@@ -76,7 +76,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Count what is built during play; it should be nothing.** Every shader compiled in the middle of a race is a freeze. Low Pass built two when a rival first came close and one for the first rocket. `race` in `low-pass/test/play.cjs` counts them. In three.js, switching `transparent` on a two-sided material rebuilds it: keep two materials and swap them.
 
-**Check that every goal can be reached.** Have computer players of several abilities try each one. Drop In asked for 50 metres of rail on routes where even the best rider gets 25. When how the game plays changes, work the medals out again (`drop-in/dev/mkmedals.sh`).
+**Check that every goal can be reached.** Have computer players of several abilities try each one. Low Pass does it for the whole career (`goals` in `low-pass/test/run.ts`, `low-pass/dev/story.ts`). It found a boss fight that never ended and radar sites in pits nobody could shoot into. Drop In asked for 50 metres of rail on routes where even the best rider gets 25. When how the game plays changes, work the medals out again (`drop-in/dev/mkmedals.sh`).
 
 **Rehearse the emulator script on the computer first.** `test/android.mjs` talks to a page through its debugging port, so a copy with `adb` stubbed out runs against desktop Chromium in two minutes. Three mistakes in Drop In's script were found that way, each worth a 20-minute build.
 
@@ -106,6 +106,12 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **When many things move in a WiFi game, send the orders, not the positions.** Warhorn's phones each work out the same war from the same taps and compare a number every few seconds (`src/net/lock.ts`). A phone that differs, or loads late, is sent the whole war. That needs rules with no `Math.random`, no clock and no `Math.sin`, which may differ between phones.
 
 **Two meanings for one CSS class hide things.** In Warhorn `thin` was both a narrow button and the settings page, so the page was centred and its first two rows could not be reached. Have a test check that the first row of every page shows.
+
+**A timed move is judged by what the player saw when they pressed,** not by where things are later. In Low Pass a roll moves the plane, so a rocket from the side came later than the ring said, and a well-timed roll was hit (`at` in `low-pass/src/sim/sim.ts`). Say "too early" or "too late" even when the hit shoots you down.
+
+**Press the phone's Back on the result screen too.** In Low Pass it skipped the promotion and the story after a boss.
+
+**Test what a plane or a car is said to do.** Low Pass's glider was meant to swap height for speed, and its engine rule quietly cancelled it.
 
 ## Releasing
 
