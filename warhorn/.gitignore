@@ -5,3 +5,4 @@ android/
 hub/
 emulator*.png
 __pycache__/
+wifi_*.png

@@ -64,7 +64,7 @@ export const BLDS: BldDef[] = [
   b('siege', 'Siege workshop', 3, 2, [0, 200, 0, 0], 42, 1500, 0, 7, 1, 'Builds engines that break walls and crowds.', { need: 'smith' }),
   b('monastery', 'Monastery', 3, 2, [0, 175, 0, 0], 42, 1800, 0, 7, 1, 'Trains monks. A relic kept here gives gold.'),
   b('university', 'University', 3, 2, [0, 200, 0, 0], 48, 1800, 0, 7, 1, 'Learning for builders and gunners.'),
-  b('castle', 'Castle', 4, 2, [0, 0, 0, 550], 170, 4600, 8, 11, 2, "A stronghold. Trains your nation's own soldiers, holds twenty people and shoots a storm of arrows.", { pop: 20, shoots: [11, 8.5, 4], hold: 20, los: 11 }),
+  b('castle', 'Castle', 4, 2, [0, 0, 0, 550], 170, 4200, 6, 11, 2, "A stronghold. Trains your nation's own soldiers, holds twenty people and shoots a storm of arrows.", { pop: 20, shoots: [11, 8.5, 3], hold: 20, los: 11 }),
   b('tower', 'Watchtower', 1, 1, [0, 40, 0, 110], 62, 1100, 1, 7, 2, 'Watches and shoots. Shoots more with people inside.', { shoots: [5, 7.5, 1], hold: 5, los: 10 }),
   b('pal', 'Palisade', 1, 0, [0, 3, 0, 0], 5, 250, 0, 5, 2, 'A quick fence of sharpened logs. Drag to draw a line.', { los: 2 }),
   b('palgate', 'Palisade gate', 3, 0, [0, 30, 0, 0], 16, 420, 0, 5, 2, 'Opens for you and your allies.', { los: 4 }),
