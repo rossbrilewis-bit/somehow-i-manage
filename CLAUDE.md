@@ -27,6 +27,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **A phone that has just joined a room knows nobody yet.** Its screen is drawn once before the list of players arrives. Backspin crashed there. Show "Joining…" until the list comes.
 
+**A timer can overtake a finger.** Moves are handed to the page with the next picture, so on a stutter a "held still" timer fires before the move that was already waiting. In Warhorn a drag became a selection box. Look again after `requestAnimationFrame` before deciding. In a test, send a drag as one `input swipe`, not as separate `adb` commands.
+
 **Before a test presses a button, wait until it is showing.** A hidden button measures as 0 wide at the top left corner, so the press lands on nothing and looks like broken controls.
 
 **Lower the sharpness in menus too, not only in play.** Crux's menu always drew at full sharpness, and frames slower than 1.5 seconds were skipped as loading gaps, so the slowest phones never got help.
@@ -96,6 +98,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Let the computer play a whole game before you judge it.** In Warhorn it plays every story chapter (`dev/chapters.ts`), every nation against every other (`dev/sweep.ts`) and armies against single buildings (`dev/siege.ts`), without drawing anything.
 - It found six chapters nobody could win. One asked for four villages on a map with three.
+- One chapter never ended when the player lost everybody, because they had captured a house. Ask of every way to lose: does the game say so?
+- Change a nation and play the whole story again. Three chapters that had been won were lost.
 - One empty castle beat 30 soldiers. Nothing looked wrong until it was measured alone.
 - Seven games per nation is luck. Use at least twenty before changing a number.
 
