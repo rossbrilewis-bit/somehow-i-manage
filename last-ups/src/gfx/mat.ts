@@ -1,7 +1,7 @@
 // Surfaces, pictures and scanned models, loaded once and kept.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 export const img = (u: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(u)); i.src = u; });
 export const bytes = (u: string) => new Promise<ArrayBuffer>((ok, no) => { const x = new XMLHttpRequest(); x.open('GET', u); x.responseType = 'arraybuffer'; x.onload = () => (x.response && x.response.byteLength ? ok(x.response) : no(new Error(u))); x.onerror = () => no(new Error(u)); x.send(); });
@@ -43,6 +43,6 @@ export function model(name: string): Promise<Model> {
 // -------------------------------------------------------- sky
 export interface SkyInfo { elev: number; az: number; sun: number[]; power: number; horizon: number[] }
 let skies: Promise<Record<string, SkyInfo>> | null = null; const envs = new Map<string, Promise<THREE.Texture>>(); export const skyInfo = () => (skies ??= bytes('a/sky/sky.json').then(b => JSON.parse(new TextDecoder().decode(b))));
-export const envOf = (R: THREE.WebGLRenderer, id: string) => { let e = envs.get(id); if (!e) envs.set(id, (e = bytes(`a/sky/${id}.hdr`).then(b => { const d = new RGBELoader().parse(b) as unknown as { data: Uint16Array; width: number; height: number }, t = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true; const p = new THREE.PMREMGenerator(R), q = p.fromEquirectangular(t).texture; t.dispose(); p.dispose(); return q; }))); return e; };
+export const envOf = (R: THREE.WebGLRenderer, id: string) => { let e = envs.get(id); if (!e) envs.set(id, (e = bytes(`a/sky/${id}.hdr`).then(b => { const d = new HDRLoader().parse(b) as unknown as { data: Uint16Array; width: number; height: number }, t = new THREE.DataTexture(d.data, d.width, d.height, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.flipY = true; t.needsUpdate = true; const p = new THREE.PMREMGenerator(R), q = p.fromEquirectangular(t).texture; t.dispose(); p.dispose(); return q; }))); return e; };
 /** the visible sky: a dome that follows the camera */
 export async function dome(id: string) { const t = await tex(`sky/${id}`); t.wrapT = THREE.ClampToEdgeWrapping; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; const g = new THREE.SphereGeometry(900, 48, 24, 0, Math.PI * 2, 0, Math.PI * 0.5625); g.scale(-1, 1, 1); g.rotateY(Math.PI); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, toneMapped: false, fog: false, depthWrite: false })); m.renderOrder = -10; m.frustumCulled = false; return m; }

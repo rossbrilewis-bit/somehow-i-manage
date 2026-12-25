@@ -4,7 +4,7 @@ import { ballMesh } from './gear3d';
 const C = new THREE.Color();
 const soft = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 1, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,.62)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
 export class Ball {
-  group = new THREE.Group(); mesh = ballMesh(); private n = 44; private at: number[] = []; private geo = new THREE.BufferGeometry(); private pos: Float32Array; private col: Float32Array; private trail: THREE.Mesh; tint = '#ffffff'; /** 0 to 1 */ streak = 0; x = 0; y = 0; z = 0; private spin = new THREE.Vector3(1, 0.2, 0.1); turn = 0; private a = new THREE.Vector3(); private b = new THREE.Vector3(); private wide = 1;
+  group = new THREE.Group(); mesh = ballMesh(); private n = 44; private at: number[] = []; private geo = new THREE.BufferGeometry(); private pos: Float32Array; private col: Float32Array; private trail: THREE.Mesh; tint = '#ffffff'; /** 0 to 1 */ streak = 0; x = 0; y = 0; z = 0; /* must be exactly 1 long: a longer one stretches the ball a little with every picture */ private spin = new THREE.Vector3(1, 0.2, 0.1).normalize(); turn = 0; private a = new THREE.Vector3(); private b = new THREE.Vector3(); private wide = 1;
   constructor() {
     const n = this.n, ix: number[] = []; this.pos = new Float32Array(n * 6); this.col = new Float32Array(n * 8); for (let i = 0; i < n - 1; i++) { const k = i * 2; ix.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } this.geo.setIndex(ix); this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage)); this.geo.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
     this.trail = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false })); this.trail.frustumCulled = this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.trail.renderOrder = 5; this.group.add(this.mesh, this.trail);
@@ -12,7 +12,7 @@ export class Ball {
   /** forget the streak: the ball has jumped */
   cut() { this.at.length = 0; }
   put(x: number, y: number, z: number, cam: THREE.PerspectiveCamera, dt: number) {
-    this.x = x; this.y = y; this.z = z; const d = this.a.set(x, y, z).distanceTo(cam.position), t = Math.tan((cam.fov * Math.PI) / 360), r = Math.max(0.04, d * t * (d > 24 ? 0.021 : 0.0155)); this.wide = r; this.mesh.position.set(x, y, z); this.mesh.scale.setScalar(r / 0.037); if (this.turn && dt) this.mesh.rotateOnWorldAxis(this.spin, -this.turn * dt); this.mesh.updateMatrix();
+    this.x = x; this.y = y; this.z = z; const d = this.a.set(x, y, z).distanceTo(cam.position), t = Math.tan((cam.fov * Math.PI) / 360), r = Math.max(0.04, d * t * (d > 24 ? 0.021 : 0.0155)); this.wide = r; this.mesh.position.set(x, y, z); this.mesh.scale.setScalar(r / 0.037); if (this.turn && dt) { this.mesh.rotateOnWorldAxis(this.spin, -this.turn * dt); this.mesh.quaternion.normalize(); } this.mesh.updateMatrix();
     if (dt) { this.at.unshift(x, y, z); if (this.at.length > this.n * 3) this.at.length = this.n * 3; } this.draw(cam);
   }
   private draw(cam: THREE.Camera) {
