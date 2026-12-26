@@ -1,0 +1,3 @@
+#!/bin/bash
+# plays the whole story and the odd jobs, four at once:  test/story.sh [tries] [job job ...]
+cd "$(dirname "$0")/.."; T=${TMPDIR:-/tmp}; N=${1:-2}; shift; J=(${@:-s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 s12 courier:1 courier:2:4 wanted:1 wanted:3:3 getaway:1 getaway:2:3}); npx esbuild test/story.ts --bundle --platform=node --format=esm --outfile=$T/ls-story.mjs --log-level=error --banner:js="import{createRequire}from'module';const require=createRequire(import.meta.url);" || exit 1; O=$(mktemp -d); printf '%s\n' ${J[@]} | xargs -P 4 -I{} sh -c "timeout ${LIMIT:-170} node $T/ls-story.mjs {} $N > $O/{} 2>&1 || echo 'BAD  {} (or out of time)' >> $O/{}"; cat $O/* | grep -v deprecated; ! grep -q "BAD" $O/*

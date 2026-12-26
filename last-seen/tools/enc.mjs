@@ -1,0 +1,4 @@
+import {execFileSync} from 'child_process';import fs from 'fs';import os from 'os';
+// enc.mjs OUTDIR mode file... : mode c = colour (ETC1S), a = colour+alpha (ETC1S), n = normal/data (UASTC)
+const B=new URL('./node_modules/basisu/bin/linux/x64_sse/basisu',import.meta.url).pathname;const b=fs.existsSync(B)?B:B.replace('x64_sse','x64');fs.chmodSync(b,0o755);
+const [,,out,mode,...fl]=process.argv;for(const f of fl){const n=f.split('/').pop().replace(/\.\w+$/,'');const a=['-ktx2','-mipmap','-file',f,'-output_file',`${out}/${n}.ktx2`];if(mode==='n')a.push('-uastc','-uastc_level','2','-uastc_rdo_l','1.5','-linear','-mip_linear','-ktx2_zstandard_level','18');else a.push('-q',process.env.Q??'160','-comp_level','2');if(mode==='c')a.push('-no_alpha');execFileSync(b,a,{stdio:process.env.V?'inherit':'ignore'});console.log(n,fs.statSync(`${out}/${n}.ktx2`).size)}

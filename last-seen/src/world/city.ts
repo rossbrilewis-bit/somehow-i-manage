@@ -26,7 +26,8 @@ export function makeCity(): City {
     const B: Block = { id: c.blocks.length, zone: ZONES[j][i], chunk: chunkOf(i, j), x0: V[i].at + V[i].half + V[i].walk, x1: V[i1 + 1].at - V[i1 + 1].half - V[i1 + 1].walk, z0: H[j].at + H[j].half + H[j].walk, z1: H[j1 + 1].at - H[j1 + 1].half - H[j1 + 1].walk, pads: [] };
     c.blocks.push(B); fill(c, B, rnd(1000 + B.id * 77));
   }
-  street(c); c.builds.forEach((b, i) => { b.id = i; }); return c;
+  street(c); c.builds.forEach((b, i) => { b.id = i; });
+  /* three or four spray shops, well apart, and the police station */ const got: Build[] = []; for (const b of c.builds) if (b.style === 'shops' && b.floors === 1 && b.w > 13 && b.w < 26 && b.d > 11.5 && got.every(o => Math.hypot(o.x - b.x, o.z - b.z) > 235)) { b.style = 'garage'; b.name = 'spray'; b.h = 5.6; got.push(b); } const ps = c.builds.filter(b => b.style === 'box' && !b.name).sort((a, b) => Math.hypot(a.x - 60, a.z) - Math.hypot(b.x - 60, b.z))[0]; if (ps) ps.name = 'police'; for (const b of [...got, ps]) if (b) { const s = [[0, 1], [1, 0], [0, -1], [-1, 0]][b.q]; c.places.push({ k: b === ps ? 'shop' : 'spray', name: b === ps ? 'Police' : 'Quick Coat', x: b.x + s[0] * (b.d / 2 + 3), z: b.z + s[1] * (b.d / 2 + 3), r: b.q * Math.PI / 2 }); } return c;
 }
 const fill = (c: City, B: Block, r: () => number) => {
   const W = B.x1 - B.x0, D = B.z1 - B.z0, pad = (x0: number, z0: number, x1: number, z1: number, m: Pad['m']) => { if (x1 > x0 && z1 > z0) B.pads.push({ x0: Math.max(B.x0, x0), z0: Math.max(B.z0, z0), x1: Math.min(B.x1, x1), z1: Math.min(B.z1, z1), m }); };
