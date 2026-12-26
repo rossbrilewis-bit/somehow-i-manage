@@ -165,6 +165,10 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Look at free models from every side before shipping them.** One of Overrun's cars had a real maker's grille, one had a face pasted across its mouth, and one had no wheel rims. None showed from behind, where the game's camera is.
 
+**A picture can be upside down on a model and still look almost right.** Overrun was released with every car's skin flipped: grilles, lamps and dashboards showed bits of other parts, and it passed for a rough model. Compare one part you know, such as a headlight, with the original. `tools/textures.py` in `overrun` turns them over.
+
+**When you add slower or faster vehicles, race them against each other without drawing.** In Overrun a hire kart was put up against superkarts 35 seconds a lap quicker. `rivals` in `overrun/src/sim/race.ts` now takes only those that can be made to keep level. Distances the computer drivers keep must come from the size of both vehicles, not from one typical car (`dev/field.ts` counts knocks).
+
 **Android refuses a shader that names a thing `uv`, `color`, `normal` or `position` when three.js has its own.** Overrun's last three shaders had a uniform called `uv`. Every desktop check passed; on Android the picture was black with working buttons. `test/play.cjs` in `overrun` compares the names, and `SHADERS` in its `test/android.mjs` prints any shader the phone refuses, with the reason. Copy both.
 
 **Look at the emulator's glass, not only at what the page says.** `small` in `overrun/test/android.mjs` photographs the screen, checks that the picture is lit, and writes a small copy into the log, because the picture files cannot be fetched from here. Every check had passed when the first photograph showed no speed, gear or lap time. They were drawn once, at the start, on a canvas kept by the graphics, and Android had lost it by the race. Use `willReadFrequently` for a sheet of letters and draw it again before each race.

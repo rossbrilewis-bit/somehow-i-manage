@@ -1,11 +1,11 @@
 // Best laps by the best computer driver. Written by tools/medals.sh: do not change by hand.
 export const MEDALS: Record<string, Record<string, number>> = {
-  "cedar": {"brannock":114.1,"falke":106.79,"goblin":99.29,"cumbre":97.25,"sorano":89.27,"vela":88.53},
-  "cedar-r": {"brannock":113.75,"falke":106.45,"goblin":98.79,"cumbre":96.9,"sorano":88.98,"vela":88.05},
-  "halden": {"brannock":116.79,"falke":109.18,"goblin":100.27,"cumbre":98.92,"sorano":90.4,"vela":88.81},
-  "halden-r": {"brannock":117.25,"falke":109.72,"goblin":100.37,"cumbre":99.15,"sorano":90.98,"vela":89.04},
-  "mesa": {"brannock":114.58,"falke":107.36,"goblin":98.43,"cumbre":96.56,"sorano":86.96,"vela":86.42},
-  "mesa-r": {"brannock":114.11,"falke":106.75,"goblin":97.99,"cumbre":96.36,"sorano":86.43,"vela":85.81},
-  "quay": {"brannock":131.55,"falke":123.19,"goblin":112.17,"cumbre":111.54,"sorano":104.21,"vela":100.75},
-  "quay-r": {"brannock":131.55,"falke":123.3,"goblin":112.13,"cumbre":111.4,"sorano":104.12,"vela":100.65},
+  "cedar": {"pip":141.08,"wasp":109.1,"needle":93.31,"carrier":128.99,"drover":119.41,"moor":117.31,"bertil":122.63,"zip":123.81,"pepper":112.48,"linnet":108.12,"brannock":113.74,"falke":106.4,"skov":103.41,"varg":101.4,"cumbre":96.9,"goblin":98.86,"sorano":89.02,"vela":88.16,"lancet":101.22,"decima":79.07,"aurel":75.14},
+  "cedar-r": {"pip":142.17,"wasp":109.1,"needle":93.15,"carrier":128.2,"drover":118.95,"moor":116.72,"bertil":121.99,"zip":123.08,"pepper":112.07,"linnet":107.77,"brannock":113.34,"falke":106.09,"skov":103,"varg":101.01,"cumbre":96.55,"goblin":98.39,"sorano":88.72,"vela":87.69,"lancet":100.83,"decima":79.1,"aurel":75.14},
+  "halden": {"pip":166.13,"wasp":120.65,"needle":98.1,"carrier":138,"drover":124.34,"moor":121.54,"bertil":127.79,"zip":132.03,"pepper":116.5,"linnet":111.54,"brannock":116.14,"falke":108.74,"skov":106.17,"varg":103.65,"cumbre":98.42,"goblin":99.78,"sorano":89.99,"vela":88.35,"lancet":102.65,"decima":77.15,"aurel":72.92},
+  "halden-r": {"pip":166.82,"wasp":120.75,"needle":97.65,"carrier":139.11,"drover":125.05,"moor":122.32,"bertil":128.57,"zip":133.51,"pepper":117.25,"linnet":112.19,"brannock":116.64,"falke":109.25,"skov":106.62,"varg":104.06,"cumbre":98.75,"goblin":99.76,"sorano":90.6,"vela":88.58,"lancet":102.83,"decima":77.82,"aurel":73.64},
+  "mesa": {"pip":175.41,"wasp":122.41,"needle":96.36,"carrier":134.78,"drover":122.32,"moor":119.76,"bertil":125.47,"zip":129.18,"pepper":114.84,"linnet":110.18,"brannock":114.44,"falke":107.21,"skov":105.09,"varg":102.44,"cumbre":96.44,"goblin":98.26,"sorano":86.86,"vela":86.26,"lancet":102.02,"decima":73.75,"aurel":69.33},
+  "mesa-r": {"pip":174.82,"wasp":121.98,"needle":95.25,"carrier":133.49,"drover":121.84,"moor":119.12,"bertil":125.06,"zip":127.85,"pepper":114.1,"linnet":109.42,"brannock":113.85,"falke":106.5,"skov":104.69,"varg":101.93,"cumbre":96.16,"goblin":97.74,"sorano":86.28,"vela":85.62,"lancet":101.55,"decima":72.77,"aurel":68.54},
+  "quay": {"pip":161.08,"wasp":124.39,"needle":107.15,"carrier":151.57,"drover":137.17,"moor":134.19,"bertil":141.14,"zip":145.01,"pepper":129.9,"linnet":123.48,"brannock":130.93,"falke":122.32,"skov":117.71,"varg":115.06,"cumbre":111.01,"goblin":111.61,"sorano":103.72,"vela":100.31,"lancet":113.74,"decima":94.07,"aurel":90.36},
+  "quay-r": {"pip":161.33,"wasp":124.46,"needle":107.07,"carrier":152.01,"drover":137.32,"moor":134.35,"bertil":141.26,"zip":145.37,"pepper":130.05,"linnet":123.57,"brannock":131.03,"falke":122.48,"skov":117.88,"varg":115.18,"cumbre":111.03,"goblin":111.71,"sorano":103.7,"vela":100.35,"lancet":113.99,"decima":94.06,"aurel":90.19},
 };

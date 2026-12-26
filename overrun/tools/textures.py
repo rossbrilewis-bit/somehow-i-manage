@@ -45,7 +45,7 @@ for k in ('cedar', 'fir', 'sapling', 'maple', 'oak', 'park', 'bush', 'dry', 'qui
     ktx(k + '_far', A(f'{VEG}/{k}_far.png', mode='RGBA'), cover=.42, q=220); ktx(k + '_far_n', A(f'{VEG}/{k}_far_n.png', 512), srgb=False, q=140); ktx(k + '_leaf', A(f'{VEG}/{k}_leaf.png', (1024, 1024), 'RGBA'), cover=.42, q=220); ktx(k + '_bark', A(f'{VEG}/{k}_bark.png', 512), q=160)
 for k in ('grass', 'dead', 'fern', 'shrub', 'heath', 'weeds'):
     if os.path.exists(f'{VEG}/p_{k}.png'): ktx('p_' + k, A(f'{VEG}/p_{k}.png', mode='RGBA'), cover=.42, q=220)
-for k in ('falke', 'sorano', 'goblin', 'cumbre'): ktx('car_' + k, A(f'{CO}/{k}_atlas.png'), q=230)
+for k in ('falke', 'sorano', 'goblin', 'cumbre', 'pepper', 'linnet', 'skov', 'varg', 'moor', 'drover', 'bertil'): ktx('car_' + k, A(f'{CO}/{k}_atlas.png')[::-1], q=230)  # upside down: the models count from the bottom of the picture, the graphics chip from the first row it is given
 for k, f in (('moss', 'rock_moss_set_01'), ('boulder', 'boulder_01'), ('log', 'dead_tree_trunk_02'), ('stump', 'tree_stump_01'), ('red', 'namaqualand_boulder_02'), ('redB', 'namaqualand_boulder_05'), ('cliff', 'namaqualand_cliff_02'), ('barrier', 'concrete_road_barrier'), ('lamp', 'street_lamp_01')):  # scanned things by the road
     d = f'{PH}/mod/{f}/textures/{f}'; n = 1024 if k == 'cliff' else 512; m = A(d + '_nor_gl_1k.jpg', n); a = A(d + '_arm_1k.jpg', n) if os.path.exists(d + '_arm_1k.jpg') else np.dstack([np.ones((n, n)), A(d + '_rough_1k.jpg', n, 'L'), np.zeros((n, n))]); ktx('r_' + k, A(d + '_diff_1k.jpg', n)); ktx(f'r_{k}_n', np.dstack([m[..., 0], m[..., 1], a[..., 1], a[..., 0]]), srgb=False, good=True)
 # town fronts: the fourth channel says how brightly each window can light up

@@ -10,6 +10,13 @@ Overrun is free, and stands on these. Links lead to the originals. Everything wa
 | Cumbre 4 (car) | "SZ" by cobe571, with changes by CryHam, by way of Stunt Rally | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Falke RS (car) | "XZ" by Neubi, interior by CryHam, by way of Stunt Rally | CC0 |
 | Brannock 429 (car) | ["Muscle Car 3D Model"](https://opengameart.org/content/muscle-car-3d-model) by brightretro | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
+| Pepper GTi (car) | ["HI"](https://sketchfab.com/3d-models/hyundai-i20-c1f8bb74d4ef4ec9aa56a6ad159476c3) by ANDREO12, by way of Stunt Rally | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Linnet R (car) | ["S8"](https://www.blendswap.com/blends/view/47523) by lubomircenovsky, by way of Stunt Rally | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
+| Skov WR (car) | ["FN"](https://www.blendswap.com/blends/view/15406) by Neubi, by way of Stunt Rally | CC BY-SA (no version given) |
+| Varg R4 (car) | ["ES"](https://www.blendswap.com/blends/view/24668) by VeTi and scrawl, by way of Stunt Rally | CC BY-SA (no version given) |
+| Drover V8 (pickup) | ["FR4"](https://www.blendswap.com/blends/view/46446) by computergeekman, with changes by CryHam, by way of Stunt Rally | CC BY-SA (no version given) |
+| Moorland 4x4 (off-roader) | ["LK4"](https://www.blendswap.com/blends/view/18708) by clarabox, with changes by CryHam, by way of Stunt Rally | CC0 |
+| Old Bertil (lorry) | ["OT"](https://www.blendswap.com/blends/view/66103) by irokrhus, with changes by CryHam, by way of Stunt Rally | CC0 |
 | Tyre squeal | ["Car tire squeal skid loop"](https://opengameart.org/content/car-tire-squeal-skid-loop) by audible-edge (Tom Haigh), submitted by qubodup | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
 | Crash and impact recordings | qubodup, OpenGameArt | CC0 |
 | Skies, trees, plants, rocks, barriers and most ground | [Poly Haven](https://polyhaven.com) | CC0 |
@@ -19,6 +26,10 @@ Overrun is free, and stands on these. Links lead to the originals. Everything wa
 | Preact | (c) Jason Miller | MIT |
 | Capacitor | (c) Drifty Co. | MIT |
 | Archivo (lettering) | (c) The Archivo Project Authors | SIL Open Font License 1.1 |
+
+The four vehicles marked CC BY-SA were changed for this game: simplified, repainted, badges taken off, new wheels fitted. The changed models (`public/a/car_linnet`, `car_skov`, `car_varg` and `car_drover`, `.glb` and `.ktx2`) are offered under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), so you may take them on the same terms.
+
+The go-karts, the Grand Prix cars, the Kurir van and the Zip were drawn for this game (`tools/forms.py`).
 
 The tracks, handling, engine sounds, story and interface were made for this game. Cars, makers, sponsors, drivers and places are made up.
 

@@ -1,4 +1,4 @@
-"""Makes the six cars ready for the game: each is split into paint, trim (cabin, grilles, lights) and glass, given soft shade in its creases, and written at three levels of detail.
+"""Makes the cars ready for the game: each is split into paint, trim (cabin, grilles, lights) and glass, given soft shade in its creases, and written at three levels of detail.
 usage: python cars.py KEY OUT_DIR   (sources in $CARS: see LICENSES.md for where each came from)"""
 import bpy, sys, os, math, json, numpy as np
 from PIL import Image
@@ -10,6 +10,15 @@ C = {
  'goblin': dict(kind='og', k='YG', front=(.80, -.42, 1.15), rear=(.80, -.41, -1.25), r=(.335, .352), rim=.27, w=(.27, .33)),
  'cumbre': dict(kind='og', k='SZ', front=(.74, -.16, 1.16), rear=(.73, -.15, -1.16), r=(.325, .345), rim=.24, w=(.28, .33)),
  'vela': dict(kind='vela'),
+ # from here on: `turn` is for models that came upside down and sideways, `drop` takes pieces off (a, b: the corners of a piece), `badge` covers a maker's emblem with a plain one of ours
+ 'pepper': dict(kind='og', helm=(.366, .93, .372, .33), k='HI', turn=1, front=(.80, -.29, 1.275), rear=(.80, -.29, -1.275), r=(.31, .31), rim=.225, w=(.22, .22), drop=lambda m, a, b: 'body' in m and a[2] < -1.9 and a[1] > .5 or a[2] < -1.4 and b[1] > .56 and abs(a[0] + b[0]) < .1 and b[0] - a[0] > 1.0 and a[1] > .5 or .7 < a[1] and b[2] < .45 and a[2] > -.2 and -.3 < a[0] and b[0] < .3, badge=((0, None, 1, .07), (0, None, -1, .088))),
+ 'linnet': dict(kind='og', helm=(.394, .798, .473, .435), k='S8', turn=1, front=(.78, -.445, 1.267), rear=(.78, -.445, -1.336), r=(.325, .325), rim=.235, w=(.235, .235), badge=((0, None, 1, .06), (0, None, -1, .05))),
+ 'skov': dict(kind='og', helm=(.314, .87, .424, .25), k='FN', turn=1, front=(.74, -.36, 1.38), rear=(.74, -.36, -1.22), r=(.32, .32), rim=.225, w=(.235, .235)),
+ 'varg': dict(kind='og', helm=(.347, .80, .48, .55), k='ES', turn=1, front=(.745, -.33, 1.43), rear=(.745, -.33, -1.21), r=(.325, .325), rim=.232, w=(.24, .24)),
+ 'moor': dict(kind='og', k='LK4', front=(.80, -.42, 1.3), rear=(.80, -.42, -1.23), r=(.41, .41), rim=.235, w=(.28, .28)),
+ 'drover': dict(kind='og', helm=(.443, 1.106, .292, .435), k='FR4', front=(.84, -.16, 1.3), rear=(.84, -.16, -1.2), r=(.41, .41), rim=.225, w=(.29, .29)),
+ 'bertil': dict(kind='og', helm=(.391, 1.699, 1.121, .36), k='OT', front=(.86, -.25, 1.26), rear=(.86, -.25, -2.56), r=(.48, .48), rim=.29, w=(.24, .24), dual=.27),
+ **{k: dict(kind='forms') for k in ('pip', 'wasp', 'needle', 'carrier', 'zip', 'lancet', 'decima', 'aurel')},
 }[key]
 parts = []  # dict(cls, P, N, U, I, col, mat): col is colour, mat is (roughness, metal, kind of light, 0)
 def load_obj(fn):
@@ -52,12 +61,20 @@ def disc(r, w):  # brake disc
     return np.array(P), np.array(N), np.array(U), np.array(I)
 tex = None
 if C['kind'] == 'og':
-    V, T, N, obs = load_obj(f'{SRC}/{key_file}.obj' if (key_file := C['k']) else ''); g = (C['front'][1] - C['r'][0] + C['rear'][1] - C['r'][1]) / 2; mid = (C['front'][2] + C['rear'][2]) / 2; V = V - [0, g, mid]
-    td = f'{SR}/{C["k"]}/textures/'; atlas = {'YG': 'YG_diff.jpg'}.get(C['k'], C['k'] + '_interior.png'); im = Image.open(td + atlas).convert('RGB'); tex = im.resize((2048, 1024) if C['k'] == 'YG' else (1024, 1024), Image.LANCZOS); px = np.asarray(im.resize((512, 512), Image.BOX)) / 255
+    V, T, N, obs = load_obj(f'{SRC}/{key_file}.obj' if (key_file := C['k']) else ''); g = (C['front'][1] - C['r'][0] + C['rear'][1] - C['r'][1]) / 2; mid = (C['front'][2] + C['rear'][2]) / 2; V, N = (-V[:, ::-1], -N[:, ::-1]) if C.get('turn') else (V, N); V = V - [0, g, mid]
+    td = f'{SR}/{C["k"]}/textures/'; atlas = {'YG': 'YG_diff.jpg'}.get(C['k'], C['k'] + '_interior.png'); im = Image.open(td + atlas).convert('RGB'); tex = im.resize((2048, 1024) if C['k'] == 'YG' else (1024, 1024), Image.LANCZOS); 
+    if C['k'] == 'S8': two = Image.new('RGB', (1024, 1024)); two.paste(im.resize((1024, 768), Image.LANCZOS), (0, 0)); two.paste(Image.open(td + 'S8_rear_lights.png').convert('RGB').resize((1024, 256), Image.LANCZOS), (0, 768)); im = tex = two  # two pictures in one
+    if C['k'] == 'ES': from PIL import ImageEnhance; tex = ImageEnhance.Color(tex).enhance(.25)  # an olive green dashboard
+    px = np.asarray(im.resize((512, 512), Image.BOX)) / 255; both = C['k'] == 'S8'
     for m, f in obs:
         I0 = f[..., 0]; I, (P, Nn, U) = split(I0, V, N, T)
-        cls = 'glass' if 'glass' in m else 'paint' if 'body' in m else 'trim'
-        if cls != 'trim': part(cls, P, Nn, U, I, (1, 1, 1), (.3, 0, 0)); continue
+        if 'brake' in m: continue
+        if C.get('drop'):
+            from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+            inv = np.unique(P.round(3), axis=0, return_inverse=True)[1].reshape(-1); J = inv[I]; L = connected_components(coo_matrix((np.ones(len(J) * 2), (np.r_[J[:, 0], J[:, 1]], np.r_[J[:, 1], J[:, 2]])), shape=(inv.max() + 1,) * 2), False)[1][J[:, 0]]; off = [0, g, mid]; out_ = [q for q in np.unique(L) if C['drop'](m, *(lambda Q: (Q.min(0) + off, Q.max(0) + off))(P[I[L == q].ravel()]))]; print(m, 'taken off:', len(out_)); I, (P, Nn, U) = split(I[~np.isin(L, out_)], P, Nn, U)
+        if both: v_ = (1 - U[:, 1]) % 1.0001; U = np.stack([U[:, 0], 1 - (np.where('lights' in m, .75 + v_ * .25, v_ * .75))], 1)
+        cls = 'glass' if 'glass' in m else 'paint' if 'body' in m or 'carpaint' in m else 'trim'
+        if cls != 'trim': part(cls, P, None if key in ('moor', 'linnet') and cls == 'paint' else Nn, U, I, (1, 1, 1), (.3, 0, 0)); continue  # (the off-roader's own directions were bent at every gap, which shone white)
         # what each triangle's bit of the picture looks like, and where it is on the car, says whether it is a light
         uc = U[I].mean(1); s = px[np.clip(((1 - uc[:, 1]) % 1 * 511).astype(int), 0, 511), np.clip((uc[:, 0] % 1 * 511).astype(int), 0, 511)]; pc = P[I].mean(1); mx, mn = s.max(1), s.min(1)
         red = (s[:, 0] > .2) & (s[:, 0] > 2.2 * s[:, 1]) & (pc[:, 2] < P[:, 2].min() + .75) & (pc[:, 1] > .45); amber = (s[:, 0] > .35) & (s[:, 0] > 1.25 * s[:, 2]) & (pc[:, 2] > P[:, 2].max() - 1.2); white = (mn > .33) & (pc[:, 2] > P[:, 2].max() - 1.25) & (pc[:, 1] > .35) & (np.abs(pc[:, 0]) > .35)
@@ -65,7 +82,24 @@ if C['kind'] == 'og':
         for sel, mat in ((red, (.25, 0, 2)), (white | amber, (.15, 0, 1)), (chrome & ~red, (.25, .9, 0)), (~(red | white | amber | chrome), (.55, 0, 0))):
             if sel.any(): J, (a, b, c) = split(I[sel], P, Nn, U); part('trim', a, b, c, J, (1, 1, 1), mat)
     for e, y in ((0, 'front'), (1, 'rear')): info[y] = [C[y][0], C['r'][e], C[y][2] - mid]
-    WV, WT, WN, wo = load_obj(f'{SRC}/{C["k"]}_w.obj'); info['r'] = C['r']; info['w'] = C['w']
+    if 'helm' in C:  # the car's own steering wheel turns: mark its pieces
+        from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+        info['helm'] = list(C['helm']); n_ = 0
+        for p in parts:
+            if p['cls'] != 'trim': continue
+            inv = np.unique(p['P'].round(3), axis=0, return_inverse=True)[1].reshape(-1); J = inv[p['I']]; L = connected_components(coo_matrix((np.ones(len(J) * 2), (np.r_[J[:, 0], J[:, 1]], np.r_[J[:, 1], J[:, 2]])), shape=(inv.max() + 1,) * 2), False)[1][inv]
+            for q in np.unique(L):
+                Q = p['P'][L == q]; lo, hi = Q.min(0), Q.max(0)
+                if np.linalg.norm((lo + hi) / 2 - C['helm'][:3]) < .1 and (hi - lo).max() < .45: p['mat'][L == q, 2] = 7; n_ += 1
+        print('steering wheel pieces', n_)
+    if key == 'moor':  # door pillars came out as bright metal
+        for p in parts:
+            if p['cls'] == 'trim': on = (np.abs(p['P'][:, 0]) > .6) & (np.abs(p['P'][:, 2]) < 1.0) & (p['P'][:, 1] > .5) & (p['mat'][:, 1] > .5); p['col'][on] = .02; p['mat'][on] = (.5, 0, 0); p['U'][on] = 0
+    for bx, by, bz, br in C.get('badge', ()):  # find the emblem by the nearest thing in the middle of the nose or the tail, and set a plain disc on it
+        import badges; by, z_, n_ = badges.find(key, parts, bz); b = badges.disc((bx, by, z_), n_, br); part('trim', *b, (.42, .42, .44), (.25, 1, 0))
+    info['r'] = C['r']; info['w'] = C['w']
+    if 'dual' in C: info['dual'] = C['dual']
+    WV, WT, WN, wo = load_obj(f'{SRC}/{C["k"]}_w.obj') if key in ('falke', 'sorano', 'goblin', 'cumbre') else (0, 0, 0, [])
     wt = {'YG': None}.get(C['k'], None)
     for m, f in wo:
         if 'tire' in m: continue
@@ -83,6 +117,8 @@ elif C['kind'] == 'mu':
     zf = [x for x in (1.32, -1.32)]; f = dict(obs)['Rim'][..., 0]; q = V[np.unique(f)]; zf = q[q[:, 2] > 0][:, 2]; zr = q[q[:, 2] < 0][:, 2]; a, b = (zf.max() + zf.min()) / 2, (zr.max() + zr.min()) / 2; mid = (a + b) / 2
     for p in parts: p['P'][:, 2] -= mid
     info.update(front=[.76, .335, a - mid], rear=[.76, .34, b - mid], r=[.335, .34], w=[.24, .27]); C.update(rim=.235)
+elif C['kind'] == 'forms':
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import forms; parts, i_ = forms.build(key); info.update(i_); C.update(rim=info['rim'])
 else:
     bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{SRC}/vela.glb')
     look = {'Paint 1 Carmine': ('paint', (1, 1, 1), (.3, 0, 0)), 'Paint 2 Carmine': ('trim', (.012, .012, .014), (.22, .2, 0)), 'Glass': ('glass', (1, 1, 1), (.1, 0, 0)), 'Headlight': ('trim', (1, 1, 1), (.2, 0, 1)), 'Brakelight': ('trim', (.6, .01, .01), (.2, 0, 2)), 'Signallight': ('trim', (.6, .2, .02), (.2, 0, 3)), 'Hardware': ('trim', (.6, .6, .62), (.25, 1, 0)), 'Interior 1': ('trim', (.02, .02, .022), (.65, 0, 0)), 'Interior 2': ('trim', (.03, .03, .033), (.6, 0, 0)), 'Interior 3 Carmine': ('trim', (.26, .11, .05), (.55, 0, 0)), 'Mechanical': ('trim', (.03, .03, .032), (.55, .4, 0)), 'Panel Sides': ('trim', (.02, .02, .022), (.45, 0, 0)), 'Floormat': ('trim', (.012, .012, .012), (.95, 0, 0)), 'Dashboard': ('trim', (.02, .02, .02), (.3, 0, 4)), 'Material_2': ('trim', (.012, .012, .013), (.5, 0, 0))}
@@ -133,6 +169,7 @@ def join(cls):
         for k in out_: out_[k].append(p[k] + off if k == 'I' else p[k])
         off += len(p['P'])
     return {k: np.concatenate(v) for k, v in out_.items()}
+if not any(p['cls'] == 'glass' for p in parts): part('glass', [[0, .2, 0], [0, .201, 0], [0, .2, .001]], [[1., 0, 0]] * 3, None, [[0, 1, 2]], (1, 1, 1), (.1, 0, 0))  # open cars have none: a speck nobody sees
 B = {c: join(c) for c in ('paint', 'trim', 'glass')}
 def mesh(name, b):
     me = bpy.data.meshes.new(name); me.from_pydata(np.stack([b['P'][:, 0], -b['P'][:, 2], b['P'][:, 1]], 1).tolist(), [], b['I'].tolist(), shade_flat=False); o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); m = bpy.data.materials.new(name); me.materials.append(m); return o
@@ -147,8 +184,9 @@ def wjoin():
     ps = []; 
     for n_, P, N, U, I, col, mat in wheel: parts_ = dict(cls='w', P=P, N=N, U=np.zeros((len(P), 2)), I=I, col=np.broadcast_to(np.asarray(col, float), (len(P), 3)).copy(), mat=np.broadcast_to(np.asarray(mat, float), (len(P), 3)).copy()); ps.append(parts_)
     return ps
+if not wheel: wheel.append(('hub', np.array([[0, 0, 0], [0, .01, 0], [0, 0, .01]]), np.tile([1., 0, 0], (3, 1)), None, np.array([[0, 1, 2]]), (.3, .3, .3), (.4, 1, 0)))  # rims.py draws the real one
 parts = wjoin(); W = join('w'); r_ = np.hypot(W['P'][:, 1], W['P'][:, 2]); W['ao'] = np.clip(.35 + (W['P'][:, 0] - W['P'][:, 0].min()) / max(np.ptp(W['P'][:, 0]), .01) * .8, 0, 1); W['P'][:, 0] += info['w'][0] * .5 - W['P'][:, 0].max() - .012  # the face sits just inside the tyre's wall
-P, N, U, I = tyre(info['r'][0], C['rim'], info['w'][0]); TY = dict(P=P, N=N, U=U, I=I, col=np.full((len(P), 3), .02), mat=np.tile([.85, 0, 5], (len(P), 1)), ao=np.clip(np.hypot(P[:, 1], P[:, 2]) / info['r'][0] * 1.6 - .6, .3, 1))
+P, N, U, I = tyre(info['r'][0], C['rim'], info['w'][0]); U = U * [0, 1] if info.get('slick') else U; TY = dict(P=P, N=N, U=U, I=I, col=np.full((len(P), 3), .02), mat=np.tile([.85, 0, 5], (len(P), 1)), ao=np.clip(np.hypot(P[:, 1], P[:, 2]) / info['r'][0] * 1.6 - .6, .3, 1))
 P, N, U, I = disc(C['rim'] * .8, .03); DI = dict(P=P, N=N, U=U, I=I, col=np.full((len(P), 3), .33), mat=np.tile([.38, 1, 6], (len(P), 1)), ao=np.full(len(P), .7))
 def cat(*bs):
     off = 0; r = {k: [] for k in ('P', 'N', 'U', 'I', 'col', 'mat', 'ao')}

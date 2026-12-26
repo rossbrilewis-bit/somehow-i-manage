@@ -1,5 +1,5 @@
 """Wheels drawn from scratch, for the cars whose own were flat or bent. usage: python rims.py CARS_DIR   (changes the .npz files in place; run after cars.py, before pack.mjs)"""
-import sys, json, math, numpy as np
+import sys, os, json, math, numpy as np
 d = sys.argv[1]
 KIND = {  # spokes, twist (radians from hub to rim), width at hub and rim, how far the middle sits in, thickness, colour, roughness, lip colour
     'vela': dict(n=10, twist=.62, w=(.034, .062), dish=.035, t=.02, col=(.42, .235, .10), r=.24, lip=(.5, .3, .15), split=0, hub=.062, cap=(.02, .02, .022)),
@@ -7,7 +7,18 @@ KIND = {  # spokes, twist (radians from hub to rim), width at hub and rim, how f
     'falke': dict(n=16, twist=.0, w=(.016, .017), dish=.03, t=.024, col=(.55, .56, .58), r=.26, lip=(.75, .75, .77), split=.0, hub=.07, cap=(.03, .03, .035), cross=.17),
     'brannock': dict(n=5, twist=.0, w=(.058, .05), dish=.05, t=.035, col=(.06, .06, .065), r=.4, lip=(.82, .82, .84), split=0, hub=.066, cap=(.75, .75, .77)),
     'sorano': dict(n=9, twist=.0, w=(.03, .02), dish=.045, t=.028, col=(.33, .33, .35), r=.28, lip=(.62, .62, .64), split=.05, hub=.062, cap=(.02, .02, .022)),
+    'zip': dict(n=7, twist=.0, w=(.05, .03), dish=.02, t=.016, col=(.42, .43, .45), r=.35, lip=(.42, .43, .45), split=0, hub=.05, cap=(.3, .3, .32)),
+    'pepper': dict(n=5, twist=.0, w=(.028, .02), dish=.03, t=.02, col=(.05, .05, .055), r=.3, lip=(.5, .5, .52), split=.06, hub=.052, cap=(.02, .02, .022)),
+    'linnet': dict(n=7, twist=.0, w=(.034, .026), dish=.03, t=.022, col=(.3, .31, .33), r=.25, lip=(.45, .46, .48), split=.0, hub=.054, cap=(.02, .02, .022), cross=.05),
+    'skov': dict(n=8, twist=.0, w=(.036, .032), dish=.05, t=.026, col=(.72, .72, .70), r=.38, lip=(.72, .72, .70), split=0, hub=.058, cap=(.05, .05, .055)),
+    'varg': dict(n=12, twist=.0, w=(.018, .015), dish=.045, t=.024, col=(.46, .30, .09), r=.32, lip=(.5, .34, .12), split=0, hub=.06, cap=(.02, .02, .022)),
+    'moor': dict(n=5, twist=.0, w=(.07, .075), dish=.03, t=.028, col=(.16, .16, .165), r=.4, lip=(.3, .3, .31), split=0, hub=.062, cap=(.02, .02, .022)),
+    'lancet': dict(n=6, twist=.0, w=(.052, .062), dish=.07, t=.03, col=(.5, .45, .36), r=.4, lip=(.7, .68, .64), split=0, hub=.05, cap=(.55, .52, .45)),
+    'decima': dict(n=10, twist=.25, w=(.02, .018), dish=.05, t=.022, col=(.06, .06, .064), r=.3, lip=(.16, .16, .165), split=0, hub=.045, cap=(.55, .3, .04)),
+    'aurel': dict(n=9, twist=.2, w=(.024, .03), dish=.03, t=.02, col=(.022, .022, .024), r=.3, lip=(.08, .08, .085), split=0, hub=.055, cap=(.5, .35, .05)),
 }
+# pressed steel: colour, roughness, metal, how far in, round holes, hub cap colour
+PRESSED = dict(pip=((.03, .03, .032), .5, 0, .3, 0, (.3, .3, .3)), wasp=((.5, .5, .52), .3, 1, .32, 0, (.05, .05, .05)), needle=((.55, .36, .1), .3, 1, .32, 0, (.05, .05, .05)), carrier=((.35, .36, .37), .5, .3, .16, 12, (.04, .04, .045)), drover=((.55, .55, .56), .22, 1, .2, 8, (.6, .6, .62)), bertil=((.42, .4, .36), .55, 0, .12, 6, (.3, .3, .3)))
 def shell(quads, col, mat, crease=38):  # quads or triangles of points to a mesh with soft normals across gentle bends
     T = [];
     for q in quads: q = [np.array(p, float) for p in q]; T += [(q[0], q[1], q[2])] + ([(q[0], q[2], q[3])] if len(q) == 4 else [])
@@ -28,16 +39,28 @@ def blade(K, rim, xf, th0, side, lean):  # one spoke from the hub to the rim
         t = k / M; r = K['hub'] * .8 + (rim - .012 - K['hub'] * .8) * t; th = th0 + K['twist'] * t ** 1.25 + side * K.get('split', 0) / max(rim, .1) * t * 1.7 + lean * K.get('cross', 0) * t; w = (K['w'][0] + (K['w'][1] - K['w'][0]) * t) / 2; x = xf - K['dish'] * (1 - t) ** 1.6 - .006 * math.sin(t * math.pi); c, s = math.cos(th), math.sin(th); o = np.array([0, c * r, s * r]); e = np.array([0, -s, c]); X = np.array([1., 0, 0]); tip = .012 if K['twist'] else 0; b = min(w * .45, .006); tk = K['t'] * (1.15 - .35 * t)
         rows.append([o + X * (x - tk) - e * w * .8, o + X * (x - b) - e * w + X * -tip, o + X * (x - tip) - e * (w - b), o + X * x + e * (w - b), o + X * (x - b) + e * w, o + X * (x - tk) + e * w * .8])
     return [(rows[k][i], rows[k][j], rows[k + 1][j], rows[k + 1][i]) for k in range(M) for i, j in ((0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 0))]
-for key, K in KIND.items():
+def pressed(key, rim, w):
+    col, r, metal, inn, holes, cap = PRESSED[key]; h = w / 2; k = rim / .22; xf = h - w * inn; H = .055 * k; col = np.array(col); out = []
+    a = lathe([(h - .003 * k, rim + .008 * k), (h, rim + .003 * k), (h - .004 * k, rim - .004 * k), (h - .02 * k, rim - .010 * k), (xf + .012 * k, rim - .026 * k), (xf - .006 * k, rim - .034 * k), (xf - .012 * k, rim * .74), (xf + .008 * k, rim * .56), (xf + .012 * k, H * 1.35), (xf + .002 * k, H * 1.1)], 40, col, r); a['mat'][:, 1] = metal; out.append(a)
+    c = lathe([(xf + .002 * k, H * 1.12), (xf + .022 * k, H * 1.0), (xf + .034 * k, H * .8), (xf + .038 * k, H * .4), (xf + .038 * k, 0)], 24, cap, .3); c['mat'][:, 1] = metal; out.append(c)
+    b = lathe([(-h + .012, rim + .004), (-h + .02, rim - .02 * k), (xf - .02 * k, rim - .036 * k)], 24, tuple(col * .5), .6); b['mat'][:, 1] = 0; out.append(b)
+    for i in range(holes):
+        t = (i + .5) / holes * 2 * math.pi; q = lathe([(xf + .004 * k, rim * .072), (xf + .006 * k, rim * .064), (xf + .0055 * k, 0)], 12, (.004, .004, .004), .9); q['mat'][:, 1] = 0; q['P'][:, 1] += math.cos(t) * rim * .72; q['P'][:, 2] += math.sin(t) * rim * .72; out.append(q)
+    for i in range(3 if rim < .1 else 5): t = i / (3 if rim < .1 else 5) * 2 * math.pi; q = lathe([(xf + .010 * k, .011 * k), (xf + .022 * k, .010 * k), (xf + .024 * k, 0)], 6, (.2, .2, .2), .35); q['P'][:, 1] += math.cos(t) * H * 1.5; q['P'][:, 2] += math.sin(t) * H * 1.5; out.append(q)
+    return out
+for key, K in {**KIND, **{k: None for k in PRESSED}}.items():
+    if not os.path.exists(f'{d}/{key}.npz') or len(sys.argv) > 2 and key not in sys.argv[2:]: continue
     f = f'{d}/{key}.npz'; z = dict(np.load(f)); info = json.load(open(f'{d}/{key}.json')); w, rim = info['w'][0], info['rim']; h = w / 2; tyre = z['wheel_mat'].reshape(-1, 3)[:, 2] > 4.5; xf = h - .022; B = []
-    prof = [(h - .006, rim + .010), (h - .003, rim + .004), (h - .006, rim - .004), (h - .02, rim - .009), (h - .045, rim - .014), (h - .075, rim - .03), (-h + .04, rim - .035), (-h + .015, rim - .012), (-h + .006, rim + .006)]; B.append(lathe(prof[:5], 48, K['lip'], .16)); B.append(lathe(prof[4:], 32, tuple(c * .5 for c in K['col']), .45))
-    q = []
-    for i in range(K['n']):
-        th = i / K['n'] * 2 * math.pi
-        for side, lean in ([(0, 0)] if not K.get('split') and not K.get('cross') else [(-1, 0), (1, 0)] if K.get('split') else [(0, -1), (0, 1)]): q += blade(K, rim, xf, th, side, lean)
-    B.append(shell(q, K['col'], K['r'])); xh = xf - K['dish'] + .004; H = K['hub']; B.append(lathe([(xh - .05, H * 1.02), (xh, H), (xh + .006, H * .9), (xh + .005, H * .5)], 24, K['col'], K['r'])); B.append(lathe([(xh + .004, H * .52), (xh + .02, H * .48), (xh + .024, H * .38), (xh + .022, 0)], 20, K['cap'], .3))
-    for i in range(5):  # nuts
-        a = (i + .5) / 5 * 2 * math.pi; cy, cz = math.cos(a) * H * .73, math.sin(a) * H * .73; g = lathe([(xh, .0085), (xh + .014, .008), (xh + .016, 0)], 6, (.12, .12, .13), .35); g['P'][:, 1] += cy; g['P'][:, 2] += cz; B.append(g)
+    if K is None: B = pressed(key, rim, w)
+    if K:
+        prof = [(h - .006, rim + .010), (h - .003, rim + .004), (h - .006, rim - .004), (h - .02, rim - .009), (h - .045, rim - .014), (h - .075, rim - .03), (-h + .04, rim - .035), (-h + .015, rim - .012), (-h + .006, rim + .006)]; B.append(lathe(prof[:5], 48, K['lip'], .16)); B.append(lathe(prof[4:], 32, tuple(c * .5 for c in K['col']), .45))
+        q = []
+        for i in range(K['n']):
+            th = i / K['n'] * 2 * math.pi
+            for side, lean in ([(0, 0)] if not K.get('split') and not K.get('cross') else [(-1, 0), (1, 0)] if K.get('split') else [(0, -1), (0, 1)]): q += blade(K, rim, xf, th, side, lean)
+        B.append(shell(q, K['col'], K['r'])); xh = xf - K['dish'] + .004; H = K['hub']; B.append(lathe([(xh - .05, H * 1.02), (xh, H), (xh + .006, H * .9), (xh + .005, H * .5)], 24, K['col'], K['r'])); B.append(lathe([(xh + .004, H * .52), (xh + .02, H * .48), (xh + .024, H * .38), (xh + .022, 0)], 20, K['cap'], .3))
+        for i in range(5):  # nuts
+            a = (i + .5) / 5 * 2 * math.pi; cy, cz = math.cos(a) * H * .73, math.sin(a) * H * .73; g = lathe([(xh, .0085), (xh + .014, .008), (xh + .016, 0)], 6, (.12, .12, .13), .35); g['P'][:, 1] += cy; g['P'][:, 2] += cz; B.append(g)
     ty = np.flatnonzero(tyre); re = np.full(len(tyre), -1); re[ty] = np.arange(len(ty)); I = z['wheel_I'].reshape(-1, 3); I = re[I[tyre[I].all(1)]].reshape(-1); out = {k: [] for k in ('P', 'N', 'U', 'I', 'col', 'mat', 'ao')}; off = 0
     for b in B: b['ao'] = np.clip(.3 + (b['P'][:, 0] - (h - .13)) / .12 * .7, .22, 1)
     B.append(dict(P=z['wheel_P'].reshape(-1, 3)[ty], N=z['wheel_N'].reshape(-1, 3)[ty], U=z['wheel_U'].reshape(-1, 2)[ty], I=I, col=z['wheel_col'].reshape(-1, 3)[ty], mat=z['wheel_mat'].reshape(-1, 3)[ty], ao=z['wheel_ao'][ty]))
@@ -47,6 +70,7 @@ for key, K in KIND.items():
     for k in out: z['wheel_' + k] = np.concatenate(out[k]).astype('u4' if k == 'I' else 'f4')
     # the brake disc hides behind the spokes
     P = z['disc_P'].reshape(-1, 3); P[:, 0] += -.03 - P[:, 0].mean(); P[:, 1:] *= rim * .74 / np.abs(P[:, 1]).max(); z['disc_P'] = P.astype('f4'); info['tris']['wheel'] = len(z['wheel_I']) // 3; np.savez_compressed(f, **z); json.dump(info, open(f'{d}/{key}.json', 'w')); print(key, len(z['wheel_I']) // 3)
+if len(sys.argv) > 2: sys.exit()  # only the wheels of the ones named
 for key in ('cumbre',):
     f = f'{d}/{key}.npz'; z = dict(np.load(f)); P = z['disc_P'].reshape(-1, 3); P[:, 0] += -.035 - P[:, 0].mean(); z['disc_P'] = P; np.savez_compressed(f, **z)
 # the muscle car's grille and the coupe's were bright metal
