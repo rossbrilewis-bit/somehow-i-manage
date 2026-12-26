@@ -11,6 +11,8 @@ export class Town {
   private ask(k: number, lod: number) { const key = k + lod * 100; if (this.asked.has(key)) return; this.asked.add(key); this.queue.push({ k, lod }); const w = this.idle.pop(); if (w) this.feed(w); }
   /** the whole city simply, and what is near `at` in full */
   begin(x: number, z: number) { this.idle = [...this.pool]; const o = [...Array(81).keys()].sort((a, b) => this.off(a, x, z) - this.off(b, x, z)); for (const k of o) if (this.off(k, x, z) < this.NEARBY) this.ask(k, 0); for (const k of o) this.ask(k, 1); this.need = this.asked.size; }
+  /** going somewhere far off: fetch what is around it first. True once it is all there */
+  there(x: number, z: number) { let ok = true; for (let k = 0; k < 81; k++) if (this.off(k, x, z) < this.NEARBY && !this.high.has(k)) { ok = false; this.ask(k, 0); } return ok; }
   need = 1; get ready() { return this.done >= this.need; }
   private off(k: number, x: number, z: number) { const [a, b] = wmid(k); return Math.max(Math.abs(a - x), Math.abs(b - z)); }
   private take(b: Built) { const s = new THREE.Mesh(toMesh(b.solid), this.skin.solid); s.receiveShadow = true; s.castShadow = true; s.matrixAutoUpdate = false; const d = new THREE.Mesh(toMesh(b.marks), this.skin.marks); d.receiveShadow = true; d.matrixAutoUpdate = false; d.renderOrder = 5; this.group.add(s, d); this.done++; if (b.lod) { this.low[b.k] = s; s.userData.d = d; s.visible = d.visible = !this.high.has(b.k); } else { this.high.set(b.k, [s, d]); const l = this.low[b.k]; if (l) { l.visible = false; (l.userData.d as THREE.Mesh).visible = false; } } }
