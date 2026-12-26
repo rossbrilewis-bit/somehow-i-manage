@@ -4,6 +4,8 @@ const APP = 'com.houseproud.game', nap = ms => new Promise(r => setTimeout(r, ms
 const sh = c => { try { return run(c); } catch (e) { if (e.code !== 'ETIMEDOUT') throw e; console.log('adb stalled, asking again:', c); return run(c, 60000); } }, maybe = c => { try { return sh(c).trim(); } catch (e) { return 'no: ' + String(e.message).split('\n')[0]; } };
 let bad = 0; const done = [], T0 = Date.now(), say = (k, s) => console.log(`::${k}::${s}`), check = (ok, s) => { done.push((ok ? '' : 'FAILED ') + s); console.log(`${ok ? 'ok    ' : 'FAILED'} ${s} (${((Date.now() - T0) / 1000).toFixed(0)} s)`); if (!ok) { bad++; say('error', s + ' | last seen: ' + JSON.stringify(state())); } return ok; };
 const until = async (f, ms = 60000) => { for (const t = Date.now(); Date.now() - t < ms; await nap(700)) { try { const v = await f(); if (v) return v; } catch { /* not yet */ } } return null; };
+/* what the game itself said, and where it fell over */
+const why = () => { console.log(maybe('adb logcat -d -s godot:V DEBUG:F libc:F AndroidRuntime:E vulkan:V GodotVulkan:V').split('\n').filter(l => !/PROBE|BUTTONS|    r[a-z0-9]+ +0|^-----/.test(l)).slice(-130).map(l => l.slice(0, 260)).join('\n')); };
 const log = () => maybe('adb logcat -d -t 400 -s godot:V'), last = (l, w) => { const x = l.split('\n').filter(x => x.includes(w)).pop(); return x ? JSON.parse(x.slice(x.indexOf(w) + w.length)) : null; };
 const state = () => { try { return last(log(), 'PROBE '); } catch { return null; } }, buttons = () => { try { return last(log(), 'BUTTONS ') ?? {}; } catch { return {}; } };
 const front = () => maybe('adb shell dumpsys window').split('\n').filter(l => /mCurrentFocus/.test(l)).map(l => l.trim()).join(' | ');
@@ -16,11 +18,11 @@ maybe('adb shell settings put global hide_error_dialogs 1'); sh('adb shell wm si
 for (const a of ['com.google.android.gms', 'com.google.android.googlequicksearchbox']) console.log('off:', maybe(`adb shell pm disable-user --user 0 ${a}`)); await nap(5000); await clear();
 try {
   console.log(run('adb install -r -g Emulator.apk', 400000)); maybe(`adb shell pm clear ${APP}`); maybe('adb shell settings put secure immersive_mode_confirmations confirmed'); sh('adb logcat -c'); maybe('adb logcat -G 16M'); console.log(launch());
-  if (!check(await until(() => state()?.mode === 'home', 180000), 'the app starts and shows the first screen')) { console.log(maybe('adb logcat -d -t 300').slice(-9000)); throw new Error('never started'); }
+  if (!check(await until(() => state()?.mode === 'home', 180000), 'the app starts and shows the first screen')) { why(); throw new Error('never started'); }
   console.log('state', JSON.stringify(state())); check(state().win[0] > state().win[1], 'it lies on its side: ' + state().win.join(' x ')); await nap(3000); await shot('home');
   await press('New'); await nap(2500); await press('Furnished'); const t = Date.now(); await nap(6000); await shot('loading');
   const beat = setInterval(() => console.log('  loading', JSON.stringify(state())?.slice(0, 260)), 30000); const ok = await until(() => state()?.mode === 'design', 900000); clearInterval(beat);
-  if (!check(ok, 'the room opens')) { console.log(maybe('adb logcat -d -t 400').slice(-12000)); throw new Error('no room'); }
+  if (!check(ok, 'the room opens')) { why(); throw new Error('no room'); }
   say('notice', `the room took ${((Date.now() - t) / 1000).toFixed(0)} s; ${JSON.stringify(state())}`); await until(() => state()?.lit >= 1, 120000); await nap(12000); const m = await shot('design'); check(m[0] > 0.12 && m[1] > 0.05, `the room is really on the screen (light ${m[0].toFixed(2)}, contrast ${m[1].toFixed(2)})`);
   const n = state().items; await press('Furniture'); await nap(4000); await shot('drawer'); await press('Armchairs'); await nap(4000); await press('Add_chair_pod'); check(await until(() => state()?.items === n + 1 && state().chosen === 'chair_pod', 90000), 'a tap brings a chair'); await press('Undo'); check(await until(() => state()?.items === n, 60000), 'undo takes it away');
   await press('Evening'); check(await until(() => state()?.tod === 'evening', 240000), 'it becomes evening'); await nap(12000); await shot('evening');
@@ -30,6 +32,6 @@ try {
   sh('adb shell input keyevent 3'); await nap(4000); sh(`adb shell am force-stop ${APP}`); await nap(2000); sh('adb logcat -c'); launch(); check(await until(() => buttons().CarryOn, 180000), 'after a cold start the house is there'); await nap(3000); await shot('again'); await press('CarryOn'); const t2 = Date.now(); check(await until(() => state()?.mode === 'design' && state().items === n && state().time === 'evening', 600000), 'and opens as it was left'); say('notice', `the second time the room took ${((Date.now() - t2) / 1000).toFixed(0)} s`);
   await nap(5000); back(); await nap(1000); check(await until(() => state()?.mode === 'home', 120000), 'Back leaves for the first screen');
 } catch (e) { check(false, String(e.stack ?? e).slice(0, 900).replace(/\n/g, ' ')); }
-for (const l of [maybe('adb logcat -d -b crash')]) if (l.includes(APP)) check(false, 'the app crashed: ' + l.split('\n').filter(x => x.trim()).slice(0, 14).join(' | ').slice(0, 1500));
+for (const l of [maybe('adb logcat -d -b crash')]) if (l.includes(APP)) { why(); check(false, 'the app crashed: ' + l.split('\n').filter(x => x.trim()).slice(0, 14).join(' | ').slice(0, 1500)); }
 for (const x of log().split('\n').filter(x => /ERROR|SCRIPT|WARNING/.test(x)).slice(-25)) console.log('  ' + x.slice(0, 300)); if (bad) await shot('fail'); console.log('front:', front(), 'pid', pidOf());
 say('notice', `${done.length} checks, ${bad} failed: ${done.join('; ').slice(0, 3000)}`); process.exit(bad ? 1 : 0);
