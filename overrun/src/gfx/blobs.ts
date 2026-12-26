@@ -1,0 +1,9 @@
+// The soft dark patch under every car, where hardly any light gets in. Without it a car seems to float.
+import * as THREE from 'three';
+import type { Info } from './carview';
+export class Blobs {
+  mesh: THREE.InstancedMesh; private box: THREE.InstancedBufferAttribute;
+  constructor(n: number) { const g = new THREE.PlaneGeometry(1, 1, 1, 6); g.rotateX(-Math.PI / 2); this.box = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); g.setAttribute('box', this.box); const m = new THREE.ShaderMaterial({ name: 'blob', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, vertexShader: 'attribute vec4 box;varying vec2 q;varying vec4 b;void main(){b=box;vec3 p=position*vec3(box.x*2.+1.6,1.,box.y*2.+1.6);q=p.xz;p.z+=box.z;p.y+=.02;gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(p,1.);}', fragmentShader: 'varying vec2 q;varying vec4 b;float box(vec2 p,vec2 h,float r){vec2 d=abs(p)-h+r;return length(max(d,0.))+min(max(d.x,d.y),0.)-r;}void main(){float d=box(q,b.xy-vec2(.06),.35);float s=smoothstep(.5,-.42,d);float w=0.;for(int i=0;i<4;i++){vec2 c=vec2((i<2?1.:-1.)*(b.x-.12),(i==0||i==2?1.:-1.)*b.w);w=max(w,smoothstep(.42,.05,length((q-c)*vec2(1.25,1.))));}float k=1.-s*.86;k*=1.-w*.45;gl_FragColor=vec4(vec3(k),1.);}' }); this.mesh = new THREE.InstancedMesh(g, m, n); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 6; }
+  /** matrix is the car's own, laid on the road */
+  set(i: number, M: THREE.Matrix4, I: Info) { this.mesh.setMatrixAt(i, M); this.box.setXYZW(i, (I.hi[0] - I.lo[0]) / 2, (I.hi[2] - I.lo[2]) / 2, (I.hi[2] + I.lo[2]) / 2, (I.front[2] - I.rear[2]) / 2); this.mesh.count = Math.max(this.mesh.count, i + 1); this.mesh.instanceMatrix.needsUpdate = this.box.needsUpdate = true; }
+}
