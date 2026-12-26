@@ -18,12 +18,12 @@ func home() -> void:
 
 func enter(h: Dictionary) -> void:
 	if busy: return
-	busy = true; house = h; past.clear(); future.clear(); mode = "loading"; hud.show_loading(h.name); await get_tree().process_frame; _start_view(); await stage.open(h)
+	busy = true; house = h; past.clear(); future.clear(); mode = "loading"; hud.show_loading(h.name); await get_tree().process_frame; _start_view(); _meet(); await stage.open(h)
 	var all := maxi(1, Cat.left()); var was_packed: int = Cat.packed
 	while stage.rig.last_pass < 1 or Cat.left() > 0:
 		await get_tree().process_frame; hud.loading(0.62 + 0.24 * (1.0 - float(Cat.left()) / all) + 0.1 * minf(1.0, stage.rig.g.pass_count() / 4.0), "Preparing the materials. This is only slow the first time." if Cat.packed - was_packed > 3 and Cat.left() > 0 else "Working out the light")
 	get_viewport().disable_3d = tests; hud.loading(0.97, "Opening the curtains")
-	await _measure() # the first pictures are drawn behind the loading screen
+	await _measure(); await _rehearse() # the first pictures are drawn behind the loading screen
 	mode = "design"; busy = false; hud.design(); save_now()
 func _start_view() -> void:
 	var c: Dictionary = house.camera; want = [Vector3(c.x, c.y, c.z), c.yaw, c.pitch, c.dist] if c.has("dist") else [Vector3(0.35, 0.95, 0.75), deg_to_rad(-133), deg_to_rad(-6), 4.4]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; view = "free"; home_view = want.duplicate(); free_view = []; _camera(1.0)
@@ -714,6 +714,12 @@ func _pace(dt: float) -> void:
 	if slow > 1.2 and level > 0: level -= 1; _level(); slow = 0.0; quick = -6.0
 	elif quick > 14.0 and level < 3: level += 1; _level(); quick = -20.0
 ## Times this phone behind the loading screen and starts from what it can do, instead of making it struggle first.
+## Draws the person once, close by and as mirrors see them, while the loading screen is still up. Otherwise their shaders are built when Walk is pressed, and a phone freezes.
+func _rehearse() -> void:
+	if get_viewport().disable_3d: return
+	var d := -cam.global_basis.z; d.y = 0.0; d = d.normalized() if d.length() > 0.1 else Vector3.FORWARD; me.position = cam.position + d * 1.7; me.position.y = stage.room.get("y", 0.0); me.floor_y = me.position.y; me.rotation.y = atan2(-d.x, -d.z); me.visible = true; me.act(0.1, 0.0); me.feel(stage.rig, 1.0)
+	for own in [false, true]: me.unseen(own); for i in 2: wake(); await get_tree().process_frame
+	me.visible = false
 func _measure() -> void:
 	var v := get_viewport().get_viewport_rid()
 	for i in 4: await get_tree().process_frame

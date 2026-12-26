@@ -43,6 +43,7 @@ func light() -> void: await until(func(): return not main.stage.rig.working(), "
 func run() -> void:
 	await rest(5); say(main.mode == "home", "starts on the first screen"); await pic("home"); await press("New"); await rest(1); await pic("new")
 	if "house" in parts: await press("WholeHouse"); await rest(3)
+	if "hitch" in parts: await hitch_part(); return done()
 	if not await press("Furnished"): return done()
 	await rest(3); await pic("loading")
 	if not await until(func(): return main.mode == "design", "the room opens", 100): return done()
@@ -314,3 +315,21 @@ func house_part() -> void:
 	var g: Dictionary = st.shell.doors.values().filter(func(q): return q.at.distance_to(Vector3(0, 0, -3.1)) < 0.4)[0]; var l: Dictionary = g.leaves[1]; main.body.position = g.fr * Vector3((l.x0 + l.x1) * 0.5, 0.02, 1.2); await steer(0, 2.2); say(at_plan("") == "" and main.body.position.z < -3.3, "out through the ranch slider onto the deck (%.1f)" % main.body.position.z); await pic("walk_deck")
 	await steer(0, 3.4); var gy := st.world.garden.up(main.body.position.x, main.body.position.z); say(main.body.position.z < -7.0 and absf(main.body.position.y - gy) < 0.35, "onto the grass (%.2f m, the ground is at %.2f)" % [main.body.position.y, gy]); await steer(180, 0.3); await pic("walk_garden")
 	await press("Decorate"); await rest(4); say(st.shell.doors.values().all(func(q): return q.k == 0.0), "every door is shut again")
+
+## Walking must begin at once: nobody may be fetched and no shader built when the button is pressed
+static func built(l := false) -> Variant:
+	var n := 0; var o := []; for k in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW]: var q := RenderingServer.get_rendering_info(k); n += q; o.append(q)
+	return o if l else n
+func hitch_part() -> void:
+	main.tests = false
+	if not find("Furnished"): await press("New"); await rest(3)
+	await press("Furnished"); await until(func(): return main.mode == "design" and not main.busy, "the room opens", 300); await light(); get_viewport().disable_3d = false; await rest(4)
+	for one in ["first person", "third person"]:
+		var was: int = built(); var old: Array = built(true); var longest := 0; var t := Time.get_ticks_usec(); var usual := 0
+		for i in 3: await get_tree().process_frame; usual = maxi(usual, Time.get_ticks_usec() - t); t = Time.get_ticks_usec()
+		if one == "first person": main.walk()
+		else: main.outside_me()
+		var work := Time.get_ticks_usec() - t
+		for i in 5: await get_tree().process_frame; longest = maxi(longest, Time.get_ticks_usec() - t); t = Time.get_ticks_usec()
+		print("%s: %d ms of work, longest picture %d ms, usually %d; %d shaders built (mesh, surface, draw: %s, then %s; the special ones are built on the side and stop nothing)" % [one, work / 1000, longest / 1000, usual / 1000, built() - was, old, built(true)]); say(work < 60000, "%s: starts at once" % one); say(built() - was <= 0, "%s: no shader has to be built" % one)
+
