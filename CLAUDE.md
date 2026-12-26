@@ -146,6 +146,12 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Measure the sound on the way out.** Crashes went to twice full scale, which crackles. One compressor is too slow for a bang, so Last Seen has a second, faster one (`src/app/audio.ts`).
 
+**Look at the emulator's pictures even when every check passes.** Last Seen passed 18 of 18 with a black sky and mirror walls. Neither gave an error the game could see.
+- A picture wider than the graphics chip allows shows as black. The emulator stops at 4096 (`shrunk` in `last-seen/src/gfx/assets.ts`).
+- Some systems offer ASTC and then refuse a stack of such pictures. Try a tiny one first (`stacks` in the same file).
+- `last-seen/test/glerr.js` asks after every graphics call whether it failed and names the call. Copy it. `test/look.js` measures the light piece by piece, to compare a phone with a computer.
+- GitHub's file store is blocked from here, so `print` in `last-seen/test/android.mjs` puts small pictures in the log.
+
 **A small canvas in a menu slows the whole page.** Lists stopped gliding because of the title board. Draw it once and show it as an ordinary picture (`Board` in `last-seen/src/ui/App.tsx`).
 
 ## Releasing

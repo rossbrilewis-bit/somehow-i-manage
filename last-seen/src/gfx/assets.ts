@@ -7,8 +7,10 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 const BASE = import.meta.env.BASE_URL + 'a/';
 let ktx: KTX2Loader, gltf: GLTFLoader, aniso = 4;
 export const tally = { asked: 0, done: 0 };
+/** Some systems say they take ASTC pictures and then refuse a stack of them. Nothing is shown but a wrong colour: walls lost their roughness and shone like mirrors. So try a very small stack, and use ETC2 if it is refused. */
+function stacks(r: THREE.WebGLRenderer) { const gl = r.getContext() as WebGL2RenderingContext, F = 0x93b0; for (let i = 0; i < 9 && gl.getError(); i++); const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, F, 8, 8, 2); gl.compressedTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 8, 8, 2, F, new Uint8Array(128)); const ok = !gl.getError(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.deleteTexture(t); r.resetState(); return ok; }
 export function openAssets(r: THREE.WebGLRenderer) {
-  ktx = new KTX2Loader().setTranscoderPath(import.meta.env.BASE_URL + 'basis/').setWorkerLimit(4).detectSupport(r);
+  ktx = new KTX2Loader().setTranscoderPath(import.meta.env.BASE_URL + 'basis/').setWorkerLimit(4).detectSupport(r); const able = (ktx as unknown as { workerConfig: { astcSupported: boolean } }).workerConfig; if (able.astcSupported && !stacks(r)) able.astcSupported = false;
   gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); aniso = Math.min(8, r.capabilities.getMaxAnisotropy()); most = Number(new URLSearchParams(location.search).get('widest')) || r.capabilities.maxTextureSize;
 }
 const counted = <T>(p: Promise<T>) => { tally.asked++; return p.finally(() => { tally.done++; }); };
