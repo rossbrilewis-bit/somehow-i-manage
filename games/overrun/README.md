@@ -8,7 +8,7 @@ A realistic racing game, held sideways. Six cars, from a muscle car to an 826-ho
 - **With friends:** open a room, tell the others the four-letter code. If somebody's WiFi drops, the computer drives until they are back.
 - Steer with a sliding thumb, by tilting the phone, or with arrows. Help with braking, grip and gears can be switched off one by one.
 
-## [Download for Android](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/overrun/Overrun.apk) (55 MB)
+## [Download for Android](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/overrun/Overrun.apk) (50 MB)
 
 Open the link on your phone, then open the downloaded file. Android may ask you to allow "install unknown apps". To play together, every phone needs the same version, on the same WiFi or on one phone's hotspot.
 

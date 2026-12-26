@@ -145,6 +145,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Android refuses a shader that names a thing `uv`, `color`, `normal` or `position` when three.js has its own.** Overrun's last three shaders had a uniform called `uv`. Every desktop check passed; on Android the picture was black with working buttons. `test/play.cjs` in `overrun` compares the names, and `SHADERS` in its `test/android.mjs` prints any shader the phone refuses, with the reason. Copy both.
 
+**Look at the emulator's glass, not only at what the page says.** `small` in `overrun/test/android.mjs` photographs the screen, checks that the picture is lit, and writes a small copy into the log, because the picture files cannot be fetched from here. Every check had passed when the first photograph showed no speed, gear or lap time. They were drawn once, at the start, on a canvas kept by the graphics, and Android had lost it by the race. Use `willReadFrequently` for a sheet of letters and draw it again before each race.
+
 **In a shader, clamp before `pow`.** `pow(1.0 - dot(n, v), 5.0)` is "not a number" when rounding takes the dot a hair past 1, just where a surface faces the camera, and the glow spreads it into a black spot. White dots along the edges of a model come from edge smoothing: declare what the shader hands over as `centroid varying`.
 
 **To freeze a page in a test, keep it busy; do not pause it with the debugger.** The debugger stops it in the middle of a physics step and still lets messages in, which broke Rapier in a way no phone could.
