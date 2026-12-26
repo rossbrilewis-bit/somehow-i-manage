@@ -295,11 +295,8 @@ func photo() -> void:
 func shoot() -> void:
 	hud.visible = false
 	for i in 3: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; var im := Glow.grab(get_viewport().get_texture().get_image()); hud.visible = true; hud.flash(); var name := "HouseProud_%s.jpg" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_"); var dir := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
-	if dir.length() < 4: dir = OS.get_user_data_dir() + "/gallery"
-	dir += "/House Proud"
-	if DirAccess.make_dir_recursive_absolute(dir) != OK or im.save_jpg(dir + "/" + name, 0.95) != OK: DirAccess.make_dir_recursive_absolute("user://photos"); im.save_jpg("user://photos/" + name, 0.95); hud.toast("Photo kept inside the game: the gallery refused it.")
-	else: hud.toast("Photo saved to your gallery")
+	await RenderingServer.frame_post_draw; var im := Glow.grab(get_viewport().get_texture().get_image()); hud.visible = true; hud.flash(); var name := "HouseProud_%s.jpg" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
+	hud.toast("Photo saved to your gallery" if Album.keep(im, name) else "Photo kept inside the game: the gallery refused it.")
 func snapshot() -> void: # the little picture on the first screen
 	var im := Glow.grab(get_viewport().get_texture().get_image())
 	if not im: return
