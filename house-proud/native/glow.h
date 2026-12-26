@@ -61,5 +61,5 @@ public:
 	PackedByteArray light_bytes(float day, float lamp); PackedByteArray dir_bytes(float day, float lamp); int rows() const { return (total + width - 1) / width; } int count() const { return total; }
 	Dictionary ray(Vector3 o, Vector3 d, float far, int skip); PackedFloat32Array probe(Vector3 p, float day, float lamp, int rays); float view_light(Transform3D cam, float fov, float aspect, float day, float lamp, int rays);
 	void photo(Transform3D cam, float fov, int w, int h, int spp, float day, float lamp); bool photo_busy() const { return pbusy; } float photo_done() const; Ref<Image> photo_image(float exposure, Ref<Image> outside);
-	void set_threads(int n) { threads = std::max(1, n); } float pday = 1, plamp = 1;
+	Color view_tint(Transform3D cam, float fov, float aspect, float day, float lamp, int rays); void set_threads(int n) { threads = std::max(1, n); } float pday = 1, plamp = 1;
 };

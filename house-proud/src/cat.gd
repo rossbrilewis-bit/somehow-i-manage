@@ -2,7 +2,7 @@ extends Node
 ## What the game has to offer: furniture, finishes and paints, and the materials made from them.
 
 const STYLES := {"mi": "Minimalist", "mo": "Modern", "co": "Contemporary", "ad": "Art Deco", "ab": "Abstract", "sc": "Scandinavian", "mc": "Mid-century", "in": "Industrial", "cs": "Coastal", "cl": "Classic"}
-const FABRIC := {"boucle": ["boucle", 0.31, 0.75, 0.10], "velvet": ["velvet", 0.28, 0.35, 0.55], "linen": ["linen", 0.27, 0.6, 0.08], "leather": ["leather", 0.5, 0.45, 0.0]}
+const FABRIC := {"boucle": ["shag", 0.30, 0.55, 0.12], "velvet": ["velvet", 0.28, 0.35, 0.55], "linen": ["linen", 0.27, 0.6, 0.08], "leather": ["leather", 0.5, 0.45, 0.0]}
 var items := {}; var finishes := {}; var paint: Array = []; var sets := {}; var order: Array = []
 var _models := {}; var _mats := {}; var _surf := {}
 

@@ -135,11 +135,15 @@ float Glow::view_light(Transform3D cam, float fov, float aspect, float day, floa
 	if (dirty) { if (busy) return -1; top_build(); } if (cache[0].empty()) return -1; Xf c = g(cam); float h = std::tan(fov * .5f); Rng r{7}; double s = 0; int n = 0; for (int i = 0; i < rays; i++) { float u = i * .7548776662f, v = i * .5698402910f; u = (u - std::floor(u)) * 2 - 1; v = (v - std::floor(v)) * 2 - 1; V3 d = norm(c.x * (u * h * aspect * .9f) + c.y * (v * h * .9f) - c.z); Hit q; if (!closest(c.o, d, q)) continue; V3 L = look(c.o, d, 0, r) * day + look(c.o, d, 1, r) * lamp; s += std::log(std::max(1e-5f, lum(L))); n++; }
 	return n > rays / 12 ? (float)std::exp(s / n) : -1;
 }
+Color Glow::view_tint(Transform3D cam, float fov, float aspect, float day, float lamp, int rays) { // the colour of the light itself in view, brightness one, for the white balance
+	if (dirty) { if (busy) return Color(1, 1, 1); top_build(); } if (cache[0].empty()) return Color(1, 1, 1); Xf c = g(cam); float h = std::tan(fov * .5f); V3 s; for (int i = 0; i < rays; i++) { float u = i * .7548776662f, v = i * .5698402910f; u = (u - std::floor(u)) * 2 - 1; v = (v - std::floor(v)) * 2 - 1; V3 d = norm(c.x * (u * h * aspect) + c.y * (v * h) - c.z); Hit q; if (!closest(c.o, d, q) || inst[q.inst].at < 0) continue; V3 n, a; int b[3]; float w[3]; surface(q, d, n, a, b, w); V3 e; for (int k = 0; k < 3; k++) e += (cache[0][b[k]] * day + cache[1][b[k]] * lamp) * w[k]; float l = lum(e); if (l > 1e-6f) s += e * (1 / l); }
+	float l = lum(s); return l > 0 ? Color(s.x / l, s.y / l, s.z / l) : Color(1, 1, 1);
+}
 void Glow::_bind_methods() {
 #define B(n, ...) ClassDB::bind_method(D_METHOD(#n, ##__VA_ARGS__), &Glow::n)
 	B(read_model, "b", "surf", "start"); B(stop); B(clear); B(add_mesh, "p", "n", "uv", "idx", "col"); B(set_mesh, "id", "p", "n", "uv", "idx", "col"); B(free_mesh, "id"); B(add_inst, "mesh", "xf", "bake"); B(free_inst, "id"); B(move_inst, "id", "xf"); B(look_inst, "id", "tint", "glass", "shown", "mat"); B(inst_at, "id");
 	B(set_env, "rgb", "w", "h", "k"); B(set_sun, "dir", "c", "k", "r"); B(set_lamps, "a"); B(set_portals, "a"); B(add_tex, "im"); B(set_mat, "id", "d"); B(bake, "passes", "rays", "warm"); B(is_busy); B(take); B(pass_count); B(pass_ms); B(light_bytes, "day", "lamp"); B(dir_bytes, "day", "lamp"); B(rows); B(count);
-	B(ray, "o", "d", "far", "skip"); B(probe, "p", "day", "lamp", "rays"); B(view_light, "cam", "fov", "aspect", "day", "lamp", "rays"); B(photo, "cam", "fov", "w", "h", "spp", "day", "lamp"); B(photo_busy); B(photo_done); B(photo_image, "exposure", "outside"); B(set_threads, "n");
+	B(ray, "o", "d", "far", "skip"); B(probe, "p", "day", "lamp", "rays"); B(view_light, "cam", "fov", "aspect", "day", "lamp", "rays"); B(photo, "cam", "fov", "w", "h", "spp", "day", "lamp"); B(view_tint, "cam", "fov", "aspect", "day", "lamp", "rays"); B(photo_busy); B(photo_done); B(photo_image, "exposure", "outside"); B(set_threads, "n");
 }
 
 // Unpacks a furniture file made by tools/furniture.py: [positions, normals, tangents, uvs, colours for bounced light, extras, triangles] for each surface.
