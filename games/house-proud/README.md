@@ -24,7 +24,7 @@ The version number is on the [release page](https://github.com/rossbrilewis-bit/
 
 ## What's new
 
-**Version 0.1.17, the whole house, and you in it**
+**Version 0.1.18, the whole house, and you in it**
 - A furnished house with eleven rooms: living, kitchen, three bedrooms, two bathrooms, laundry, study, hall and garage. Or start with it empty
 - See yourself: four people who walk through the house and sit on the furniture, seen from behind or through their own eyes. Mirrors show you too
 - Tap a door to open or close it while you walk. You can go outside and round the house

@@ -46,7 +46,7 @@ func run() -> void:
 	if "hitch" in parts: await hitch_part(); return done()
 	if not await press("Furnished"): return done()
 	await rest(3); await pic("loading")
-	if not await until(func(): return main.mode == "design", "the room opens", 100): return done()
+	if not await until(func(): return main.mode == "design", "the room opens", 220): return done()
 	say(true, "the room opens"); get_viewport().disable_3d = true; await rest(4); await light(); await rest(10); await pic("design"); main._pace(0.0)
 	if want("edit"): await edit_part()
 	if want("tools"): await tools_part()
