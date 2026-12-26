@@ -39,6 +39,8 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - The owner asked why it uses so much battery and wants options only. Do not change the drawing until they choose.
 - Four copies of the app at once run this machine out of memory (each takes up to 3.8 GB without a graphics chip). Two are fine.
 
+- The owner was given the battery options again on 26 Dec and has not chosen yet. Do not build any of them.
+
 ### Faults known
 1. Speed on the real phone is unknown. The game lowers its own sharpness if it is slow.
 2. The kowhai wallpaper is sparse. Beech leaves are blocky close up.
