@@ -66,4 +66,27 @@ from scipy.sparse.csgraph import connected_components
 for key, near in dict(brannock=[(.36, .97, .19)], falke=[(.39, .88, .24)], cumbre=[(-.01, .64, .69), (-.01, .6, .7)], sorano=[(.48, .8, .39)]).items():
     f = f'{d}/{key}.npz'; z = dict(np.load(f)); P = z['trim_P'].reshape(-1, 3); I = z['trim_I'].reshape(-1, 3); inv = np.unique(np.round(P / .0015).astype(int), axis=0, return_inverse=True)[1].ravel(); J = inv[I]; n = inv.max() + 1; L = connected_components(coo_matrix((np.ones(len(J) * 2), (np.r_[J[:, 0], J[:, 1]], np.r_[J[:, 1], J[:, 2]])), shape=(n, n)), False)[1][inv]; out = []
     for q in np.unique(L): Q = P[L == q]; m = (Q.min(0) + Q.max(0)) / 2; s = Q.max(0) - Q.min(0); out += [q] if any(np.abs(m - np.array(w)).max() < .012 for w in near) and .22 < s[0] < .4 else []
+    if key == 'falke': c = z['trim_col'].reshape(-1, 3); Q = np.abs(P - np.array([.39, .93, .52])); q = np.bincount(L[(Q < [.25, .15, .18]).all(1)]).argmax(); c[L == q] *= [.03, .2, .2]; z['trim_col'] = c.reshape(z['trim_col'].shape)  # the hood over the dials was bright red
     keep = ~np.isin(L[I[:, 0]], out); z['trim_I'] = I[keep].reshape(z['trim_I'].shape if z['trim_I'].ndim == 1 and keep.all() else (-1, 3) if z['trim_I'].ndim > 1 else -1); print(key, 'steering wheel out:', (~keep).sum(), 'triangles'); np.savez_compressed(f, **z)
+# Vela's tail: twin oval exhausts, a plinth for the plate, fins below and a bright lip along the join.
+def put(f, new):
+    z = dict(np.load(f)); off = z['trim_P'].reshape(-1, 3).shape[0]
+    for b in new:
+        for k in ('P', 'N', 'U', 'I', 'col', 'mat', 'ao'): v = b[k].reshape(-1) + off if k == 'I' else b[k]; a = z['trim_' + k]; v = v.reshape(-1, 3) if k == 'I' and a.ndim > 1 else v; z['trim_' + k] = np.concatenate([a, v.astype(a.dtype)])
+        off += len(b['P'])
+    np.savez_compressed(f, **z)
+def oval(cx, cy, w, h, n=28):  # a slot with round ends
+    r = h / 2; pts = []
+    for i in range(n): a = 2 * math.pi * (i + .5) / n; x, y = math.cos(a), math.sin(a); pts.append((cx + x * r + (w / 2 - r) * (1 if x > 0 else -1), cy + y * r))
+    return pts
+def tube(cx, cy, w, h, col, r, metal, steps):  # steps: (how much smaller, z), one after the other
+    q = []
+    for (s0, z0), (s1, z1) in zip(steps, steps[1:]):
+        A, B = oval(cx, cy, w - 2 * s0, h - 2 * s0), oval(cx, cy, w - 2 * s1, h - 2 * s1); q += [((*A[i], z0), (*A[(i + 1) % len(A)], z0), (*B[(i + 1) % len(B)], z1), (*B[i], z1)) for i in range(len(A))]
+    b = shell(q, col, r, 50); b['mat'][:, 1] = metal; b['ao'] = np.full(len(b['P']), .8); return b
+chrome = (.62, .61, .6); new = []
+for s in (1, -1):
+    x = s * .56; new += [tube(x, .318, .25, .092, chrome, .16, 1, [(0, -1.93), (0, -2.052), (.004, -2.058), (.011, -2.056), (.014, -2.045), (.016, -1.99)]), tube(x, .318, .218, .06, (.012, .011, .01), .85, 0, [(0, -1.992), (.004, -1.9), (.0295, -1.88)]), box(x - .004, x + .004, .29, .346, -2.03, -1.95, (.2, .2, .2), .35, 1)]
+new += [box(-.25, .25, .272, .41, -2.034, -1.95, (.01, .01, .011), .5)]
+new += [box(x - .006, x + .006, .125, .25, -2.0, -1.5, (.012, .012, .013), .55) for x in (-.36, -.18, 0, .18, .36)] + [box(-.62, .62, .243, .252, -2.004, -1.7, (.012, .012, .013), .5)]
+put(f'{d}/vela.npz', new)
