@@ -1,11 +1,11 @@
 // Best laps by the best computer driver. Written by tools/medals.sh: do not change by hand.
 export const MEDALS: Record<string, Record<string, number>> = {
-  "cedar": {"brannock":124.38,"falke":116.75,"goblin":108.55,"cumbre":106.86,"sorano":99,"vela":97.78},
-  "cedar-r": {"brannock":124.17,"falke":116.97,"goblin":108.37,"cumbre":106.66,"sorano":98.89,"vela":97.76},
-  "halden": {"brannock":125.42,"falke":117.84,"goblin":108.64,"cumbre":107.22,"sorano":99.06,"vela":97.3},
-  "halden-r": {"brannock":125.83,"falke":118.16,"goblin":108.6,"cumbre":107.41,"sorano":99.25,"vela":97.19},
-  "mesa": {"brannock":125.57,"falke":117.53,"goblin":108.42,"cumbre":106.69,"sorano":97.21,"vela":96.55},
-  "mesa-r": {"brannock":124.56,"falke":116.77,"goblin":107.64,"cumbre":106.01,"sorano":96.38,"vela":95.67},
-  "quay": {"brannock":139.43,"falke":130.81,"goblin":119.82,"cumbre":119.35,"sorano":111.24,"vela":107.72},
-  "quay-r": {"brannock":139.71,"falke":131.2,"goblin":120.1,"cumbre":119.64,"sorano":111.63,"vela":107.93},
+  "cedar": {"brannock":114.1,"falke":106.79,"goblin":99.29,"cumbre":97.25,"sorano":89.27,"vela":88.53},
+  "cedar-r": {"brannock":113.75,"falke":106.45,"goblin":98.79,"cumbre":96.9,"sorano":88.98,"vela":88.05},
+  "halden": {"brannock":116.79,"falke":109.18,"goblin":100.27,"cumbre":98.92,"sorano":90.4,"vela":88.81},
+  "halden-r": {"brannock":117.25,"falke":109.72,"goblin":100.37,"cumbre":99.15,"sorano":90.98,"vela":89.04},
+  "mesa": {"brannock":114.58,"falke":107.36,"goblin":98.43,"cumbre":96.56,"sorano":86.96,"vela":86.42},
+  "mesa-r": {"brannock":114.11,"falke":106.75,"goblin":97.99,"cumbre":96.36,"sorano":86.43,"vela":85.81},
+  "quay": {"brannock":131.55,"falke":123.19,"goblin":112.17,"cumbre":111.54,"sorano":104.21,"vela":100.75},
+  "quay-r": {"brannock":131.55,"falke":123.3,"goblin":112.13,"cumbre":111.4,"sorano":104.12,"vela":100.65},
 };

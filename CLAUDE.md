@@ -164,6 +164,11 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Look at the emulator's glass, not only at what the page says.** `small` in `overrun/test/android.mjs` photographs the screen, checks that the picture is lit, and writes a small copy into the log, because the picture files cannot be fetched from here. Every check had passed when the first photograph showed no speed, gear or lap time. They were drawn once, at the start, on a canvas kept by the graphics, and Android had lost it by the race. Use `willReadFrequently` for a sheet of letters and draw it again before each race.
 
+**Real grip is too little for a game, and the computer drivers will not tell you.** They got round Overrun's tracks every time while the owner and friends hit every wall. `test/turn.ts` drives like somebody new: too fast, a quarter of a second late, with a thumb. It hit 508 walls in 24 laps, and 21 after the fix. Copy the idea for any game with steering.
+- Check what the help does at full steering. Overrun's stability help took a third of the turn away, because it went by where the wheels pointed and those counter-steer by themselves.
+- Help that slows the car must look at the road ahead. The first try held a weaving player at 36 km/h on a straight.
+- After changing grip, set the computer drivers, the medals (`tools/medals.sh`) and the career (`dev/career.ts`) again, and raise `VER` in `src/net/room.ts`, or old and new phones race with different grip.
+
 **In a shader, clamp before `pow`.** `pow(1.0 - dot(n, v), 5.0)` is "not a number" when rounding takes the dot a hair past 1, just where a surface faces the camera, and the glow spreads it into a black spot. White dots along the edges of a model come from edge smoothing: declare what the shader hands over as `centroid varying`.
 
 **To freeze a page in a test, keep it busy; do not pause it with the debugger.** The debugger stops it in the middle of a physics step and still lets messages in, which broke Rapier in a way no phone could.

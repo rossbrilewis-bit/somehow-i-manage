@@ -8,7 +8,7 @@ export interface Guest extends Pick { id: number; heard: number; ready: boolean;
 export interface Rules { course: string; rev: boolean; laps: number; sky: Sky; /** computer drivers fill the grid */ fill: boolean; level: number; /** everybody's car without upgrades */ fair: boolean; hurt: 0 | 1 | 2 }
 export interface Found { ip: string; port: number; name: string; what: string; full: boolean; at: number }
 export interface Start { t: 'start'; men: Entry[]; rules: Rules; seed: number }
-export const VER = 1, ROOM = 8, GRACE = 30000;
+export const VER = 2, ROOM = 8, GRACE = 30000;
 export class Room {
   host = false; open = false; /** this phone's number: 0 is the host */ id = 0; hostName = ''; rules: Rules = { course: 'cedar', rev: false, laps: 2, sky: 'mist', fill: true, level: 1, fair: true, hurt: 2 }; me: Pick = { name: 'Driver', car: 'vela', paint: 0, stripe: -1, tune: { ...STOCK } }; guests: Guest[] = []; ip = ''; err = ''; found: Found[] = []; searching = false; busy = false; playing = false; /** a guest whose connection has dropped in a race, trying to get back */ broken = false; readonly key = Math.random().toString(36).slice(2, 10); private heard = 0; private beat: ReturnType<typeof setInterval> | null = null; private wired = false; private readyAt = 0; private went = false; private mine = false; private at = { ip: '', port: PORT };
   onChange: () => void = () => {}; onStart: (s: Start) => void = () => {}; onLost: (why: string) => void = () => {}; onGo: () => void = () => {}; onLeft: (seat: number, name: string) => void = () => {}; /** race traffic. `seat` is whose it is, for the host */ onPlay: (seat: number, s: string) => void = () => {}; onAgain: (back: boolean, name: string) => void = () => {};
