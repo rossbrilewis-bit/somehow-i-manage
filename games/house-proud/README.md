@@ -1,6 +1,6 @@
 # House Proud
 
-Design a home that looks like a photograph. This first version is one large living room above Lake Wakatipu in Queenstown, with the real mountains outside. Furnish it, then paint, paper and panel the walls, move and change the windows and doors, build in cabinets, hang lights, and walk through it in the morning, by day, in the evening and at night.
+Design a home that looks like a photograph. Start with a living room or a kitchen above Lake Wakatipu in Queenstown, with the real mountains outside. Furnish it, plan the kitchen, paint, paper and panel the walls, move and change the windows and doors, build in cabinets, hang lights, and walk through it in the morning, by day, in the evening and at night.
 
 ## [Download for Android](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/house-proud/HouseProud.apk) (357 MB, use Wi-Fi)
 
@@ -10,11 +10,22 @@ Design a home that looks like a photograph. This first version is one large livi
 
 The version number is on the [release page](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/tag/house-proud) and in the game's settings. The first time you open a room it takes longer, because the pictures are being prepared for your phone.
 
+![A kitchen in marble and brass](kitchen.jpg)
 ![The living room in the evening](evening.jpg)
 ![The living room by day](day.jpg)
+![A bookcase filled by dragging books into it](shelves.jpg)
+![Looking straight down from the ceiling](above.jpg)
 ![Choosing a wallpaper](tools.jpg)
 
 ## What's new
+
+**Version 0.1.VVV, the kitchen, and what the first test asked for**
+- Kitchens: ready-made layouts that fit your walls, or cupboard by cupboard, with islands, sinks, taps, ovens, fridges, tiles and stone, and a check that it would work in real life
+- Pinch a chosen piece to make it bigger or smaller, and twist to turn it. Feet stay on the floor and pictures stay on the wall
+- Camera angles at the top right: every corner of the room, straight down, or free, with one tap to reset
+- Bookcases fill themselves: tap Fill the shelves, or drag books onto a shelf
+- Every piece can have another colour, lampshades too, and lamps can be warmer, cooler or coloured
+- The cause of the sparkles on plants, frames and furniture is fixed
 
 **Version 0.1.10, the living room**
 - About 145 pieces of furniture and decoration, all in true size
