@@ -37,7 +37,7 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Installing** Same key, same app ID, version number from the build number. Publish from `main` only.
 - **Checking** Look at the pictures, not only at green ticks. A pass on the second try has failed once. Try a new test on the broken version first.
 
-## Paused 26 Dec 2026, at the owner's request
+## Where it stands (26 Dec 2026)
 - Written but never run yet: `src/` (rig, world, house, shell, piece, mirror, craft, stage, demo) and `dev/look`, `dev/shot`. The light tracer has not been run either.
 - `assets/` is in the repository, not checked by eye yet. To rebuild it: `tools/furniture.py`, `surfaces.py`, `terrain.py queenstown`, `skies.py`, then `export.py`.
 - The first `godot --headless --path . --import` had done about a quarter of the pictures; run it again to go on.
