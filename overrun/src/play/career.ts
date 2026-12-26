@@ -46,7 +46,7 @@ export const pay = (ev: Ev, place: number, again: boolean) => Math.round(ev.pay 
 export type Hard = 0 | 1 | 2;
 export const HARD = ['Relaxed', 'Normal', 'Hard']; const GIVE = [0.07, 0, -0.02];
 /** the time to beat, for the car that belongs in the chapter */
-export const target = (ev: Ev, hard: Hard = 1) => { const m = MEDALS[`${ev.course}${ev.rev ? '-r' : ''}`][chapterOf(ev).car]; return Math.round(m * ((ev.over ?? 1.1) + GIVE[hard]) * 10) / 10; };
+export const target = (ev: Ev, hard: Hard = 1) => { const m = MEDALS[`${ev.course}${ev.rev ? '-r' : ''}`][chapterOf(ev).car]; return Math.round(m * (0.006 + (ev.over ?? 1.1) + GIVE[hard]) * 10) / 10; };
 export const medals = (c: string, rev: boolean, car: string): [number, number, number] => { const b = MEDALS[c + (rev ? '-r' : '')][car]; return [1.035, 1.085, 1.16].map(k => Math.round(b * k * 10) / 10) as [number, number, number]; };
 /** everybody on the grid. The others bring the chapter's cars whatever you drive, so buying something better helps */
 export function grid(ev: Ev, T: Track, you: Entry, lost = 0, hard: Hard = 1): Entry[] {

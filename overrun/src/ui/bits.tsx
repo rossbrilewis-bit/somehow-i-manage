@@ -1,5 +1,5 @@
 // Small shared pieces of the menus.
-import type { ComponentChildren } from 'preact';
+import type { ComponentChildren } from 'preact'; import { useLayoutEffect, useRef } from 'preact/hooks';
 import { sfx, wake } from '../app/audio';
 import { COURSES } from '../sim/courses';
 import { MOODS, SKIES, type Sky } from '../gfx/light';
@@ -17,3 +17,9 @@ export const shapeOf = (id: string) => { let d = shapes.get(id); if (!d) { const
 export const Shape = (p: { id: string }) => <svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><path d={shapeOf(p.id)} /></svg>;
 export const Places = (p: { v: string; set: (v: string) => void }) => <div class="places" role="radiogroup" aria-label="Track">{COURSES.map(c => <button key={c.id} role="radio" aria-checked={c.id === p.v} class={c.id === p.v ? 'on' : ''} onClick={tap(() => p.set(c.id))}><img src={`a/p_${c.id}.webp`} alt="" /><Shape id={c.id} /><b>{c.name}</b></button>)}</div>;
 export const Weather = (p: { v: Sky; set: (v: Sky) => void }) => <div class="row col"><label>Weather and light</label><div class="chips" role="radiogroup" aria-label="Weather and light">{SKIES.map(s => <button key={s} role="radio" aria-checked={s === p.v} class={s === p.v ? 'on' : ''} onClick={tap(() => p.set(s))}>{MOODS[s].name}</button>)}</div></div>;
+/** cards with pictures, to slide sideways. The chosen one is brought into the middle; nothing moves under a finger that taps one already showing */
+export function Deck(p: { class: string; label: string; at: string; of: { id: string; name: string; pic: string; sub?: string; foot: string; far?: boolean; on: () => void }[] }) {
+  const box = useRef<HTMLDivElement>(null), first = useRef(true);
+  useLayoutEffect(() => { const b = box.current!, e = b.querySelector<HTMLElement>('.on'); if (!e) return; const l = e.offsetLeft - b.scrollLeft, out = l < 0 || l + e.offsetWidth > b.clientWidth; if (first.current) b.scrollLeft = e.offsetLeft - (b.clientWidth - e.offsetWidth) / 2; else if (out) b.scrollTo({ left: e.offsetLeft - (b.clientWidth - e.offsetWidth) / 2, behavior: 'smooth' }); first.current = false; }, [p.at]);
+  return <div ref={box} class={'deck ' + p.class} role="radiogroup" aria-label={p.label}>{p.of.map(o => <button key={o.id} role="radio" aria-checked={o.id === p.at} class={(o.id === p.at ? 'on' : '') + (o.far ? ' far' : '')} onClick={tap(o.on)}><img src={`a/v_${o.pic}.webp`} alt="" draggable={false} /><span><b>{o.name}</b>{o.sub && <small>{o.sub}</small>}<i>{o.foot}</i></span></button>)}</div>;
+}

@@ -3,7 +3,7 @@ import { Bot, LEVELS, type Level } from './bot';
 import { Car, hands, SIDE, type Hands, type Help, type Hurt } from './car';
 import { course } from './courses';
 import { clamp, dice } from './num';
-import { shove, spec, STOCK, tuned, type Spec, type Tune } from './specs';
+import { inClass, shove, spec, STOCK, tuned, type Spec, type Tune } from './specs';
 import { pace, Track } from './track';
 import { DT, World, type Post } from './world';
 export type Mode = 'race' | 'trial' | 'free';
@@ -17,8 +17,8 @@ export const lapTime = (T: Track, s: Spec, L: Level, form: number, wet: number) 
 export class Race {
   readonly T: Track; readonly W: World; cars: Car[] = []; bots: (Bot | null)[] = []; H: (Hands | null)[] = []; t = -3.4; n = 0; me = 0; /** metres since the start line, whole race */ far: number[] = []; private was: number[] = []; lapAt: number[] = []; laps: number[] = []; last: number[] = []; best: number[] = []; /** when each crossed the line at the end, or 0 */ done: number[] = []; gone: boolean[] = []; /** driven on another phone, which has the last word on it */ theirs: boolean[] = []; order: number[] = []; over = false; /** all the times of my laps */ mine: number[] = []; wrong = 0; private low: number[] = []; tape: number[] = []; private tapeN = 0; ghost: Ghost | null = null; /** the best lap just driven, to keep */ fresh: Ghost | null = null; held = false; auto = false; private cool = false; private tick = 0; private autoBot: Bot | null = null; news: { what: 'lap' | 'end' | 'go' | 'count' | 'place' | 'reset'; i: number; v: number }[] = []; private place = 0; readonly started: number;
   constructor(readonly S: Setup, posts: Post[] = [], T?: Track) {
-    this.T = T ?? new Track(course(S.course), S.rev); this.W = new World(this.T); this.W.stand(posts); this.n = S.entries.length; this.me = Math.max(0, S.entries.findIndex(e => e.mine)); const BOT: Help = { abs: true, traction: 2, steady: true, counter: 1, auto: true, turn: false };
-    S.entries.forEach((e, i) => { const c = new Car(tuned(spec(e.car), e.tune ?? STOCK), this.T, e.mine ? S.help : { ...BOT, turn: !!e.far }); c.hurt = S.hurt; c.wet = S.wet; this.W.add(c); this.cars.push(c); const g = S.mode === 'race' ? GRID(i, this.T.hw) : { s: -30, lat: 0 }; c.put(g.s, g.lat); this.far[i] = g.s; this.was[i] = c.spot.s; this.lapAt[i] = 0; this.laps[i] = 0; this.last[i] = 0; this.best[i] = 0; this.done[i] = 0; this.gone[i] = false; this.low[i] = 0; this.order.push(i); this.H.push(hands()); this.theirs.push(!!e.far); this.bots.push(e.level !== undefined && !e.far ? new Bot(c, this.T, LEVELS[e.level], S.seed + i * 17, S.wet, e.form ?? 1) : null); }); this.started = this.t;
+    this.T = T ?? new Track(course(S.course), S.rev); this.W = new World(this.T); this.W.stand(posts); this.n = S.entries.length; this.me = Math.max(0, S.entries.findIndex(e => e.mine)); const BOT: Help = { abs: true, traction: 2, steady: true, counter: 1, auto: true, turn: 0 };
+    S.entries.forEach((e, i) => { const c = new Car(tuned(spec(e.car), e.tune ?? STOCK), this.T, e.mine ? S.help : { ...BOT, turn: e.far ? 1 : 0 }); c.hurt = S.hurt; c.wet = S.wet; this.W.add(c); this.cars.push(c); const g = S.mode === 'race' ? GRID(i, this.T.hw) : { s: -30, lat: 0 }; c.put(g.s, g.lat); this.far[i] = g.s; this.was[i] = c.spot.s; this.lapAt[i] = 0; this.laps[i] = 0; this.last[i] = 0; this.best[i] = 0; this.done[i] = 0; this.gone[i] = false; this.low[i] = 0; this.order.push(i); this.H.push(hands()); this.theirs.push(!!e.far); this.bots.push(e.level !== undefined && !e.far ? new Bot(c, this.T, LEVELS[e.level], S.seed + i * 17, S.wet, e.form ?? 1) : null); }); this.started = this.t;
   }
   get racing() { return this.t >= 0; }
   /** one step of 1/120 s */
@@ -49,11 +49,11 @@ export class Race {
 }
 const NAMES = ['Mara Vint', 'Tomas Keel', 'Iker Sund', 'Noor Halil', 'Bea Lorne', 'Dax Orrin', 'Yuki Tamm', 'Piet Arco', 'Lena Frost', 'Omar Quill', 'Ravi Stent', 'Cleo Marsh'];
 const PAINTS = [0xb8bcc0, 0x8a1410, 0x1c5a2e, 0xd6a016, 0x202428, 0x2e6fa8, 0xe0e2e0, 0x5a2a6e, 0xc24a12, 0x0c6a78, 0x7a8086, 0x3a1a14];
-/** Rivals for a car: the same kind of machine or a neighbour, made as quick as the level says against what yours can do. */
+/** Rivals for a car: machines of the same class, made as quick as the level says against what yours can do. */
 export function rivals(T: Track, mine: Spec, level: number, n: number, seed: number, wet: number, cars?: string[], names = NAMES, /** how much slower than their level they are, as a share of the lap */ slack = 0): Entry[] {
-  const rnd = dice(seed * 131 + 7), L: Level = LEVELS[level], pool = (cars ?? near(mine.id)).slice(), who = names.map(x => [rnd(), x] as const).sort((a, b) => a[0] - b[0]).map(x => x[1]), cols = PAINTS.map(x => [rnd(), x] as const).sort((a, b) => a[0] - b[0]).map(x => x[1]), base = lapTime(T, mine, L, 1, wet) * (1 + slack);
+  const rnd = dice(seed * 131 + 7), L: Level = LEVELS[level], who = names.map(x => [rnd(), x] as const).sort((a, b) => a[0] - b[0]).map(x => x[1]), cols = PAINTS.map(x => [rnd(), x] as const).sort((a, b) => a[0] - b[0]).map(x => x[1]), base = lapTime(T, mine, L, 1, wet) * (1 + slack), full: Tune = { engine: 3, tyres: 3, brakes: 3, weight: 3 };
+  /* others of its class, but only those that can be made to keep level: a hire kart has no business with a superkart */ const pool = cars ?? near(mine.id).filter(c => c === mine.id || (lapTime(T, tuned(spec(c), full), L, 1.03, wet) < base * 1.01 && lapTime(T, spec(c), L, 0.8, wet) > base * 0.985));
   return Array.from({ length: n }, (_, k) => { const id = pool[k % pool.length], want = base * (1 + (k - (n - 1) * 0.35) * 0.0055), s = spec(id); let tune: Tune = { ...STOCK }; /* tune it up until it can match, then hold it back by the driver */ for (let q = 0; q < 4; q++) { tune = { engine: Math.min(3, q), tyres: Math.min(3, q), brakes: Math.min(3, q), weight: Math.min(3, q) }; if (lapTime(T, tuned(s, tune), L, 1.03, wet) <= want) break; } const z = tuned(s, tune); let lo = 0.6 / L.grip, hi = 0.99 / L.grip; for (let q = 0; q < 6; q++) { const m = (lo + hi) / 2; if (lapTime(T, z, L, m, wet) > want) lo = m; else hi = m; } return { id: 'b' + k, name: who[k % who.length], car: id, tune, paint: cols[k % cols.length], stripe: rnd() < 0.35 ? (rnd() < 0.5 ? 0xf0f0ee : 0x111214) : undefined, level, form: (lo + hi) / 2 }; });
 }
-const RANK = ['brannock', 'falke', 'goblin', 'cumbre', 'sorano', 'vela'];
-const near = (id: string) => { const i = RANK.indexOf(id); return [RANK[i], RANK[i + 1] ?? RANK[i - 1], RANK[i], RANK[i - 1] ?? RANK[i + 1]]; };
-export { RANK };
+/** the others in its class, itself first */
+const near = (id: string) => { const l = inClass(spec(id).cls).map(s => s.id), i = l.indexOf(id); return l.map((_, k) => l[(i + k) % l.length]); };
