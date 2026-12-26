@@ -66,7 +66,9 @@ static func size(i: Dictionary) -> Vector3: return _v(i.hi) - _v(i.lo)
 func hang(kind: String, s: Dictionary, y := 1.55, room := 1.4) -> void: # on the wall above something
 	if s.k < 0: return
 	var i := pick(kind, func(q): return q.place == "wall"); if i.is_empty(): return
-	var grow := clampf(room * 0.62 / size(i).x, 0.9, 1.7); put(i.key, s.p + s.n * 0.012, y, s.rot, {"s": snappedf(grow, 0.05)} if kind == "art" else {})
+	var grow := clampf(room * 0.62 / size(i).x, 0.9, 1.7); var w := size(i).x * grow * 0.5 + 0.1
+	for q in edges[s.k].holes: if q.rect.position.x < s.x + w and q.rect.end.x > s.x - w and q.rect.end.y > y - size(i).y * 0.4: return # a window or a door is there
+	put(i.key, s.p + s.n * 0.012, y, s.rot, {"s": snappedf(grow, 0.05)} if kind == "art" else {})
 func top(s: Dictionary, at: Vector2, i: Dictionary, dx: float, kind: String, fits := func(_i): return true) -> void: # on top of a piece
 	var q := pick(kind, func(a): return a.place == "top" and size(a).x < 0.5 and size(a).z < 0.4 and fits.call(a)); if q: put(q.key, at + s.u * dx, _v(i.hi).y, s.rot)
 func paint(back_wall := {}) -> void:

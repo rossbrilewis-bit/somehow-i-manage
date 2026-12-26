@@ -639,6 +639,10 @@ func back() -> void: # the phone's own Back button
 		"brief": hud.desk.board(); return
 		"board", "build": hud.home(); return
 		"plans": hud.builder.ask(); return
+		"architect":
+			if hud.architect.sel: hud.architect.pick({})
+			else: hud.architect.close()
+			return
 	match mode:
 		"photo":
 			if back_mode == "walk": mode = "walk"; hud.walk()
@@ -694,6 +698,7 @@ func _mark() -> void:
 	else: ring.global_transform = chosen.global_transform * Transform3D(Basis.IDENTITY, Vector3(c.x, b.end.y - 0.02 if pl == "ceil" else b.end.y + 0.02 if pl == "rug" else b.position.y + 0.03, c.z))
 func _camera(dt: float) -> void:
 	if dt < 1.0: dt = minf(dt, 0.1)
+	cam.h_offset = -aside * 0.5 * 2.0 * dist * tan(deg_to_rad(cam.fov) * 0.5) * get_viewport().get_visible_rect().size.aspect() if aside > 0.0 and mode == "design" else 0.0
 	hand.outdoors = view == "out" and mode == "design"
 	if mode == "walk" or mode == "photo" and back_mode == "walk":
 		var e: Vector3
@@ -715,6 +720,8 @@ func _camera(dt: float) -> void:
 	if stage.room.is_empty(): return
 	if view == "free" and stage.shell.shape.size() > 1: for s in stage.shell.shape: if s.id != stage.room.id and absf(s.y - stage.room.y) < 0.1 and Geometry2D.is_point_in_polygon(Vector2(target.x, target.z), s.poly) and dt < 1.0: stage.enter(s.id); house["at"] = s.id; hud.refresh()
 	stage.sight(_room_of(p) != stage.room.id, stage.room.id)
+var aside := 0.0 ## how much of the screen, from the left, is covered by the plan
+func storey_of(y: float) -> int: return clampi(roundi(y / (float(house.storeys[0].height) + House.SLAB)), 0, house.storeys.size() - 1)
 func _storey(y: float) -> float: # the floor this height belongs to
 	var b := 0.0
 	for s in stage.shell.shape: if s.y < y + 0.9 and s.y > b: b = s.y

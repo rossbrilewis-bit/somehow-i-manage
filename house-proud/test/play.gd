@@ -43,6 +43,8 @@ func light() -> void: await until(func(): return not main.stage.rig.working(), "
 func run() -> void:
 	await rest(5); say(main.mode == "home", "starts on the first screen"); await pic("home")
 	if "career" in parts: await career_part(); return done()
+	if "build" in parts: await build_part(); return done()
+	if "plan" in parts: await plan_part(); return done()
 	await press("New"); await rest(1); await pic("new")
 	if "house" in parts: await press("WholeHouse"); await rest(3)
 	if not await press("Furnished"): return done()
@@ -318,6 +320,49 @@ func house_part() -> void:
 	await press("Decorate"); await rest(4); say(st.shell.doors.values().all(func(q): return q.k == 0.0), "every door is shut again")
 
 ## The career: take a job, furnish the room, show it, and see the stars and the board
+## Quick Build: wishes, plans, a house of two floors, up the stairs and down again
+func build_part() -> void:
+	await press("BuildHouse"); await rest(3); say(main.hud.which == "build", "the wishes open"); await press("storeys_2"); await rest(2); await press("beds_4"); await rest(2); await pic("wishes"); await press("ShowPlans"); await rest(4)
+	say(main.hud.builder.list.size() >= 4, "%d plans to choose from" % main.hud.builder.list.size()); await pic("plans"); await press("Plan_1"); await rest(2); say(main.hud.builder.one == 1, "another plan can be chosen"); await press("Upstairs"); await rest(2); await pic("upstairs"); await press("BuildThis"); await rest(3); await pic("naming"); await press("Furnished")
+	await until(func(): return main.mode == "design" and not main.busy, "the new house opens", 400); await until(func(): return not main.stage.rig.working(), "the light is done", 400); await rest(4); await pic("new_house"); say(main.house.storeys.size() == 2, "it has two floors")
+	var st: Dictionary = main.house.storeys[0]; var s: Dictionary = st.stairs[0]; var z := Stairs.shape(s, st.height); var t := Stairs.frame(s, z); var up := House.base(main.house, main.house.storeys[1].rooms[0].id)
+	for way in [1, -1]:
+		var p := t * Vector3(z.W * 0.25, 0, -0.4); var path := [t * Vector3(z.W * 0.25, 0, z.L - 0.5), t * Vector3(z.W * 0.75, 0, z.L - 0.5), t * Vector3(z.W * 0.75, 0, -0.5)]; if way < 0: p = t * Vector3(z.W * 0.75, 0, -0.5); path = [t * Vector3(z.W * 0.75, 0, z.L - 0.5), t * Vector3(z.W * 0.25, 0, z.L - 0.5), t * Vector3(z.W * 0.25, 0, -0.5)]
+		var y: float = 0.0 if way > 0 else up; var high := 0.0
+		for q: Vector3 in path:
+			var from := Vector2(p.x, p.z); var to := Vector2(q.x, q.z); var n := ceili(from.distance_to(to) / 0.05)
+			for i in n: var a := from.lerp(to, (i + 1.0) / n); var f: float = main.stage.floor_at(a, y); high = maxf(high, absf(f - y)); y = f
+			p = q
+		say(absf(y - (up if way > 0 else 0.0)) < 0.05, "the stairs lead %s (%.2f)" % ["up" if way > 0 else "down", y]); say(high < 0.25, "no step is higher than a leg can climb (%.2f)" % high)
+
+
+## The plan editor, with a finger
+func plan_part() -> void:
+	await press("BuildHouse"); await press("storeys_2"); await press("beds_3"); await press("ShowPlans"); await rest(3); await press("BuildThis"); await rest(3); await press("Furnished"); await until(func(): return main.mode == "design" and not main.busy, "the new house opens", 400)
+	await press("Rooms"); await rest(2); await press("ChangeThePlan"); await rest(4); say(main.hud.which == "architect", "the plan opens"); await pic("plan"); var arc: Architect = main.hud.architect
+	var at := func(p: Vector2) -> Vector2: return arc.board.global_position + arc.board.at(p)
+	var room := func(id: String) -> Dictionary: return Draft.find(Draft.rooms(main.house.storeys[arc.level]), id)
+	var mid := func(id: String) -> Vector2:
+		var big := Rect2()
+		for b: Rect2 in Roof.rects(room.call(id).poly): big = b if b.get_area() > big.get_area() else big
+		return big.get_center() + Vector2(0, 0.6)
+	var wide := func(id: String) -> Vector2:
+		var p: PackedVector2Array = room.call(id).poly; var lo := p[0]; var hi := p[0]
+		for v in p: lo = lo.min(v); hi = hi.max(v)
+		return hi - lo
+	# the wall between the living room and the kitchen
+	var a: Vector2 = wide.call("living"); var k: Vector2 = wide.call("kitchen"); var l: Dictionary = room.call("living"); var x: float = -1e9; for v in l.poly: x = maxf(x, v.x)
+	if absf(x - (mid.call("kitchen") as Vector2).x) > k.x + 9.0: x = -1e9
+	var y: float = -1e9; for v in l.poly: y = maxf(y, v.y)
+	await drag(at.call(Vector2(x, y - 0.7)), at.call(Vector2(x + 1.0, y - 0.7)), 10); await rest(4); say(absf((wide.call("living") as Vector2).x - a.x) > 0.8, "a wall can be dragged (%.1f to %.1f m)" % [a.x, wide.call("living").x]); say(absf(wide.call("living").x + wide.call("kitchen").x - a.x - k.x) < 0.02, "the room behind it gives way"); await pic("plan_wall")
+	await press("Undo"); await rest(3); say(absf(wide.call("living").x - a.x) < 0.01, "undo puts it back"); await press("Redo"); await rest(3)
+	await tap(at.call(mid.call("living"))); await rest(2); say(arc.sel.get("is", "") == "room", "a tap chooses a room"); var n: int = main.house.storeys[0].rooms.size(); await press("Split"); await rest(3); say(main.house.storeys[0].rooms.size() == n + 1, "a room can be split"); say(Draft.faults(main.house).filter(func(f): return "no way" in f[0]).is_empty(), "with a door into the new part"); await pic("plan_split")
+	await tap(at.call(mid.call("living"))); await rest(2); await press("Join"); await rest(2); await tap(at.call(mid.call("room1"))); await rest(3); say(main.house.storeys[0].rooms.size() == n, "and joined again")
+	await tap(at.call(mid.call("living"))); await rest(2); await press("Swap"); await rest(2); var was: Vector2 = mid.call("kitchen"); await tap(at.call(was)); await rest(3); say((mid.call("living") as Vector2).distance_to(was) < 0.1, "two rooms can change places")
+	var d: Dictionary = main.house.storeys[0].openings.filter(func(o): return o.type != "door" and House.sides(main.house.storeys[0], House.wall(main.house.storeys[0], o.wall)) == ["living"])[0]; var p := Draft._place(main.house.storeys[0], d); var ow := House.wall(main.house.storeys[0], d.wall); var u := (House.corner(main.house.storeys[0], ow.b) - House.corner(main.house.storeys[0], ow.a)).normalized()
+	await drag(at.call(p), at.call(p + u * 0.4), 8); await rest(3); var q := Draft._place(main.house.storeys[0], House.opening(main.house, d.id)[1]); say(q.distance_to(p) > 0.15, "a window slides along its wall (%.2f)" % q.distance_to(p))
+	await press("Upstairs"); await rest(3); await pic("plan_up"); await press("Done"); await rest(3); say(main.hud.which == "design", "back to decorating"); say(main.cam.h_offset == 0.0, "the picture is in the middle again")
+
 func career_part() -> void:
 	Career.d = {}; Career.wake(); await press("Career"); await rest(3); say(main.hud.which == "board" and find("Job_tess") != null, "the board shows the clients"); await pic("board"); await press("Job_tess"); await rest(3); say(main.hud.which == "brief", "the brief opens"); await pic("brief"); main.back(); await rest(2); say(main.hud.which == "board", "Back goes to the board"); await press("Job_tess"); await rest(2); await press("TakeJob")
 	await until(func(): return main.mode == "design" and not main.busy, "the client's home opens", 300); say(main.house.get("job", "") == "tess", "it is the right home"); say(find("Tracker") != null and "of $10,000" in find("Tracker").text, "the money shows: " + find("Tracker").text.strip_edges()); await press("Tracker"); await rest(3); say(find("Work") != null, "the list opens"); await pic("work")

@@ -40,7 +40,11 @@ static func pill(s: String, does: Callable, on := false, name := "", h := 46) ->
 	var b := Button.new(); b.text = s; b.custom_minimum_size = Vector2(0, h); b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_size_override("font_size", 17); b.add_theme_font_override("font", bold)
 	if name: b.icon = icon(name, 22, Color.WHITE if on else INK); b.add_theme_constant_override("h_separation", 8)
 	skin(b, GREEN if on else MIST, h / 2, Color.WHITE if on else INK, 0, Color(0, 0, 0, 0), 0); for q in ["normal", "hover", "pressed", "disabled"]: var x: StyleBoxFlat = b.get_theme_stylebox(q); x.content_margin_left = 18; x.content_margin_right = 18
-	b.pressed.connect(does); b.name = (s if s else name).to_pascal_case().validate_node_name(); return b
+	if does.is_valid(): b.pressed.connect(does)
+	b.name = (s if s else name).to_pascal_case().validate_node_name(); return b
+static func chosen(b: Button, on: bool) -> void: # the same for a pill
+	for q in ["normal", "hover", "pressed", "disabled"]: var x: StyleBoxFlat = b.get_theme_stylebox(q); x.bg_color = GREEN if on else MIST
+	for q in ["font_color", "font_hover_color", "font_pressed_color"]: b.add_theme_color_override(q, Color.WHITE if on else INK)
 static func row(gap := 10) -> HBoxContainer: var h := HBoxContainer.new(); h.add_theme_constant_override("separation", gap); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; return h
 static func col(gap := 10) -> VBoxContainer: var h := VBoxContainer.new(); h.add_theme_constant_override("separation", gap); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; return h
 static func sheet(pad := 14, r := 20) -> PanelContainer: var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", box(PAPER, r, pad, Color(0, 0, 0, 0), 10)); p.mouse_filter = Control.MOUSE_FILTER_STOP; return p

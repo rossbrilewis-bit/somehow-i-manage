@@ -18,6 +18,11 @@ func _ready() -> void:
 			var e := one.split(","); var who := Person.new(); s.add_child(who); who.be(e[0]); who.position = Vector3(float(e[1]), float(e[2]), float(e[3])); who.rotation_degrees.y = float(e[4]); who.floor_y = who.position.y; who.visible = true
 			if e[5] == "sit": who.sat = 1.0; who.seat_y = float(e[6]); who.act(1.0, 0.0)
 			else: who.act(10.0, 0.0 if e[5] == "stand" else 1.4); who.stride = float(e[6]); who.act(0.0, 0.0 if e[5] == "stand" else 1.4)
+			if e[6] == "face": # the moment they look straight ahead
+				var best := 0.0; var least := 9.0
+				for m in 60:
+					who.still = m / 6.0; who.act(0.0, 0.0); var z: Vector3 = Basis(who._where(Vector3.ZERO)[0][who.bone["Head"]]) * Vector3(0, 0, 1); if 1.0 - z.z < least: least = 1.0 - z.z; best = who.still
+				who.still = best; who.act(0.0, 0.0)
 			who.feel(s.rig, 1.0)
 		while Cat.left() > 0: await get_tree().process_frame
 		for v in q.size():
