@@ -136,7 +136,8 @@ static func whole() -> Dictionary:
 	open_up(st, "master", "", Vector2(-6.2, -3), {"type": "slider", "w": 3.4, "h": 2.4}); open_up(st, "master", "", Vector2(-8.7, -0.9), {"type": "casement", "w": 1.4, "h": 1.3, "sill": 0.95}); open_up(st, "master", "hall", Vector2(-4.4, 1.6), {"type": "door"}); open_up(st, "master", "ensuite", Vector2(-7.7, 1.6), {"type": "door", "w": 0.76})
 	open_up(st, "ensuite", "", Vector2(-8.7, 3.0), {"type": "awning", "w": 1.2, "h": 0.6, "sill": 1.6}); open_up(st, "bed2", "hall", Vector2(-5.0, 4.3), {"type": "door"}); open_up(st, "bed2", "", Vector2(-8.7, 6.2), {"type": "casement", "w": 1.8, "h": 1.4, "sill": 0.85}); open_up(st, "bath", "hall", Vector2(-2.6, 4.3), {"type": "door"}); open_up(st, "bath", "", Vector2(-3.2, 8.1), {"type": "awning", "w": 1.2, "h": 0.6, "sill": 1.6})
 	open_up(st, "hall", "", Vector2(-0.4, 8.1), {"type": "door", "model": "plank", "w": 1.05, "h": 2.2, "frame": "#6b4a2f"}); open_up(st, "laundry", "hall", Vector2(1.9, 4.3), {"type": "door"}); open_up(st, "laundry", "", Vector2(2.0, 8.1), {"type": "casement", "w": 1.0, "h": 1.0, "sill": 1.1}); open_up(st, "bed3", "hall", Vector2(6.3, 4.3), {"type": "door"}); open_up(st, "bed3", "", Vector2(5.0, 8.1), {"type": "casement", "w": 1.8, "h": 1.4, "sill": 0.85})
-	open_up(st, "study", "hall", Vector2(7.7, 4.3), {"type": "door", "model": "glazed"}); open_up(st, "study", "", Vector2(8.5, 8.1), {"type": "casement", "w": 1.4, "h": 1.4, "sill": 0.85}); open_up(st, "garage", "hall", Vector2(10.1, 3.6), {"type": "door"})
+	open_up(st, "study", "hall", Vector2(7.7, 4.3), {"type": "door", "model": "glazed"}); open_up(st, "study", "", Vector2(8.5, 8.1), {"type": "casement", "w": 1.4, "h": 1.4, "sill": 0.85}); open_up(st, "garage", "hall", Vector2(10.1, 3.6), {"type": "door"}); open_up(st, "garage", "", Vector2(13.2, 8.1), {"type": "door", "model": "garage", "w": 4.8, "h": 2.15, "frame": "#2b2d2e"})
+	for q in [["hall", -0.4, 6.4], ["hall", 1.8, 3.65], ["hall", 5.0, 3.65], ["hall", 8.4, 3.65], ["hall", -3.0, 3.65], ["ensuite", -6.9, 2.95], ["bath", -3.2, 6.2], ["laundry", 2.0, 6.2], ["garage", 11.9, 5.0], ["garage", 14.5, 5.0]]: h.items.append({"id": "i%d" % h.items.size(), "key": "downlight", "room": q[0], "pos": [q[1], 2.75, q[2]], "rot": 0.0})
 	return h
 
 static func area(p: PackedVector2Array) -> float:
@@ -144,10 +145,15 @@ static func area(p: PackedVector2Array) -> float:
 	for i in p.size(): s += p[i].cross(p[(i + 1) % p.size()])
 	return absf(s) * 0.5
 ## Is the other side of this wall outdoors?
-static func outer(st: Dictionary, w: Dictionary) -> bool:
-	var n := 0
-	for r in st.rooms: for i in r.loop.size(): var x := wall_between(st, r.loop[i], r.loop[(i + 1) % r.loop.size()]); if x and x.id == w.id: n += 1
-	return n < 2
+static func outer(st: Dictionary, w: Dictionary) -> bool: return sides(st, w).size() < 2
+## The rooms on the two sides of a wall
+static func sides(st: Dictionary, w: Dictionary) -> Array:
+	var o := []
+	for r in st.rooms:
+		for i in r.loop.size():
+			var p: String = r.loop[i]; var q: String = r.loop[(i + 1) % r.loop.size()]
+			if p == w.a and q == w.b or p == w.b and q == w.a: o.append(r.id)
+	return o
 
 # ---- windows and doors
 static func opening(h: Dictionary, id: String) -> Array: # [the storey, the opening], or nothing

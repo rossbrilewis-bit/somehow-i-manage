@@ -1,11 +1,13 @@
 class_name Shell extends Node3D
 ## Walls, floors, windows and trims, built from the plan and handed to the light tracer.
 var rig: Rig; var world: World; var h: Dictionary; var parts := {}; var ports := PackedFloat32Array(); var glass: Array[MeshInstance3D] = []; var made: Array = []; var outs: Array[MeshInstance3D] = []; var ceils: Array[MeshInstance3D] = []; var walls := {}; var probes: Array[ReflectionProbe] = []; var shape: Array = []; var solid := StaticBody3D.new(); var base := 0.0
+var rooms: Array = [] # whose part the next pieces are; "" is the outside
+var way := ""; var links := []; var doors := {} # the ways from room to room and outdoors, and the doors in them
 const FINE := [0.10, 0.07, 0.055]
 
 func put(b: Buf, fin: Dictionary, key: String, dark := false, colour := Color(-1, 0, 0)) -> MeshInstance3D:
 	if b.empty(): return null
-	var mi := MeshInstance3D.new(); mi.mesh = b.mesh(); mi.material_override = Cat.surface(fin); add_child(mi); var m := rig.add_mesh(b.surf(Cat.average(fin) if colour.r < 0 else colour)); var i := rig.add(mi, m, Transform3D.IDENTITY); made.append([mi, m, i]); parts[i] = key; mi.set_meta("inst", i); mi.set_meta("key", key); mi.set_meta("avg", Cat.average(fin)); if key.get_slice(":", 0) in ["outside", "deck", "ground", "roof", "fascia", "soffit"]: mi.set_instance_shader_parameter("outside", 1.0)
+	var mi := MeshInstance3D.new(); mi.mesh = b.mesh(); mi.material_override = Cat.surface(fin); add_child(mi); var m := rig.add_mesh(b.surf(Cat.average(fin) if colour.r < 0 else colour)); var i := rig.add(mi, m, Transform3D.IDENTITY); made.append([mi, m, i]); parts[i] = key; mi.set_meta("inst", i); mi.set_meta("key", key); mi.set_meta("rooms", rooms); mi.set_meta("way", way); mi.set_meta("avg", Cat.average(fin)); if key.get_slice(":", 0) in ["outside", "deck", "ground", "roof", "fascia", "soffit"]: mi.set_instance_shader_parameter("outside", 1.0); rig.g.set_open(i)
 	if dark: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 ## The part of a saved house that decides the shape of the building
@@ -21,9 +23,10 @@ static func cut(w: Dictionary) -> Array: # the part of a wall's finish that need
 static func wood(fin: Dictionary, trim: Dictionary) -> Dictionary: return {"f": "satin", "c": fin.get("c", "#ece5d8")} if fin.f in ["paint", "satin", "lime"] else trim
 func wipe() -> void:
 	for m in made: rig.remove(m[2]); rig.g.free_mesh(m[1]); if m[0]: m[0].queue_free()
+	shown = ""
 	for g in glass: g.queue_free()
 	for p in probes: p.queue_free()
-	made.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); probes.clear(); shape.clear()
+	made.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); probes.clear(); shape.clear(); links.clear(); doors.clear()
 	for c in solid.get_children(): c.queue_free()
 
 var planned := ""
@@ -33,14 +36,14 @@ func build(house: Dictionary) -> void:
 	for s in h.storeys.size():
 		var st: Dictionary = h.storeys[s]
 		for r in st.rooms: _room(st, r, y)
-		_outside(st, y, s == h.storeys.size() - 1); y += float(st.height) + 0.3
+		rooms = [""]; _outside(st, y, s == h.storeys.size() - 1); y += float(st.height) + 0.3
 	_ground(); rig.g.set_portals(ports)
 
 static func at(p: Vector2, y := 0.0) -> Vector3: return Vector3(p.x, y, p.y)
-func _block(c: Vector3, s: Vector3, turn := 0.0) -> void: var k := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; k.shape = b; k.position = c; k.rotation.y = turn; solid.add_child(k)
+func _block(c: Vector3, s: Vector3, turn := 0.0) -> CollisionShape3D: var k := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; k.shape = b; k.position = c; k.rotation.y = turn; solid.add_child(k); return k
 
 func _room(st: Dictionary, r: Dictionary, y: float) -> void:
-	var o := House.outline(st, r); var H: float = st.height; var poly: PackedVector2Array = o.poly; var f: Dictionary = r.finish; var lo := poly[0]; var hi := poly[0]; var xs := []; var zs := []; var fine: float = FINE[rig.quality]
+	rooms = [r.id]; var o := House.outline(st, r); var H: float = st.height; var poly: PackedVector2Array = o.poly; var f: Dictionary = r.finish; var lo := poly[0]; var hi := poly[0]; var xs := []; var zs := []; var fine: float = FINE[rig.quality]
 	for p in poly: lo = lo.min(p); hi = hi.max(p); xs.append(p.x); zs.append(-p.y)
 	shape.append({"id": r.id, "poly": poly, "y": y, "h": H, "edges": o.edges, "lo": lo, "hi": hi})
 	var inside := func(c: Vector2) -> bool: return Geometry2D.is_point_in_polygon(Vector2(c.x, -c.y), poly)
@@ -50,7 +53,7 @@ func _room(st: Dictionary, r: Dictionary, y: float) -> void:
 	for e in o.edges:
 		var a: Vector2 = e.a; var b: Vector2 = e.b; var u2 := (b - a).normalized(); var u := at(u2); var n := Vector3(-u.z, 0, u.x); var w: Dictionary = e.wall; var hx := []; var hy := [sk]; var rects := []
 		for q in e.holes: var R: Rect2 = q.rect; hx.append_array([R.position.x, R.end.x]); hy.append_array([R.position.y, R.end.y]); rects.append(R)
-		var fin: Dictionary = f.walls.get(w.id, f.walls.all) if w else f.walls.all; var key := "wall:%s:%s" % [r.id, w.id if w else ""]; var cutat: float = clampf(float(fin.get("at", 1.0)), 0.3, H - 0.3) if fin.has("low") else 0.0; var wb := Buf.new(); wb.sheet(at(a, y), u, Vector3.UP, Buf.lines(0, e.len, hx, fine * 1.4, 0.04), Buf.lines(cutat, H, hy, fine * 1.4, 0.04), rects); var mw := put(wb, fin, key); walls[key] = {"key": key, "node": mw, "a": at(a, y), "u": u, "n": n, "len": e.len, "h": H, "rects": rects, "wall": w.id if w else "", "holes": e.holes}
+		var fin: Dictionary = f.walls.get(w.id, f.walls.all) if w else f.walls.all; var key := "wall:%s:%s" % [r.id, w.id if w else ""]; var cutat: float = clampf(float(fin.get("at", 1.0)), 0.3, H - 0.3) if fin.has("low") else 0.0; var wb := Buf.new(); wb.sheet(at(a, y), u, Vector3.UP, Buf.lines(0, e.len, hx, fine * 1.4, 0.04), Buf.lines(cutat, H, hy, fine * 1.4, 0.04), rects); var mw := put(wb, fin, key); walls[key] = {"key": key, "node": mw, "a": at(a, y), "u": u, "n": n, "len": e.len, "h": H, "rects": rects, "wall": w.id if w else "", "holes": e.holes, "outer": House.outer(st, w)}
 		if cutat > 0: var lb := Buf.new(); lb.sheet(at(a, y), u, Vector3.UP, Buf.lines(0, e.len, hx, fine * 1.4, 0.04), Buf.lines(0, cutat, hy, fine * 1.4, 0.04), rects); put(lb, fin.low, key + ":low"); walls[key + ":low"] = walls[key]
 		var fr := Transform3D(Basis(u, Vector3.UP, n), at(a, y)); var gaps := []; _panelling(fin, cutat, fr, e, H, sk, f, key) # skirting, broken at doors and tall windows
 		for q in e.holes: if q.rect.position.y < sk: var pad := 0.06 if q.o.type == "door" else 0.0; gaps.append([q.rect.position.x - pad, q.rect.end.x + pad])
@@ -60,8 +63,10 @@ func _room(st: Dictionary, r: Dictionary, y: float) -> void:
 		var t: float = e.d * 2.0 if w else 0.1; var solidx := 0.0; var hs := rects.duplicate(); hs.sort_custom(func(p, q): return p.position.x < q.position.x)
 		for R: Rect2 in hs + [Rect2(e.len + t, 0, 0, 0)]: var walk: bool = R.position.y < 0.3 and R.size.x > 0; if walk or R.size.x == 0: _block(fr * Vector3((solidx - t + R.position.x) * 0.5 if solidx == 0.0 else (solidx + R.position.x) * 0.5, H * 0.5, -t * 0.5), Vector3(maxf(0.01, R.position.x - solidx + (t if solidx == 0.0 else 0.0)), H, t), -atan2(u.z, u.x)); solidx = maxf(solidx, R.end.x)
 		for q in e.holes: _opening(st, r, q, fr, e.d + float(q.wall.t) * 0.5, trim, f)
-	put(trim, f.trim, "trim:" + r.id)
+	put(trim, f.trim, "trim:" + r.id); var big := Rect2()
 	_block(Vector3((lo.x + hi.x) * 0.5, y - 0.1, (lo.y + hi.y) * 0.5), Vector3(hi.x - lo.x + 0.4, 0.2, hi.y - lo.y + 0.4))
+	for q: Rect2 in Roof.rects(poly): if q.get_area() > big.get_area(): big = q
+	lo = big.position; hi = big.end
 	var pr := ReflectionProbe.new(); pr.size = Vector3(hi.x - lo.x + 0.3, H + 0.3, hi.y - lo.y + 0.3); pr.position = Vector3((lo.x + hi.x) * 0.5, y + H * 0.5, (lo.y + hi.y) * 0.5); pr.origin_offset = Vector3(0, -H * 0.5 + 1.35, 0); pr.box_projection = true; pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.max_distance = 60000; pr.blend_distance = 0.0; pr.enable_shadows = true; pr.cull_mask = 0b10011; add_child(pr); probes.append(pr)
 
 ## Panelling, and the rail between two finishes
@@ -81,30 +86,90 @@ func _panelling(fin: Dictionary, cutat: float, fr: Transform3D, e: Dictionary, H
 		var lw: Dictionary = fin.low; put(b, wood(lw, f.trim), key.replace("wall:", "dado:"))
 
 func _opening(st: Dictionary, r: Dictionary, q: Dictionary, fr: Transform3D, t: float, trim: Buf, f: Dictionary) -> void:
-	var R: Rect2 = q.rect; var o: Dictionary = q.o; var wl: Dictionary = q.wall; var out := House.outer(st, wl); var first := true
-	if not out: first = st.rooms.filter(func(x): return x.loop.any(func(c): return c == wl.a) and x.loop.any(func(c): return c == wl.b))[0].id == r.id
-	var x0 := R.position.x; var x1 := R.end.x; var y0 := R.position.y; var y1 := R.end.y; var full := t
-	if first: # lining of the hole
-		var c := fr * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0)); trim.sheet(c * Vector3(x0, y0, 0), -c.basis.z, Vector3.UP, Buf.lines(0, full, [], 0.05), Buf.lines(0, y1 - y0, [], 0.12)); trim.sheet(c * Vector3(x1, y0, -full), c.basis.z, Vector3.UP, Buf.lines(0, full, [], 0.05), Buf.lines(0, y1 - y0, [], 0.12))
-		trim.sheet(c * Vector3(x0, y1, -full), c.basis.x, c.basis.z, Buf.lines(0, x1 - x0, [], 0.12), Buf.lines(0, full, [], 0.05)); trim.sheet(c * Vector3(x0, y0 + 0.001, 0), c.basis.x, -c.basis.z, Buf.lines(0, x1 - x0, [], 0.12), Buf.lines(0, full, [], 0.05))
-	var arch := 0.06 # architrave
-	if o.type == "door" and f.get("arch", 1): trim.box(fr, Vector3(x0 - arch, 0, 0), Vector3(x0, y1 + arch, 0.016), "xXYZ", 0.15); trim.box(fr, Vector3(x1, 0, 0), Vector3(x1 + arch, y1 + arch, 0.016), "xXYZ", 0.15); trim.box(fr, Vector3(x0, y1, 0), Vector3(x1, y1 + arch, 0.016), "yYZ", 0.15)
+	var R: Rect2 = q.rect; var o: Dictionary = q.o; var by: Array = House.sides(st, q.wall); var out := by.size() < 2; var first: bool = out or by[0] == r.id; var gap: bool = o.get("model", "") == "gap" and o.type == "door"
+	var x0 := R.position.x; var x1 := R.end.x; var y0 := R.position.y; var y1 := R.end.y; var W := x1 - x0; var arch := 0.06 # architrave
+	if o.type == "door" and f.get("arch", 1):
+		var ab := Buf.new(); way = o.id; ab.box(fr, Vector3(x0 - arch, 0, 0), Vector3(x0, y1 + arch, 0.016), "xXYZ", 0.15); ab.box(fr, Vector3(x1, 0, 0), Vector3(x1 + arch, y1 + arch, 0.016), "xXYZ", 0.15); ab.box(fr, Vector3(x0, y1, 0), Vector3(x1, y1 + arch, 0.016), "yYZ", 0.15); put(ab, f.trim, "trim:" + r.id); way = ""
 	if not first: return
-	if out and o.type != "door": var c := fr * Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, -t * 0.55); var hu: Vector3 = fr.basis.x * (x1 - x0) * 0.5; var hv: Vector3 = Vector3.UP * (y1 - y0) * 0.5; ports.append_array([c.x, c.y, c.z, hu.x, hu.y, hu.z, hv.x, hv.y, hv.z])
-	var fb := Buf.new(); var hb := Buf.new(); var col := {"f": "satin", "c": o.get("frame", "#1f1f1f")}; var W := x1 - x0; var turn := -atan2(fr.basis.x.z, fr.basis.x.x); var panes := []
-	if o.get("model", "") == "gap": return # an open way through
-	if o.type == "door":
-		panes = Joinery.door(fb, hb, fr, R, o); _block(fr * Vector3((x0 + x1) * 0.5, y1 * 0.5, -0.045), Vector3(W, y1, 0.05), turn)
-		if not panes: var sb := Buf.new(); sb.box(fr, Vector3(x0 - 0.02, y0 - 0.02, -0.083), Vector3(x1 + 0.02, y1 + 0.02, -0.066), "xXyYzZ", 0.5); var sm := rig.add_mesh(sb.surf(Color(0.5, 0.5, 0.5))); made.append([null, sm, rig.add(null, sm, Transform3D.IDENTITY)]) # not drawn: it keeps daylight from creeping round the edges
-		if out and panes: var p: Array = panes[0]; var l: Array = panes[-1]; var c := fr * Vector3((p[0] + l[2]) * 0.5, (p[1] + p[3]) * 0.5, -t * 0.55); var hu: Vector3 = fr.basis.x * (l[2] - p[0]) * 0.5; var hv: Vector3 = Vector3.UP * (p[3] - p[1]) * 0.5; ports.append_array([c.x, c.y, c.z, hu.x, hu.y, hu.z, hv.x, hv.y, hv.z])
+	rooms = by if not out else [r.id, ""]; way = o.id # both sides see it
+	var lb := Buf.new(); lb.sheet(fr * Vector3(x0, y0, 0), -fr.basis.z, Vector3.UP, Buf.lines(0, t, [], 0.05), Buf.lines(0, y1 - y0, [], 0.12)); lb.sheet(fr * Vector3(x1, y0, -t), fr.basis.z, Vector3.UP, Buf.lines(0, t, [], 0.05), Buf.lines(0, y1 - y0, [], 0.12)) # lining of the hole
+	lb.sheet(fr * Vector3(x0, y1, -t), fr.basis.x, fr.basis.z, Buf.lines(0, W, [], 0.12), Buf.lines(0, t, [], 0.05))
+	var sb := Buf.new(); sb.sheet(fr * Vector3(x0, y0 + 0.001, 0), fr.basis.x, -fr.basis.z, Buf.lines(0, W, [], 0.12), Buf.lines(0, t, [], 0.05)); put(lb, f.trim, "trim:" + r.id); put(sb, f.floor if y0 < 0.05 and not out else f.trim, ("sill:" if y0 < 0.05 and not out else "trim:") + r.id)
+	var corner := func(x: float, y: float) -> Vector3: return fr * Vector3(x, y, -t * 0.5)
+	links.append({"id": o.id, "a": r.id, "b": "" if out else (by[1] if by[0] == r.id else by[0]), "c": [corner.call(x0, y0), corner.call(x1, y0), corner.call(x1, y1), corner.call(x0, y1)], "n": fr.basis.z, "solid": false})
+	var light := func(ax: float, ay: float, bx: float, by_: float, z: float) -> void: var c := fr * Vector3((ax + bx) * 0.5, (ay + by_) * 0.5, z); var hu: Vector3 = fr.basis.x * (bx - ax) * 0.5; var hv: Vector3 = Vector3.UP * (by_ - ay) * 0.5; ports.append_array([c.x, c.y, c.z, hu.x, hu.y, hu.z, hv.x, hv.y, hv.z])
+	if gap: light.call(x0, y0, x1, y1, -t * 0.5); rooms = [r.id]; way = ""; return # an open way through: light finds its way from room to room there
+	var col := {"f": "satin", "c": o.get("frame", "#1f1f1f")}; var turn := -atan2(fr.basis.x.z, fr.basis.x.x); var panes := []; var door: bool = o.type == "door"; var goes: bool = door or y0 <= 0.05 and o.type in ["slider", "french", "bifold"]; var leaves := []; var fb := Buf.new(); var hb := Buf.new()
+	if goes: for i in (2 if o.get("model", "") == "pair" else 1) if door else int(o.bars): leaves.append({"b": Buf.new(), "h": Buf.new()})
+	if door:
+		if o.get("model", "") == "barn": leaves[0].merge({"x0": x0, "x1": x1, "z": 0.05, "panes": []})
+		panes = Joinery.door(leaves[0].b, leaves[0].h, fr, R, o, leaves)
+		if not panes: links[-1].solid = true; var bb := Buf.new(); bb.box(fr, Vector3(x0 - 0.02, y0 - 0.02, -0.083), Vector3(x1 + 0.02, y1 + 0.02, -0.066), "xXyYzZ", 0.5); var sm := rig.add_mesh(bb.surf(Color(0.5, 0.5, 0.5))); made.append([null, sm, rig.add(null, sm, Transform3D.IDENTITY)]) # not drawn: it keeps daylight from creeping round the edges
+		else: light.call(panes[0][0], panes[0][1], panes[-1][2], panes[-1][3], -t * 0.55)
 	else:
-		panes = Joinery.window(fb, hb, fr, R, o, t)
-		if y0 <= 0.3: _block(fr * Vector3((x0 + x1) * 0.5, y1 * 0.5, -t * 0.5), Vector3(W, y1, 0.08), turn)
-	put(fb, col, ("door:" if o.type == "door" else "window:") + o.id); put(hb, {"f": "satin", "c": o.get("metal", "#2a2826")}, "handle:" + o.id)
-	for p in panes: _pane(fr, p[0], p[1], p[2], p[3], p[4])
+		if out: light.call(x0, y0, x1, y1, -t * 0.55)
+		panes = Joinery.window(fb, hb, fr, R, o, t, leaves)
+		if y0 <= 0.3 and not goes: _block(fr * Vector3((x0 + x1) * 0.5, y1 * 0.5, -t * 0.5), Vector3(W, y1, 0.08), turn)
+	var name := ("door:" if door else "window:") + str(o.id); var metal := {"f": "satin", "c": o.get("metal", "#2a2826")}; put(fb, col, name); put(hb, metal, "handle:" + o.id); var gl := []
+	for p in panes: gl.append(_pane(fr, p[0], p[1], p[2], p[3], p[4]))
+	if goes:
+		var d := {"id": o.id, "o": o, "fr": fr, "R": R, "leaves": leaves, "k": 0.0, "want": 0.0, "link": links[-1], "at": fr * Vector3((x0 + x1) * 0.5, 0, -t * 0.5), "n": fr.basis.z, "w": W, "out": out}; doors[o.id] = d
+		for l in leaves: l.nodes = [put(l.b, col, name), put(l.h, metal, "handle:" + o.id)].filter(func(m): return m != null) + l.panes.map(func(i): return gl[i]); l.rest = l.nodes.map(func(m): return m.transform); l.block = _block(fr * Vector3((l.x0 + l.x1) * 0.5, y1 * 0.5, -0.045 if door else -t * 0.5), Vector3(l.x1 - l.x0, y1, 0.06), turn)
+	rooms = [r.id]; way = ""
+## Moves the leaves of a door to where they are when it is this far open
+func ajar(d: Dictionary, k: float) -> void:
+	d.k = k; var e := smoothstep(0.0, 1.0, k); var fr: Transform3D = d.fr
+	for i in d.leaves.size():
+		var l: Dictionary = d.leaves[i]; var m := Joinery.moved(d.o, d.leaves.size(), i, l.x0, l.x1, l.z, e, d.R); var t := fr * m * fr.affine_inverse(); (l.block as CollisionShape3D).disabled = not m.is_equal_approx(Transform3D.IDENTITY)
+		for n in l.nodes.size(): l.nodes[n].transform = t * (l.rest[n] as Transform3D)
 
-func _pane(fr: Transform3D, x0: float, y0: float, x1: float, y1: float, z: float) -> void:
-	var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(x1 - x0, y1 - y0); mi.mesh = q; mi.transform = fr * Transform3D(Basis.IDENTITY, Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, z)); mi.material_override = glass_mat(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 4; add_child(mi); glass.append(mi)
+## Which rooms can be seen from here: through open doorways, glass and open doors, each narrowing the view as a keyhole does
+func seen(cam: Camera3D, from: String) -> Dictionary:
+	var o := {from: true}; _look(cam, from, Rect2(-1, -1, 2, 2), o, [from], 0); return o
+func _look(cam: Camera3D, at_: String, view: Rect2, o: Dictionary, path: Array, deep: int) -> void:
+	if deep > 5: return
+	for l in links:
+		if l.a != at_ and l.b != at_ or l.solid and not (doors.has(l.id) and doors[l.id].k > 0.01): continue
+		var to: String = l.b if l.a == at_ else l.a
+		if to in path: continue
+		var r := _on_glass(cam, l.c); r = r.intersection(view); if r.size.x <= 0.0 or r.size.y <= 0.0: continue
+		o[to] = true; _look(cam, to, r, o, path + [to], deep + 1)
+static func _on_glass(cam: Camera3D, c: Array) -> Rect2: # where four corners come on the picture, from -1 to 1
+	var inv := cam.global_transform.affine_inverse(); var t := tan(deg_to_rad(cam.fov) * 0.5); var v := cam.get_viewport().get_visible_rect().size; var ar := v.x / v.y; var r := Rect2(); var n := 0; var behind := 0; var pts := []
+	for p in c: pts.append(inv * (p as Vector3))
+	for i in 4: # cut off what is behind the camera
+		var a: Vector3 = pts[i]; var b: Vector3 = pts[(i + 1) % 4]; var q := []
+		if a.z < -0.05: q.append(a)
+		else: behind += 1
+		if (a.z < -0.05) != (b.z < -0.05): q.append(a.lerp(b, (-0.05 - a.z) / (b.z - a.z)))
+		for e: Vector3 in q: var s := Vector2(e.x / -e.z / t / ar, e.y / -e.z / t); r = r.expand(s) if n else Rect2(s, Vector2.ZERO); n += 1
+	return r if behind < 4 else Rect2()
+## What is drawn. cut: looking into room `cur` from outside it, as into a doll's house; else only what can be seen from inside.
+var shown := ""
+func show_rooms(cut: bool, cur: String, see: Dictionary, near := {}) -> void: # near: windows and doors that stand between the camera and the room
+	var k := "%s %s %s %s" % [cut, cur, see.keys(), near.keys()]; if k == shown: return
+	shown = k
+	for m in made: if m[0]: _show(m[0], cut, see, near)
+	for g in glass: _show(g, cut, see, near)
+	for i in probes.size(): probes[i].visible = see.has(shape[i].id)
+func _show(m: MeshInstance3D, cut: bool, see: Dictionary, near: Dictionary) -> void:
+	var by: Array = m.get_meta("rooms", [""]); var kind: String = m.get_meta("key", "").get_slice(":", 0); var hull := by == [""] and kind not in ["deck", "ground"]
+	m.visible = by == [""] or by.any(func(b): return see.has(b)); if near.has(m.get_meta("way", "")): m.visible = false
+	if hull or kind == "ceiling": m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if cut else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+## Looking into a room from outside it: what is in the way, and what can be seen beyond it. [near, see]
+func into(cam: Camera3D, cur: String, deep: bool) -> Array:
+	var near := {}; var o := {cur: true}; var mid := Vector3.ZERO
+	for s in shape: if s.id == cur: mid = Vector3((s.lo.x + s.hi.x) * 0.5, s.y + 1.2, (s.lo.y + s.hi.y) * 0.5)
+	for l in links:
+		if l.a != cur and l.b != cur: continue
+		var n: Vector3 = l.n * (1.0 if l.a == cur else -1.0) # into the room
+		if (cam.global_position - l.c[0] as Vector3).dot(n) < 0.0: near[l.id] = 1; continue
+		var to: String = l.b if l.a == cur else l.a
+		if deep and to != "" and (not l.solid or doors.has(l.id) and doors[l.id].k > 0.01): var r := _on_glass(cam, l.c).intersection(Rect2(-1, -1, 2, 2)); if r.size.x > 0 and r.size.y > 0: o[to] = true; _look(cam, to, r, o, [cur, to], 1)
+	return [near, o]
+
+func _pane(fr: Transform3D, x0: float, y0: float, x1: float, y1: float, z: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(x1 - x0, y1 - y0); mi.mesh = q; mi.transform = fr * Transform3D(Basis.IDENTITY, Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, z)); mi.material_override = glass_mat(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 4; mi.set_meta("rooms", rooms); mi.set_meta("way", way); add_child(mi); glass.append(mi); return mi
 static var _glass: ShaderMaterial
 static func glass_mat() -> ShaderMaterial:
 	if not _glass: _glass = ShaderMaterial.new(); _glass.shader = load("res://src/fx/glass.gdshader")
@@ -123,14 +188,15 @@ func _outside(st: Dictionary, y: float, top: bool) -> void:
 		for q in [[rt, x.get("roofc", {"f": "satin", "c": "#2b2b2c"}), "roof"], [re, trim, "fascia"], [ru, x.get("soffit", {"f": "satin", "c": "#e9e6df"} if x.get("roof", "flat") != "flat" else trim), "soffit"], [rw, x.wall, "outside:gable"]]:
 			var mi := put(q[0], q[1], q[2]); if mi: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED; outs.append(mi)
 
+var deck_at: Array[Rect2] = []
+func decked(q: Vector2) -> bool: return deck_at.any(func(r): return r.has_point(q))
 func _ground() -> void:
 	var lo := Vector2(1e9, 1e9); var hi := -lo
 	for s in shape: lo = lo.min(s.lo); hi = hi.max(s.hi)
-	var d := Buf.new(); var dk: float = h.exterior.get("deckw", 3.0); d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - dk - 0.2), Vector3(hi.x + 0.3, -0.02, lo.y - 0.12), "xXYzZ", 0.22); d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - 0.12), Vector3(lo.x - 0.12, -0.02, hi.y + 0.2), "xYZ", 0.22); var m := put(d, h.exterior.deck, "deck"); m.set_meta("floor", true)
-	_block(Vector3((lo.x + hi.x) * 0.5, -0.12, (lo.y + hi.y) * 0.5), Vector3(hi.x - lo.x + 14, 0.2, hi.y - lo.y + 14))
-	var g := Buf.new(); g.sheet(Vector3(0, -0.3, 0), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(-15, 15, [lo.x - dk, hi.x + 0.3], 0.8, 0.1), Buf.lines(-12, 12, [-lo.y + dk, -hi.y], 0.8, 0.1)); var mg := put(g, {"f": "grass"}, "ground", true); mg.layers = 1; world.plant(lo, hi, dk)
+	var d := Buf.new(); var dk: float = h.exterior.get("deckw", 3.0); d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - dk - 0.2), Vector3(hi.x + 0.3, -0.02, lo.y - 0.12), "xXYzZ", 0.22); d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - 0.12), Vector3(lo.x - 0.12, -0.02, hi.y + 0.2), "xYZ", 0.22); deck_at = [Rect2(lo.x - dk, lo.y - dk - 0.2, hi.x + 0.3 - lo.x + dk, dk + 0.25), Rect2(lo.x - dk, lo.y - dk - 0.2, dk + 0.1, hi.y + 0.4 - lo.y + dk)]; var m := put(d, h.exterior.deck, "deck"); m.set_meta("floor", true)
+	var pad := Rect2(lo.x - dk - 5.0, lo.y - dk - 5.0, hi.x - lo.x + dk + 10.0, hi.y - lo.y + dk + 10.0); world.level(pad)
+	var g := Buf.new(); g.sheet(Vector3(0, -0.3, 0), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(pad.position.x, pad.end.x, [lo.x - dk, hi.x + 0.3], 0.8, 0.1), Buf.lines(-pad.end.y, -pad.position.y, [-lo.y + dk, -hi.y], 0.8, 0.1)); var mg := put(g, {"f": "grass"}, "ground", true); mg.layers = 1; mg.material_override = world.ground if world.ground else mg.material_override; world.plant(lo, hi, dk)
 
-## Hide what stands between an outside camera and the room
 ## Give a wall, floor or ceiling another finish, without building anything again. key: "wall:room:wall", "floor:room", "ceiling:room"
 func refinish(key: String, fin: Dictionary) -> void:
 	for m in made:
@@ -139,6 +205,4 @@ func refinish(key: String, fin: Dictionary) -> void:
 		if not m[0].has_meta("avg0"): m[0].set_meta("avg0", m[0].get_meta("avg"))
 		var a: Color = m[0].get_meta("avg0"); var b := Cat.average(fin); m[0].material_override = Cat.surface(fin); m[0].set_meta("avg", b); rig.g.look_inst(m[2], Color(b.r / maxf(a.r, 0.01), b.g / maxf(a.g, 0.01), b.b / maxf(a.b, 0.01)), 0.0, true, -1)
 func mark(key: String) -> void: # a light touch of colour on the chosen surface
-	for m in made.filter(func(x): return x[0] != null): var k: String = m[0].get_meta("key"); m[0].set_instance_shader_parameter("picked", 1.0 if k == key or key and k == key.replace("wall:", "mould:") else 0.0)
-func peek(on: bool) -> void:
-	for m in outs + ceils: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+	for m in made.filter(func(x): return x[0] != null): var k: String = m[0].get_meta("key"); m[0].set_instance_shader_parameter("picked", 1.0 if k == key or key and k == key.replace("wall:", "mould:") or key.begins_with("outside") and k.begins_with("outside") else 0.0)

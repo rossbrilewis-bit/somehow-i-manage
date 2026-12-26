@@ -4,7 +4,7 @@ const TABS := [["sofa", "Furniture", ["sofa", "armchair", "ottoman", "coffee tab
 const NAMES := {"sofa": "Sofas", "armchair": "Armchairs", "ottoman": "Ottomans", "coffee table": "Coffee tables", "side table": "Side tables", "storage": "Cabinets", "shelf": "Shelves", "dining": "Dining", "tech": "Tech", "lamp": "Lamps", "light": "Ceiling and wall lights", "joinery": "Fitted cabinets", "plant": "Plants", "decor": "Objects", "plan": "Plan", "kitchen": "Units", "stool": "Stools", "cookware": "Pots and food", "cushion": "Cushions", "mirror": "Mirrors", "art": "Art", "rug": "Rugs", "made": "Curtains and panels"}
 const T_WALLS := 5; const T_OPEN := 6; const T_STORE := 7
 const HOURS := {"morning": "sunrise", "day": "sun", "evening": "sunset", "night": "moon"}
-var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"; var unit := 0; var whole := true; var room_kind := "living"; var cams: PanelContainer; var b_cam: Button; var b_reset: Button; var meas: PanelContainer; var mixing := false
+var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"; var unit := 0; var whole := true; var room_kind := "living"; var cams: PanelContainer; var plan_: PanelContainer; var b_rooms: Button; var b_cam: Button; var b_reset: Button; var meas: PanelContainer; var mixing := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; theme = UI.theme(); shade = TextureRect.new(); shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT); shade.mouse_filter = MOUSE_FILTER_IGNORE; shade.stretch_mode = TextureRect.STRETCH_SCALE; shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shade.visible = false; add_child(shade)
@@ -41,10 +41,10 @@ func close_ask() -> bool:
 	var had := over.get_child_count() > 0; UI.clear(over); return had
 func _say(c: Control, s: String) -> Label: var l := UI.label(s, 17, UI.SOFT); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.add_child(l); return l
 func ask_new() -> void:
-	var k := room_kind == "kitchen"; var c := _ask("A new room", 660); _say(c, "Start with the finished room and change it, or with an empty one. The house stands at Fernhill, above Lake Wakatipu."); var rk := UI.row(); c.add_child(rk)
-	for q in [["living", "Living room"], ["kitchen", "Kitchen and dining"]]: rk.add_child(UI.pill(q[1], func(): room_kind = q[0]; ask_new(), room_kind == q[0]))
-	var e := LineEdit.new(); e.text = "Fernhill Kitchen" if k else "Fernhill House"; e.max_length = 32; e.name = "NameBox"; e.select_all_on_focus = true; c.add_child(e); var r := UI.row(); c.add_child(r)
-	r.add_child(UI.pill("Furnished", func(): _make(Demo.kitchen() if k else Demo.room(), e.text), true)); r.add_child(UI.pill("Empty", func(): _make(House.kitchen() if k else House.starter(), e.text)))
+	var k := room_kind == "kitchen"; var w := room_kind == "whole"; var c := _ask("A new home", 660); _say(c, "Start with it furnished and change it, or with it empty. The house stands at Fernhill, above Lake Wakatipu."); var rk := UI.row(); c.add_child(rk)
+	for q in [["living", "Living room"], ["kitchen", "Kitchen and dining"], ["whole", "Whole house"]]: rk.add_child(UI.pill(q[1], func(): room_kind = q[0]; ask_new(), room_kind == q[0]))
+	var e := LineEdit.new(); e.text = "Lakeside House" if w else "Fernhill Kitchen" if k else "Fernhill House"; e.max_length = 32; e.name = "NameBox"; e.select_all_on_focus = true; c.add_child(e); var r := UI.row(); c.add_child(r)
+	r.add_child(UI.pill("Furnished", func(): _make(Demo.whole() if w else Demo.kitchen() if k else Demo.room(), e.text), true)); r.add_child(UI.pill("Empty", func(): _make(House.whole() if w else House.kitchen() if k else House.starter(), e.text)))
 func _make(h: Dictionary, n: String) -> void: h.name = n.strip_edges() if n.strip_edges() else "My house"; close_ask(); main.enter(h)
 func ask_house(h: Dictionary) -> void:
 	var c := _ask(h.name); var e := LineEdit.new(); e.text = h.name; e.max_length = 32; c.add_child(e); var r := UI.row(); c.add_child(r); r.add_child(UI.pill("Save name", func(): var x: Dictionary = Store.load_house(h.id); x.name = e.text.strip_edges() if e.text.strip_edges() else h.name; Store.save(x); close_ask(); home(), true)); var d := UI.pill("Delete house", func(): ask_delete(h)); r.add_child(d)
@@ -91,20 +91,61 @@ func toast(s: String) -> void:
 
 # ---- decorating
 func design() -> void:
-	_wipe("design"); cams = null; var l := UI.row(10); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("chevron-left", "My houses", main.leave)); b_undo = UI.round("undo-2", "Undo", main.undo); l.add_child(b_undo); b_redo = UI.round("redo-2", "Redo", main.redo); l.add_child(b_redo)
+	_wipe("design"); cams = null; plan_ = null; b_rooms = null; var l := UI.row(10); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("chevron-left", "My houses", main.leave)); b_undo = UI.round("undo-2", "Undo", main.undo); l.add_child(b_undo); b_redo = UI.round("redo-2", "Redo", main.redo); l.add_child(b_redo)
 	var m := UI.sheet(5, 34); pin(m, 0.5, 0); page.add_child(m); m.name = "Hours"; var hr := UI.row(2); m.add_child(hr)
 	for t in World.ORDER: var b := UI.round(HOURS[t], t.capitalize(), func(): _busy(true); main.time(t); _hours(), 50); hr.add_child(b); hours[t] = b
 	busy_l = UI.sheet(10, 16); busy_l.name = "Busy"; busy_l.mouse_filter = MOUSE_FILTER_IGNORE; busy_l.add_child(UI.label("Changing the light", 15, UI.SOFT)); pin(busy_l, 0.5, 0, 0, 72); busy_l.visible = false; page.add_child(busy_l)
 	var r := UI.row(10); pin(r, 1, 0); page.add_child(r); r.name = "TopRight"; b_reset = UI.pill("Reset view", main.reset_view, false, "refresh-cw", 58); UI.skin(b_reset, UI.PAPER, 29, UI.INK, 6); for q in ["normal", "hover", "pressed"]: var x: StyleBoxFlat = b_reset.get_theme_stylebox(q); x.content_margin_left = 18; x.content_margin_right = 20
-	r.add_child(b_reset); b_reset.visible = false; b_cam = UI.round("video", "Camera angle", _cams); r.add_child(b_cam); r.add_child(UI.round("footprints", "Walk around", main.walk)); r.add_child(UI.round("camera", "Photo", main.photo)); r.add_child(UI.round("settings", "Settings", ask_settings))
+	r.add_child(b_reset); b_reset.visible = false; if main.stage.shell.shape.size() > 1: b_rooms = UI.round("map", "Rooms", _rooms); r.add_child(b_rooms)
+	b_cam = UI.round("video", "Camera angle", _cams); r.add_child(b_cam); r.add_child(UI.round("footprints", "Walk around", main.walk)); r.add_child(UI.round("camera", "Photo", main.photo)); r.add_child(UI.round("settings", "Settings", ask_settings))
 	var rail := UI.sheet(5, 34); pin(rail, 1, 1); rail.name = "Rail"; page.add_child(rail); var rv := UI.col(2); rail.add_child(rv)
 	for i in TABS.size(): var b := UI.round(TABS[i][0], TABS[i][1], func(): open_tab(-1 if tab == i else i), 56); rv.add_child(b); tabs.append(b)
 	refresh()
 ## The list of camera angles, under its button. It stays open, so that tapping "Corner view" again goes on to the next corner.
 func _cams() -> void:
 	if cams and is_instance_valid(cams): close_cams(); return
-	close_pop(); if tab >= 0: open_tab(-1)
+	close_pop(); close_rooms(); if tab >= 0: open_tab(-1)
 	cams = UI.sheet(8, 22); cams.name = "Cameras"; pin(cams, 1, 0, 0, 70); page.add_child(cams); views()
+## The floor plan: tap a room to go there
+func _rooms() -> void:
+	if plan_ and is_instance_valid(plan_): close_rooms(); return
+	close_pop(); close_cams(); if tab >= 0: open_tab(-1)
+	plan_ = UI.sheet(14, 22); plan_.name = "Rooms"; pin(plan_, 1, 0, 0, 70); page.add_child(plan_); var c := UI.col(10); plan_.add_child(c); var r: Rect2 = main.bounds(); var k := minf(520.0 / r.size.x, 300.0 / r.size.y); var m := Plan.new(); m.name = "Plan"; m.main = main; m.k = k; m.lo = r.position; m.custom_minimum_size = r.size * k; m.size_flags_horizontal = SIZE_SHRINK_CENTER; c.add_child(m); var q := UI.row(8); c.add_child(q)
+	q.add_child(UI.pill("From outside", func(): close_rooms(); main.look_from("out"), main.view == "out", "house", 48)); var say := UI.label("Tap a room to go there", 15, UI.SOFT); say.size_flags_vertical = SIZE_SHRINK_CENTER; q.add_child(say); UI.lit(b_rooms, true)
+func close_rooms() -> bool:
+	var had := plan_ != null and is_instance_valid(plan_)
+	if had: page.remove_child(plan_); plan_.queue_free()
+	plan_ = null; if b_rooms and is_instance_valid(b_rooms): UI.lit(b_rooms, false)
+	return had
+class Plan extends Control:
+	var main: Main; var k := 20.0; var lo := Vector2.ZERO; var from := Vector2(-1, -1)
+	func at(id: String) -> Vector2:
+		for s in main.stage.shell.shape: if s.id == id: return global_position + (middle(s) - lo) * k
+		return Vector2.ZERO
+	static func middle(s: Dictionary) -> Vector2: # where the name fits best
+		var best: Vector2 = (s.lo + s.hi) * 0.5; var room := -1.0
+		for i in 140:
+			var q := Vector2(lerpf(s.lo.x, s.hi.x, fposmod(0.5 + i * 0.7549, 1.0)), lerpf(s.lo.y, s.hi.y, fposmod(0.5 + i * 0.5698, 1.0))); if not Geometry2D.is_point_in_polygon(q, s.poly): continue
+			var d := 1e9
+			for e in s.edges: d = minf(d, Geometry2D.get_closest_point_to_segment(q, e.a, e.b).distance_to(q))
+			d -= q.distance_to((s.lo + s.hi) * 0.5) * 0.12
+			if d > room: room = d; best = q
+		return best
+	func _draw() -> void:
+		for s in main.stage.shell.shape:
+			var p := PackedVector2Array(); for v in s.poly: p.append((v - lo) * k)
+			var on: bool = s.id == main.stage.room.id and main.view != "out"; draw_colored_polygon(p, UI.GREEN if on else UI.MIST)
+		for s in main.stage.shell.shape:
+			var on: bool = s.id == main.stage.room.id and main.view != "out"; var r := House.room(main.house, s.id); var f := UI.bold; var words: PackedStringArray = str(r.get("name", "")).replace(" and ", " & ").split(" "); var c := (middle(s) - lo) * k; var lines := PackedStringArray([""])
+			for w in words:
+				if lines[-1] and f.get_string_size(lines[-1] + " " + w, 0, -1, 14).x > maxf(70.0, (s.hi.x - s.lo.x) * k - 14.0): lines.append(w)
+				else: lines[-1] = (lines[-1] + " " + w).strip_edges()
+			for i in lines.size(): var w := f.get_string_size(lines[i], 0, -1, 14).x; draw_string(f, c + Vector2(-w * 0.5, 5 + (i - (lines.size() - 1) * 0.5) * 17), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE if on else UI.INK)
+	func _gui_input(e: InputEvent) -> void:
+		if not (e is InputEventScreenTouch or e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT): return
+		if e.pressed: from = e.position; accept_event(); return
+		accept_event(); if from.distance_to(e.position) > 20: return
+		for s in main.stage.shell.shape: if Geometry2D.is_point_in_polygon(lo + e.position / k, s.poly): var id: String = s.id; (func(): main.hud.close_rooms(); main.go(id)).call_deferred(); return
 func close_cams() -> bool:
 	var had := cams != null and is_instance_valid(cams)
 	if had: page.remove_child(cams); cams.queue_free()
@@ -114,9 +155,9 @@ func views() -> void:
 	if b_cam and is_instance_valid(b_cam): UI.lit(b_cam, main.view != "free" or cams != null)
 	if not cams or not is_instance_valid(cams): return
 	UI.clear(cams); var c := UI.col(6); c.custom_minimum_size.x = 264; cams.add_child(c); var n: int = main.corners().size()
-	for q in [["corner", "cuboid", "Corner %d of %d" % [main.spot + 1, n] if main.view == "corner" else "Corner view"], ["top", "scan", "Top down"], ["free", "move", "Free view"]]:
+	for q in [["corner", "cuboid", "Corner %d of %d" % [main.spot + 1, n] if main.view == "corner" else "Corner view"], ["top", "scan", "Top down"], ["free", "move", "Free view"], ["out", "house", "From outside"]]:
 		var b := UI.pill(q[2], func(): main.look_from(q[0]), main.view == q[0], q[1], 54); b.name = "View_" + q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(b)
-	var say := UI.label("Tap the corner again for the next one" if main.view == "corner" else "Pinch to zoom, drag to look around", 14, UI.SOFT); say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; say.custom_minimum_size.y = 26; c.add_child(say)
+	var say := UI.label("Tap the corner again for the next one" if main.view == "corner" else "Tap a wall or the roof to change it" if main.view == "out" else "Pinch to zoom, drag to look around", 14, UI.SOFT); say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; say.custom_minimum_size.y = 26; c.add_child(say)
 ## Size and angle beside the fingers while a piece is being pinched
 func measure(s: String, at: Vector2) -> void:
 	if s == "":
@@ -130,7 +171,8 @@ func quiet(on: bool) -> void: page.modulate.a = 0.25 if on else 1.0 # while a pi
 func refresh() -> void:
 	if which != "design" or not b_undo: return
 	b_undo.disabled = main.past.is_empty(); b_redo.disabled = main.future.is_empty(); b_undo.modulate.a = 0.45 if b_undo.disabled else 1.0; b_redo.modulate.a = 0.45 if b_redo.disabled else 1.0; _hours()
-	for i in tabs.size(): UI.lit(tabs[i], i == tab); for q in ["normal", "hover", "pressed"]: tabs[i].get_theme_stylebox(q).shadow_size = 0
+	if main.view == "out" and tab >= 0 and tab not in [T_WALLS, T_OPEN]: open_tab(-1); return
+	for i in tabs.size(): tabs[i].visible = main.view != "out" or i in [T_WALLS, T_OPEN]; UI.lit(tabs[i], i == tab); for q in ["normal", "hover", "pressed"]: tabs[i].get_theme_stylebox(q).shadow_size = 0
 	_tools()
 	if tab == T_STORE or tab >= 0 and kind == "plan": _fill()
 func _tools() -> void:
@@ -404,7 +446,7 @@ func _swatches(does: Callable, wide := 10, now := "") -> Control:
 
 # ---- the catalogue
 func open_tab(i: int, keep := false) -> void:
-	tab = i; close_pop(); close_cams(); mixing = false
+	tab = i; close_pop(); close_cams(); close_rooms(); mixing = false
 	if not keep: swapping = ""
 	if drawer: page.remove_child(drawer); drawer.queue_free(); drawer = null
 	if i < 0: main.stage.shell.mark(""); refresh(); return
@@ -421,7 +463,7 @@ func _chips(list: Array, now: String, does: Callable) -> Control:
 func _fill() -> void:
 	if not drawer or tab < 0: return
 	var old: ScrollContainer = body.find_child("Goods", true, false); var was := [tab, kind, group, sort, style]; var y: int = old.scroll_vertical if old and body.get_meta("was", []) == was else 0; body.set_meta("was", was)
-	UI.clear(body); body.add_child(UI.label("Swap for" if swapping else TABS[tab][1], 24, UI.INK, UI.serif))
+	UI.clear(body); body.add_child(UI.label("Swap for" if swapping else "Outside" if tab == T_WALLS and main.view == "out" else TABS[tab][1], 24, UI.INK, UI.serif))
 	if y: (func(): var g := body.find_child("Goods", true, false); if g: await get_tree().process_frame; if is_instance_valid(g): g.scroll_vertical = y).call_deferred()
 	if tab == T_WALLS: _surfaces(); return
 	if tab == T_OPEN: _openings(); return
@@ -452,12 +494,14 @@ func _store() -> void:
 		for c in b.pressed.get_connections(): b.pressed.disconnect(c.callable)
 		b.pressed.connect(func(): main.unstore(i)); g.add_child(b)
 func surface(key: String) -> void: # a wall, the floor or the ceiling was tapped
+	var a := key.get_slice(":", 0)
+	if a in OUT: outside = OUT[a]
 	group = {"wall": "walls", "floor": "floor", "ceiling": "ceiling"}.get(key.get_slice(":", 0), "walls"); band = "low" if key.ends_with(":low") else ""
 	if tab != T_WALLS: open_tab(T_WALLS); main.stage.shell.mark(key)
 	else: _fill()
 func _target() -> String:
-	var k := main.surface.trim_suffix(":low"); var r: String = main.stage.shell.shape[0].id; var w: Array = main.stage.shell.walls.keys()
-	if group == "walls": return k if k.begins_with("wall") else w[0]
+	var k := main.surface.trim_suffix(":low"); var r: String = main.stage.room.id; var w: Array = main.stage.shell.walls.keys().filter(func(q): return q.get_slice(":", 1) == r)
+	if group == "walls": return k if k.begins_with("wall:" + r + ":") else w[0]
 	return ("floor:" if group == "floor" else "ceiling:") + r
 func _whole() -> Dictionary:
 	var a := _target().split(":"); var f: Dictionary = House.room(main.house, a[1]).finish; return f.walls.get(a[2], f.walls.all) if a[0] == "wall" else f[a[0]]
@@ -466,7 +510,27 @@ func _now() -> Dictionary: return _whole().low if _low() else _whole()
 func _one() -> bool: return main.surface.begins_with("wall") and not wall_all
 const SORTS := {"paint": "Paint", "paper": "Wallpaper", "wood": "Panels", "hard": "Tiles and stone"}
 func _sort(k: String) -> String: return "paint" if k in ["paint", "lime", "satin"] else "paper" if int(Cat.finishes[k].pattern) == 10 or k == "grasscloth" else "wood" if k in ["ribbed", "beadboard", "shiplap", "oakslat", "walnutslat"] else "hard"
+const OUT := {"outside": "wall", "roof": "roofc", "fascia": "trim", "soffit": "trim", "deck": "deck", "door": "wall", "window": "wall"}
+const PARTS := [["wall", "Walls"], ["roofc", "Roof"], ["trim", "Edges and gutters"], ["soffit", "Under the eaves"], ["deck", "Deck"]]
+const LIKE := {"wall": {"f": "weatherboard", "c": "#ece5d8"}, "roofc": {"f": "steelroof", "c": "#2b2d2e"}, "trim": {"f": "satin", "c": "#2b2b2c"}, "soffit": {"f": "satin", "c": "#e9e6df"}, "deck": {"f": "deck"}}
+var outside := "wall"
+## Cladding, roof shape and colours
+func _outdoors() -> void:
+	var x: Dictionary = main.house.exterior; body.add_child(_chips(PARTS, outside, func(k): outside = k; _fill())); var s := UI.scroll(); s.size_flags_vertical = SIZE_EXPAND_FILL; s.name = "Goods"; body.add_child(s); var c := UI.col(10); c.size_flags_horizontal = SIZE_EXPAND_FILL; c.mouse_filter = MOUSE_FILTER_PASS; s.add_child(c); var now: Dictionary = x.get(outside, LIKE[outside]); var f: Dictionary = Cat.finishes.get(now.f, Cat.finishes.paint); var set_ := func(fin: Dictionary) -> void: main.outer({outside: fin}); _fill()
+	if outside == "roofc":
+		c.add_child(UI.label("Shape", 17, UI.INK, UI.bold)); var ks := []; for k in Roof.KINDS: ks.append([k, Roof.KINDS[k]])
+		var kind_: String = x.get("roof", "flat"); c.add_child(_chips(ks, kind_, func(k): main.outer({"roof": k, "pitch": {"flat": 2, "mono": 8, "gable": 24, "hip": 22}[k]}); _fill()))
+		if kind_ != "flat":
+			_slider(c, "Slope", 4.0 if kind_ == "mono" else 12.0, 20.0 if kind_ == "mono" else 48.0, float(x.get("pitch", 24)), func(v): main.outer({"pitch": roundf(v)}), "°"); var r: Control = c.get_child(-1); r.get_child(0).custom_minimum_size.x = 56; r.get_child(1).custom_minimum_size.x = 210
+		_narrow(c, "Eaves", 0.0, 1.2, float(x.get("eave", 0.6)), func(v): main.outer({"eave": snappedf(v, 0.05)}))
+	if f.o.has("own"): c.add_child(_swatches(func(col): set_.call({"f": now.f, "c": col}), 7))
+	var g := _grid(c); var use: String = {"wall": "x", "roofc": "r", "deck": "o"}.get(outside, "")
+	for k in Cat.finishes:
+		f = Cat.finishes[k]; if use == "" or use not in f.use: continue
+		var fin := {"f": k, "c": now.get("c", LIKE[outside].get("c", "#ece5d8"))} if f.o.has("own") else {"f": k}; var b := _ware(k, f.name, UI.money(f.price) + " a m²", _thumb("f_" + k), "paint-roller"); b.name = "Finish_" + k; _then(b, func(): set_.call(fin)); g.add_child(b)
+		if k == now.f: UI.skin(b, UI.MIST, 12, UI.INK, 0, UI.GREEN)
 func _surfaces() -> void:
+	if main.view == "out": _outdoors(); return
 	body.add_child(_chips([["walls", "Walls"], ["floor", "Floor"], ["ceiling", "Ceiling"]], group, func(k): group = k; band = ""; main.surface = ""; main.stage.shell.mark(""); _fill()))
 	var now := _now(); var s := UI.scroll(); s.size_flags_vertical = SIZE_EXPAND_FILL; s.name = "Goods"; body.add_child(s); var c := UI.col(10); c.size_flags_horizontal = SIZE_EXPAND_FILL; c.mouse_filter = MOUSE_FILTER_PASS; s.add_child(c); var f: Dictionary = Cat.finishes.get(now.f, Cat.finishes.paint)
 	if group == "walls":
@@ -531,6 +595,7 @@ func close_top() -> bool: # Back closes the topmost thing first
 	if close_ask(): return true
 	if close_pop(): return true
 	if close_cams(): return true
+	if close_rooms(): return true
 	if tab >= 0: open_tab(-1); return true
 	return false
 func stick_show(a: Vector2, v: Vector2) -> void: stick_n = a; stick_v = v; ring.queue_redraw()

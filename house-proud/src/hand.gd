@@ -1,6 +1,6 @@
 class_name Hand extends RefCounted
 ## Finds what a finger points at, and where a piece of furniture may stand.
-var stage: Stage
+var stage: Stage; var outdoors := false # the camera is in the garden: walls, roof and deck are what is tapped
 func _init(s: Stage) -> void: stage = s
 
 ## What is under the finger: {piece} or {key} with pos and normal. Looks through roofs, ceilings and the backs of walls.
@@ -17,9 +17,10 @@ func pick(o: Vector3, d: Vector3, skip: Piece = null, want := "") -> Dictionary:
 			go = true
 		else:
 			h.key = node.get_meta("key"); var kind: String = h.key.get_slice(":", 0)
+			if outdoors and want == "" and skip == null: if kind in ["roof", "fascia", "soffit", "outside", "deck", "door", "window"]: return h
 			if kind == "wall" and stage.shell.walls.has(h.key): go = stage.shell.walls[h.key].n.dot(d) > 0
 			elif kind == "ceiling": go = d.y < 0
-			elif kind in ["roof", "fascia", "soffit", "outside", "ground", "deck", "trim", "door", "window", "mould", "dado", "handle"]: go = true
+			elif kind in ["roof", "fascia", "soffit", "outside", "ground", "deck", "trim", "sill", "door", "window", "mould", "dado", "handle"]: go = true
 			if not go and (want == "" or want == kind or want == "top" and kind == "floor"): return h
 			go = true
 		if go: o = h.pos + d * 0.004; far -= h.t

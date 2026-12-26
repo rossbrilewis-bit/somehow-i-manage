@@ -42,6 +42,7 @@ func light() -> void: await until(func(): return not main.stage.rig.working(), "
 
 func run() -> void:
 	await rest(5); say(main.mode == "home", "starts on the first screen"); await pic("home"); await press("New"); await rest(1); await pic("new")
+	if "house" in parts: await press("WholeHouse"); await rest(3)
 	if not await press("Furnished"): return done()
 	await rest(3); await pic("loading")
 	if not await until(func(): return main.mode == "design", "the room opens", 100): return done()
@@ -56,6 +57,7 @@ func run() -> void:
 	if want("into"): await into_part()
 	if want("colour"): await colour_part()
 	if want("save"): await save_part()
+	if "house" in parts: await house_part()
 	if want("kitchen"): await kitchen_part()
 	done()
 func done() -> void: print("%d checks, %d failed" % [n, bad]); get_tree().quit(1 if bad else 0)
@@ -65,7 +67,10 @@ func press_in(row: String, words: String) -> bool: # a word in one of the rows t
 	if not r: say(false, "no row called " + row); return false
 	for b in r.find_children("*", "Button", true, false):
 		if b.text == words:
-			if r is ScrollContainer: r.ensure_control_visible(b)
+			var up: Node = b.get_parent()
+			while up and up != r.get_parent():
+				if up is ScrollContainer: up.ensure_control_visible(b)
+				up = up.get_parent()
 			await rest(2); await tap(b.get_global_rect().get_center()); return true
 	say(false, "nothing called %s in %s" % [words, row]); return false
 func runs() -> Array: return main.house.items.filter(func(i): return i.has("units"))
@@ -227,3 +232,30 @@ func colour_part() -> void:
 	say(none.is_empty(), "all %d things can have another colour %s" % [Cat.items.size() + Craft.INFO.size(), none])
 	await press("Lighting"); await press("Lamps"); await rest(3); await press("Add_lamp_tripod"); await rest(5); main.hud.open_tab(-1); await rest(3); var id: String = main.chosen.it.id; await press("Colour"); await rest(2); await press_in("PartRow", "Shade"); await rest(2); await pic("shade"); var sw := main.hud.pop.find_children("C*", "Button", true, false).filter(func(b): return b.name.length() == 7); if sw: await tap(sw[12].get_global_rect().get_center())
 	await rest(3); say(main.stage.pieces[id].it.has("tint3"), "the lampshade takes a colour"); await press_in("PartRow", "Light"); await rest(2); await pic("light"); await press("Daylight"); await rest(2); say(absf(main.stage.pieces[id].it.get("lamp", {}).get("k", 0) - 5500) < 1, "the light can be cooler"); await press_in("PartRow", "Stand"); await rest(2); await press("Mix"); await rest(2); await pic("mix"); var m := find("Mix_0"); var r := m.get_global_rect(); await drag(Vector2(r.position.x + 8, r.get_center().y), Vector2(r.position.x + r.size.x * 0.6, r.get_center().y)); await rest(3); say(main.stage.pieces[id].it.has("tint"), "and a colour can be mixed: " + str(main.stage.pieces[id].it.get("tint"))); await press("Original"); await rest(2); say(not main.stage.pieces[id].it.has("tint") and main.stage.pieces[id].it.has("tint3"), "its own colour comes back"); main.hud.mixing = false
+
+func steer(yaw_deg: float, secs: float) -> void: # walk that way with the thumb held forward
+	main.head = Vector2(deg_to_rad(yaw_deg), 0); var v := get_viewport().get_visible_rect().size; var a := Vector2(v.x * 0.2, v.y * 0.6); finger(a, true); await rest(1); slide(a, a + Vector2(0, -80)); var t := 0.0
+	while t < secs: await get_tree().process_frame; t += minf(0.1, get_process_delta_time())
+	finger(a + Vector2(0, -80), false); await rest(3)
+func at_plan(id: String) -> String: return main._room_of(main.body.position + Vector3.UP)
+func house_part() -> void:
+	var st := main.stage; say(st.shell.shape.size() == 11, "eleven rooms (%d)" % st.shell.shape.size()); await press("Rooms"); await rest(3); var plan: Control = find("Plan"); await pic("rooms")
+	if not plan: say(false, "the floor plan opens"); return
+	await tap(plan.at("master")); await rest(4); say(st.room.id == "master" and find("Plan") == null, "a tap on the plan goes to the main bedroom (%s)" % st.room.id); await light(); await pic("master")
+	say(main._room_of(main.target + Vector3.UP * 0.3) == "master", "the camera looks into it")
+	for id in ["kitchen", "hall", "bath", "bed2", "study", "garage"]: await press("Rooms"); await rest(2); await tap(find("Plan").at(id)); await rest(3); say(st.room.id == id, "to the " + id); await light(); await pic("room_" + id)
+	await press("CameraAngle"); await rest(2); await press("View_corner"); await rest(20); say(main.view == "corner" and Rect2(st.room.lo, st.room.hi - st.room.lo).grow(0.1).has_point(Vector2(main.eye.x, main.eye.z)), "the corner view is of this room")
+	await press("View_out"); await rest(6); say(main.view == "out" and st.shell.shown.begins_with("false"), "the house from outside"); await pic("outside"); var v := get_viewport().get_visible_rect().size
+	main.hud.close_cams(); var wall := Vector2.ZERO
+	for i in 400: var q := Vector2(v.x * (0.12 + 0.5 * fmod(i * 0.7549, 1.0)), v.y * (0.3 + 0.5 * fmod(i * 0.5698, 1.0))); var h := main.hand.pick(main.cam.project_ray_origin(q), main.cam.project_ray_normal(q)); if h.has("key") and h.key.begins_with("outside") and main.opening_at(main.cam.project_ray_origin(q), main.cam.project_ray_normal(q)).is_empty(): wall = q; break
+	await tap(wall); await rest(4); say(main.surface.begins_with("outside") and find("Drawer") != null, "a tap on the wall offers cladding (%s)" % main.surface); await pic("cladding")
+	await press("Finish_boardbatten"); await rest(4); say(main.house.exterior.wall.f == "boardbatten", "new cladding"); await press_in("Drawer", "Roof"); await rest(3); await press_in("Drawer", "Hip"); await rest(4); say(main.house.exterior.roof == "hip", "a hip roof"); await press("Finish_tileroof"); await rest(3); say(main.house.exterior.roofc.f == "tileroof", "a tiled roof"); await light(); main.hud.open_tab(-1); await rest(2); await pic("outside2")
+	for i in 3: await press("Undo"); await rest(3)
+	say(main.house.exterior.roof == "gable" and main.house.exterior.wall.f == "cedarnat", "undo puts it all back")
+	await press("Rooms"); await rest(2); await tap(find("Plan").at("living")); await rest(4); say(st.room.id == "living" and main.view == "free", "back indoors")
+	await press("WalkAround"); await rest(4); main.body.position = Vector3(-2.2, 0.02, 2.0); await steer(180, 1.6); say(at_plan("") == "hall", "walks through the open doorway into the hall (%s)" % at_plan("")); await pic("walk_hall")
+	main.body.position = Vector3(5.3, 0.02, 3.7); await rest(3); var d: Dictionary = st.shell.doors.values().filter(func(q): return q.at.distance_to(Vector3(5.2, 0, 3.0)) < 0.4)[0]; await until(func(): return d.k > 0.95, "the door opens by itself", 8); say(d.k > 0.95, "a door opens when you come to it"); await pic("walk_door"); main.body.position.x = d.at.x; await steer(0, 1.4); say(at_plan("") == "kitchen", "and you walk through it (%s)" % at_plan(""))
+	main.body.position = Vector3(2.0, 0.02, -1.0); await steer(90, 1.0); await until(func(): return d.k < 0.05, "the door closes", 8); say(d.k < 0.05, "it closes behind you")
+	var g: Dictionary = st.shell.doors.values().filter(func(q): return q.at.distance_to(Vector3(0, 0, -3.1)) < 0.4)[0]; var l: Dictionary = g.leaves[1]; main.body.position = g.fr * Vector3((l.x0 + l.x1) * 0.5, 0.02, 1.2); await steer(0, 2.2); say(at_plan("") == "" and main.body.position.z < -3.3, "out through the ranch slider onto the deck (%.1f)" % main.body.position.z); await pic("walk_deck")
+	await steer(0, 3.4); var gy := st.world.garden.up(main.body.position.x, main.body.position.z); say(main.body.position.z < -7.0 and absf(main.body.position.y - gy) < 0.35, "onto the grass (%.2f m, the ground is at %.2f)" % [main.body.position.y, gy]); await steer(180, 0.3); await pic("walk_garden")
+	await press("Decorate"); await rest(4); say(st.shell.doors.values().all(func(q): return q.k == 0.0), "every door is shut again")

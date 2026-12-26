@@ -25,12 +25,18 @@ func open(name: String) -> void:
 	for r in info.rings.size():
 		var m: Dictionary = Cat.model("%s_%d" % [name, r], "land"); var mi := MeshInstance3D.new(); mi.mesh = m.mesh[0]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 2; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/land.gdshader"); var p := "res://assets/land/%s_%d" % [name, r]
 		q.set_shader_parameter("ta", Cat.pic(p + "_a.webp")); q.set_shader_parameter("tn", Cat.pic(p + "_n.webp")); q.set_shader_parameter("ts", Cat.pic(p + "_s.png")); q.set_shader_parameter("snow_line", info.snow); mi.material_override = q; lands.append(q); turn.add_child(mi)
-		if r == 0: q.set_shader_parameter("near_k", 1.0); q.set_shader_parameter("turf", Cat.pic("res://assets/surf/grass_a.webp")); q.set_shader_parameter("lawn", Cat.pic("res://assets/surf/lawn_a.webp")); garden = Garden.new(); garden.survey(mi.mesh, face); add_child(garden)
+		if r == 0: q.set_shader_parameter("near_k", 1.0); near = q; q.set_shader_parameter("lawn", Cat.pic("res://assets/surf/lawn_a.webp")); ground = ShaderMaterial.new(); ground.shader = load("res://src/fx/ground.gdshader"); ground.set_shader_parameter("lawn", Cat.pic("res://assets/surf/lawn_a.webp")); lands.append(ground); garden = Garden.new(); garden.survey(mi.mesh, face); add_child(garden)
 	town = Town.new(); turn.add_child(town); town.make(name)
 	if info.has("water"):
 		var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(90000, 90000); pm.subdivide_width = 40; pm.subdivide_depth = 40; w.mesh = pm; w.position.y = info.water; w.layers = 2; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; water = ShaderMaterial.new(); water.shader = load("res://src/fx/water.gdshader"); w.material_override = water; turn.add_child(w)
 
-var garden: Garden; var town: Town
+var garden: Garden; var town: Town; var near: ShaderMaterial; var ground: ShaderMaterial
+func reach(out: bool) -> void: # how far off things still throw a shadow
+	var d := 70.0 if out else 13.0
+	if sun.directional_shadow_max_distance != d: sun.directional_shadow_max_distance = d; sun.directional_shadow_split_1 = 0.3 if out else 0.36
+func level(r: Rect2) -> void: # the ground is made flat here, and slopes back to what it was over eleven metres
+	var c := r.get_center(); for m in [near, ground]: if m: m.set_shader_parameter("pad", Vector4(c.x, c.y, r.size.x * 0.5, r.size.y * 0.5))
+	if garden: garden.pad = r
 var green := []
 func light_green(dir: Vector3, c: Vector3, sc: Vector3) -> void:
 	green = [dir, c, sc]

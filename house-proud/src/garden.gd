@@ -15,9 +15,14 @@ func survey(mesh: Mesh, face: float) -> void:
 			for x in range(x0, x1 + 1):
 				var u := ((B.z - C.z) * (x - C.x) + (C.x - B.x) * (z - C.z)) / d; var v := ((C.z - A.z) * (x - C.x) + (A.x - C.x) * (z - C.z)) / d
 				if u >= -0.001 and v >= -0.001 and u + v <= 1.001: ground[(z + N) * (N * 2 + 1) + x + N] = u * A.y + v * B.y + (1.0 - u - v) * C.y
-func up(x: float, z: float) -> float:
+func raw(x: float, z: float) -> float:
 	var i := clampi(floori(x), -N, N - 1); var k := clampi(floori(z), -N, N - 1); var u := x - i; var v := z - k; var w := N * 2 + 1; var at := (k + N) * w + i + N
 	return lerpf(lerpf(ground[at], ground[at + 1], u), lerpf(ground[at + w], ground[at + w + 1], u), v)
+## The land as it is seen: level round the house (the same sum as in land.gdshader)
+var pad := Rect2(-9, -8, 18, 16)
+func out(x: float, z: float) -> float: var q := (Vector2(x, z) - pad.get_center()).abs() - pad.size * 0.5; return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
+func up(x: float, z: float) -> float: var d := out(x, z); return lerpf(lerpf(-0.36, -0.27, smoothstep(-4.0, -0.8, d)), raw(x, z), smoothstep(0.0, 11.0, d))
+func foot(x: float, z: float) -> float: return maxf(up(x, z), -0.3) if out(x, z) < 0.0 else up(x, z) # where feet stand
 
 class Strips: # collects bent leaves into one mesh
 	var P := PackedVector3Array(); var M := PackedVector3Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var I := PackedInt32Array()
@@ -105,11 +110,12 @@ func plant(lo: Vector2, hi: Vector2, deck: float) -> void:
 	many(cabbage(4.2), [[x0 - 4.6, z0 - 2.0, 1.0, 0.4], [hi.x + 5.6, z0 + 0.2, 0.86, 2.2], [x0 - 6.4, z0 + 1.6, 0.75, 4.0]], 0.02, 0.35); a = []
 	for i in 40:
 		var g := _r(-0.15, PI + 0.45); var r := _r(15, 34); var q := Vector2(cos(g) * r, sin(g) * r) # all round the back and the sides
-		if a.any(func(e): return Vector2(e[0], e[1]).distance_to(q) < 3.6): continue
+		q += Vector2((x0 + hi.x) * 0.5 + signf(q.x) * maxf(0.0, (hi.x - x0) * 0.5 - 7.0), maxf(0.0, hi.y - 3.0))
+		if a.any(func(e): return Vector2(e[0], e[1]).distance_to(q) < 3.6) or Rect2(x0, z0, hi.x - x0, hi.y - z0).grow(4.5).has_point(q): continue
 		a.append([q.x, q.y, _r(0.65, 1.15), _r(0, TAU)])
 	many(beech(7.5), a, 0.012, 0.1); a = []
 	for i in 1500:
-		var g := _r(0, TAU); var r := 2.0 + pow(rng.randf(), 0.7) * 13.0; var q := Vector2((x0 + hi.x) * 0.5, (z0 + hi.y) * 0.5) + Vector2(cos(g) * (r + 4.0), sin(g) * (r + 3.0))
+		var g := _r(0, TAU); var r := 2.0 + pow(rng.randf(), 0.7) * 13.0; var q := Vector2((x0 + hi.x) * 0.5, (z0 + hi.y) * 0.5) + Vector2(cos(g) * (r + (hi.x - x0) * 0.5 - 1.2), sin(g) * (r + (hi.y - z0) * 0.5 - 1.6))
 		if q.x > x0 - 0.35 and q.x < hi.x + 0.4 and q.y > z0 - 0.35 and q.y < hi.y + 0.4: continue
 		a.append([q.x, q.y, _r(0.7, 1.3), _r(0, TAU)])
 	many(tuft(), a, 0.12, 0.05)

@@ -6,7 +6,8 @@ const OPEN := {
 	"slider": {"name": "Ranch slider", "w": 2.6, "h": 2.4, "sill": 0.0, "bars": 2, "gx": 1, "gy": 1}, "bifold": {"name": "Bifold doors", "w": 3.2, "h": 2.4, "sill": 0.0, "bars": 4, "gx": 1, "gy": 1}, "french": {"name": "French doors", "w": 1.6, "h": 2.2, "sill": 0.0, "bars": 2, "gx": 2, "gy": 5},
 	"picture": {"name": "Picture window", "w": 2.0, "h": 1.5, "sill": 0.7, "bars": 1, "gx": 1, "gy": 1}, "casement": {"name": "Casement", "w": 1.4, "h": 1.2, "sill": 0.95, "bars": 2, "gx": 1, "gy": 1}, "awning": {"name": "Awning window", "w": 1.2, "h": 0.6, "sill": 1.5, "bars": 1, "gx": 1, "gy": 1},
 	"sash": {"name": "Sash window", "w": 0.95, "h": 1.6, "sill": 0.6, "bars": 1, "gx": 2, "gy": 2}, "steel": {"name": "Steel grid", "w": 2.4, "h": 2.3, "sill": 0.0, "bars": 1, "gx": 5, "gy": 4}}
-const DOORS := {"flush": "Flush", "shaker": "Shaker", "three": "Three panel", "four": "Four panel", "six": "Six panel", "groove": "Cottage", "half": "Half glazed", "glazed": "Glazed", "pair": "Double glazed", "barn": "Barn door"}
+const DOORS := {"flush": "Flush", "shaker": "Shaker", "three": "Three panel", "four": "Four panel", "six": "Six panel", "groove": "Cottage", "half": "Half glazed", "glazed": "Glazed", "pair": "Double glazed", "barn": "Barn door", "plank": "Plank front door", "garage": "Garage door", "gap": "Open doorway"}
+const WIDE := {"pair": 1.5, "garage": 4.8, "gap": 1.2, "plank": 1.0}
 const FRAMES := ["#1f1f1f", "#f2f0ea", "#8a8d8c", "#4a4641", "#6b4a30", "#2f4038", "#2c3a4a", "#b7a284"]
 const METALS := ["#2a2826", "#b08d57", "#c9c9c6", "#8c5a3c", "#f2f0ea"]
 
@@ -80,9 +81,9 @@ static func grooves(r: Rect2, every: float, w: float) -> Array:
 	return o
 
 ## Builds a window in its hole. b: the frame, h: handles. Gives back the panes of glass: [x0, y0, x1, y1, z]
-static func window(b: Buf, h: Buf, fr: Transform3D, R: Rect2, o: Dictionary, t: float) -> Array:
-	var kind: String = o.type; var n := clampi(int(o.get("bars", 1)), 1, 8); var gx := clampi(int(o.get("gx", 1)), 1, 8); var gy := clampi(int(o.get("gy", 1)), 1, 8); var x0 := R.position.x; var x1 := R.end.x; var y0 := R.position.y; var y1 := R.end.y; var z0 := -t * 0.5 - 0.045; var panes := []
-	var fw: float = {"steel": 0.026, "picture": 0.045}.get(kind, 0.035); var low := 0.025 if y0 < 0.05 else fw; var bar := func(ax: float, ay: float, bx: float, by: float, za: float, zb: float) -> void: b.box(fr, Vector3(ax, ay, za), Vector3(bx, by, zb), "xXyYzZ", 0.16)
+static func window(b: Buf, h: Buf, fr: Transform3D, R: Rect2, o: Dictionary, t: float, leaves := []) -> Array:
+	var kind: String = o.type; var n := clampi(int(o.get("bars", 1)), 1, 8); var gx := clampi(int(o.get("gx", 1)), 1, 8); var gy := clampi(int(o.get("gy", 1)), 1, 8); var x0 := R.position.x; var x1 := R.end.x; var y0 := R.position.y; var y1 := R.end.y; var z0 := -t * 0.5 - 0.045; var panes := []; var cur := [b]
+	var fw: float = {"steel": 0.026, "picture": 0.045}.get(kind, 0.035); var low := 0.025 if y0 < 0.05 else fw; var bar := func(ax: float, ay: float, bx: float, by: float, za: float, zb: float) -> void: cur[0].box(fr, Vector3(ax, ay, za), Vector3(bx, by, zb), "xXyYzZ", 0.16)
 	bar.call(x0, y0, x0 + fw, y1, z0 - 0.02, z0 + 0.11); bar.call(x1 - fw, y0, x1, y1, z0 - 0.02, z0 + 0.11); bar.call(x0 + fw, y1 - fw, x1 - fw, y1, z0 - 0.02, z0 + 0.11); bar.call(x0 + fw, y0, x1 - fw, y0 + low, z0 - 0.02, z0 + 0.11)
 	if y0 > 0.3: bar.call(x0 - 0.04, y0 - 0.024, x1 + 0.04, y0, -t * 0.5 + 0.06, 0.035) # the sill board
 	var ix0 := x0 + fw - 0.005; var ix1 := x1 - fw + 0.005; var iy0 := y0 + low - 0.005; var iy1 := y1 - fw + 0.005; var W := ix1 - ix0
@@ -90,9 +91,10 @@ static func window(b: Buf, h: Buf, fr: Transform3D, R: Rect2, o: Dictionary, t: 
 		for i in range(1, gx): var x := r.position.x + r.size.x * i / gx; bar.call(x - bw * 0.5, r.position.y, x + bw * 0.5, r.end.y, z - 0.012, z + 0.012)
 		for j in range(1, gy): var y := r.position.y + r.size.y * j / gy; for i in gx: bar.call(r.position.x + r.size.x * i / gx + (bw * 0.5 if i else 0.0), y - bw * 0.5, r.position.x + r.size.x * (i + 1) / gx - (bw * 0.5 if i < gx - 1 else 0.0), y + bw * 0.5, z - 0.0118, z + 0.0118)
 		panes.append([r.position.x, r.position.y, r.end.x, r.end.y, z])
-	var sash := func(r: Rect2, s: float, bottom: float, z: float, d: float) -> void: var c := Rect2(r.position + Vector2(s, bottom), r.size - Vector2(s * 2, s + bottom)); leaf(b, fr, r, z, z + d, [c], 0.0, true, true, 0.16); glaze.call(c, z + d * 0.5, 0.022)
+	var sash := func(r: Rect2, s: float, bottom: float, z: float, d: float) -> void: var c := Rect2(r.position + Vector2(s, bottom), r.size - Vector2(s * 2, s + bottom)); leaf(cur[0], fr, r, z, z + d, [c], 0.0, true, true, 0.16); glaze.call(c, z + d * 0.5, 0.022)
 	for i in n:
-		var a := ix0 + W * i / n; var e := ix0 + W * (i + 1) / n
+		var a := ix0 + W * i / n; var e := ix0 + W * (i + 1) / n; var had := panes.size()
+		if leaves: cur[0] = leaves[i].b; h = leaves[i].h; leaves[i].x0 = a; leaves[i].x1 = e; leaves[i].z = z0 + 0.0425
 		match kind:
 			"slider": var s := 0.05; sash.call(Rect2(a - (s * 0.5 if i else 0.0), iy0, e - a + (s * 0.5 if i else 0.0) + (s * 0.5 if i < n - 1 else 0.0), iy1 - iy0), s, s * 1.3, z0 + (0.045 if i % 2 else 0.0), 0.04); if i == n - 1 or i == 1: bolt(h, fr, a + (0.0 if i else s), 0.95, z0 + (0.085 if i % 2 else 0.04), 0.22)
 			"bifold": sash.call(Rect2(a + 0.0015, iy0, e - a - 0.003, iy1 - iy0), 0.062, 0.085, z0 + 0.02, 0.045); if i == n / 2: bolt(h, fr, a + 0.03, 0.95, z0 + 0.065, 0.24)
@@ -105,13 +107,15 @@ static func window(b: Buf, h: Buf, fr: Transform3D, R: Rect2, o: Dictionary, t: 
 				var s: float = 0.045 if kind == "picture" else 0.032
 				if i: bar.call(a - s * 0.5, iy0, a + s * 0.5, iy1, z0 + 0.01, z0 + 0.08)
 				glaze.call(Rect2(a + (s * 0.5 if i else 0.0), iy0, e - a - (s * 0.5 if i else 0.0) - (s * 0.5 if i < n - 1 else 0.0), iy1 - iy0), z0 + 0.045, 0.020 if kind == "steel" else 0.03)
+		if leaves: leaves[i].panes = range(had, panes.size())
 	return panes
 static func bolt(h: Buf, fr: Transform3D, x: float, y: float, z: float, long: float) -> void: h.box(fr, Vector3(x + 0.010, y, z + 0.022), Vector3(x + 0.026, y + long, z + 0.034), "xXyYzZ", 0.2); for q in [y + 0.01, y + long - 0.03]: h.box(fr, Vector3(x + 0.012, q, z), Vector3(x + 0.024, q + 0.02, z + 0.022), "xXyY", 0.2)
 static func lever(h: Buf, fr: Transform3D, x: float, y: float, z: float, way: float) -> void: h.box(fr, Vector3(x - 0.022, y - 0.022, z), Vector3(x + 0.022, y + 0.022, z + 0.008), "xXyYZ", 0.2); h.box(fr, Vector3(x - 0.009, y - 0.009, z + 0.008), Vector3(x + 0.009, y + 0.009, z + 0.045), "xXyY", 0.2); h.box(fr, Vector3(minf(x - 0.009 * way, x + 0.115 * way), y - 0.009, z + 0.040), Vector3(maxf(x - 0.009 * way, x + 0.115 * way), y + 0.009, z + 0.054), "xXyYzZ", 0.2)
 
 ## A door in its hole. Gives back panes of glass, like window()
-static func door(b: Buf, h: Buf, fr: Transform3D, R: Rect2, o: Dictionary) -> Array:
+static func door(b: Buf, h: Buf, fr: Transform3D, R: Rect2, o: Dictionary, leaves := []) -> Array:
 	var m: String = o.get("model", "flush"); var panes := []; var z1 := -0.045; var z0 := z1 - 0.04; var r := Rect2(R.position + Vector2(0.004, 0.006), R.size - Vector2(0.008, 0.010))
+	if m == "gap": return panes
 	if m == "barn": # slides in front of the wall on a rail
 		r = Rect2(R.position.x - 0.05, 0.012, R.size.x + 0.10, R.size.y + 0.05); z0 = 0.028; z1 = 0.066; var c := cells(r, 0.11, 0.11, 0.15, 1, 2, 0.11); leaf(b, fr, r, z0, z1, c, 0.016)
 		for q: Rect2 in c: for g: Rect2 in grooves(q, 0.10, 0.004): b.box(fr, Vector3(g.position.x - 0.047, g.position.y, z1 - 0.016), Vector3(g.position.x + 0.047, g.end.y, z1 - 0.011), "xXZ", 0.2)
@@ -120,6 +124,7 @@ static func door(b: Buf, h: Buf, fr: Transform3D, R: Rect2, o: Dictionary) -> Ar
 		bolt(h, fr, r.end.x - 0.09, 0.9, z1, 0.30); return panes
 	var pair := m == "pair"
 	for k in 2 if pair else 1:
+		if leaves: b = leaves[k].b; h = leaves[k].h
 		var q := Rect2(r.position.x + (r.size.x * 0.5 + 0.0015) * k, r.position.y, r.size.x * 0.5 - 0.0015, r.size.y) if pair else r; var c := []; var glass := []; var s := minf(0.11, q.size.x * 0.17)
 		match m:
 			"shaker": c = cells(q, s, s, s * 1.5, 1, 1, s)
@@ -127,15 +132,34 @@ static func door(b: Buf, h: Buf, fr: Transform3D, R: Rect2, o: Dictionary) -> Ar
 			"four": c = cells(q, s, s, s * 1.6, 2, 2, s * 0.85)
 			"six": c = cells(q, s, s, s * 1.6, 2, 3, s * 0.8)
 			"groove": c = grooves(q, 0.09, 0.006)
+			"plank": c = grooves(q, 0.14, 0.008)
+			"garage": for i in range(1, 5): c.append(Rect2(q.position.x, q.position.y + q.size.y * i / 5.0 - 0.006, q.size.x, 0.012))
 			"glazed", "pair": glass = cells(q, s, s, s * 1.8, 1, 1, s)
 			"half": var a := cells(q, s, s, s * 1.5, 1, 2, s); if a.size() == 2: c = [a[0]]; glass = [a[1]]
 		if glass and c: leaf(b, fr, Rect2(q.position, Vector2(q.size.x, glass[0].position.y - q.position.y - s * 0.5)), z0, z1, c, 0.012); leaf(b, fr, Rect2(q.position.x, glass[0].position.y - s * 0.5, q.size.x, q.end.y - glass[0].position.y + s * 0.5), z0, z1, glass, 0.0, true)
 		elif glass: leaf(b, fr, q, z0, z1, glass, 0.0, true)
-		else: leaf(b, fr, q, z0, z1, c, 0.004 if m == "groove" else 0.012)
+		else: leaf(b, fr, q, z0, z1, c, 0.004 if m == "groove" else 0.008 if m in ["plank", "garage"] else 0.012)
 		for g: Rect2 in glass:
 			var gx := clampi(int(o.get("gx", 1)), 1, 6); var gy := clampi(int(o.get("gy", 4)), 1, 8); panes.append([g.position.x, g.position.y, g.end.x, g.end.y, (z0 + z1) * 0.5])
 			for i in range(1, gx): var x := g.position.x + g.size.x * i / gx; b.box(fr, Vector3(x - 0.011, g.position.y, z0 + 0.008), Vector3(x + 0.011, g.end.y, z1 - 0.008), "xXzZ", 0.2)
 			for j in range(1, gy): var y := g.position.y + g.size.y * j / gy; b.box(fr, Vector3(g.position.x, y - 0.011, z0 + 0.0082), Vector3(g.end.x, y + 0.011, z1 - 0.0082), "yYzZ", 0.2)
 		if c and m in ["four", "six"]: for p: Rect2 in c: var i := p.grow(-0.035); b.box(fr, Vector3(i.position.x, i.position.y, z1 - 0.012), Vector3(i.end.x, i.end.y, z1 - 0.004), "xXyYZ", 0.2)
-		var left := int(o.get("swing", 1)) < 0; lever(h, fr, (q.end.x - 0.06 if k == 0 else q.position.x + 0.06) if pair else (q.position.x + 0.065 if left else q.end.x - 0.065), 1.0, z1, (-1 if k == 0 else 1) if pair else (1 if left else -1))
+		var left := int(o.get("swing", 1)) < 0
+		if m == "garage": pass
+		elif m == "plank": bolt(h, fr, q.position.x + 0.05 if left else q.end.x - 0.09, 0.75, z1, 0.6); var back := fr * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 0, z0)); bolt(h, back, -(q.position.x + 0.09) if left else -(q.end.x - 0.05), 0.75, 0.0, 0.6)
+		else: lever(h, fr, (q.end.x - 0.06 if k == 0 else q.position.x + 0.06) if pair else (q.position.x + 0.065 if left else q.end.x - 0.065), 1.0, z1, (-1 if k == 0 else 1) if pair else (1 if left else -1))
+		if leaves: leaves[k].merge({"x0": q.position.x, "x1": q.end.x, "z": z1, "panes": range(k, panes.size())}, true)
 	return panes
+## How far open: 0 shut, 1 open. Where one leaf of a door or window stands then, in the directions of its wall.
+static func moved(o: Dictionary, n: int, i: int, x0: float, x1: float, z: float, k: float, R: Rect2) -> Transform3D:
+	var w := x1 - x0; var wide := deg_to_rad(88.0) * k; var turn := func(x: float, a: float) -> Transform3D: return Transform3D(Basis(Vector3.UP, a), Vector3(x, 0, z)) * Transform3D(Basis.IDENTITY, Vector3(-x, 0, -z))
+	match o.type:
+		"door":
+			if o.get("model", "") == "garage": return Transform3D(Basis.IDENTITY, Vector3(0, (R.size.y - 0.08) * k, 0))
+			if o.get("model", "") == "barn": return Transform3D(Basis.IDENTITY, Vector3((R.size.x + 0.04) * k, 0, 0))
+			if n == 2: return turn.call(x0 if i == 0 else x1, -wide if i == 0 else wide)
+			return turn.call(x1, wide) if int(o.get("swing", 1)) < 0 else turn.call(x0, -wide)
+		"slider": return Transform3D(Basis.IDENTITY, Vector3((x0 - x1) * k * 0.96, 0, 0)) if i == 1 else Transform3D.IDENTITY
+		"french": return turn.call(x0 if i % 2 == 0 else x1, wide if i % 2 == 0 else -wide)
+		"bifold": var a := deg_to_rad(84.0) * k; var at := Vector3(i * w * cos(a) + R.position.x - x0 + 0.03, 0, -(i % 2) * w * sin(a)); return Transform3D(Basis.IDENTITY, at) * (turn.call(x0, a if i % 2 == 0 else -a) as Transform3D)
+	return Transform3D.IDENTITY

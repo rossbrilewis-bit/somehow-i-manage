@@ -38,3 +38,5 @@ static func kitchen(look := "marble") -> Dictionary:
 	add.call("ck_board", 3.32, 0.9, -0.22, 90); add.call("ck_canister", 3.40, 0.9, 0.62); add.call("ck_canister", 3.38, 0.9, 0.44, 40); add.call("ck_pot", 3.28, 0.906, -1.27, 200); add.call("ck_enamel", 3.35, 0.9, 0.18, -90)
 	add.call("ck_jug", 1.25, 0.9, -2.62, 30); add.call("plant_pot_c", 2.75, 0.9, -2.62); add.call("plant_palm", -3.05, 0.0, -2.35); add.call("art_peak", 1.0, 1.6, 2.899, 180); add.call("vase_dot", -1.85, 0.76, 0.75)
 	Planner.settle(h); return h
+
+static func whole() -> Dictionary: return House.whole()

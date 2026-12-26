@@ -2,7 +2,8 @@ class_name Rig extends Node
 ## Runs the light tracer and hands its results to the graphics chip.
 signal settled
 var g := Glow.new(); var a := ImageTexture.new(); var b := ImageTexture.new(); var da := ImageTexture.new(); var db := ImageTexture.new()
-var mixed := 1.0; var things := {}; var new_ones := {}; var rows := 0; var day := 1.0; var lamp := 1.0; var want := 0.0; var warm := false; var fade := 0.35; var quality := 1; var first := true; var last_pass := 0; var passes := 0
+var mixed := 1.0; var things := {}; var new_ones := {}; var rows := 0; var day := 1.0; var lamp := 1.0; var want := 0.0; var warm := false; var fade := 0.35; var quality := 1; var first := true; var last_pass := 0; var passes := 0; var focus := AABB() # the room being worked on. Its light comes first
+var rest := false; var idle := 0.0 # the other rooms still wait for theirs
 
 func _ready() -> void:
 	RenderingServer.global_shader_parameter_set("bake_mix", 1.0); _fresh(1); process_priority = -5
@@ -27,10 +28,14 @@ func flat(node: GeometryInstance3D, at: Vector3) -> void: # a good guess until t
 func ask(is_warm := true, soon := 0.0) -> void: want = maxf(0.001, soon); warm = is_warm and not first
 func working() -> bool: return want > 0 or g.is_busy()
 
+func _go(from_here: bool, everywhere: bool) -> void:
+	var near := focus.size.x > 0 and not everywhere; var q: Array = [[5, 48], [7, 72], [9, 128]][quality]; g.set_focus(focus.position if near else Vector3.ONE, focus.end if near else Vector3.ZERO); g.bake(q[0] if not from_here else q[0] - 2, q[1], from_here); passes = q[0]; rest = near; idle = 0.1 if not from_here else 2.5
+	if not everywhere: last_pass = 0
 func _process(dt: float) -> void:
 	if want > 0:
 		want -= dt
-		if want <= 0: want = 0.0; first = false; var q: Array = [[5, 48], [7, 72], [9, 128]][quality]; g.bake(q[0] if not warm else q[0] - 2, q[1], warm); passes = q[0]; last_pass = 0
+		if want <= 0: want = 0.0; first = false; _go(warm, false)
+	elif rest and not g.is_busy() and last_pass > 0: idle -= dt; if idle <= 0: _go(true, true)
 	if g.take(): _push()
 	if mixed < 1.0: mixed = minf(1.0, mixed + dt / fade); RenderingServer.global_shader_parameter_set("bake_mix", smoothstep(0.0, 1.0, mixed))
 

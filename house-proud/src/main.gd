@@ -39,9 +39,11 @@ func choose_opening(id: String) -> void: choose(null); opening = id; hud.refresh
 ## The window or door under a finger: {id, t, x, y, wall}
 func opening_at(o: Vector3, d: Vector3, id := "") -> Dictionary:
 	var best := {}
+	var out := view == "out" and mode == "design"; var near := 1e9
+	if out: var f := hand.pick(o, d); if f: near = o.distance_to(f.pos) + 0.6
 	for w in stage.shell.walls.values():
-		var k: float = w.n.dot(d); if k > -0.02: continue
-		var t: float = (w.a - o).dot(w.n) / k; if t < 0 or best and t > best.t: continue
+		var k: float = w.n.dot(d); if k > -0.02 and not out or out and (k < 0.02 or not w.outer): continue
+		var t: float = (w.a - o).dot(w.n) / k; if t < 0 or best and t > best.t or t > near and id == "": continue
 		var p: Vector3 = o + d * t - w.a; var q := Vector2(p.dot(w.u), p.y)
 		for h in w.holes: if (id == "" or h.o.id == id) and (id or h.rect.grow(0.06).has_point(q)): best = {"id": h.o.id, "t": t, "x": q.x, "y": q.y, "wall": w, "rect": h.rect}
 	return best
@@ -58,10 +60,10 @@ func restyle(id: String, type: String, model := "") -> bool:
 	var f := House.opening(house, id)
 	if f.is_empty(): return false
 	var o: Dictionary = f[1]; var d := {"type": type}
+	if model == "gap" and House.outer(f[0], House.wall(f[0], o.wall)): hud.toast("An open doorway needs a room on the other side"); return false
 	if type == "door":
-		d.model = model; d.sill = 0.0; if o.type != "door": d.merge({"w": 1.5 if model == "pair" else 0.86, "h": 2.05, "swing": 1, "gx": 1, "gy": 4})
-		elif model == "pair" and o.w < 1.2: d.w = 1.5
-		elif model != "pair" and o.w > 1.2: d.w = 0.86
+		d.model = model; d.sill = 0.0; if o.type != "door": d.merge({"w": Joinery.WIDE.get(model, 0.86), "h": 2.05, "swing": 1, "gx": 1, "gy": 4})
+		elif Joinery.WIDE.get(model, 0.86) != Joinery.WIDE.get(o.get("model", ""), 0.86): d.w = Joinery.WIDE.get(model, 0.86)
 	else:
 		var k: Dictionary = Joinery.OPEN[type]
 		if o.type == "door" or (o.sill < 0.06) != (k.sill < 0.06) and type not in ["picture", "steel"]: d.merge({"h": k.h, "sill": k.sill}); d.w = k.w if o.type == "door" else o.w
@@ -72,10 +74,11 @@ func add_opening(type: String, model := "") -> void:
 		for q in stage.shell.walls.values(): if q.n.dot(d) < -0.05 and (w.is_empty() or q.n.dot(d) < w.n.dot(d)): w = q
 	if w.is_empty(): return
 	t = (w.a - o).dot(w.n) / minf(-0.05, d.dot(w.n)); var p: Vector3 = o + d * clampf(t, 0.0, 30.0); var st: Dictionary = house.storeys[0]; var wl := House.wall(st, w.wall); var a := House.corner(st, wl.a); var n := {"id": "o%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "wall": w.wall, "type": type, "at": (Vector2(p.x, p.z) - a).dot((House.corner(st, wl.b) - a).normalized()), "frame": "#f2f0ea" if type == "door" else "#1f1f1f"}
-	if type == "door": n.merge({"w": 1.5 if model == "pair" else 0.86, "h": 2.05, "sill": 0.0, "model": model, "swing": 1, "gx": 1, "gy": 4})
+	if type == "door": n.merge({"w": Joinery.WIDE.get(model, 0.86), "h": 2.05, "sill": 0.0, "model": model, "swing": 1, "gx": 1, "gy": 4})
 	else: n.merge(Joinery.OPEN[type]); n.erase("name"); House.panes(n)
 	if not House.settle(st, n): n.w = minf(n.w, 0.9)
 	if not House.settle(st, n): hud.toast("There is no room for that on this wall. Tap another wall first."); return
+	if model == "gap" and House.outer(st, wl): hud.toast("An open doorway needs a room on the other side"); return
 	edit(func(): st.openings.append(n)); choose_opening(n.id)
 func remove_opening() -> void:
 	var f := House.opening(house, opening); if f.is_empty(): return
@@ -143,7 +146,7 @@ func lay_out(shape: String) -> bool:
 		var gone := {}
 		for i in house.items: if Kitchen.is_run(i.key) or Cat.items.get(i.key, {}).get("kind", "") in ["stool", "cookware"]: gone[i.id] = 1
 		house.items = house.items.filter(func(i): return not gone.has(i.id) and not gone.has(i.get("on", "")))
-		for i in list: i["id"] = "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000000]; i["room"] = stage.shell.shape[0].id; house.items.append(i))
+		for i in list: i["id"] = "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000000]; i["room"] = stage.room.id; house.items.append(i))
 	hud.toast("%s kitchen in place. Undo brings the old one back." % Planner.SHAPES[shape]); return true
 func add(key: String) -> void:
 	var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "key": key, "room": "", "pos": [0, 0, 0], "rot": 0.0}
@@ -212,6 +215,8 @@ func finish(key: String, fin: Dictionary, all := false) -> void:
 			else: r.finish.walls[a[2]] = fin
 		else: r.finish[a[0]] = fin)
 	surface = key; stage.shell.mark("")
+## Cladding, roof and the rest of the outside
+func outer(d: Dictionary) -> void: edit(func(): house.exterior.merge(d, true))
 func time(t: String) -> void: if t != house.time: edit(func(): house.time = t)
 
 func _within(x: float, a: float, b: float) -> float: return clampf(x, a + 0.05, b - 0.05) if a + 0.05 < b - 0.05 else (a + b) * 0.5
@@ -291,7 +296,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventScreenDrag and touches.has(e.index): var by: Vector2 = e.position - touches[e.index]; touches[e.index] = e.position; _move(e.index, e.position, by)
 	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: _wheel(0.9 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.1)
 func _wheel(by: float) -> void:
-	if view == "free": want[3] = clampf(want[3] * by, 0.4, 16.0)
+	if orbits(): want[3] = _far(want[3] * by)
 	else: _look_two(by, Vector2.ZERO)
 func _down(e: InputEventScreenTouch) -> void:
 	if mode != "design":
@@ -320,9 +325,9 @@ func _move(i: int, at: Vector2, by: Vector2) -> void:
 	if drag == "pinch" and touches.size() >= 2: var t: Array = touches.values(); _pinch(t[0], t[1]); return
 	if drag == "two" and touches.size() >= 2:
 		var a: Array = touches.values(); var g: float = a[0].distance_to(a[1]); var m: Vector2 = (a[0] + a[1]) * 0.5
-		if view != "free": _look_two(gap / maxf(g, 10) if gap > 10 else 1.0, m - mid); gap = g; mid = m; return
-		if gap > 10: want[3] = clampf(want[3] * gap / maxf(g, 10), 0.4, 16.0)
-		var k: float = 2.0 * want[3] * tan(deg_to_rad(fov) * 0.5) / get_viewport().get_visible_rect().size.y; var r := Vector3(cos(yaw), 0, -sin(yaw)); var f := Vector3(-sin(yaw), 0, -cos(yaw)); var s: Vector3 = want[0] - r * (m.x - mid.x) * k + f * (m.y - mid.y) * k; want[0] = Vector3(clampf(s.x, -9, 9), clampf(s.y, 0.2, 2.4), clampf(s.z, -9, 9)); gap = g; mid = m; return
+		if not orbits(): _look_two(gap / maxf(g, 10) if gap > 10 else 1.0, m - mid); gap = g; mid = m; return
+		if gap > 10: want[3] = _far(want[3] * gap / maxf(g, 10))
+		var k: float = 2.0 * want[3] * tan(deg_to_rad(fov) * 0.5) / get_viewport().get_visible_rect().size.y; var r := Vector3(cos(yaw), 0, -sin(yaw)); var f := Vector3(-sin(yaw), 0, -cos(yaw)); var s: Vector3 = want[0] - r * (m.x - mid.x) * k + f * (m.y - mid.y) * k; want[0] = _held_in(s); gap = g; mid = m; return
 	if not moved and at.distance_to(from) < 14: return
 	if not moved:
 		moved = true
@@ -336,7 +341,7 @@ func _move(i: int, at: Vector2, by: Vector2) -> void:
 		if q: grab.x = q.x - grab.from.x; grab.y = q.y - grab.from.y if grab.from.rect.position.y > 0.05 else 0.0
 	elif drag == "look" and view == "top": _look_two(1.0, by)
 	elif drag == "look" and view == "corner": _look_two(1.0, by)
-	elif drag == "look": want[1] -= by.x * 0.0052; want[2] = clampf(want[2] - by.y * 0.0044, -1.45, 0.35)
+	elif drag == "look": want[1] -= by.x * 0.0052; want[2] = clampf(want[2] - by.y * 0.0044, -1.45, 0.35 if view == "free" else -0.01)
 func _let_go() -> void:
 	hud.quiet(false)
 	if drag == "opening" and opening and grab.has("from"):
@@ -437,7 +442,7 @@ func resize_to(p: Piece, d: Dictionary, rot: float, lean := NAN) -> void:
 var view := "free"; var spot := 0; var eye := Vector3.ZERO; var eye_now := Vector3.ZERO; var wide := 62.0; var wide_now := 62.0; var home_view := []; var free_view := []; var glide := 0.0
 ## The upper corners of the room the camera is in, each moved out of the way of anything tall that stands there
 func corners() -> Array:
-	var s := hand.room_at(Vector2(target.x, target.z)); if s.is_empty(): return []
+	var s: Dictionary = stage.room; if s.is_empty(): return []
 	var p: PackedVector2Array = s.poly; var o := []; var c: Vector2 = (s.lo + s.hi) * 0.5; var y: float = s.y + s.h - 0.28; var m := Vector3(c.x, y, c.y)
 	for i in p.size():
 		var a := p[(i + p.size() - 1) % p.size()]; var b := p[i]; var e := p[(i + 1) % p.size()]; if (b - a).cross(e - b) <= 0.0: continue # only corners that point outwards
@@ -448,7 +453,43 @@ func corners() -> Array:
 			at = h.pos + d * 0.01; t = far - m.distance_to(at); if t <= 0.0: break
 		o.append({"eye": m + d * maxf(0.4, far), "look": Vector3(c.x, s.y + 0.75, c.y)})
 	return o
+func orbits() -> bool: return view in ["free", "out"]
+func _far(d: float) -> float: return clampf(d, 0.4, 16.0) if view == "free" else clampf(d, 7.0, 60.0)
+func bounds() -> Rect2:
+	var r := Rect2(); var n := 0
+	for s in stage.shell.shape: var q := Rect2(s.lo, s.hi - s.lo); r = r.merge(q) if n else q; n += 1
+	return r
+func _held_in(s: Vector3) -> Vector3: var r := bounds().grow(3.0 if stage.shell.shape.size() > 1 else 5.0); var y: float = stage.room.get("y", 0.0); return Vector3(clampf(s.x, r.position.x, r.end.x), clampf(s.y, y + 0.2, y + (2.4 if view == "free" else 5.0)), clampf(s.z, r.position.y, r.end.y))
+## To another room, seen the same way as this one
+func go(id: String) -> void:
+	for s in stage.shell.shape:
+		if s.id != id: continue
+		drop(); stage.enter(id); house["at"] = id; var was := view if view in ["corner", "top"] else "free"; view = "free"; want = _first_look(s); home_view = want.duplicate(); free_view = []; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]
+		if was != "free": look_from(was)
+		else: _camera(1.0)
+		stage.snap = true; dirty = 0.8; hud.refresh()
+		hud.views()
+## From the back of a room towards its biggest window or doorway
+func _first_look(s: Dictionary) -> Array:
+	var big := Rect2()
+	for q: Rect2 in Roof.rects(s.poly): if q.get_area() > big.get_area(): big = q
+	if minf(big.size.x, big.size.y) < 2.0: # a hall: stand at one end and look along it
+		var wide_ := big.size.x > big.size.y; var a := big.get_center() + (Vector2(-big.size.x * 0.5 + 0.35, 0) if wide_ else Vector2(0, big.size.y * 0.5 - 0.35)); var to := Vector2(1, 0) if wide_ else Vector2(0, -1); return [Vector3(a.x + to.x * 1.5, s.y + 1.45, a.y + to.y * 1.5), atan2(-to.x, -to.y), deg_to_rad(-4), 1.5]
+	var c: Vector2 = (s.lo + s.hi) * 0.5; var best := 0.0; var y := 0.0
+	if big.get_area() < (s.hi - s.lo).x * (s.hi - s.lo).y * 0.95: # a room that goes round a corner
+		c = big.get_center()
+	for l in stage.shell.links:
+		if l.a != s.id and l.b != s.id: continue
+		var a: float = (l.c[1] as Vector3).distance_to(l.c[0]) * (l.c[2] as Vector3).distance_to(l.c[1]) * (3.0 if l.b == "" else 0.4 if l.solid else 1.0); if a > best: best = a; var m: Vector3 = (l.c[0] + l.c[2]) * 0.5; y = atan2(-(m.x - c.x), -(m.z - c.y))
+	var z := big.size; return [Vector3(c.x, s.y + 0.95, c.y), y + 0.42, deg_to_rad(-9), clampf(z.length() * 0.52, 1.6, 5.2)]
 func look_from(k: String) -> void:
+	if k == "out":
+		if view == "out": want = home_eye.duplicate(); glide = 0.8; want[1] = yaw + wrapf(want[1] - yaw, -PI, PI); return
+		if view == "free": free_view = [want[0], want[1], want[2], want[3]]
+		drop(); view = "out"; var r := bounds(); var c := r.get_center(); var v := get_viewport().get_visible_rect().size; var y := deg_to_rad(148); want = [Vector3(c.x, 1.3, c.y), y, deg_to_rad(-13), clampf(r.size.length() * 1.15, 12.0, 40.0)]; home_eye = want.duplicate(); target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; stage.snap = true; _camera(1.0); hud.refresh(); hud.views(); return
+	if view == "out": # indoors again
+		drop(); view = "free"; want = free_view.duplicate() if free_view else home_view.duplicate(); target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; stage.snap = true; _camera(1.0); hud.refresh()
+		if k == "free": hud.views(); return
 	if view == "free": free_view = [want[0], want[1], want[2], want[3]]
 	if k == "free":
 		if view == "free" and home_view: want = home_view.duplicate()
@@ -459,7 +500,7 @@ func look_from(k: String) -> void:
 		var c := corners(); if c.is_empty(): return
 		spot = (spot + 1) % c.size() if view == "corner" else _nearest(c); eye = c[spot].eye; var d: Vector3 = c[spot].look - eye; y = atan2(-d.x, -d.z); pi_ = atan2(d.y, Vector2(d.x, d.z).length()); wide = 64.0
 	else:
-		var s := hand.room_at(Vector2(target.x, target.z)); if s.is_empty(): return
+		var s: Dictionary = stage.room; if s.is_empty(): return
 		var z: Vector2 = (s.hi - s.lo) * 0.5; var v := get_viewport().get_visible_rect().size; wide = 50.0; var t := tan(deg_to_rad(wide * 0.5)); var high := maxf(z.y / t, z.x / (t * v.x / v.y)) * 1.1; eye = Vector3((s.lo.x + s.hi.x) * 0.5, s.y + maxf(s.h - 0.1, high), (s.lo.y + s.hi.y) * 0.5); pi_ = -PI / 2 + 0.0005
 	view = k; glide = 0.8; want[1] = yaw + wrapf(y - yaw, -PI, PI); want[2] = pi_; home_eye = [eye, y, pi_, wide]; eye_now = cam.position; wide_now = cam.fov; hud.views()
 var home_eye := []
@@ -469,10 +510,12 @@ func _nearest(c: Array) -> int: # the corner most nearly behind the camera, so t
 	return b
 func reset_view() -> void:
 	glide = 0.8
+	if view == "out": look_from("out"); return
 	if view == "free":
 		if home_view: want = home_view.duplicate(); want[1] = yaw + wrapf(want[1] - yaw, -PI, PI)
 	else: eye = home_eye[0]; want[1] = yaw + wrapf(home_eye[1] - yaw, -PI, PI); want[2] = home_eye[2]; wide = home_eye[3]
 func strayed() -> bool: # has the camera been moved since this view was chosen?
+	if view == "out": return ((want[0] as Vector3).distance_to(home_eye[0]) > 0.3 or absf(wrapf(want[1] - home_eye[1], -PI, PI)) > 0.06 or absf(want[2] - home_eye[2]) > 0.05 or absf(want[3] - home_eye[3]) > 0.5)
 	if view == "free": return home_view and ((want[0] as Vector3).distance_to(home_view[0]) > 0.15 or absf(wrapf(want[1] - home_view[1], -PI, PI)) > 0.06 or absf(want[2] - home_view[2]) > 0.05 or absf(want[3] - home_view[3]) > 0.15)
 	return eye.distance_to(home_eye[0]) > 0.05 or absf(wrapf(want[1] - home_eye[1], -PI, PI)) > 0.03 or absf(want[2] - home_eye[2]) > 0.03 or absf(wide - home_eye[3]) > 1.0
 ## Two fingers while the camera is fixed: zoom, and from above also sliding across the room
@@ -489,17 +532,27 @@ func tap(at: Vector2) -> void:
 		return
 	if opening and not h.has("piece"): drop(); return
 	if h.has("piece"): choose(h.piece)
+	elif view == "out": choose_surface(h.key) if h.has("key") else drop()
 	elif h.has("key") and not chosen: choose_surface(h.key)
 	else: drop()
 
 # ---- walking about
 func walk() -> void:
-	drop(); mode = "walk"; back_mode = "walk"; var s := hand.room_at(Vector2(cam.position.x, cam.position.z)); var q := Vector2(cam.position.x, cam.position.z).clamp(s.lo + Vector2(0.5, 0.5), s.hi - Vector2(0.5, 0.5)); body.position = Vector3(q.x, s.y + 0.02, q.y); head = Vector2(yaw, clampf(pitch, -0.2, 0.1)); seat = null; stage.peeking = false; stage.shell.peek(false); hud.walk(); _free_spot()
+	drop(); mode = "walk"; back_mode = "walk"; var s := hand.room_at(Vector2(cam.position.x, cam.position.z)); var q := Vector2(cam.position.x, cam.position.z).clamp(s.lo + Vector2(0.5, 0.5), s.hi - Vector2(0.5, 0.5)); body.position = Vector3(q.x, s.y + 0.02, q.y); head = Vector2(yaw, clampf(pitch, -0.2, 0.1)); seat = null; hud.walk(); _free_spot()
 func _free_spot() -> void: # not inside a sofa
 	var s := hand.room_at(Vector2(body.position.x, body.position.z)); var start := body.position
 	for r in 40:
 		if not body.test_move(body.transform.translated(Vector3.UP * 0.05), Vector3(0.001, 0, 0)): return
 		var a := r * 2.4; var q := Vector2(start.x, start.z) + Vector2(cos(a), sin(a)) * 0.12 * r; q = q.clamp(s.lo + Vector2(0.4, 0.4), s.hi - Vector2(0.4, 0.4)); body.position = Vector3(q.x, start.y, q.y)
+## Doors open as you come to them and close behind you
+func _doors(dt: float) -> void:
+	for d in stage.shell.doors.values():
+		if mode == "design": d.want = 0.0
+		else:
+			var q: Vector3 = body.position - d.at; q.y = 0; var side: float = absf(q.dot(d.n)); var along: float = absf(q.dot((d.fr as Transform3D).basis.x))
+			if d.has("held") and side > 2.4: d.erase("held")
+			if not d.has("held"): d.want = 1.0 if side < (1.35 if d.want < 0.5 else 2.0) and along < d.w * 0.5 + (0.1 if d.want < 0.5 else 0.9) else 0.0
+		if d.k != d.want: stage.shell.ajar(d, move_toward(d.k, d.want, dt * 1.7) if dt < 1.0 else d.want)
 func _tap_walk(at: Vector2) -> void:
 	var h := hand.pick(cam.project_ray_origin(at), cam.project_ray_normal(at)); var p: Piece = h.get("piece")
 	if p and (p.info.get("kind", "") in ["lamp", "light"] or p.it.key == "k_wall"): var l: Dictionary = p.it.get("lamp", {}).duplicate(); l["on"] = not l.get("on", true); var it := p.it; edit(func(): it["lamp"] = l)
@@ -511,7 +564,7 @@ func stand_up() -> void:
 	seat = null; _free_spot(); hud.walk()
 func design() -> void:
 	if mode == "walk" or mode == "photo" and back_mode == "walk": view = "free"; want = [cam.position - cam.global_basis.z * 2.0, head.x, clampf(head.y, -0.6, 0.2), 2.0]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = 2.0
-	body.position.y = -50; seat = null; stick = -1; look_id = -1; mode = "design"; back_mode = "design"; hud.design()
+	body.position.y = -50; seat = null; mode = "design"; _doors(1.0); stick = -1; look_id = -1; mode = "design"; back_mode = "design"; hud.design()
 func photo() -> void:
 	drop(); back_mode = mode
 	if mode == "design": head = Vector2(yaw, pitch)
@@ -557,7 +610,7 @@ func _in_the_way() -> void:
 	for p: Piece in stage.pieces.values():
 		var show_ := true
 		if view == "corner" and mode == "design" and p != chosen: var b: AABB = p.transform * p.box; show_ = eye.distance_to(eye.clamp(b.position, b.end)) > 0.95
-		if p.visible != show_: p.visible = show_
+		if p.visible != (show_ and p.near): p.visible = show_ and p.near
 ## Puts the marker round the chosen piece, on the floor, the ceiling or the wall
 func _mark() -> void:
 	var on := chosen != null and is_instance_valid(chosen) and mode == "design"; ring.visible = on
@@ -575,21 +628,27 @@ func _mark() -> void:
 	else: ring.global_transform = chosen.global_transform * Transform3D(Basis.IDENTITY, Vector3(c.x, b.end.y - 0.02 if pl == "ceil" else b.end.y + 0.02 if pl == "rug" else b.position.y + 0.03, c.z))
 func _camera(dt: float) -> void:
 	if dt < 1.0: dt = minf(dt, 0.1)
+	hand.outdoors = view == "out" and mode == "design"
 	if mode == "walk" or mode == "photo" and back_mode == "walk":
 		var e: Vector3
 		if seat and is_instance_valid(seat): e = seat.transform * Vector3(0, 0, 0.05); e.y = seat.position.y + SEAT[seat.info.kind]
 		else:
-			var v := Basis(Vector3.UP, head.x) * Vector3(stick_v.x, 0, stick_v.y) * 1.9; body.velocity = body.velocity.lerp(v, 1.0 - exp(-dt * 9.0)); body.velocity.y = 0; body.move_and_slide(); e = body.position + Vector3.UP * 1.62
-		cam.position = cam.position.lerp(e, 1.0 - exp(-dt * 14.0)); cam.basis = Basis.from_euler(Vector3(head.y, head.x, 0)); cam.fov = fov + 4; stage.peeking = false; return
+			var v := Basis(Vector3.UP, head.x) * Vector3(stick_v.x, 0, stick_v.y) * 1.9; body.velocity = body.velocity.lerp(v, 1.0 - exp(-dt * 9.0)); body.velocity.y = 0; body.move_and_slide(); var fy := stage.floor_at(Vector2(body.position.x, body.position.z), body.position.y); body.position.y = lerpf(body.position.y, fy + 0.02, 1.0 - exp(-dt * 12.0)); e = body.position + Vector3.UP * 1.62; _doors(dt); var here := _room_of(body.position + Vector3.UP); if here and here != stage.room.id: stage.enter(here); house["at"] = here
+		cam.position = cam.position.lerp(e, 1.0 - exp(-dt * 14.0)); cam.basis = Basis.from_euler(Vector3(head.y, head.x, 0)); cam.fov = fov + 4; stage.sight(false, _room_of(cam.position)); return
 	if mode == "photo": want[1] = head.x; want[2] = head.y
 	glide = maxf(0.0, glide - dt); var k := 1.0 - exp(-dt * (6.5 if glide > 0 else 16.0)) if dt < 1.0 else 1.0;
-	if view != "free":
+	if not orbits():
 		eye_now = eye_now.lerp(eye, k); wide_now = lerpf(wide_now, wide, k); want[3] = maxf(1.0, want[3]); want[0] = eye - Basis.from_euler(Vector3(want[2], want[1], 0)).z * want[3]
-	target = target.lerp(want[0], k); yaw = lerpf(yaw, want[1], k); pitch = lerpf(pitch, want[2], k); dist = lerpf(dist, want[3], k); var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var p := target + b.z * dist; p.y = maxf(p.y, 0.12)
-	if view != "free": p = eye_now; b = Basis.from_euler(Vector3(pitch, yaw, 0))
-	cam.transform = Transform3D(b, p); cam.fov = fov if view == "free" else wide_now + (fov - 62.0); stage.look_at = Vector3(target.x, 1.3, target.z) if view != "top" else Vector3(eye.x, 1.3, eye.z); var out := true
-	for s in stage.shell.shape: if p.y < s.y + s.h - 0.03 and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), s.poly): out = false
-	if out != stage.peeking: stage.peeking = out; stage.shell.peek(out)
+	target = target.lerp(want[0], k); yaw = lerpf(yaw, want[1], k); pitch = lerpf(pitch, want[2], k); dist = lerpf(dist, want[3], k); var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var p := target + b.z * dist; p.y = maxf(p.y, stage.room.get("y", 0.0) + 0.12) if view != "out" else maxf(p.y, stage.floor_at(Vector2(p.x, p.z)) + 0.5)
+	if not orbits(): p = eye_now; b = Basis.from_euler(Vector3(pitch, yaw, 0))
+	cam.transform = Transform3D(b, p); cam.fov = fov if orbits() else wide_now + (fov - 62.0); stage.look_at = Vector3(target.x, stage.room.get("y", 0.0) + 1.3, target.z) if view != "top" else Vector3(eye.x, stage.room.get("y", 0.0) + 1.3, eye.z)
+	if view == "out": stage.sight(false, ""); return
+	if stage.room.is_empty(): return
+	if view == "free" and stage.shell.shape.size() > 1: for s in stage.shell.shape: if s.id != stage.room.id and absf(s.y - stage.room.y) < 0.1 and Geometry2D.is_point_in_polygon(Vector2(target.x, target.z), s.poly) and dt < 1.0: stage.enter(s.id); house["at"] = s.id; hud.refresh()
+	stage.sight(_room_of(p) != stage.room.id, stage.room.id)
+func _room_of(p: Vector3) -> String:
+	for s in stage.shell.shape: if p.y > s.y - 0.05 and p.y < s.y + s.h - 0.03 and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), s.poly): return s.id
+	return ""
 ## Sharpness follows what the phone can do: down soon when it struggles, up again when it has had room to spare for a while.
 func _pace(dt: float) -> void:
 	frames += 1; if frames < 30 or stage.rig.working() or int(Store.prefs.quality) >= 0 or tests: return

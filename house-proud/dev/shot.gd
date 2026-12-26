@@ -12,6 +12,7 @@ func _ready() -> void:
 		var q := a[3].split(";"); var f := q[0].split(","); c.position = Vector3(float(f[0]), float(f[1]), float(f[2])); c.rotation_degrees = Vector3(float(f[4]), float(f[3]), 0); c.fov = float(f[5]); get_viewport().get_camera_3d()
 		get_viewport().disable_3d = true
 		while s.rig.working() or Cat.left() > 0: await get_tree().process_frame
+		print("  the first room took ", Time.get_ticks_msec() - t0, " ms"); while s.rig.working() or s.rig.rest: await get_tree().process_frame
 		await get_tree().process_frame; print(t, " baked in ", Time.get_ticks_msec() - t0, " ms, last pass ", s.rig.g.pass_ms(), " ms"); get_viewport().disable_3d = false
 		for v in q.size():
 			f = q[v].split(","); c.position = Vector3(float(f[0]), float(f[1]), float(f[2])); c.rotation_degrees = Vector3(float(f[4]), float(f[3]), 0); c.fov = float(f[5]); s.check = 0; s.snap = true; await get_tree().process_frame; s.snap = true; s._probes(); for i in 2: await get_tree().process_frame

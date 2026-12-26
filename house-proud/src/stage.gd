@@ -11,18 +11,34 @@ func _ready() -> void:
 signal step(done: float, words: String)
 func open(h: Dictionary) -> void:
 	for p in pieces.values(): p.gone()
-	pieces.clear(); house = {}; step.emit(0.03, "Opening the view"); await _rest(); world.open(h.location); step.emit(0.18, "Building the walls"); await _rest(); shell.build(h); house = h; rig.first = true; snap = true; var n := 0; var last := Time.get_ticks_msec()
+	pieces.clear(); house = {}; step.emit(0.03, "Opening the view"); await _rest(); world.open(h.location); step.emit(0.18, "Building the walls"); await _rest(); shell.build(h); house = h; enter(h.get("at", ""), false); rig.first = true; snap = true; var n := 0; var last := Time.get_ticks_msec()
 	for i in h.items:
 		_add(i); n += 1
 		if Time.get_ticks_msec() - last > 60: step.emit(0.25 + 0.3 * n / h.items.size(), "Bringing in the furniture"); await _rest(); last = Time.get_ticks_msec()
 	step.emit(0.58, "Working out the light"); await _rest(); time(h.time)
+## The room being worked on: it gets its light first. again: work its light out now.
+var room := {}
+func enter(id: String, again := true) -> void:
+	var was: String = room.get("id", ""); room = shell.shape[0]
+	for s in shell.shape: if s.id == id: room = s
+	rig.focus = AABB(Vector3(room.lo.x - 0.15, room.y - 0.1, room.lo.y - 0.15), Vector3(room.hi.x - room.lo.x + 0.3, room.h + 0.2, room.hi.y - room.lo.y + 0.3)) if shell.shape.size() > 1 else AABB()
+	if again and was != room.id and rig.rest: rig.ask(true, 0.02)
+## Draws only what can be seen from the camera. cut: looking into the room from outside it
+func sight(cut: bool, from: String) -> void:
+	peeking = cut; var see := {}; world.reach(not cut and from == ""); if from == "" and not cut and rig.rest: rig.idle = 0.0
+	if cut: var q := shell.into(cam, room.id, cam.global_basis.z.y < 0.55); see = q[1]; shell.show_rooms(true, room.id, see, q[0])
+	else: see = shell.seen(cam, from); shell.show_rooms(false, room.id, see)
+	for p: Piece in pieces.values(): p.near = see.has(p.home)
+func floor_at(q: Vector2, y := 0.0) -> float: # how high feet stand at this place on the plan
+	for s in shell.shape: if absf(s.y - y) < 1.6 and Geometry2D.is_point_in_polygon(q, s.poly): return s.y
+	return 0.0 if shell.decked(q) else world.garden.foot(q.x, q.y) if world.garden else -0.3
 func _rest() -> void: await get_tree().process_frame
 ## Makes the room match the saved house again, touching only what differs. Used by every edit, and by undo.
 func sync(h: Dictionary) -> void:
 	house = h; var want := {}
 	for i in h.items: want[i.id] = i
 	for id in pieces.keys(): if not want.has(id): pieces[id].gone(); pieces.erase(id)
-	if shell.planned != JSON.stringify(shell.plan(h)): shell.build(h)
+	if shell.planned != JSON.stringify(shell.plan(h)): shell.build(h); enter(room.get("id", ""), false)
 	else:
 		for st in h.storeys: for r in st.rooms:
 			shell.refinish("floor:" + r.id, r.finish.floor); shell.refinish("ceiling:" + r.id, r.finish.ceiling)
@@ -70,7 +86,7 @@ func _expose(dt: float) -> void:
 	check -= dt
 	if check <= 0 and cam and not pending and (rig.last_pass > 0 or not rig.working()): # never while new walls are still dark: the room would flash white
 		check = 0.25; var s := get_viewport().get_visible_rect().size; var eye := eye_for(); var e := rig.g.view_light(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 220); var d: Dictionary = World.TOD[house.time]
-		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright * float({"evening": 0.80, "night": 0.78}.get(house.time, 1.0)); bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.08, 1.0)
+		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright * float({"evening": 0.80, "night": 0.78}.get(house.time, 1.0)); lens_want = minf(lens_want, 26.0 / d.sky); bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.08, 1.0)
 		var t := rig.g.view_tint(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 160); var w: float = {"morning": 0.62, "day": 0.82, "evening": 0.42, "night": 0.55}[house.time]; wb_want = Vector3(pow(t.r, -w), pow(t.g, -w), pow(maxf(t.b, 0.05), -w)); wb_want /= wb_want.dot(Vector3(0.2126, 0.7152, 0.0722))
 		if e <= 0: lens_want = 0.25 / d.sky * bright; bal_want = 1.0
 	var k := 1.0 if snap else 1.0 - exp(-dt * 3.0); var a := lerpf(log(lens), log(lens_want), k); var b := lerpf(log(bal), log(bal_want), k)

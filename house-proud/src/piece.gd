@@ -1,6 +1,6 @@
 class_name Piece extends Node3D
 ## One piece of furniture in the room: its pictures, its place in the light tracer, its lamp.
-var stage: Node; var it: Dictionary; var was: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var raw := AABB(); var size := 1.0; var mirror: Mirror; var solid: StaticBody3D; var cuts := []; static var traced := {}
+var stage: Node; var it: Dictionary; var was: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var raw := AABB(); var size := 1.0; var mirror: Mirror; var solid: StaticBody3D; var cuts := []; var home := ""; var near := true; static var traced := {}
 const TEMPS := {"warm": 2700.0, "soft": 3000.0, "neutral": 4000.0, "cool": 5500.0}
 
 func make(s: Node, item: Dictionary) -> void:
@@ -33,6 +33,8 @@ func frame(rot: float, pos: Vector3, lean := NAN) -> Transform3D:
 func place() -> void:
 	resize(float(it.get("s", 1.0))); transform = frame(float(it.get("rot", 0.0)), Vector3(it.pos[0], it.pos[1], it.pos[2])); var t := transform * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
 	for i in insts: stage.rig.g.move_inst(i, t)
+	var q := transform * Vector3(0, 0, 0.12); home = ""
+	for s in stage.shell.shape: if absf(q.y - s.y - 0.05) < s.h + 0.2 and q.y > s.y - 0.1 and Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), s.poly): home = s.id
 	for n in nodes: n.scale = Vector3.ONE * size
 ## Bigger or smaller all over. Its feet, its back or its hook stay where they are.
 func resize(to: float) -> void:
@@ -55,7 +57,7 @@ func paint() -> void:
 			var key: String = ["tint", "tint2", "tint3"][q]; var own: Vector3 = t.sum[k][q]; a += own; 
 			if not it.has(key): b += own; continue
 			var c := Color(it[key]).srgb_to_linear(); b += Vector3(c.r, c.g, c.b) * t.n[k][q]
-		stage.rig.g.look_inst(insts[k], Color(clampf(b.x / maxf(a.x, 0.01), 0, 4), clampf(b.y / maxf(a.y, 0.01), 0, 4), clampf(b.z / maxf(a.z, 0.01), 0, 4)), 0.0, visible, -1)
+		stage.rig.g.look_inst(insts[k], Color(clampf(b.x / maxf(a.x, 0.01), 0, 4), clampf(b.y / maxf(a.y, 0.01), 0, 4), clampf(b.z / maxf(a.z, 0.01), 0, 4)), 0.0, true, -1)
 func light_colour() -> Color:
 	var l: Dictionary = it.get("lamp", {})
 	if l.has("c"): var c := Color(l.c).srgb_to_linear(); var y := maxf(0.08, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722); return Color(c.r / y, c.g / y, c.b / y)
