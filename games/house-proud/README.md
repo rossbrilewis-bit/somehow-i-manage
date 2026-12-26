@@ -2,7 +2,7 @@
 
 Design a home that looks like a photograph. Start with a living room, a kitchen or a whole house above Lake Wakatipu in Queenstown, with the real mountains outside. Furnish it, plan the kitchen, paint, paper and panel the walls, move and change the windows and doors, build in cabinets, hang lights, and walk through it in the morning, by day, in the evening and at night.
 
-## [Download for Android](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/house-proud/HouseProud.apk) (383 MB, use Wi-Fi)
+## [Download for Android](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/house-proud/HouseProud.apk) (417 MB, use Wi-Fi)
 
 1. Tap the link on your phone and wait for the download to finish.
 2. Open the downloaded file. Android may ask you to allow "install unknown apps": allow it, then go back.
