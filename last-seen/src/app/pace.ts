@@ -15,6 +15,9 @@ export class Pace {
   /** waits of a tenth of a second or more in this flight: how many, the longest, and how much of that one was the page's own work, in milliseconds */ froze = { n: 0, ms: 0, page: 0 };
   /** forget the clock: the game was stopped, or something was loading */
   rest() { this.at = this.drawn = 0; this.clear(); if (this.trial) { this.trial = false; this.every = 2; } }
+  private huge = 0;
+  /** One picture timed behind the loading screen, in milliseconds: a slow phone begins as sharp as it can manage, not at full and then down. */
+  measured(ms: number) { if (!this.fixed && ms > 80) { this.q = Math.max(0.4, Math.min(this.q, +(this.q * Math.sqrt(16 / ms)).toFixed(2))); this.fell = true; } }
   /** A new flight: make room to be sharper. */
   fresh() { if (!this.fell && this.good > 3 && this.q < 1) this.q = Math.min(1, +(this.q + 0.15).toFixed(2)); this.fell = false; this.roof = 1; this.back = 0; this.froze = { n: 0, ms: 0, page: 0 }; if (!this.quick) this.every = 1; this.good = this.nudged = 0; this.tried = Math.max(0, this.tried - 1); this.rest(); }
   private clear() { this.busy = this.n = this.late = this.done = this.asked = this.behind = this.sum = this.big = 0; }
@@ -26,8 +29,8 @@ export class Pace {
   /** Call at every refresh, with the browser's time in milliseconds. Gives the seconds to move the game on by, or 0 to leave this refresh alone. `ready`: the last picture is already finished. */
   tick(ms: number, ready: boolean): number {
     const t = ms / 1000; if (!this.at) { this.at = this.drawn = t; return this.period; } const d = t - this.at; this.at = t; this.learn(d); const P = this.period, every = (this.calm || this.steady) && this.quick ? 2 : this.every, gap = t - this.drawn;
-    if (gap < (every - 0.4) * P) { this.asked++; if (ready) this.done++; return 0; } this.drawn = t; if (gap > 0.1 && gap < 6) { const F = this.froze; F.n++; if (gap * 1000 > F.ms) { F.ms = Math.round(gap * 1000); F.page = Math.round(this.own); } } if (gap > 6) { this.clear(); return P; }
-    this.n++; this.sum += gap; this.big = Math.max(this.big, gap); if (gap > (every + 0.5) * P) this.late++; if (!ready) this.behind++; if (this.sum > (this.trial ? 0.5 : 1.5) && this.n > 8) this.judge(every);
+    if (gap < (every - 0.4) * P) { this.asked++; if (ready) this.done++; return 0; } this.drawn = t; if (gap > 0.1 && gap < 6) { const F = this.froze; F.n++; if (gap * 1000 > F.ms) { F.ms = Math.round(gap * 1000); F.page = Math.round(this.own); } } if (gap > 6) { /* once is a pause; again and again is a chip that cannot do it */ this.clear(); if (++this.huge > 1 && !this.fixed) this.q = 0.4; return P; } this.huge = 0;
+    this.n++; this.sum += gap; this.big = Math.max(this.big, gap); if (gap > (every + 0.5) * P) this.late++; if (!ready) this.behind++; if (this.sum > (this.trial ? 0.5 : 1.5) && this.n > 8 || this.n > 2 && this.sum > 2.4 && this.big < this.sum * 0.6) /* the second is for pictures of a second and more: nine of those are too long to wait for help */ this.judge(every);
     const k = Math.max(1, Math.round(gap / P)); return Math.min(0.1, Math.abs(gap - k * P) < P * 0.35 ? k * P : gap);
   }
   private judge(every: number) {

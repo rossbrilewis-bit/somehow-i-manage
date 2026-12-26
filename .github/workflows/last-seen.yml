@@ -67,6 +67,8 @@ jobs:
       # The real app on an Android emulator: it has to start, load the city, drive with a real thumb, pause with Back and start again from cold.
       - name: Test build
         run: cd android && (./gradlew --no-daemon assembleDebug || (sleep 45; ./gradlew --no-daemon assembleDebug)) # the package server sometimes says "too many requests"
+      - name: Something to shrink the screenshots with
+        run: sudo apt-get install -y imagemagick > /dev/null || true
       - name: Allow hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
