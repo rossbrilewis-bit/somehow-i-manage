@@ -192,7 +192,9 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **In GDScript, `else` belongs to the last `if` on the line above it.** `if a: if b: c()` followed by `else:` ran the wrong way and silenced sounds kept starting again. Nothing complains.
 
-**When an app hangs on the emulator, print what each thread is doing** (`why` in `house-proud/test/android.mjs`), and try several kinds of emulator graphics in one run, side by side.
+**Godot on the emulator.** Frame pacing (Swappy) froze House Proud after its first picture on every emulator, so it is off (`enable_frame_pacing=false`). Of the emulator's kinds of graphics only `-gpu lavapipe` could draw the room; the others got stuck on one picture for minutes. When an app hangs, print what each thread is doing (`why` in `house-proud/test/android.mjs`), and try several kinds side by side in one run.
+
+**Android does not let Godot write into Pictures.** Ask Android itself (`house-proud/src/album.gd`), and test that the gallery knows the photo.
 
 ## Releasing
 
