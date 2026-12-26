@@ -1,7 +1,7 @@
 class_name Main extends Node3D
 ## The app: which screen is showing, the camera, the fingers, and every change to the house.
 const SEAT := {"sofa": 1.12, "armchair": 1.1, "dining": 1.18}
-var stage := Stage.new(); var cam := Camera3D.new(); var hand: Hand; var hud: Hud; var house := {}; var mode := "home"; var chosen: Piece; var surface := ""
+var stage := Stage.new(); var cam := Camera3D.new(); var hand: Hand; var hud: Hud; var house := {}; var mode := "home"; var chosen: Piece; var surface := ""; var opening := ""
 var past: Array[String] = []; var future: Array[String] = []; var dirty := 0.0; var touches := {}; var t0 := 0; var from := Vector2.ZERO; var drag := ""; var moved := false; var grab := {}; var gap := 0.0; var mid := Vector2.ZERO
 var target := Vector3(0.6, 0.95, 0.9); var yaw := 0.0; var pitch := -0.1; var dist := 4.7; var want := [Vector3(0.6, 0.95, 0.9), 0.0, -0.1, 4.7]; var fov := 62.0
 var body := CharacterBody3D.new(); var head := Vector2.ZERO; var stick := -1; var stick_from := Vector2.ZERO; var stick_v := Vector2.ZERO; var look_id := -1; var seat: Piece; var back_mode := "design"
@@ -33,6 +33,52 @@ func edit(does: Callable) -> void:
 	if JSON.stringify(house) == was: return
 	past.append(was); future.clear(); if past.size() > 80: past.pop_front()
 	stage.sync(house); dirty = 0.8; hud.refresh()
+# ---- windows and doors
+func choose_opening(id: String) -> void: choose(null); opening = id; hud.refresh()
+## The window or door under a finger: {id, t, x, y, wall}
+func opening_at(o: Vector3, d: Vector3, id := "") -> Dictionary:
+	var best := {}
+	for w in stage.shell.walls.values():
+		var k: float = w.n.dot(d); if k > -0.02: continue
+		var t: float = (w.a - o).dot(w.n) / k; if t < 0 or best and t > best.t: continue
+		var p: Vector3 = o + d * t - w.a; var q := Vector2(p.dot(w.u), p.y)
+		for h in w.holes: if (id == "" or h.o.id == id) and (id or h.rect.grow(0.06).has_point(q)): best = {"id": h.o.id, "t": t, "x": q.x, "y": q.y, "wall": w, "rect": h.rect}
+	return best
+## Changes a window or door; it moves aside if it has to, and says so if it cannot
+func refit(id: String, d: Dictionary, fresh := false) -> bool:
+	var f := House.opening(house, id)
+	if f.is_empty(): return false
+	var n: Dictionary = f[1].duplicate(true); n.merge(d, true)
+	if fresh: House.panes(n)
+	if not House.settle(f[0], n): hud.toast("There is no room for that on this wall"); return false
+	edit(func(): f[1].merge(n, true)); return true
+## Another kind of window or door in the same place
+func restyle(id: String, type: String, model := "") -> bool:
+	var f := House.opening(house, id)
+	if f.is_empty(): return false
+	var o: Dictionary = f[1]; var d := {"type": type}
+	if type == "door":
+		d.model = model; d.sill = 0.0; if o.type != "door": d.merge({"w": 1.5 if model == "pair" else 0.86, "h": 2.05, "swing": 1, "gx": 1, "gy": 4})
+		elif model == "pair" and o.w < 1.2: d.w = 1.5
+		elif model != "pair" and o.w > 1.2: d.w = 0.86
+	else:
+		var k: Dictionary = Joinery.OPEN[type]
+		if o.type == "door" or (o.sill < 0.06) != (k.sill < 0.06) and type not in ["picture", "steel"]: d.merge({"h": k.h, "sill": k.sill}); d.w = k.w if o.type == "door" else o.w
+	return refit(id, d, type != "door")
+func add_opening(type: String, model := "") -> void:
+	var o := cam.global_position; var d := -cam.global_basis.z; var w: Dictionary = stage.shell.walls.get(surface, {}); var t := 0.0
+	if w.is_empty():
+		for q in stage.shell.walls.values(): if q.n.dot(d) < -0.05 and (w.is_empty() or q.n.dot(d) < w.n.dot(d)): w = q
+	if w.is_empty(): return
+	t = (w.a - o).dot(w.n) / minf(-0.05, d.dot(w.n)); var p: Vector3 = o + d * clampf(t, 0.0, 30.0); var st: Dictionary = house.storeys[0]; var wl := House.wall(st, w.wall); var a := House.corner(st, wl.a); var n := {"id": "o%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "wall": w.wall, "type": type, "at": (Vector2(p.x, p.z) - a).dot((House.corner(st, wl.b) - a).normalized()), "frame": "#f2f0ea" if type == "door" else "#1f1f1f"}
+	if type == "door": n.merge({"w": 1.5 if model == "pair" else 0.86, "h": 2.05, "sill": 0.0, "model": model, "swing": 1, "gx": 1, "gy": 4})
+	else: n.merge(Joinery.OPEN[type]); n.erase("name"); House.panes(n)
+	if not House.settle(st, n): n.w = minf(n.w, 0.9)
+	if not House.settle(st, n): hud.toast("There is no room for that on this wall. Tap another wall first."); return
+	edit(func(): st.openings.append(n)); choose_opening(n.id)
+func remove_opening() -> void:
+	var f := House.opening(house, opening); if f.is_empty(): return
+	drop(); edit(func(): f[0].openings.erase(f[1])); hud.toast("Removed. Undo brings it back.")
 func undo() -> void: _swap(past, future)
 func redo() -> void: _swap(future, past)
 func _swap(a: Array[String], b: Array[String]) -> void:
@@ -51,7 +97,7 @@ func item(id: String) -> Dictionary:
 # ---- choosing and changing pieces
 func choose(p: Piece) -> void:
 	if chosen and is_instance_valid(chosen): chosen.pick(false)
-	stage.shell.mark(""); surface = ""; chosen = p
+	stage.shell.mark(""); surface = ""; opening = ""; chosen = p
 	if p: p.pick(true)
 	hud.refresh()
 func drop() -> void: choose(null)
@@ -62,6 +108,7 @@ func add(key: String) -> void:
 	var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
 func patch(p: Piece, d: Dictionary) -> void:
 	var it := p.it; edit(func(): it.merge(d, true)); if stage.pieces.has(it.id) and (not is_instance_valid(p) or chosen != stage.pieces[it.id]): choose(stage.pieces[it.id])
+	if Craft.INFO.has(it.key) and stage.pieces.has(it.id): _tidy(stage.pieces[it.id])
 func turn(by: float) -> void:
 	if not chosen: return
 	var p := chosen; var pl := hand.place_of(p)
@@ -74,6 +121,27 @@ func _set_place(p: Piece, g: Dictionary, old: Transform3D) -> void: # and everyt
 	if g.has("on"): p.it["on"] = g.on
 	if g.has("room"): p.it.room = g.room
 	for i in house.items: if i.get("on", "") == p.it.id and i.id != p.it.id: var t := new * old.affine_inverse() * Transform3D(Basis(Vector3.UP, i.rot), Vector3(i.pos[0], i.pos[1], i.pos[2])); i.pos = [t.origin.x, t.origin.y, t.origin.z]; i.rot = t.basis.get_euler().y
+## Something else in the place of the chosen piece
+func swap(key: String) -> void:
+	if not chosen: return
+	var old := chosen.it; var pl: String = chosen.info.place; var info: Dictionary = Cat.items.get(key, Craft.INFO.get(key, {}))
+	if info.is_empty() or info.place != pl: add(key); return
+	var i: int = house.items.find(old); if i < 0: return
+	var it := {"id": old.id, "key": key, "room": old.get("room", ""), "pos": old.pos.duplicate(), "rot": old.rot}
+	for k in ["on", "lamp"]: if old.has(k): it[k] = old[k]
+	if Craft.INFO.has(key):
+		it.merge(Craft.INFO[key].set.duplicate(true))
+		for k in ["metal", "fin", "top", "front", "knob"]: if old.has(k) and it.has(k): it[k] = old[k]
+	edit(func(): house.items[i] = it); choose(stage.pieces[it.id]); _tidy(chosen)
+## After a change of size: back inside the walls
+func _tidy(p: Piece) -> void:
+	var g := {}; var pl := hand.place_of(p)
+	if pl in ["wall", "drop"]:
+		for w in stage.shell.walls.values(): if w.n.dot(p.transform.basis.z) > 0.9 and absf((p.position - w.a).dot(w.n)) < 0.25: g = hand.hang(p, w, p.position, pl == "drop")
+	elif pl == "floor": g = hand.stand(p, Vector2(p.position.x, p.position.z), p.it.rot, false)
+	elif pl == "ceil": var s := hand.room_at(Vector2(p.position.x, p.position.z)); g = {"pos": _under(p, s, p.position, p.it.rot), "rot": p.it.rot}
+	if g and g.pos.distance_to(p.position) > 0.001: p.it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.place(); p.was = p.it.duplicate(true); stage.relight(true, 0.05)
+func _under(p: Piece, s: Dictionary, q: Vector3, rot: float) -> Vector3: return Vector3(_within(q.x, s.lo.x + Hand.half(p.box, rot, Vector2(1, 0)), s.hi.x - Hand.half(p.box, rot, Vector2(-1, 0))), s.y + s.h, _within(q.z, s.lo.y + Hand.half(p.box, rot, Vector2(0, 1)), s.hi.y - Hand.half(p.box, rot, Vector2(0, -1))))
 func copy() -> void:
 	if not chosen: return
 	var it := chosen.it.duplicate(true); it.id = "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000]; var side := chosen.transform.basis.x * (chosen.box.size.x + 0.08); var pl := hand.place_of(chosen); var q := chosen.position + side; edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; var g := {"pos": q, "rot": it.rot}
@@ -116,7 +184,7 @@ func put(p: Piece, at: Vector2, g: Dictionary) -> Dictionary:
 			var t: float = (w.a - o).dot(w.n) / d.dot(w.n); var place := hand.hang(p, w, o + d * t + g.get("off", Vector3.ZERO), pl == "drop"); return place
 		"ceil":
 			var s := hand.room_at(Vector2(target.x, target.z)); var y: float = g.get("y", s.y + 1.7); var t := (y - o.y) / (d.y if absf(d.y) > 0.02 else 0.02); if t < 0 or t > 25: t = 3.0
-			var q: Vector3 = o + d * t + g.get("off", Vector3.ZERO); return {"pos": Vector3(_within(q.x, s.lo.x + Hand.half(p.box, rot, Vector2(1, 0)), s.hi.x - Hand.half(p.box, rot, Vector2(-1, 0))), s.y + s.h, _within(q.z, s.lo.y + Hand.half(p.box, rot, Vector2(0, 1)), s.hi.y - Hand.half(p.box, rot, Vector2(0, -1)))), "rot": rot, "room": s.id}
+			var q: Vector3 = o + d * t + g.get("off", Vector3.ZERO); return {"pos": _under(p, s, q, rot), "rot": rot, "room": s.id}
 		_:
 			var h := hand.pick(o, d, p, "top"); if h.is_empty(): return {"pos": p.position, "rot": rot}
 			return {"pos": h.pos, "rot": rot, "on": h.piece.it.id if h.has("piece") else ""}
@@ -140,8 +208,11 @@ func _down(e: InputEventScreenTouch) -> void:
 			var h := hand.pick(cam.project_ray_origin(from), cam.project_ray_normal(from))
 			if h.get("piece") == chosen: drag = "piece"; var pl := hand.place_of(chosen); grab = {"y": h.pos.y, "off": chosen.position - h.pos, "old": chosen.transform, "turn": false}; if pl in ["wall"]: grab.off = chosen.position - h.pos
 			if drag == "piece" and hand.place_of(chosen) == "top": grab.off = Vector3.ZERO
+		elif opening:
+			var ray_o := cam.project_ray_origin(from); var q := opening_at(ray_o, cam.project_ray_normal(from)); var h := hand.pick(ray_o, cam.project_ray_normal(from))
+			if q.get("id") == opening and not (h.has("piece") and ray_o.distance_to(h.pos) < q.t): drag = "opening"; grab = {"from": q, "x": 0.0, "y": 0.0}
 	elif touches.size() == 2:
-		if drag == "piece" and moved: _let_go()
+		if drag in ["piece", "opening"] and moved: _let_go()
 		drag = "two"; moved = true; var a: Array = touches.values(); gap = a[0].distance_to(a[1]); mid = (a[0] + a[1]) * 0.5
 func _move(i: int, at: Vector2, by: Vector2) -> void:
 	if mode != "design":
@@ -156,14 +227,21 @@ func _move(i: int, at: Vector2, by: Vector2) -> void:
 	if not moved and at.distance_to(from) < 14: return
 	if not moved:
 		moved = true
-		if drag == "piece": hud.quiet(true)
+		if drag in ["piece", "opening"]: hud.quiet(true)
 	if drag == "piece" and chosen:
 		if not grab.get("turn"): grab.turn = at.distance_to(from) > 60
 		var g := put(chosen, at, grab); chosen.transform = Transform3D(Basis(Vector3.UP, g.rot), g.pos); chosen.it.rot = g.rot; grab.last = g
 		for q in house.items: if q.get("on", "") == chosen.it.id: var c: Piece = stage.pieces[q.id]; c.transform = chosen.transform * grab.old.affine_inverse() * Transform3D(Basis(Vector3.UP, q.rot), Vector3(q.pos[0], q.pos[1], q.pos[2]))
+	elif drag == "opening" and opening:
+		var q := opening_at(cam.project_ray_origin(at), cam.project_ray_normal(at), opening)
+		if q: grab.x = q.x - grab.from.x; grab.y = q.y - grab.from.y if grab.from.rect.position.y > 0.05 else 0.0
 	elif drag == "look": want[1] -= by.x * 0.0052; want[2] = clampf(want[2] - by.y * 0.0044, -1.45, 0.35)
 func _let_go() -> void:
 	hud.quiet(false)
+	if drag == "opening" and opening and grab.has("from"):
+		var f := House.opening(house, opening); var g := grab; grab = {}
+		if f: var wl := House.wall(f[0], f[1].wall); var a := House.corner(f[0], wl.a); var u := (House.corner(f[0], wl.b) - a).normalized(); var way := 1.0 if Vector2(g.from.wall.u.x, g.from.wall.u.z).dot(u) > 0 else -1.0; refit(opening, {"at": f[1].at + g.x * way, "sill": maxf(0.1, snappedf(f[1].sill + g.y, 0.05)) if f[1].sill > 0.05 else 0.0})
+		return
 	if not chosen or not grab.has("last"): return
 	var p := chosen; var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}
 func _up(e: InputEventScreenTouch) -> void:
@@ -173,12 +251,18 @@ func _up(e: InputEventScreenTouch) -> void:
 			look_id = -1
 			if not moved and mode == "walk" and Time.get_ticks_msec() - t0 < 400: _tap_walk(e.position)
 		return
-	if drag == "piece" and moved: _let_go()
+	if drag in ["piece", "opening"] and moved: _let_go()
 	elif not moved and drag != "two" and Time.get_ticks_msec() - t0 < 450: tap(e.position)
 	if touches.size() <= 1: drag = ""
 	elif drag == "two": drag = "rest"
 func tap(at: Vector2) -> void:
 	var h := hand.pick(cam.project_ray_origin(at), cam.project_ray_normal(at))
+	var q := opening_at(cam.project_ray_origin(at), cam.project_ray_normal(at))
+	if q and not (h.has("piece") and cam.position.distance_to(h.pos) < q.t):
+		if chosen or q.id == opening: drop()
+		else: choose_opening(q.id)
+		return
+	if opening and not h.has("piece"): drop(); return
 	if h.has("piece"): choose(h.piece)
 	elif h.has("key") and not chosen: choose_surface(h.key)
 	else: drop()
@@ -249,6 +333,11 @@ func _process(dt: float) -> void:
 ## Puts the marker round the chosen piece, on the floor, the ceiling or the wall
 func _mark() -> void:
 	var on := chosen != null and is_instance_valid(chosen) and mode == "design"; ring.visible = on
+	if opening and mode == "design":
+		var f := House.opening(house, opening); if f.is_empty(): return
+		for w in stage.shell.walls.values(): for h in w.holes: if h.o.id == opening:
+			var r: Rect2 = h.rect; var g := Vector2(grab.x, grab.y) if drag == "opening" and grab.has("from") else Vector2.ZERO; var z := Vector2(r.size.x + 0.16, r.size.y + 0.16); ring.visible = true; (ring.mesh as PlaneMesh).size = z; ring.material_override.set_shader_parameter("size", z); var m := r.get_center() + g; ring.global_transform = Transform3D(Basis(w.u, Vector3.UP, w.n), w.a + w.u * m.x + Vector3.UP * m.y + w.n * 0.03) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO)
+		return
 	if not on: return
 	var b := chosen.box; var pl := hand.place_of(chosen); var flat := pl in ["wall", "drop"]; var m := 0.14 if not flat else 0.10; var s := Vector2(b.size.x + m, (b.size.y if flat else b.size.z) + m); var c := b.get_center()
 	(ring.mesh as PlaneMesh).size = s; ring.material_override.set_shader_parameter("size", s)

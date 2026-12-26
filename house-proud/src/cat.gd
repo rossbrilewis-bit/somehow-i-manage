@@ -76,7 +76,7 @@ func item_mat(key: String, k: int) -> ShaderMaterial:
 
 ## A finish as saved: {"f": key, "c": "#rrggbb"}. Gives the material.
 func surface(fin: Dictionary) -> ShaderMaterial:
-	var id := JSON.stringify(fin)
+	var id := "%s %s %s %s" % [fin.f, fin.get("c", ""), fin.get("c2", ""), fin.get("c3", "")]
 	if _surf.has(id): return _surf[id]
 	var f: Dictionary = finishes.get(fin.f, finishes.paint); var o: Dictionary = f.o; var s: Dictionary = sets[f.set]; var m := ShaderMaterial.new(); m.shader = load("res://src/fx/surface.gdshader"); var p := "res://assets/surf/%s" % f.set
 	m.set_shader_parameter("ta", pic(p + "_a.webp")); m.set_shader_parameter("tn", pic(p + "_n.webp")); m.set_shader_parameter("tr", pic(p + "_r.webp")); m.set_shader_parameter("tex_w", s.w); m.set_shader_parameter("tex_h", s.w); m.set_shader_parameter("grain_x", s.grain == "x" and (int(f.pattern) in [1, 2, 3, 8] or o.has("veneer"))); m.set_shader_parameter("pattern", int(f.pattern))

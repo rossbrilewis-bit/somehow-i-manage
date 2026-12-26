@@ -30,8 +30,9 @@ func press(name: String) -> bool:
 	var b := find(name)
 	if not b or not b.is_visible_in_tree(): say(false, "no button called " + name); return false
 	var up := b.get_parent()
-	while up and not up is ScrollContainer: up = up.get_parent()
-	if up: up.ensure_control_visible(b); await rest(2) # a thumb would scroll to it
+	while up: # a thumb would scroll to it
+		if up is ScrollContainer: up.ensure_control_visible(b); await rest(2)
+		up = up.get_parent()
 	var r := b.get_global_rect(); var s := get_viewport().get_visible_rect()
 	if not s.encloses(r.grow(-2)): say(false, "%s is off the screen at %s" % [name, r]); return false
 	await tap(r.get_center()); return true
@@ -46,6 +47,7 @@ func run() -> void:
 	if not await until(func(): return main.mode == "design", "the room opens", 100): return done()
 	say(true, "the room opens"); get_viewport().disable_3d = true; await rest(4); await light(); await rest(10); await pic("design"); main._pace(0.0)
 	if want("edit"): await edit_part()
+	if want("tools"): await tools_part()
 	if want("time"): await time_part()
 	if want("walk"): await walk_part()
 	if want("save"): await save_part()
@@ -60,10 +62,26 @@ func edit_part() -> void:
 		var r: float = p.it.rot; await press("TurnLeft"); say(absf(p.it.rot - r) > 0.2, "it turns"); await press("Colour"); await rest(2); await pic("colour"); main.hud.close_pop(); await press("Copy"); say(main.house.items.size() == had + 2, "copy makes another"); await press("Remove"); say(main.house.items.size() == had + 1, "remove takes it away"); await press("Undo"); say(main.house.items.size() == had + 2, "undo brings it back"); await press("Redo"); say(main.house.items.size() == had + 1, "redo takes it away again"); for i in 3: await press("Undo")
 		await press("Undo"); p = main.stage.pieces.get(id); say(p != null and p.position.distance_to(was) < 0.01, "undo puts the chair back where it was: " + str(p.position.distance_to(was) if p else -1)); await press("Undo"); say(main.house.items.size() == had, "and then takes it out")
 	await press("WallsFloorAndCeiling"); await rest(5); await pic("walls"); var room: Dictionary = main.house.storeys[0].rooms[0]
-	if await press("Finish_grasscloth"): await rest(4); room = main.house.storeys[0].rooms[0]; say(room.finish.walls.all.f == "grasscloth", "a tap papers all the walls")
+	await press("Wallpaper"); await rest(3); if await press("Finish_grasscloth"): await rest(4); room = main.house.storeys[0].rooms[0]; say(room.finish.walls.all.f == "grasscloth", "a tap papers all the walls")
 	await press("Floor"); await rest(3); if await press("Finish_oakpale"): await rest(4); room = main.house.storeys[0].rooms[0]; say(room.finish.floor.f == "oakpale", "and lays a new floor"); await pic("finished")
 	main.hud.open_tab(-1); await press("Undo"); await press("Undo"); room = main.house.storeys[0].rooms[0]; say(room.finish.walls.all.f != "grasscloth" and room.finish.floor.f != "oakpale", "undo takes both back")
 	var stood := inside(); say(stood == "", "nothing stands through a wall" + stood)
+## Walls, windows, doors, cabinets and lights: every tool, with a finger, and undo at the end
+func look(yaw_deg: float) -> void: main.want = [Vector3(0, 1.3, 0), deg_to_rad(yaw_deg), -0.05, 2.6]; main.target = main.want[0]; main.yaw = main.want[1]; main.pitch = -0.05; main.dist = 2.6; await rest(3)
+func fin() -> Dictionary: return main.house.storeys[0].rooms[0].finish.walls.all
+func hole(id: String) -> Dictionary: var f := House.opening(main.house, id); return f[1] if f else {}
+func tools_part() -> void:
+	var began := JSON.stringify(main.house); await press("WallsFloorAndCeiling"); await rest(3); await press("TwoFinishes"); await rest(4); say(fin().has("low"), "a wall takes two finishes"); say(main.stage.shell.walls.values().any(func(w): return w.key + ":low" in main.stage.shell.walls), "the lower part is there"); await press("Batten" if find("Batten") else "BoardAndBatten"); await rest(4); say(fin().get("low", {}).get("m", "") == "batten", "board and batten below"); await press("Above"); await rest(3); await press("Wallpaper"); await rest(3); await press("Finish_p_botanic"); await rest(4); say(fin().f == "p_botanic" and fin().has("low"), "wallpaper above, the panelling stays"); await press("Way_26352e"); await rest(3); say(fin().get("c") == "#26352e", "in other colours"); await press("ClassicRail"); await rest(3); say(fin().get("rail") == "classic", "with a rail"); await light(); await rest(8); await pic("papered"); await press("OneFinish"); await rest(3); say(not fin().has("low"), "and back to one finish"); main.hud.open_tab(-1); await rest(2)
+	for p in main.stage.pieces.values(): if p.it.key != "sofa_curve": main.house.items.erase(p.it)
+	main.stage.sync(main.house); await look(0); var o := "w1"; var w: Dictionary = main.stage.shell.walls["wall:living:front"]; var r: Rect2 = w.holes[0].rect; await tap(main.cam.unproject_position(w.a + w.u * (r.get_center().x + 0.9) + Vector3.UP * 1.7)); await rest(3); say(main.opening == o, "a tap chooses the window: " + main.opening); await pic("window"); await press("Size"); await rest(3); await pic("window_size"); main.hud._reopen({"w": 3.0}, true); await rest(3); say(absf(hole(o).w - 3.0) < 0.01 and hole(o).bars == 2, "it becomes 3 metres wide with two leaves"); main.hud.close_pop()
+	await press("Swap"); await rest(4); await pic("windows"); await press("Window_steel"); await rest(4); say(hole(o).type == "steel" and hole(o).gx > 3, "a steel grid in its place"); main.hud.open_tab(-1); await rest(2); await look(0); w = main.stage.shell.walls["wall:living:front"]; r = w.holes[0].rect; var a := main.cam.unproject_position(w.a + w.u * (r.get_center().x + 0.6) + Vector3.UP * 1.7); var was: float = hole(o).at; await drag(a, a + Vector2(-90, 0), 8); await rest(3); say(absf(hole(o).at - was) > 0.15, "a finger moves it along the wall: %.2f m" % absf(hole(o).at - was)); say(not main.stage.shell.walls["wall:living:front"].holes[0].rect.position.x < 0.05, "and it stays inside the wall"); await light(); await rest(6); await pic("window_moved"); main.drop()
+	await look(180); await press("WindowsAndDoors"); await rest(4); var had: int = main.house.storeys[0].openings.size(); await press("Window_sash"); await rest(4); say(main.house.storeys[0].openings.size() == had + 1 and main.opening != "", "a new window goes in"); var id := main.opening; main.choose_opening("d1"); main.hud._fill(); await rest(2); await press("Door_barn"); await rest(4); say(hole("d1").model == "barn", "the door becomes a barn door"); main.choose_opening(id); await rest(3); await press("Remove"); await rest(3); say(main.house.storeys[0].openings.size() == had, "and the window comes out again"); main.hud.open_tab(-1); await rest(2)
+	await press("Furniture"); await press("FittedCabinets"); await rest(3); await pic("cabinets"); had = main.house.items.size(); await press("Add_bookcase"); await rest(5); say(main.house.items.size() == had + 1 and main.chosen and main.chosen.it.key == "bookcase", "a bookcase stands against the wall"); await press("Style"); await rest(3); await press("Grooved"); await rest(4); say(main.chosen and main.chosen.it.front == "groove", "with grooved doors"); await pic("cabinet_style"); await press("Colour"); await rest(3); await press("Walnut"); await rest(4); say(main.chosen and main.chosen.it.fin.f == "v_walnut", "in walnut"); main.hud._size(main.chosen.it.id, {"w": 3.4}); await rest(4); var p := main.chosen; var out := ""
+	if p: for q in 8: var c := p.transform * p.box.get_endpoint(q); if absf(c.x) > 3.62 or absf(c.z) > 2.92: out = str(c)
+	say(out == "", "wider, and still inside the room" + out); await light(); await rest(6); await pic("cabinet"); main.drop(); main.hud.open_tab(-1)
+	await press("Lighting"); await press("CeilingAndWallLights"); await rest(3); await pic("lights"); await press("Add_pend_opal"); await rest(4); say(main.chosen and main.chosen.it.key == "pend_opal", "a light hangs from the ceiling"); var pos: Array = main.chosen.it.pos if main.chosen else []; await press("Swap"); await rest(3); await press("Add_track"); await rest(4); say(main.chosen and main.chosen.it.key == "track" and absf(main.chosen.it.pos[2] - pos[2]) < 0.2, "and is swapped for another where it hangs"); main.drop(); main.hud.open_tab(-1)
+	main.save_now(); say(str(JSON.parse_string(JSON.stringify(main.house))) == str(JSON.parse_string(JSON.stringify(Store.load_house(main.house.id)))), "all of it is saved"); for i in 60: if main.past.size(): main.undo()
+	await rest(4); var now: Dictionary = JSON.parse_string(JSON.stringify(main.house)); var then: Dictionary = JSON.parse_string(began); say(str(now.storeys) == str(then.storeys), "undo takes everything back")
 func inside() -> String:
 	var o := ""
 	for p in main.stage.pieces.values():

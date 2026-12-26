@@ -56,3 +56,35 @@ static func outer(st: Dictionary, w: Dictionary) -> bool:
 	var n := 0
 	for r in st.rooms: for i in r.loop.size(): var x := wall_between(st, r.loop[i], r.loop[(i + 1) % r.loop.size()]); if x and x.id == w.id: n += 1
 	return n < 2
+
+# ---- windows and doors
+static func opening(h: Dictionary, id: String) -> Array: # [the storey, the opening], or nothing
+	for st in h.storeys: for o in st.openings: if o.id == id: return [st, o]
+	return []
+static func long(st: Dictionary, w: Dictionary) -> float: return corner(st, w.a).distance_to(corner(st, w.b))
+## Puts an opening where it fits, as near as possible to where it was asked for. False: there is no room for it on that wall.
+static func settle(st: Dictionary, o: Dictionary) -> bool:
+	var w := wall(st, o.wall); var L := long(st, w); var edge := 0.16; o.w = clampf(o.w, 0.4, L - edge * 2); o.sill = 0.0 if o.type == "door" or o.sill < 0.06 else clampf(o.sill, 0.0, st.height - 0.5); o.h = clampf(o.h, 0.35, st.height - 0.07 - o.sill); var free := [[edge + o.w * 0.5, L - edge - o.w * 0.5]]
+	for q in st.openings:
+		if q.id == o.id or q.wall != o.wall: continue
+		var a: float = q.at - (q.w + o.w) * 0.5 - 0.14; var b: float = q.at + (q.w + o.w) * 0.5 + 0.14; var left := []
+		for f in free:
+			if b <= f[0] or a >= f[1]: left.append(f); continue
+			if a > f[0]: left.append([f[0], a])
+			if b < f[1]: left.append([b, f[1]])
+		free = left
+	var best := 1e9; var to := 0.0
+	for f in free: var x := clampf(o.at, f[0], maxf(f[0], f[1])); if absf(x - o.at) < best: best = absf(x - o.at); to = x
+	if best > 1e8: return false
+	o.at = to; return true
+## How many leaves and panes look right at this size
+static func panes(o: Dictionary) -> void:
+	match o.type:
+		"slider": o.bars = clampi(roundi(o.w / 1.45), 2, 6); o.gx = 1; o.gy = 1
+		"bifold": o.bars = clampi(roundi(o.w / 0.8), 2, 8); o.gx = 1; o.gy = 1
+		"french": o.bars = 2 if o.w < 2.4 else 4; o.gx = 2; o.gy = 5 if o.h > 1.6 else 3
+		"casement": o.bars = clampi(roundi(o.w / 0.7), 1, 6); o.gx = 1; o.gy = 1
+		"awning": o.bars = clampi(roundi(o.w / 1.2), 1, 5); o.gx = 1; o.gy = 1
+		"sash": o.bars = clampi(roundi(o.w / 1.0), 1, 4); o.gx = 2; o.gy = 2
+		"steel": o.bars = 1; o.gx = clampi(roundi(o.w / 0.48), 1, 8); o.gy = clampi(roundi(o.h / 0.56), 1, 8)
+		"picture": o.bars = clampi(roundi(o.w / 2.6), 1, 4); o.gx = 1; o.gy = 1
