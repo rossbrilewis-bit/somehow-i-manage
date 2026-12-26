@@ -38,7 +38,8 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Checking** Look at the pictures, not only at green ticks. A pass on the second try has failed once. Try a new test on the broken version first.
 
 ## Where it stands (26 Dec 2026)
-- Written but never run yet: `src/` (rig, world, house, shell, piece, mirror, craft, stage, demo) and `dev/look`, `dev/shot`. The light tracer has not been run either.
-- `assets/` is in the repository, not checked by eye yet. To rebuild it: `tools/furniture.py`, `surfaces.py`, `terrain.py queenstown`, `skies.py`, then `export.py`.
-- The first `godot --headless --path . --import` had done about a quarter of the pictures; run it again to go on.
-- Next: finish the import, run `dev/look` for the land, make the all-round views (`assets/land/queenstown_env_<time>.hdr`), then the first picture of the living room with `dev/shot`.
+- All pictures are imported. The land, water and sky run without errors (`gdx --path . res://dev/look.tscn --resolution 1280x592 -- queenstown day <out> 0 -4 70`, about 90 s with software Vulkan). `gdx` is xvfb-run + `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`.
+- First picture: lake, snowy ranges and sky are convincing. The house stood at the bottom of a 20 m gully, so it was dark with banks on both sides. `tools/terrain.py` now takes the floor level from the hillside around (70th percentile of 100 m). Look again after the rebuild; near ground may still need trees, and the lake looks flat and pale because it has no all-round view to reflect yet.
+- Still never run: `src/` rig, house, shell, piece, mirror, craft, stage and demo, and the light tracer.
+- Missing: `src/main.tscn`, `icon.png`.
+- Next: look at the land again at all four times of day, make the all-round views (`assets/land/queenstown_env_<time>.hdr`, u = atan2(x, -z) in the house's own directions), then the first picture of the living room with `dev/shot`, and compare it with real property photographs.

@@ -22,7 +22,7 @@ def shadow(h, res, az, el):
         x, y = np.clip((xx + np.sin(a) * d / res).astype(int), 0, W - 1), np.clip((yy - np.cos(a) * d / res).astype(int), 0, H - 1); lit = np.minimum(lit, np.degrees(np.arctan2(h + d * np.tan(e) - h[y, x], d))); d = d * 1.06 + res * .5
     return np.clip(lit / .8 + .5, 0, 1)
 def main(name):
-    L = LOCS[name]; E0, N0 = L["at"]; os.makedirs(OUT, exist_ok=True); face = np.radians(L["face"]); base = float(np.median(cached(name + "_base", lambda: linz.read(linz.DEM1, E0 - 6, N0 - 6, 12, 12)))); print("floor at", base); info = dict(name=name, base=base, water=L["water"] - base, face=L["face"], plot=L["plot"], snow=L["snow"] - base, sun=L["sun"], rings=[]); hole = 0; prev = None
+    L = LOCS[name]; E0, N0 = L["at"]; os.makedirs(OUT, exist_ok=True); face = np.radians(L["face"]); base = float(np.percentile(cached(name + "_base100", lambda: linz.read(linz.DEM1, E0 - 50, N0 - 50, 100, 100)), 70)); print("floor at", base); info = dict(name=name, base=base, water=L["water"] - base, face=L["face"], plot=L["plot"], snow=L["snow"] - base, sun=L["sun"], rings=[]); hole = 0; prev = None
     for i, (S, res, tex, src, dx, dn) in enumerate(L["rings"]):
         t = time.time(); e0, n0 = E0 + dx - S / 2, N0 + dn - S / 2; px = int(S / res); d8 = cached(f"{name}_{i}_d8", lambda: linz.read(linz.DEM8, e0, n0, S, px)); d8 = np.nan_to_num(d8, nan=L["water"])
         g = fill(cached(f"{name}_{i}_dem", lambda: linz.read(linz.DEM1, e0, n0, S, px)), d8) if i < 2 else d8; s = fill(cached(f"{name}_{i}_dsm", lambda: linz.read(linz.DSM1, e0, n0, S, px)), g) if i < 2 else g
