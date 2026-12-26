@@ -5,5 +5,7 @@ az = ((np.arange(W) + .5) / W - .5) * 2 * np.pi; th = (np.arange(h) + .5) / h * 
 F = np.array([[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 1, 0], [0, -1, 0]], np.float32); U = np.array([[0, 1, 0]] * 4 + [[0, 0, 1], [0, 0, -1]], np.float32); R = np.cross(F, U); k = (D @ F.T).argmax(-1)
 for t in "morning day evening night".split():
     a = np.fromfile(f"{src}_{t}.raw", np.float32).reshape(6, N, N, 3); o = np.zeros((h, W, 3), np.float32)
-    for i in range(6): m = k == i; d = D[m]; z = d @ F[i]; x = (d @ R[i] / z * .5 + .5) * N - .5; y = (.5 - d @ U[i] / z * .5) * N - .5; o[m] = cv2.remap(a[i], x.astype(np.float32).reshape(-1, 1), y.astype(np.float32).reshape(-1, 1), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[:, 0]
+    for i in range(6):
+        z = np.maximum(D @ F[i], 1e-3); x = (D @ R[i] / z * .5 + .5) * N - .5; y = (.5 - D @ U[i] / z * .5) * N - .5
+        q = cv2.remap(a[i], x.astype(np.float32), y.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); o[k == i] = q[k == i]
     print(t, "up", o[:h // 2].mean((0, 1)).round(3), "down", o[h // 2:].mean((0, 1)).round(3), "most", o.max().round(2)); cv2.imwrite(f"{H}/{name}_env_{t}.hdr", o[..., ::-1])
