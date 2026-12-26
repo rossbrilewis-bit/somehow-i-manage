@@ -44,13 +44,13 @@ export const partCost = (car: string, id: keyof Tune, to: number) => Math.round(
 export const pay = (ev: Ev, place: number, again: boolean) => Math.round(ev.pay * (ev.kind === 'race' ? [1, 0.7, 0.5, 0.3, 0.22, 0.16, 0.12, 0.1][Math.min(7, place - 1)] : place === 1 ? 1 : 0.15) * (again ? 0.5 : 1) / 100) * 100;
 /** relaxed, normal or hard */
 export type Hard = 0 | 1 | 2;
-export const HARD = ['Relaxed', 'Normal', 'Hard']; const GIVE = [0.04, 0, -0.02];
+export const HARD = ['Relaxed', 'Normal', 'Hard']; const GIVE = [0.055, 0, -0.02];
 /** the time to beat, for the car that belongs in the chapter */
 export const target = (ev: Ev, hard: Hard = 1) => { const m = MEDALS[`${ev.course}${ev.rev ? '-r' : ''}`][chapterOf(ev).car]; return Math.round(m * ((ev.over ?? 1.1) + GIVE[hard]) * 10) / 10; };
 export const medals = (c: string, rev: boolean, car: string): [number, number, number] => { const b = MEDALS[c + (rev ? '-r' : '')][car]; return [1.035, 1.085, 1.16].map(k => Math.round(b * k * 10) / 10) as [number, number, number]; };
 /** everybody on the grid. The others bring the chapter's cars whatever you drive, so buying something better helps */
 export function grid(ev: Ev, T: Track, you: Entry, lost = 0, hard: Hard = 1): Entry[] {
-  const ch = chapterOf(ev), wet = MOODS[ev.sky].wet; if (ev.kind === 'time') return [you]; const base = tuned(spec(ch.car), { engine: ev.fit, tyres: ev.fit, brakes: ev.fit, weight: ev.fit }), seed = [...ev.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973, l = rivals(T, base, ev.level, ev.n, seed, wet, ch.mix, undefined, [0.045, 0.035, 0.032, 0.032, 0.03][CHAPTERS.indexOf(ch)] + /* a little easier after each try */ Math.min(5, lost) * 0.01 + GIVE[hard]);
+  const ch = chapterOf(ev), wet = MOODS[ev.sky].wet; if (ev.kind === 'time') return [you]; const base = tuned(spec(ch.car), { engine: ev.fit, tyres: ev.fit, brakes: ev.fit, weight: ev.fit }), seed = [...ev.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973, l = rivals(T, base, ev.level, ev.n, seed, wet, ch.mix, undefined, [0.045, 0.035, 0.032, 0.032, 0.036][CHAPTERS.indexOf(ch)] + /* a little easier after each try */ Math.min(5, lost) * 0.01 + GIVE[hard]);
   if (ev.kind === 'duel') { Object.assign(l[0], { name: ch.rival, car: ch.car, paint: ch.paint, stripe: undefined }); return [l[0], you]; } if (!l.some(q => q.name === ch.rival)) l[0].name = ch.rival; const r = l.find(q => q.name === ch.rival)!; r.paint = ch.paint; r.stripe = undefined; if (ev.id === 'o5') CHAPTERS.forEach((c, i) => { if (l[i]) { const at = l.findIndex(q => q.name === c.rival); if (at >= 0 && at !== i) l[at].name = l[i].name; l[i].name = c.rival; l[i].paint = c.paint; } }); return [...l, you];
 }
 export const evSetup = (ev: Ev, T: Track, you: Entry, o: Pick<Setup, 'hurt' | 'help'>, lost = 0, hard: Hard = 1): Setup => ({ course: ev.course, rev: !!ev.rev, laps: ev.laps, mode: ev.kind === 'time' ? 'trial' : 'race', sky: ev.sky, wet: MOODS[ev.sky].wet, seed: Math.floor(Math.random() * 1e6), entries: grid(ev, T, you, lost, hard), close: 0.5, ...o });
