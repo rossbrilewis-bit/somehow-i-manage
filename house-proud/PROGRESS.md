@@ -28,11 +28,11 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Installing** Same key, same app ID, version number from the build number. Publish from `main` only.
 - **Checking** Look at the pictures, not only at green ticks. A pass on the second try has failed once. Try a new test on the broken version first.
 
-## Where it stands (26 Dec 2026, 15:20 Swedish time)
+## Where it stands (26 Dec 2026, 16:10 Swedish time)
 - Stage 1 is built: decorating, wall finishes and panelling, windows and doors, made-to-measure cabinets, light fittings, four times of day, walking, photos, saves, backups, sound, thumbnails, title picture. `test/play.gd` plays all of it with a made-up finger (parts: `tools edit time walk save`; add `quick` to skip the pictures).
-- The app builds and is signed on GitHub. On the emulator it used to close at once (two libraries at odds, fixed). Getting it through `test/android.mjs` is what stands between here and the first release.
+- The app passes `test/android.mjs` on the emulator (15 checks: opening, decorating, evening, walking, photo to the gallery, installing over the old one, saves). Version 0.1 is published from `main`.
 - `dev/check.sh` finds script mistakes in a second. `gdx` is xvfb-run + `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`. `dev/build.tscn` times each kind of change, `dev/parts.tscn` and `dev/swatch.tscn` make the thumbnails.
-- To release: merge to `main`, wait for the release, then add the row to `games/README.md`.
+- To release: merge to `main` and wait about 35 minutes. Stage 2, the kitchen, is next.
 
 ### Faults known
 1. Speed on the real phone is unknown. The game lowers its own sharpness if it is slow.
