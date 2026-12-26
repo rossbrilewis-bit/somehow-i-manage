@@ -172,6 +172,12 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **All the browser games share one GitHub Pages site and one address,** so one game's offline copy can serve or delete another's. Each service worker must touch only its own caches and folder. Every publish replaces the whole site: add a new browser game to `.github/workflows/pages.yml`, never to a workflow of its own.
 
+**Metres above the water is not in the water.** Last Seen counted a car as sinking whenever the ground under it was river, so every river jump went straight up instead of across. Ask how high it is too. `last-seen/dev/jump.ts` drives over every ramp at four speeds and prints how it flew and landed; copy it.
+
+**An arrest needs something the player can see happen.** Being near an officer for a few seconds filled a hidden meter in Last Seen, so it said "arrested" to somebody running away. Now an officer has to knock you down first. `last-seen/dev/cops.ts` counts what the police do at each star, and `chase.ts lazy` still checks that somebody who stands still is caught.
+
+**Send a searcher past the place, not to the corner nearest it.** Police drove to the closest crossroads and then on at random, so somebody standing halfway down a street was never found (`trip` in `last-seen/src/sim/law.ts`).
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.
