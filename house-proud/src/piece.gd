@@ -39,7 +39,7 @@ func lamps() -> PackedFloat32Array:
 	var a := PackedFloat32Array(); var l: Dictionary = it.get("lamp", {})
 	if info.get("lum", 0.0) <= 0 or not l.get("on", true) or bulbs.is_empty(): return a
 	var c := light_colour(); var k: float = float(info.lum) * float(l.get("p", 1.0)) / 4000.0 / bulbs.size(); var tot := 0.0
-	for b in bulbs: var p := transform * Vector3(b.p[0], b.p[1], b.p[2]); a.append_array([p.x, p.y, p.z, b.r, c.r * k, c.g * k, c.b * k, 0, -1, 0, -2.0])
+	for b in bulbs: var p := transform * Vector3(b.p[0], b.p[1], b.p[2]); a.append_array([p.x, p.y, p.z, b.r, c.r * k, c.g * k, c.b * k, 0, -1, 0, 0.12 if info.get("down", false) else -2.0])
 	return a
 func pick(on: bool) -> void:
 	for n in nodes: n.set_instance_shader_parameter("picked", 1.0 if on else 0.0)
