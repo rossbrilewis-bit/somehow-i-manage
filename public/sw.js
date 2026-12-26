@@ -8,7 +8,7 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith(new URL('overrun/', self.registration.scope).pathname)) return; // Overrun shares this address and looks after its own files
+  if (e.request.method !== 'GET' || u.origin !== location.origin || ['overrun/', 'last-seen/'].some(d => u.pathname.startsWith(new URL(d, self.registration.scope).pathname))) return; // Overrun and Last Seen share this address and look after their own files
   e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(e.request, { ignoreSearch: true });
     const net = fetch(e.request).then(r => { if (r.ok) c.put(e.request, r.clone()); return r; }).catch(() => hit);

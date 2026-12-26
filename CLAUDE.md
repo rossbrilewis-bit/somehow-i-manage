@@ -41,7 +41,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Before a test presses a button, wait until it is showing.** A hidden button measures as 0 wide at the top left corner, so the press lands on nothing and looks like broken controls.
 
-**Lower the sharpness in menus too, not only in play.** Crux's menu always drew at full sharpness, and frames slower than 1.5 seconds were skipped as loading gaps, so the slowest phones never got help.
+**Lower the sharpness in menus too, not only in play.** Crux's menu always drew at full sharpness, and frames slower than 1.5 seconds were skipped as loading gaps, so the slowest phones never got help. The pacing rule copied from Low Pass still did this: it waited for nine pictures and forgot gaps over 6 seconds, so Last Seen crawled on the emulator at full sharpness and Android called it not responding. Time one picture behind the loading screen and start from that (`measured` in `last-seen/src/app/pace.ts`, tested by `last-seen/test/pace.ts`). `backspin`, `last-ups`, `low-pass`, `rubber-match`, `untagged` and `warhorn` have the old rule.
 
 **The emulator's `swiftshader_indirect` graphics can crash** (`RenderThread segfault` in `sudo dmesg`). Crux and Rubber Match use `-gpu swangle_indirect` instead. Redline still uses the old one.
 
@@ -65,6 +65,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 - Many small uploads are slow, whatever their size. The ground went over in 1,200 pieces; in a dozen (`tile` in `low-pass/src/gfx/land.ts`) starts fell from about 50 seconds to 21.
 - three.js `PMREMGenerator` (reflections) never works smaller than 256, whatever size you ask for. Low Pass uses 64 (`src/gfx/view.ts`) and looks the same.
 - Every different shader costs a slow phone a second or two. Numbers written into a shader's text make a new one each time; hand them over as a uniform and one shader does for every surface (`surf` in `last-ups/src/gfx/mat.ts`). Last Ups went from 20 to 12.
+- Give a changed material a cache name made from its text, never a counter. Last Seen counted, so every kind of car and every person built its own copy: 96 shaders where 31 do (`dress` in `last-seen/src/gfx/dress.ts`). Print `renderer.info.programs.length` once the menu shows.
 - Work reflections out beforehand and ship them (`last-ups/dev/env.cjs`). three.js 0.188 keeps them as a cube in several sizes, not the flat sheet of older versions.
 - Ask for every shader (`compileAsync`) before drawing anything. Drawing first builds the shadow shaders without the lamp, then again with it on the first picture in play.
 - A start time close to its limit passes one run and fails the next. Get well under it before releasing.
@@ -136,6 +137,22 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **Cap an inning, a round or a turn that skill can stretch.** Two good players could bat all day in Last Ups. A test with players who never miss found it: 36 runs and still the first inning.
 
 **Test what a plane or a car is said to do.** Low Pass's glider was meant to swap height for speed, and its engine rule quietly cancelled it.
+
+**Check that every saved field comes back.** Last Seen saved which car you had out but never read it again, so your car was gone after a restart. Change every field, save, load and compare (`last-seen/test/rules.ts`).
+
+**Give the hunted player a way out, and measure it.** In Last Seen nobody could escape four stars or more: the helicopter never left. Now it goes for fuel after a minute, and a spray shop can hide you. `last-seen/test/fox.ts` counts how often a crude driver gets away at each level.
+
+**Look at things from low down and close up.** Every driver's feet hung through the car floor, and coloured police light lay over the wheels like paint. Neither showed from the usual camera.
+
+**Measure the sound on the way out.** Crashes went to twice full scale, which crackles. One compressor is too slow for a bang, so Last Seen has a second, faster one (`src/app/audio.ts`).
+
+**Look at the emulator's pictures even when every check passes.** Last Seen passed 18 of 18 with a black sky and mirror walls. Neither gave an error the game could see.
+- A picture wider than the graphics chip allows shows as black. The emulator stops at 4096 (`shrunk` in `last-seen/src/gfx/assets.ts`).
+- Some systems offer ASTC and then refuse a stack of such pictures. Try a tiny one first (`stacks` in the same file).
+- `last-seen/test/glerr.js` asks after every graphics call whether it failed and names the call. Copy it. `test/look.js` measures the light piece by piece, to compare a phone with a computer.
+- GitHub's file store is blocked from here, so `print` in `last-seen/test/android.mjs` puts small pictures in the log.
+
+**A small canvas in a menu slows the whole page.** Lists stopped gliding because of the title board. Draw it once and show it as an ordinary picture (`Board` in `last-seen/src/ui/App.tsx`).
 
 **A clear layer over the buttons kills them, and a scripted click does not notice.** Overrun's steering area lay over the pause, camera and reset buttons. `element.click()` worked; a real finger did nothing. In a test, tap with `touchscreen.tap` or `adb` at the button's place on the screen.
 
