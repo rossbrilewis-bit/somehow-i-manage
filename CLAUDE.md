@@ -138,7 +138,6 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Test what a plane or a car is said to do.** Low Pass's glider was meant to swap height for speed, and its engine rule quietly cancelled it.
 
-<<<<<<< HEAD
 **Check that every saved field comes back.** Last Seen saved which car you had out but never read it again, so your car was gone after a restart. Change every field, save, load and compare (`last-seen/test/rules.ts`).
 
 **Give the hunted player a way out, and measure it.** In Last Seen nobody could escape four stars or more: the helicopter never left. Now it goes for fuel after a minute, and a spray shop can hide you. `last-seen/test/fox.ts` counts how often a crude driver gets away at each level.
@@ -154,7 +153,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 - GitHub's file store is blocked from here, so `print` in `last-seen/test/android.mjs` puts small pictures in the log.
 
 **A small canvas in a menu slows the whole page.** Lists stopped gliding because of the title board. Draw it once and show it as an ordinary picture (`Board` in `last-seen/src/ui/App.tsx`).
-=======
+
 **A clear layer over the buttons kills them, and a scripted click does not notice.** Overrun's steering area lay over the pause, camera and reset buttons. `element.click()` worked; a real finger did nothing. In a test, tap with `touchscreen.tap` or `adb` at the button's place on the screen.
 
 **Compare two phones at the same moment of the match, not the same moment of the test.** Overrun's cars seemed 24 metres apart; the check had read the two pages a second apart. Have each page write down its own positions with the time and compare those (`near` in `overrun/test/wifi.cjs`). That then showed a real fault of 6 metres: a guest's clock ran late by the network delay, and its news took the same delay to come back. Measure the way there and back, and set the guest's clock from it (`trip` in `overrun/src/net/wire.ts`).
@@ -172,7 +171,6 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **A web page cannot find other phones by itself.** The app's WiFi link needs Android. In Chrome, Overrun's phones are introduced by a public meeting point on the internet (`overrun/src/net/rtc.ts`) and then talk directly.
 
 **All the browser games share one GitHub Pages site and one address,** so one game's offline copy can serve or delete another's. Each service worker must touch only its own caches and folder. Every publish replaces the whole site: add a new browser game to `.github/workflows/pages.yml`, never to a workflow of its own.
->>>>>>> origin/main
 
 ## Releasing
 

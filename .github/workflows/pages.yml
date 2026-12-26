@@ -1,4 +1,4 @@
-# The games that play in a browser, on one GitHub Pages site: Somehow I Manage at the top, Overrun under /overrun/.
+# The games that play in a browser, on one GitHub Pages site: Somehow I Manage at the top, Overrun under /overrun/, Last Seen under /last-seen/.
 # One workflow for both, because every publish replaces the whole site.
 # Needs Settings > Pages > Source = GitHub Actions. Until that is switched on, the last job fails quietly and nothing else is affected.
 name: Pages
@@ -27,7 +27,9 @@ jobs:
       - run: npm ci && npm run build
       - run: npm ci && npm run build
         working-directory: overrun
-      - run: mkdir -p site && cp -r dist/. site/ && mkdir site/overrun && cp -r overrun/dist/. site/overrun/
+      - run: npm ci && npm run build
+        working-directory: last-seen
+      - run: mkdir -p site && cp -r dist/. site/ && mkdir site/overrun && cp -r overrun/dist/. site/overrun/ && mkdir site/last-seen && cp -r last-seen/dist/. site/last-seen/
       - uses: actions/upload-pages-artifact@v3
         with: { path: site }
 
