@@ -36,8 +36,9 @@ func _ready() -> void:
 			if not h.empty(): var q := {"f": "metal", "c": o.get("metal", "#8c8c8a")}; parts.append(Craft._pack(h, Cat.surface(q), Cat.average(q)))
 		for q in parts: var mi := MeshInstance3D.new(); mi.mesh = q.mesh; mi.material_override = q.mat; mi.position.y = q.get("up", 0.0); root.add_child(mi); ids.append(rig.add(mi, rig.add_mesh(q.surf), mi.transform)); mi.set_instance_shader_parameter("tint", Color(1, 1, 1, 0)); mi.set_instance_shader_parameter("lamp", Color(1, 0.86, 0.68, 0.75 if lum else 0.0)); var bb: AABB = mi.transform * q.mesh.get_aabb(); box = bb if box.size == Vector3.ZERO else box.merge(bb)
 		var lo := box.position; var hi := box.end; var sz := hi - lo; var mid := (lo + hi) * 0.5; var r := maxf(sz.x, maxf(sz.y, sz.z)) * 0.5
-		if place == "drop": fl.sheet(Vector3(mid.x - r * 5, -0.001, r * 5), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(0, r * 10, [], r * 0.1), Buf.lines(0, r * 5, [], r * 0.1))
-		if place != "ceil" and job[0] in ["", "look_"]: fl.sheet(Vector3(mid.x - r * 5, minf(0.0, lo.y) - (r * 4 if place == "wall" else 0.0), -0.002), Vector3.RIGHT, Vector3.UP, Buf.lines(0, r * 10, [], r * 0.1), Buf.lines(0, r * 10, [], r * 0.1))
+		if place == "floor": ang = Vector3(-0.32, 0.5, 0)
+		if place in ["drop", "floor", "top"]: fl.sheet(Vector3(mid.x - r * 5, -0.001, r * 5), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(0, r * 10, [], r * 0.1), Buf.lines(0, r * (5 if place == "drop" else 10), [], r * 0.1))
+		if place not in ["ceil", "floor", "top"] and job[0] in ["", "look_"]: fl.sheet(Vector3(mid.x - r * 5, minf(0.0, lo.y) - (r * 4 if place == "wall" else 0.0), -0.002), Vector3.RIGHT, Vector3.UP, Buf.lines(0, r * 10, [], r * 0.1), Buf.lines(0, r * 10, [], r * 0.1))
 		if not fl.empty(): var f := MeshInstance3D.new(); f.mesh = fl.mesh(); f.material_override = white; root.add_child(f); ids.append(rig.add(f, rig.add_mesh(fl.surf(Color(0.85, 0.85, 0.83))), Transform3D.IDENTITY))
 		var b := Basis.from_euler(ang); var need := 0.0
 		for q in 8: var p := b.inverse() * (Vector3(lo.x if q & 1 else hi.x, lo.y if q & 2 else hi.y, lo.z if q & 4 else hi.z) - mid); need = maxf(need, maxf(absf(p.x), absf(p.y)) * 1.12 / tan(deg_to_rad(10)) + p.z)

@@ -10,7 +10,7 @@ var ring := MeshInstance3D.new(); var slow := 0.0; var quick := 0.0; var level :
 func _ready() -> void:
 	print("House Proud ", ProjectSettings.get_setting("application/config/version"), " starts")
 	if "--probe" in OS.get_cmdline_args() or "--probe" in OS.get_cmdline_user_args(): var pr := Probe.new(); pr.main = self; add_child(pr)
-	get_tree().auto_accept_quit = false; get_tree().quit_on_go_back = false; Engine.max_fps = 60; add_child(stage); add_child(cam); cam.near = 0.05; cam.far = 90000; cam.cull_mask = 0xfffff; stage.cam = cam; air.main = self; add_child(air); hand = Hand.new(stage); var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.24; s.height = 1.5; c.shape = s; c.position.y = 0.95; body.add_child(c); add_child(body); body.position = Vector3(0, -50, 0)
+	get_tree().auto_accept_quit = false; get_tree().quit_on_go_back = false; Engine.max_fps = 60; OS.low_processor_usage_mode = true; OS.low_processor_usage_mode_sleep_usec = 1000; add_child(stage); add_child(cam); cam.near = 0.05; cam.far = 90000; cam.cull_mask = 0xfffff; stage.cam = cam; air.main = self; add_child(air); hand = Hand.new(stage); var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.24; s.height = 1.5; c.shape = s; c.position.y = 0.95; body.add_child(c); add_child(body); body.position = Vector3(0, -50, 0)
 	var pm := PlaneMesh.new(); var rm := ShaderMaterial.new(); rm.shader = load("res://src/fx/ring.gdshader"); rm.render_priority = 2; ring.mesh = pm; ring.material_override = rm; ring.layers = 4; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ring.visible = false; add_child(ring)
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.main = self; layer.add_child(hud); stage.step.connect(hud.loading); stage.turning.connect(hud.fade_over); level = int(Store.prefs.quality) if int(Store.prefs.quality) >= 0 else 3; _level(); home()
 func home() -> void:
@@ -572,7 +572,7 @@ func photo() -> void:
 func shoot() -> void:
 	hud.visible = false
 	for i in 3: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; var im := Glow.grab(get_viewport().get_texture().get_image()); hud.visible = true; hud.flash(); var name := "HouseProud_%s.jpg" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
+	wake(); await RenderingServer.frame_post_draw; var im := Glow.grab(get_viewport().get_texture().get_image()); hud.visible = true; hud.flash(); var name := "HouseProud_%s.jpg" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_")
 	hud.toast("Photo saved to your gallery" if Album.keep(im, name) else "Photo kept inside the game: the gallery refused it.")
 func snapshot() -> void: # the little picture on the first screen
 	var im := Glow.grab(get_viewport().get_texture().get_image())
@@ -580,7 +580,7 @@ func snapshot() -> void: # the little picture on the first screen
 	var s := im.get_size(); var w := mini(s.x, int(s.y * 1.6)); im = im.get_region(Rect2i((s.x - w) / 2, 0, w, s.y)); im.resize(480, 300, Image.INTERPOLATE_BILINEAR); im.save_jpg("%s/%s.jpg" % [Store.DIR, house.id], 0.85)
 func leave() -> void:
 	if busy: return
-	drop(); hud.hush(); hud.visible = false; await get_tree().process_frame; await get_tree().process_frame; await RenderingServer.frame_post_draw; snapshot(); hud.visible = true; save_now(); home()
+	drop(); hud.hush(); hud.visible = false; await get_tree().process_frame; await get_tree().process_frame; wake(); await RenderingServer.frame_post_draw; snapshot(); hud.visible = true; save_now(); home()
 func back() -> void: # the phone's own Back button
 	if busy: return
 	if hud.close_top(): return
@@ -601,7 +601,12 @@ func _notification(n: int) -> void:
 	elif n == NOTIFICATION_WM_CLOSE_REQUEST: save_now(); get_tree().quit()
 
 # ---- every picture
+## A picture is only drawn when something in it has changed (low_processor_usage_mode): nothing here may set again what is already so.
+## The hand and the buttons are still looked at sixty times a second, so the first touch counts at once. The water and the leaves have a clock of their own, which runs while walking.
+var clock := 0.0; var drawn := 0
+func wake() -> void: RenderingServer.global_shader_parameter_set("clock", clock)
 func _process(dt: float) -> void:
+	if mode == "walk" or mode == "photo" and back_mode == "walk": clock += minf(dt, 0.1); wake()
 	if mode in ["design", "photo", "walk"] and not busy:
 		if dirty > 0: dirty -= dt; if dirty <= 0: save_now()
 		_camera(dt); _in_the_way(); _mark(); _pace(dt); hud.tick(dt)
@@ -612,7 +617,11 @@ func _in_the_way() -> void:
 		if view == "corner" and mode == "design" and p != chosen: var b: AABB = p.transform * p.box; show_ = eye.distance_to(eye.clamp(b.position, b.end)) > 0.95
 		if p.visible != (show_ and p.near): p.visible = show_ and p.near
 ## Puts the marker round the chosen piece, on the floor, the ceiling or the wall
+var marked := []
 func _mark() -> void:
+	var now := [chosen.get_instance_id() if chosen != null and is_instance_valid(chosen) else 0, chosen.transform if chosen != null and is_instance_valid(chosen) else Transform3D(), chosen.box if chosen != null and is_instance_valid(chosen) else AABB(), mode, opening, drag, str(grab) if drag else "", hud.pop_kind, hud.unit, past.size(), future.size()]
+	if now == marked: return
+	marked = now
 	var on := chosen != null and is_instance_valid(chosen) and mode == "design"; ring.visible = on
 	if opening and mode == "design":
 		var f := House.opening(house, opening); if f.is_empty(): return
@@ -641,7 +650,9 @@ func _camera(dt: float) -> void:
 		eye_now = eye_now.lerp(eye, k); wide_now = lerpf(wide_now, wide, k); want[3] = maxf(1.0, want[3]); want[0] = eye - Basis.from_euler(Vector3(want[2], want[1], 0)).z * want[3]
 	target = target.lerp(want[0], k); yaw = lerpf(yaw, want[1], k); pitch = lerpf(pitch, want[2], k); dist = lerpf(dist, want[3], k); var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var p := target + b.z * dist; p.y = maxf(p.y, stage.room.get("y", 0.0) + 0.12) if view != "out" else maxf(p.y, stage.floor_at(Vector2(p.x, p.z)) + 0.5)
 	if not orbits(): p = eye_now; b = Basis.from_euler(Vector3(pitch, yaw, 0))
-	cam.transform = Transform3D(b, p); cam.fov = fov if orbits() else wide_now + (fov - 62.0); stage.look_at = Vector3(target.x, stage.room.get("y", 0.0) + 1.3, target.z) if view != "top" else Vector3(eye.x, stage.room.get("y", 0.0) + 1.3, eye.z)
+	var to := Transform3D(b, p); var wd := fov if orbits() else wide_now + (fov - 62.0)
+	if dt >= 1.0 or absf(cam.fov - wd) > 0.002 or cam.position.distance_squared_to(p) > 1e-8 or cam.basis.z.distance_squared_to(b.z) > 1e-9 or cam.basis.x.distance_squared_to(b.x) > 1e-9: cam.transform = to; cam.fov = wd
+	stage.look_at = Vector3(target.x, stage.room.get("y", 0.0) + 1.3, target.z) if view != "top" else Vector3(eye.x, stage.room.get("y", 0.0) + 1.3, eye.z)
 	if view == "out": stage.sight(false, ""); return
 	if stage.room.is_empty(): return
 	if view == "free" and stage.shell.shape.size() > 1: for s in stage.shell.shape: if s.id != stage.room.id and absf(s.y - stage.room.y) < 0.1 and Geometry2D.is_point_in_polygon(Vector2(target.x, target.z), s.poly) and dt < 1.0: stage.enter(s.id); house["at"] = s.id; hud.refresh()
@@ -651,7 +662,8 @@ func _room_of(p: Vector3) -> String:
 	return ""
 ## Sharpness follows what the phone can do: down soon when it struggles, up again when it has had room to spare for a while.
 func _pace(dt: float) -> void:
-	frames += 1; if frames < 30 or stage.rig.working() or int(Store.prefs.quality) >= 0 or tests: return
+	var n := Engine.get_frames_drawn(); if n == drawn: return # a picture that was not drawn says nothing about the phone
+	drawn = n; frames += 1; if frames < 30 or stage.rig.working() or int(Store.prefs.quality) >= 0 or tests: return
 	if dt > 1.0 / 50.0: slow += dt; quick = 0.0
 	else: slow = maxf(0.0, slow - dt * 0.7); quick += dt
 	if slow > 1.2 and level > 0: level -= 1; _level(); slow = 0.0; quick = -6.0

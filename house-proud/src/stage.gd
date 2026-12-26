@@ -15,6 +15,8 @@ func open(h: Dictionary) -> void:
 	for i in h.items:
 		_add(i); n += 1
 		if Time.get_ticks_msec() - last > 60: step.emit(0.25 + 0.3 * n / h.items.size(), "Bringing in the furniture"); await _rest(); last = Time.get_ticks_msec()
+	for u in pieces.values(): # a furnished home comes with the wish to have its shelves filled, not with every book
+		if u.it.get("fill") is Dictionary and Shelf.holds(u) and not h.items.any(func(i): return i.get("on", "") == u.it.id): var l := Shelf.fill(u, u.it.fill, range(Shelf.places(u).size())); h.items.append_array(l); for i in l: _add(i)
 	step.emit(0.58, "Working out the light"); await _rest(); time(h.time)
 ## The room being worked on: it gets its light first. again: work its light out now.
 var room := {}
@@ -38,7 +40,7 @@ func sync(h: Dictionary) -> void:
 	house = h; var want := {}
 	for i in h.items: want[i.id] = i
 	for id in pieces.keys(): if not want.has(id): pieces[id].gone(); pieces.erase(id)
-	if shell.planned != JSON.stringify(shell.plan(h)): shell.build(h); enter(room.get("id", ""), false)
+	if shell.planned != House.words(shell.plan(h)): shell.build(h); enter(room.get("id", ""), false)
 	else:
 		for st in h.storeys: for r in st.rooms:
 			shell.refinish("floor:" + r.id, r.finish.floor); shell.refinish("ceiling:" + r.id, r.finish.ceiling)
@@ -84,9 +86,9 @@ func eye_for() -> Transform3D: return Transform3D(cam.global_basis, look_at + ca
 ## Sets the camera's exposure for what it looks at, and calms the bright view outside like a second exposure would.
 func _expose(dt: float) -> void:
 	check -= dt
-	if check <= 0 and cam and not pending and (rig.last_pass > 0 or not rig.working()): # never while new walls are still dark: the room would flash white
+	if check <= 0 and cam and not pending and not rig.raw() and (rig.last_pass > 0 or not rig.working()): # never while new walls are still dark: the room would flash white
 		check = 0.25; var s := get_viewport().get_visible_rect().size; var eye := eye_for(); var e := rig.g.view_light(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 220); var d: Dictionary = World.TOD[house.time]
-		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright * float({"evening": 0.80, "night": 0.78}.get(house.time, 1.0)); lens_want = minf(lens_want, 26.0 / d.sky); bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.08, 1.0)
+		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright * float({"evening": 0.80, "night": 0.78}.get(house.time, 1.0)); lens_want = minf(lens_want, 60.0 / d.sky); bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.045, 1.0)
 		var t := rig.g.view_tint(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 160); var w: float = {"morning": 0.62, "day": 0.82, "evening": 0.42, "night": 0.55}[house.time]; wb_want = Vector3(pow(t.r, -w), pow(t.g, -w), pow(maxf(t.b, 0.05), -w)); wb_want /= wb_want.dot(Vector3(0.2126, 0.7152, 0.0722))
 		if e <= 0: lens_want = 0.25 / d.sky * bright; bal_want = 1.0
 	var k := 1.0 if snap else 1.0 - exp(-dt * 3.0); var a := lerpf(log(lens), log(lens_want), k); var b := lerpf(log(bal), log(bal_want), k)

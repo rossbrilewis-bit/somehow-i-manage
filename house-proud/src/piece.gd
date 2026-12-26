@@ -18,11 +18,11 @@ func make(s: Node, item: Dictionary) -> void:
 			var mi := MeshInstance3D.new(); mi.mesh = m.mesh[k]; mi.material_override = Cat.item_mat(it.key, k); add_child(mi); nodes.append(mi); var id := "%s_%d" % [it.key, k]
 			if m.head.surf[k].cut: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 			if not traced.has(id): traced[id] = rig.add_mesh(m.surf[k])
-			insts.append(rig.add(mi, traced[id], Transform3D.IDENTITY))
+			insts.append(rig.add(mi, traced[id], Transform3D.IDENTITY)); if m.head.surf[k].has("part"): mi.set_meta("part", m.head.surf[k].part)
 	raw = box; size = float(it.get("s", 1.0)); box = AABB(raw.position * size, raw.size * size)
 	if info.get("kind", "") == "mirror": mirror = Mirror.new(); add_child(mirror); mirror.make(self)
 	place(); paint(); solid = StaticBody3D.new(); add_child(solid)
-	if (info.get("place", "") == "floor" or info.get("kind", "") in ["joinery", "kitchen"] and info.place == "drop") and info.get("kind", "") not in ["rug"]: var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = box.size * Vector3(0.92, 1, 0.92); c.shape = b; c.position = box.get_center(); solid.add_child(c)
+	if (info.get("place", "") == "floor" or info.get("kind", "") in ["joinery", "kitchen", "bath", "laundry"] and info.place == "drop" and it.key != "b_shower") and info.get("kind", "") not in ["rug"] and it.key != "b_mat": var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = box.size * Vector3(0.92, 1, 0.92); c.shape = b; c.position = box.get_center(); solid.add_child(c)
 	for n in nodes: n.set_meta("piece", self)
 
 ## Where it stands and how it is turned. Pictures can also lean on their wall: they turn round their own middle.
@@ -46,18 +46,22 @@ func resize(to: float) -> void:
 func paint() -> void:
 	var l: Dictionary = it.get("lamp", {}); var glow := Color(0, 0, 0, 0); var made := Craft.INFO.has(it.key)
 	if info.get("lum", 0.0) > 0: var q := light_colour(); glow = Color(q.r, q.g, q.b, 0).linear_to_srgb(); glow.a = shade_glow() if l.get("on", true) else 0.0
+	var bed: String = it.get("made", "full")
 	for n in nodes:
+		if n.has_meta("part"): n.visible = bed == "full" or n.get_meta("part") == "pillow" or bed == "duvet" and n.get_meta("part") != "throw"
 		n.set_instance_shader_parameter("lamp", glow); if made: continue
-		for k in ["tint", "tint2", "tint3"]: var c := Color(it.get(k, "#ffffff")); n.set_instance_shader_parameter(k, Color(c.r, c.g, c.b, 1.0 if it.has(k) else 0.0))
+		for q in ["tint", "tint2", "tint3"]: var k := _dye(q, n); var c := Color(it.get(k, "#ffffff")); n.set_instance_shader_parameter(q, Color(c.r, c.g, c.b, 1.0 if it.has(k) else 0.0))
 	if made: return
 	var t: Dictionary = Cat.tones(it.key) # light bouncing off it, or coming through its shade, takes the new colours as well
 	for k in insts.size():
 		var a := Vector3.ZERO; var b := Vector3.ZERO
 		for q in 3:
-			var key: String = ["tint", "tint2", "tint3"][q]; var own: Vector3 = t.sum[k][q]; a += own; 
+			var key: String = _dye(["tint", "tint2", "tint3"][q], nodes[k]); var own: Vector3 = t.sum[k][q]; a += own; 
 			if not it.has(key): b += own; continue
 			var c := Color(it[key]).srgb_to_linear(); b += Vector3(c.r, c.g, c.b) * t.n[k][q]
-		stage.rig.g.look_inst(insts[k], Color(clampf(b.x / maxf(a.x, 0.01), 0, 4), clampf(b.y / maxf(a.y, 0.01), 0, 4), clampf(b.z / maxf(a.z, 0.01), 0, 4)), 0.0, true, -1)
+		stage.rig.g.look_inst(insts[k], Color(clampf(b.x / maxf(a.x, 0.01), 0, 4), clampf(b.y / maxf(a.y, 0.01), 0, 4), clampf(b.z / maxf(a.z, 0.01), 0, 4)), 0.0, nodes[k].visible, -1)
+## The bedding takes colours of its own: {duvet, sheet, throw}
+func _dye(q: String, n: MeshInstance3D) -> String: var p: String = n.get_meta("part", ""); return q if not p else "sheet" if p == "pillow" else p
 func light_colour() -> Color:
 	var l: Dictionary = it.get("lamp", {})
 	if l.has("c"): var c := Color(l.c).srgb_to_linear(); var y := maxf(0.08, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722); return Color(c.r / y, c.g / y, c.b / y)

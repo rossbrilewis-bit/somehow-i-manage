@@ -31,7 +31,7 @@ func wipe() -> void:
 
 var planned := ""
 func build(house: Dictionary) -> void:
-	wipe(); h = house; planned = JSON.stringify(plan(house)); if not solid.is_inside_tree(): add_child(solid)
+	wipe(); h = house; planned = House.words(plan(house)); if not solid.is_inside_tree(): add_child(solid)
 	var y := 0.0
 	for s in h.storeys.size():
 		var st: Dictionary = h.storeys[s]

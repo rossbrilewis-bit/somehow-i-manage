@@ -8,7 +8,9 @@ var _models := {}; var _mats := {}; var _surf := {}
 
 func _init() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/catalog.json"))
-	for i in d.items: items[i.key] = i; order.append(i.key)
+	for i in d.items:
+		items[i.key] = i; order.append(i.key)
+		if i.kind == "bed": i["opts"] = {"made": ["Bedding", {"full": "Duvet and throw", "duvet": "Duvet", "bare": "None"}]}
 	for f in d.finishes: finishes[f.key] = f
 	paint = d.paint; sets = d.sets
 
@@ -66,7 +68,7 @@ static func _flip(i: PackedInt32Array) -> PackedInt32Array: # Godot wants the fr
 func item_mat(key: String, k: int) -> ShaderMaterial:
 	var id := "%s_%d" % [key, k]
 	if _mats.has(id): return _mats[id]
-	var it: Dictionary = items.get(key, {}); var h: Dictionary = model(key).head.surf[k]; var m := ShaderMaterial.new(); var fab: String = it.get("fabric", ""); m.shader = load("res://src/fx/leaf.gdshader") if h.cut else load("res://src/fx/item_weave.gdshader") if fab else load("res://src/fx/item.gdshader"); var p := "res://assets/items/" + id
+	var it: Dictionary = items.get(key, {}); var h: Dictionary = model(key).head.surf[k]; var m := ShaderMaterial.new(); var fab: String = {"duvet": "linen", "sheet": "linen", "pillow": "linen", "throw": "boucle"}.get(h.get("part", ""), it.get("fabric", "")); m.shader = load("res://src/fx/leaf.gdshader") if h.cut else load("res://src/fx/item_weave.gdshader") if fab else load("res://src/fx/item.gdshader"); var p := "res://assets/items/" + id
 	m.set_shader_parameter("ta", pic(p + "_a.webp"))
 	if h.nmap: m.set_shader_parameter("tn", pic(p + "_n.webp")); m.set_shader_parameter("has_n", 1.0)
 	if h.rmap: m.set_shader_parameter("tr", pic(p + "_r.webp")); m.set_shader_parameter("has_r", 1.0)
@@ -82,29 +84,37 @@ func tones(key: String) -> Dictionary:
 	if _tones.has(key): return _tones[key]
 	var m := model(key); var any := false; var plant: bool = items.get(key, {}).get("kind", "") == "plant" and key != "plant_palm"; var o := {"whole": [], "n": [], "sum": []}
 	for k in m.surf.size():
-		var x: PackedColorArray = m.surf[k][5]
+		var x: PackedColorArray = m.surf[k][5]; if m.head.surf[k].has("part"): continue
 		for i in range(0, x.size(), 7): if x[i].r > 0.5: any = true; break
 	for k in m.surf.size():
-		var x: PackedColorArray = m.surf[k][5]; var c: PackedByteArray = m.surf[k][4]; var w := 0.0 if any or plant else 1.0; var n := [0, 0, 0]; var s := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+		var x: PackedColorArray = m.surf[k][5]; var c: PackedByteArray = m.surf[k][4]; var w := 0.0 if (any or plant) and not m.head.surf[k].has("part") else 1.0; var n := [0, 0, 0]; var s := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 		for i in range(0, x.size(), maxi(1, x.size() / 3000)): var v := Vector3(c[i * 4], c[i * 4 + 1], c[i * 4 + 2]) / 255.0; var q := 2 if x[i].g > 0.5 else 0 if w > 0.5 or x[i].r > 0.5 or plant and v.y < maxf(v.x * 0.96, v.z) else 1; n[q] += 1; s[q] += v
 		o.whole.append(w); o.n.append(n); o.sum.append(s)
 	_tones[key] = o; return o
 ## The parts of a piece that can have a colour of their own: [[where it is saved, what it is called]]
+## Towelling, coloured
+var _cloth := {}
+func cloth(c: String) -> ShaderMaterial:
+	if not _cloth.has(c): var m := ShaderMaterial.new(); m.shader = load("res://src/fx/drape.gdshader"); m.set_shader_parameter("weave", pic("res://assets/surf/shag_a.webp")); m.set_shader_parameter("weave_n", pic("res://assets/surf/shag_n.webp")); m.set_shader_parameter("col", Color(c)); _cloth[c] = m
+	return _cloth[c]
 func parts(it: Dictionary) -> Array:
 	var info: Dictionary = items.get(it.key, {}); var o := []
 	if info.is_empty():
 		var s: Dictionary = Craft.INFO[it.key].set
 		if s.has("fin"): o.append(["fin", "Colour"])
-		if s.has("tint") or it.key == "books": o.append(["tint", "Cloth" if it.key in ["curtain", "sheer"] else "Books" if it.key == "books" else "Cushion"])
+		if s.has("tint") or it.key == "books": o.append(["tint", "Cloth" if it.key in ["curtain", "sheer"] else "Books" if it.key == "books" else "Paper" if it.key == "b_paper" else "Towels" if Bath.INFO.has(it.key) else "Cushion"])
 		if it.key in ["curtain", "sheer"]: o.append(["rod", "Rail"])
 		if s.has("metal"): o.append(["metal", "Fitting" if info.is_empty() and Craft.INFO[it.key].has("lum") else "Metal"])
 		return o
-	var t := tones(it.key); var all := [0, 0, 0]; var kind: String = info.kind; var soft: bool = t.whole.max() < 0.5
-	for n in t.n: for q in 3: all[q] += n[q]
+	var t := tones(it.key); var all := [0, 0, 0]; var kind: String = info.kind; var soft: bool = t.whole[0] < 0.5
+	var made: Array = model(it.key).head.surf.map(func(s): return s.get("part", ""))
+	for k in t.n.size(): if not made[k]: for q in 3: all[q] += t.n[k][q]
 	var sum: int = all[0] + all[1] + all[2]; var lit: bool = info.lum > 0
 	if all[0] > sum * 0.01: o.append(["tint", "Stand" if lit and all[2] > 0 else "Pot" if kind == "plant" and all[1] > 0 else "Cover" if soft and info.get("fabric", "") else "Colour"])
 	if all[1] > sum * 0.01: o.append(["tint2", "Leaves" if kind == "plant" else "Legs and frame"])
 	if all[2] > sum * 0.01: o.push_front(["tint3", "Shade"])
+	if "duvet" in made: var how: String = it.get("made", "full"); if how != "bare": if how == "full": o.push_front(["throw", "Throw"])
+	if "duvet" in made and it.get("made", "full") != "bare": o.push_front(["duvet", "Duvet"]); o.insert(1, ["sheet", "Sheet and pillows" if "pillow" in made else "Sheet"])
 	return o
 
 ## A finish as saved: {"f": key, "c": "#rrggbb"}. Gives the material.

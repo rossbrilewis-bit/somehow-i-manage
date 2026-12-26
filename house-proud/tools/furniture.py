@@ -6,7 +6,7 @@ Usage: python tools/furniture.py [key ...]   Cache: $HP_CACHE or /srv/cache"""
 import io, json, os, re, struct, sys, urllib.request, concurrent.futures as cf
 import numpy as np, meshoptimizer as mo
 from PIL import Image
-sys.path.insert(0, os.path.dirname(__file__)); import catalog
+sys.path.insert(0, os.path.dirname(__file__)); import catalog, bedding
 Image.MAX_IMAGE_PIXELS = None
 CACHE = os.environ.get("HP_CACHE", "/srv/cache"); OUT = os.path.join(os.path.dirname(__file__), "../assets/items"); ABO = "https://amazon-berkeley-objects.s3.amazonaws.com/"
 
@@ -111,6 +111,19 @@ def islands(n, P, I):
     _, w = np.unique(np.round(P * 2000).astype(np.int64), axis=0, return_inverse=True); w = w.reshape(-1); from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
     J = w[I]; e = np.concatenate([J[:, [0, 1]], J[:, [1, 2]]]); m = w.max() + 1; _, c = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(m, m)), directed=False); return c[w]
 
+def outside(S, vox=.007):
+    """which triangles can be seen from outside at all: the insides of drawers and mattresses are left out"""
+    A = np.concatenate([s[0] for s in S]); lo = A.min(0) - 4 * vox; n = np.ceil((A.max(0) - lo) / vox).astype(int) + 5; W = np.zeros(n, bool); rnd = np.random.default_rng(1); pts = []
+    for P, I in S:
+        T = P[I]; e = np.linalg.norm(T - np.roll(T, 1, 1), axis=2); c = np.clip(np.ceil(e.max(1) / vox * 1.3).astype(int), 1, 400); at = []; q = []
+        for m in np.unique(c): # rows of points across each triangle
+            j = np.flatnonzero(c == m); a, b = np.meshgrid(np.arange(m + 1), np.arange(m + 1)); k = a + b <= m; w = np.stack([a[k], b[k], m - a[k] - b[k]], 1) / m
+            for z in range(0, len(j), max(1, 2000000 // len(w))): J = j[z:z + max(1, 2000000 // len(w))]; v = np.einsum("nk,tkc->tnc", w, T[J]); g = ((v - lo) / vox).astype(np.int32); W[g[..., 0], g[..., 1], g[..., 2]] = True; s_ = np.arange(0, len(w), max(1, len(w) // 40)); at.append(np.repeat(J, len(s_))); q.append(g[:, s_].reshape(-1, 3))
+        pts.append((np.concatenate(at), np.concatenate(q), len(I)))
+    from scipy import ndimage as nd; lab, _ = nd.label(~W); air = lab == lab[0, 0, 0]; air = nd.binary_dilation(air, np.ones((3, 3, 3), bool), 1); out = []
+    for at, g, m in pts: ok = np.zeros(m, bool); np.logical_or.at(ok, at, air[g[:, 0], g[:, 1], g[:, 2]]); out.append(ok)
+    return out
+
 def make(e):
     o = e["o"]; g = load(e); S = [(g, *s) for s in parts(g, o.get("node"))]
     if "pot" in o: # stand the plant in a planter, with earth in it
@@ -134,12 +147,28 @@ def make(e):
     def put(a):
         nonlocal blob; blob += b'\0' * (-len(blob) % 8); at = len(blob); blob += a.tobytes(); return at
     size = (hi - lo) * k; H = size[1]
+    soft = {}
+    if e["kind"] not in ("plant", "rug", "art", "mirror") and "lum" not in o and ((hi - lo).max() * k > .45 or tot > 20000):
+        seen = outside([((s[2] @ R.T - off) * k, s[5]) for s in S]); S = [(*s[:5], s[5][q]) for s, q in zip(S, seen) if q.any()]; gone = 1 - sum(q.sum() for q in seen) / max(1, sum(len(q) for q in seen))
+        S = [(*s[:2], *[v[np.unique(s[5])] for v in s[2:5]], np.searchsorted(np.unique(s[5]), s[5])) for s in S]; tot = sum(len(s[5]) for s in S)
+    else: gone = 0
+    if e["key"] in bedding.LOOK: # the bedding is worked out in the bed's own measure, metres from the middle of its foot print
+        q = [((s[2] @ R.T - off) * k, s[5]) for s in S]; at = np.cumsum([0] + [len(x[0]) for x in q]); lk = bedding.LOOK[e["key"]]
+        for part, P, N, U, I in bedding.make(e["key"], np.concatenate([x[0] for x in q]), np.concatenate([x[1] + at[j] for j, x in enumerate(q)])): soft[len(S)] = (part, lk[0] if part == "duvet" else "#fbfaf6" if part in ("sheet", "pillow") else lk[1]); S.append((None, 0, P, N, U, I))
     for n, (g, m, P, N, U, I) in enumerate(S):
-        P = (P @ R.T - off) * k; N = N @ R.T; mat = g.j["materials"][m] if g and g.j.get("materials") else {} if g else dict(pbrMetallicRoughness=dict(baseColorFactor=[.035, .022, .014, 1], roughnessFactor=1, metallicFactor=0)); pb = mat.get("pbrMetallicRoughness", {}); cut = mat.get("alphaMode") in ("MASK", "BLEND")
-        P, N, U, I = weld(P, N, U, I); want = max(200, cap * len(I) / tot)
+        if n in soft: c_ = [int(soft[n][1][j:j + 2], 16) / 255 for j in (1, 3, 5)]
+        else: P = (P @ R.T - off) * k; N = N @ R.T
+        mat = dict(pbrMetallicRoughness=dict(baseColorFactor=[*[v ** 2.2 for v in c_], 1], roughnessFactor=.95, metallicFactor=0)) if n in soft else g.j["materials"][m] if g and g.j.get("materials") else {} if g else dict(pbrMetallicRoughness=dict(baseColorFactor=[.035, .022, .014, 1], roughnessFactor=1, metallicFactor=0)); pb = mat.get("pbrMetallicRoughness", {}); cut = mat.get("alphaMode") in ("MASK", "BLEND")
+        if n in soft: want = 1e9
+        else: P, N, U, I = weld(P, N, U, I); want = max(200, cap * len(I) / tot)
         if len(I) > want: I = simplify(P, I, want, .02 if foliage else float(o.get("err", .004)))
         used = np.unique(I); mp = np.full(len(P), -1); mp[used] = np.arange(len(used)); P, N, U, I = P[used], N[used], U[used], mp[I]
-        area = .5 * np.linalg.norm(np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]), axis=1).sum(); L = .3 if foliage else max(.045 if not big else .07, np.sqrt(area / (9000 if e["kind"] == "sofa" else 4500))); P, N, U, I = split(P, N, U, I, L)
+        area = .5 * np.linalg.norm(np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]), axis=1).sum(); L = .3 if foliage else max(.045 if not big else .07, np.sqrt(area / (9000 if e["kind"] == "sofa" else 4500)))
+        if n not in soft:
+            for w_ in (1, 1.3, 1.7, 2.2): # no piece needs more corners than this for its light
+                t_ = split(P, N, U, I, L * w_)
+                if len(t_[0]) < (34000 if big else 16000): break
+            P, N, U, I = t_
         # pictures
         G = g.img if g else lambda t: None; ab = G(pb.get("baseColorTexture")); nm = G(mat.get("normalTexture")); rm = G(pb.get("metallicRoughnessTexture")); ao = G(mat.get("occlusionTexture")); sz = 2048 if e["place"] == "rug" or (big and e["kind"] in ("sofa",)) else 1024; f = pb.get("baseColorFactor", [1, 1, 1, 1])
         al = None
@@ -158,7 +187,8 @@ def make(e):
         sm = np.asarray(Image.fromarray((np.clip(lin, 0, 1) * 255).astype(np.uint8)).resize((64, 64), Image.BOX), np.float32) / 255; ux = np.clip((np.mod(U, 1) * 64).astype(int), 0, 63); col = sm[ux[:, 1], ux[:, 0]] * np.array(f[:3])
         T = tangents(P, N, U, I); mask = np.zeros(len(P)); glow = np.zeros(len(P)); trans = np.zeros(len(P)); isl = islands(len(P), P, I); tri = isl[I[:, 0]]; ta = .5 * np.linalg.norm(np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]), axis=1); ids = np.unique(isl)
         ia = {i: ta[tri == i].sum() for i in ids}; ic = {i: col[isl == i].mean(0) for i in ids}
-        if o.get("r"):
+        if n in soft: mask[:] = 1
+        elif o.get("r"):
             top = max(ids, key=lambda i: ia[i]); main = ic[top]; tone = lambda c: c / (c.sum() + 1e-4)
             for i in ids:
                 if np.abs(tone(ic[i]) - tone(main)).max() < .07 and .4 < (ic[i].mean() + .01) / (main.mean() + .01) < 2.5 and (ia[i] > .003 or len(ids) < 4): mask[isl == i] = 1
@@ -179,7 +209,7 @@ def make(e):
                 if len(s) < cnt * .8: lods.append((float(er * size.max() * .5), s))
         pl, ph_ = P.min(0), P.max(0); ul, uh = U.min(0), U.max(0); q16 = lambda v, a, b: np.clip(np.round((v - a) / np.maximum(b - a, 1e-9) * 65535), 0, 65535).astype(np.uint16); s8 = lambda v: np.clip(np.round(v * 127), -127, 127).astype(np.int8)
         raw[n] = (P, glow, isl)
-        surf.append(dict(n=len(P), pl=[float(v) for v in pl], ph=[float(v) for v in ph_], ul=[float(v) for v in ul], uh=[float(v) for v in uh], q=put(np.concatenate([q16(P, pl, ph_), q16(U, ul, uh)[:, :1]], 1)), v=put(q16(U, ul, uh)[:, 1:]), nt=put(np.concatenate([s8(N), s8(T)], 1)), col=put(np.concatenate([np.clip(np.where(glow[:, None] > 0, 1, col) * 255, 0, 255), trans[:, None] * 255], 1).astype(np.uint8)), att=put((np.stack([mask, glow, np.clip(P[:, 1] / max(H, .01), 0, 1), trans], 1) * 255).astype(np.uint8)),
+        surf.append(dict(**(dict(part=soft[n][0]) if n in soft else {}), n=len(P), pl=[float(v) for v in pl], ph=[float(v) for v in ph_], ul=[float(v) for v in ul], uh=[float(v) for v in uh], q=put(np.concatenate([q16(P, pl, ph_), q16(U, ul, uh)[:, :1]], 1)), v=put(q16(U, ul, uh)[:, 1:]), nt=put(np.concatenate([s8(N), s8(T)], 1)), col=put(np.concatenate([np.clip(np.where(glow[:, None] > 0, 1, col) * 255, 0, 255), trans[:, None] * 255], 1).astype(np.uint8)), att=put((np.stack([mask, glow, np.clip(P[:, 1] / max(H, .01), 0, 1), trans], 1) * 255).astype(np.uint8)),
             idx=put(full.astype(np.uint32)), tris=len(full), lods=[dict(e=round(x, 4), idx=put(y.astype(np.uint32)), tris=len(y)) for x, y in lods], cut=bool(al), nmap=nm is not None, rmap=rm is not None, two=bool(mat.get("doubleSided")) or foliage, rough=pb.get("roughnessFactor", 1), metal=pb.get("metallicFactor", 1 if rm is not None else 0), main=[round(float(x), 4) for x in (np.average(col[mask > 0], axis=0) if mask.any() else np.full(3, .5))],
             glow=[[round(float(v), 3) for v in P[glow > 0].min(0)], [round(float(v), 3) for v in P[glow > 0].max(0)]] if glow.any() else None))
     lo2, hi2 = (lo - off) * k, (hi - off) * k; bulbs = []
@@ -198,7 +228,7 @@ def make(e):
         bulbs = [dict(p=[round(v, 3) for v in p], r=round(r, 3)) for p, r in rec]
     head = dict(key=e["key"], lo=[round(float(v), 4) for v in lo2], hi=[round(float(v), 4) for v in hi2], surf=surf, bulbs=bulbs); j = json.dumps(head, separators=(",", ":")).encode(); j += b" " * (-(len(j) + 8) % 16)
     open(f"{OUT}/{e['key']}.hpm", "wb").write(b"HPM1" + struct.pack("<I", len(j)) + j + blob)
-    return f"{e['key']:16} {'x'.join('%.2f' % v for v in size)} surf {len(S)} corners {sum(s['n'] for s in surf)} tris {sum(s['tris'] for s in surf)}/{tot} mask {[round(float(np.frombuffer(blob, np.uint8, s['n'] * 4, s['att'])[0::4].mean() / 255), 2) for s in surf]} bulbs {bulbs}"
+    return f"{e['key']:16} {'x'.join('%.2f' % v for v in size)} inside {gone:.0%} surf {len(S)} corners {sum(s['n'] for s in surf)} tris {sum(s['tris'] for s in surf)}/{tot} parts {list(soft.values())} mask {[round(float(np.frombuffer(blob, np.uint8, s['n'] * 4, s['att'])[0::4].mean() / 255), 2) for s in surf]} bulbs {bulbs}"
 def safe(e):
     try: return make(e)
     except Exception as x: import traceback; return f"FAILED {e['key']} {x!r} {traceback.format_exc().splitlines()[-3]}"

@@ -3,6 +3,8 @@ class_name House extends RefCounted
 ## Every room is a loop of corners going clockwise as seen from above, with the front at the top.
 
 const V := 1
+## The same house in words, whether its numbers were just worked out or came back from a file: 3 and 3.0 must not look like a change
+static func words(v) -> String: return JSON.stringify(JSON.parse_string(JSON.stringify(v)))
 static func blank() -> Dictionary: return {"v": V, "id": "", "name": "", "created": 0, "edited": 0, "location": "queenstown", "plot": 0, "style": "co", "storeys": [], "exterior": {}, "garden": {}, "items": [], "storage": [], "time": "day", "camera": {}, "wifi": 0}
 
 ## The first home: a corner living room with glass towards the lake and the morning sun.
@@ -131,13 +133,13 @@ static func whole() -> Dictionary:
 		["study", "study", "Study", [7.0, 4.3, 10.1, 4.3, 10.1, 8.1, 7.0, 8.1]],
 		["garage", "garage", "Garage", [10.1, 1.9, 16.3, 1.9, 16.3, 8.1, 10.1, 8.1]]], 2.75)
 	h.storeys = [st]; h.exterior = {"wall": {"f": "cedarnat"}, "roof": "gable", "pitch": 24, "eave": 0.6, "roofc": {"f": "seamroof", "c": "#2b2d2e"}, "deck": {"f": "deck"}}
-	open_up(st, "living", "", Vector2(0, -3), {"type": "slider", "w": 5.4, "h": 2.4}); open_up(st, "kitchen", "", Vector2(6.4, -3), {"type": "slider", "w": 3.6, "h": 2.4}); open_up(st, "kitchen", "", Vector2(10.1, -0.6), {"type": "picture", "w": 2.0, "h": 1.25, "sill": 1.02})
+	open_up(st, "living", "", Vector2(0, -3), {"type": "slider", "w": 5.4, "h": 2.4}); open_up(st, "kitchen", "", Vector2(5.75, -3), {"type": "slider", "w": 3.4, "h": 2.4}); open_up(st, "kitchen", "", Vector2(8.6, -3), {"type": "picture", "w": 1.4, "h": 1.25, "sill": 1.02})
 	open_up(st, "living", "kitchen", Vector2(3.7, 0.2), {"type": "door", "model": "gap", "w": 3.0, "h": 2.35}); open_up(st, "living", "hall", Vector2(-2.2, 3), {"type": "door", "model": "gap", "w": 1.4, "h": 2.2}); open_up(st, "kitchen", "hall", Vector2(5.2, 3), {"type": "door"})
 	open_up(st, "master", "", Vector2(-6.2, -3), {"type": "slider", "w": 3.4, "h": 2.4}); open_up(st, "master", "", Vector2(-8.7, -0.9), {"type": "casement", "w": 1.4, "h": 1.3, "sill": 0.95}); open_up(st, "master", "hall", Vector2(-4.4, 1.6), {"type": "door"}); open_up(st, "master", "ensuite", Vector2(-7.7, 1.6), {"type": "door", "w": 0.76})
 	open_up(st, "ensuite", "", Vector2(-8.7, 3.0), {"type": "awning", "w": 1.2, "h": 0.6, "sill": 1.6}); open_up(st, "bed2", "hall", Vector2(-5.0, 4.3), {"type": "door"}); open_up(st, "bed2", "", Vector2(-8.7, 6.2), {"type": "casement", "w": 1.8, "h": 1.4, "sill": 0.85}); open_up(st, "bath", "hall", Vector2(-2.6, 4.3), {"type": "door"}); open_up(st, "bath", "", Vector2(-3.2, 8.1), {"type": "awning", "w": 1.2, "h": 0.6, "sill": 1.6})
 	open_up(st, "hall", "", Vector2(-0.4, 8.1), {"type": "door", "model": "plank", "w": 1.05, "h": 2.2, "frame": "#6b4a2f"}); open_up(st, "laundry", "hall", Vector2(1.9, 4.3), {"type": "door"}); open_up(st, "laundry", "", Vector2(2.0, 8.1), {"type": "casement", "w": 1.0, "h": 1.0, "sill": 1.1}); open_up(st, "bed3", "hall", Vector2(6.3, 4.3), {"type": "door"}); open_up(st, "bed3", "", Vector2(5.0, 8.1), {"type": "casement", "w": 1.8, "h": 1.4, "sill": 0.85})
 	open_up(st, "study", "hall", Vector2(7.7, 4.3), {"type": "door", "model": "glazed"}); open_up(st, "study", "", Vector2(8.5, 8.1), {"type": "casement", "w": 1.4, "h": 1.4, "sill": 0.85}); open_up(st, "garage", "hall", Vector2(10.1, 3.6), {"type": "door"}); open_up(st, "garage", "", Vector2(13.2, 8.1), {"type": "door", "model": "garage", "w": 4.8, "h": 2.15, "frame": "#2b2d2e"})
-	for q in [["hall", -0.4, 6.4], ["hall", 1.8, 3.65], ["hall", 5.0, 3.65], ["hall", 8.4, 3.65], ["hall", -3.0, 3.65], ["ensuite", -6.9, 2.95], ["bath", -3.2, 6.2], ["laundry", 2.0, 6.2], ["garage", 11.9, 5.0], ["garage", 14.5, 5.0]]: h.items.append({"id": "i%d" % h.items.size(), "key": "downlight", "room": q[0], "pos": [q[1], 2.75, q[2]], "rot": 0.0})
+	for q in [["hall", -0.4, 6.4], ["hall", 1.8, 3.65], ["hall", 5.0, 3.65], ["hall", 8.4, 3.65], ["hall", -3.0, 3.65], ["ensuite", -6.9, 2.95], ["bath", -3.2, 6.2], ["laundry", 2.0, 6.2], ["garage", 13.2, 5.0]]: h.items.append({"id": "i%d" % h.items.size(), "key": "downlight", "room": q[0], "pos": [q[1], 2.75, q[2]], "rot": 0.0})
 	return h
 
 static func area(p: PackedVector2Array) -> float:

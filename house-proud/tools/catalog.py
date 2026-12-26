@@ -186,6 +186,50 @@ ck_bananas | bananas | Bananas | cookware | top | co cs | 4 | keep=0.72-1.0 w=.2
 ck_croissant | croissant | Croissant | cookware | top | cl | 6 |
 ck_cake | carrot_cake | Carrot cake | cookware | top | cl cs | 38 |
 ck_basket | wicker_basket_01 | Wicker basket | cookware | floor | cs cl | 80 |
+bed_channel | B075QGD5HS | Emerald channel bed | bed | floor | ad co ab | 2890 | r f=velvet
+bed_linden | B07B4YXNR3 | Linden upholstered bed | bed | floor | sc mc mi co | 2290 | r f=linen
+bed_panel | B075X2LMTC | Walnut and linen bed | bed | floor | mc sc | 2590 |
+bed_chevron | B07B4Y45S1 | Chevron timber bed | bed | floor | mc co in | 2480 |
+bed_brass | B075QDV397 | Brass spindle bed | bed | floor | ad cl co | 1890 |
+bed_spindle | B07B4YXWJP | Black spindle bed | bed | floor | mo in sc | 1590 |
+bed_oak | B075YZPMWK | Low oak platform bed | bed | floor | mi mo sc | 2150 |
+bed_button | B07B4ZPGWC | Buttoned linen bed | bed | floor | cl cs | 2690 | r f=linen
+bed_wing | B075QDMWTL | Winged buttoned bed | bed | floor | cl co | 3150 | r f=linen
+bed_loft | B07B4Z7MP3 | Iron bed | bed | floor | in cl | 1490 |
+bed_slat | B07B4VXWTY | Slatted walnut bed | bed | floor | mc cs | 1980 |
+bed_arch | B07HSM1W45 | Arched shutter bed | bed | floor | cs cl | 2380 |
+bed_navy | B07B4W2MD8 | Navy platform bed | bed | floor | mo co mc | 2090 | r f=velvet
+night_walnut | B07B4W2FFY | Walnut bedside table | bedside | floor | mc | 420 |
+night_navy | B07B4SBZJJ | Navy bedside chest | bedside | floor | cl ad | 520 |
+night_curve | B072ZMHBKQ | Two-tone bedside table | bedside | floor | sc mc mi | 360 |
+night_ash | B07HSH278Q | Ash bedside drawers | bedside | floor | sc cs | 390 |
+night_relief | B07B4Y45RJ | Pearl relief bedside | bedside | floor | ad ab co | 460 |
+night_dark | B07177355J | Dark oak bedside | bedside | floor | mo co | 480 |
+night_steel | B075Z8GZ9X | Steel-framed bedside | bedside | floor | in co | 450 |
+night_white | B07QD6TXWS | White and oak bedside | bedside | floor | sc mi mo | 290 |
+night_glass | B072ZK885L | Glass and walnut bedside | bedside | floor | mo co mi | 410 |
+chest_steel | B075YZ16V7 | Six-drawer chest on steel | dresser | floor | in mc | 1690 |
+chest_dark | B071FJR479 | Dark oak chest | dresser | floor | mo co | 1580 |
+chest_oak | B071P9WJBT | Oak six-drawer chest | dresser | floor | cl cs | 1490 |
+chest_ash | B07HSHYZKN | Ash four-drawer chest | dresser | floor | sc cs mi | 1180 |
+chest_navy | B07B4VXZZC | Navy ring-pull chest | dresser | floor | cl ad | 1390 |
+chest_carved | B07FK1HLZ4 | Limed chest | dresser | floor | cl cs | 1650 |
+chest_white | B077NZFT6C | White campaign chest | dresser | floor | co ad cs | 1290 |
+chest_tall | B075YZYJQN | Tall oak chest | dresser | floor | in co | 1260 |
+desk_mid | B07QF9Y6Z9 | Tapered desk | desk | floor | mc sc | 690 |
+desk_brass | B07B7DL32P | Brass-tipped writing desk | desk | floor | ad mc cl | 1290 |
+desk_white | B075Z7HQK5 | White trestle desk | desk | floor | mo sc | 720 |
+desk_wing | B075ZBVZST | Raised-edge desk | desk | floor | sc mc | 780 |
+desk_loft | B07TP5MKP3 | Steel and oak desk | desk | floor | in mo | 640 |
+chair_desk | B076MZTKK6 | Leather desk chair | desk | floor | in mc mo | 480 |
+bed_bench | B07B4SC9RP | End-of-bed bench | ottoman | floor | co cl | 520 | r f=linen
+rail_clothes | B07TTYCKJS | Clothes rail | dresser | floor | sc mi | 190 |
+clock_alarm | alarm_clock_01 | Alarm clock | decor | top | mc cl | 45 |
+duck | rubber_duck_toy | Rubber duck | decor | top | ab cs | 9 | h=.09
+car_cover | covered_car | Car under a cover | garage | floor | mo co mi | 1 |
+tool_chest | metal_tool_chest | Tool chest | garage | floor | in | 680 |
+box_card | cardboard_box_01 | Cardboard box | garage | floor | in | 4 |
+basket_two | wicker_basket_02 | Lidded wicker basket | laundry | floor | cs cl sc | 95 |
 tv | Television_01 | Old television | tech | floor | mc | 260 |
 """
 FABRIC = dict(boucle="wool_boucle", velvet="velour_velvet", linen="rough_linen", leather="fabric_leather_02")

@@ -36,10 +36,15 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Kitchens** (`src/kitchen.gd`): a run is one item (`k_base`, `k_tall`, `k_wall`, `k_island`) holding a list of `units`; its width is always their sum. `Hand._meet` clicks runs together, `Hand.room_for` says how much wall is free, `Main.units` changes a run and keeps it in place, `Main.dress` changes the look of one run or all of them. `src/planner.gd` makes the ready-made layouts and does the "Does it work?" check. `src/form.gd` has soft-edged boxes, bent tubes and basins.
 - Everything shiny used to mirror a room without shadows and looked too pale. The room pictures it mirrors now have shadows (`src/shell.gd`, `pr.enable_shadows`).
 - **The owner's fixes after stage 1** are in: pinch and twist on the chosen piece (`Main._pinch`, saved as `s` and `lean`), camera angles (`Main.look_from`, `view` is free, corner or top), shelves that fill themselves (`src/shelf.gd`; things a quick fill made carry `fill` and make way for the owner's own), a colour for everything (`Cat.parts`, saved as `tint`, `tint2`, `tint3`), and no more sparkles (`src/fx/sunlight.gdshaderinc`; the owner still has to confirm on the phone).
-- The owner asked why it uses so much battery and wants options only. Do not change the drawing until they choose.
 - Four copies of the app at once run this machine out of memory (each takes up to 3.8 GB without a graphics chip). Two are fine.
 
-- The owner was given the battery options again on 26 Dec and has not chosen yet. Do not build any of them.
+
+## Stage 3 so far
+- **Battery, options 1 and 2 (the owner chose both)** are built: a picture is drawn only when something changed (`low_processor_usage_mode`, so nothing may be set again every frame), and water and leaves follow the global shader value `clock`, which runs only while walking. Test: `idle` in `test/play.gd` (0 pictures in 2.5 seconds untouched). Real saving still to be measured on the owner's phone.
+- **Rooms**: `Demo.whole()` furnishes all eleven. Bathroom and laundry pieces are in `src/bath.gd`. 44 new pieces for bedrooms, study and garage.
+- **Beds** get real cloth from `tools/bedding.py` (parts duvet, sheet, throw, pillow; saved as `duvet`, `sheet`, `throw`, `made`).
+- **Dark smudges** on furniture came from hidden corners being mixed into the light. Fixed in `native/glow.cpp` (`bur`, `hid`), which also skips tracing them. `tools/furniture.py` leaves out the insides of drawers.
+- **Order for the rest**: check the pictures of every room, the person you can see (MakeHuman 1.1.1 data from the Ubuntu archive, CC0), stairs, then release. The owner's weekly allowance is limited: publish what works rather than wait for everything.
 
 ### Faults known
 1. Speed on the real phone is unknown. The game lowers its own sharpness if it is slow.

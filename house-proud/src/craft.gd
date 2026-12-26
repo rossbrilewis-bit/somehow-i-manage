@@ -1,7 +1,8 @@
 class_name Craft
 ## Things made to measure instead of modelled: curtains, wall panels, throws. w and h are saved with the piece.
 ## place: drop: stands against a wall. set: what a new one starts as. lim: how far each size may go. lum: brightness of each bulb.
-const INFO := {
+static var INFO := OWN.merged(Bath.INFO)
+const OWN := {
 	"curtain": {"name": "Curtain", "kind": "made", "place": "drop", "icon": "blinds", "price": 95, "set": {"w": 0.9, "h": 2.6, "tint": "#efe9dd"}, "lim": {"w": [0.4, 4.0], "h": [0.8, 2.72]}},
 	"sheer": {"name": "Sheer curtain", "kind": "made", "place": "drop", "icon": "blinds", "price": 60, "set": {"w": 0.9, "h": 2.6, "tint": "#efe9dd"}, "lim": {"w": [0.4, 4.0], "h": [0.8, 2.72]}},
 	"panel": {"name": "Wall panel", "kind": "made", "place": "drop", "icon": "grid-2x2", "price": 145, "set": {"w": 1.6, "h": 2.2, "fin": {"f": "ribbed", "c": "#d6c4a6"}}, "lim": {"w": [0.4, 4.0], "h": [0.8, 2.72]}},
@@ -34,11 +35,12 @@ static func price(it: Dictionary) -> float: # what one costs at its size, in New
 	if i.has("lum"): return i.price * maxi(1, bulbs(it).size()) if it.key in ["downlight", "pend_opal"] else i.price * lerpf(0.5, 1.0, minf(3.0, it.get("w", 1.0) / s.get("w", 1.0)))
 	return i.price * maxf(0.3, float(it.get("w", 1.0))) * (0.4 + 0.6 * float(it.get("h", 1.0)) / float(s.get("h", 1.0)))
 static func same(a: Dictionary, b: Dictionary) -> bool: # nothing that needs building again
-	for k in INFO[b.key].set.keys() + ["key", "rod", "tint"]: if JSON.stringify(a.get(k)) != JSON.stringify(b.get(k)): return false
+	for k in INFO[b.key].set.keys() + ["key", "rod", "tint"]: if a.get(k) != b.get(k) and House.words(a.get(k)) != House.words(b.get(k)): return false
 	return true
 static func make(it: Dictionary, holes := []) -> Array:
 	it = it.merged(INFO[it.key].set)
 	if INFO[it.key].kind == "kitchen": return Kitchen.make(it, holes)
+	if Bath.INFO.has(it.key): return Bath.craft(it)
 	if INFO[it.key].has("lum"): return _fitting(it)
 	match it.key:
 		"curtain", "sheer": return _curtain(it)

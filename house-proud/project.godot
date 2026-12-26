@@ -59,3 +59,4 @@ balance={ "type": "vec3", "value": Vector3(1, 1, 1) }
 bal={ "type": "float", "value": 1.0 }
 expo={ "type": "float", "value": 1.0 }
 wind={ "type": "float", "value": 1.0 }
+clock={ "type": "float", "value": 0.0 }

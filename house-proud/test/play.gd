@@ -59,6 +59,8 @@ func run() -> void:
 	if want("save"): await save_part()
 	if "house" in parts: await house_part()
 	if want("kitchen"): await kitchen_part()
+	if want("calm"): await calm_part()
+	if want("idle"): await idle_part()
 	done()
 func done() -> void: print("%d checks, %d failed" % [n, bad]); get_tree().quit(1 if bad else 0)
 
@@ -83,6 +85,39 @@ func touching() -> String: # do any two kitchen pieces stand in each other?
 			for z in q: s += absf(Planner._area(z))
 			if s > 0.03: return "%s and %s by %.3f m2" % [a.it.key, b.it.key, s]
 	return ""
+## The room must not flash pale while things that have no light yet are coming back
+func calm_part() -> void:
+	main.leave(); await until(func(): return main.mode == "home", "back to the first screen"); await rest(2); await press("New"); await rest(1); await press("KitchenAndDining"); await rest(2); await press("Furnished"); await rest(3); await until(func(): return main.mode == "design", "the kitchen opens", 100); await rest(4); await light()
+	var st := main.stage; for i in 240: await rest(1)
+	var l0: float = st.lens; await press("Kitchen"); await rest(3)
+	for step in ["Plan_one", "Undo", "a wider window"]:
+		if step == "a wider window": main.edit(func(): st.house.storeys[0].openings[0].w -= 0.4)
+		else: await press(step)
+		await rest(1)
+		if step == "Undo": say(st.rig.new_ones.size() < 50, "undo builds only what had changed (%d parts)" % st.rig.new_ones.size())
+		var lo := 1e9; var hi := 0.0
+		for i in 400:
+			if "trace" in parts and i % 6 == 0: print(i, " t", Time.get_ticks_msec(), " lens ", snappedf(st.lens, 0.01), " want ", snappedf(st.lens_want, 0.01), " pass ", st.rig.last_pass, " g", st.rig.g.pass_count(), " new ", st.rig.new_ones.size(), " work ", st.rig.working(), " ask ", snappedf(st.rig.want, 0.01), " warm ", st.rig.warm)
+			lo = minf(lo, st.lens); hi = maxf(hi, st.lens); await rest(1)
+			if i > 200 and not st.rig.working(): break
+		print("      %s: exposure %.3f to %.3f, was %.3f, ends at %.3f" % [step, lo, hi, l0, st.lens]); say(hi < 1.12 * maxf(l0, st.lens) and lo > 0.88 * minf(l0, st.lens), "the picture stays calm after " + step); l0 = st.lens
+	main.hud.open_tab(-1); await rest(2); await press("Furniture"); await rest(3); var chip := find("Ottomans"); var row := chip.get_parent()
+	while not row is ScrollContainer: row = row.get_parent()
+	var c := chip.get_global_rect().get_center(); await drag(c, c - Vector2(120, 0), 10); await rest(4); say(row.scroll_horizontal > 60, "a thumb slides the row of kinds along (%d)" % row.scroll_horizontal); say(main.hud.kind != "ottoman", "and that is not taken for a tap")
+
+## Nothing moves, nobody touches: nothing may be drawn. The moment a finger lands or the player walks, everything is.
+func idle_part() -> void:
+	var v := get_viewport(); main.drop(); await light(); await until(func(): return not main.stage.rig.rest and Cat.left() == 0, "all the light and pictures are in", 90); await rest(150)
+	var still := func(what: String, most: int) -> void:
+		var a := Engine.get_frames_drawn(); var t := Time.get_ticks_msec(); var k := 0
+		while Time.get_ticks_msec() - t < 2500: await rest(1); k += 1
+		var d := Engine.get_frames_drawn() - a; say(d <= most, "%s: %d pictures drawn in 2.5 seconds, while the hand was looked at %d times" % [what, d, k])
+	await still.call("nobody touches it", 2)
+	var d0 := Engine.get_frames_drawn(); var c := v.get_visible_rect().size * Vector2(0.5, 0.45); var yaw0: float = main.yaw; finger(c, true); await rest(1); slide(c, c + Vector2(60, 0)); await rest(3)
+	say(Engine.get_frames_drawn() - d0 >= 2 and absf(main.yaw - yaw0) > 0.001, "the first move of a finger is drawn at once (%d pictures in 4 looks)" % (Engine.get_frames_drawn() - d0)); finger(c + Vector2(60, 0), false); await rest(150)
+	var p: Piece = main.stage.pieces.values()[2]; main.choose(p); await rest(60); await still.call("a piece is chosen", 2); main.drop(); await rest(30)
+	d0 = Engine.get_frames_drawn(); var c0 := main.clock; await press("Walk"); await rest(90); var a := Engine.get_frames_drawn(); await rest(60); say(Engine.get_frames_drawn() - a > 50 and main.clock > c0, "walking draws every time, and the water moves (%d of 60)" % (Engine.get_frames_drawn() - a))
+
 func kitchen_part() -> void:
 	# every ready-made kitchen, in both rooms
 	for room in ["living room", "kitchen"]:

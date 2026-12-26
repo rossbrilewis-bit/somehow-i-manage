@@ -1,4 +1,5 @@
 shader_type spatial;
+global uniform float clock; // stands still while somebody is decorating, to save the battery
 render_mode unshaded, cull_disabled, fog_disabled;
 // Leaves out of doors. Sunlight also comes through them from behind. The colour's a: how much sky reaches this part.
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
@@ -12,7 +13,7 @@ uniform sampler2D twig : filter_linear_mipmap, repeat_disable;
 global uniform float wind;
 varying vec3 wn; varying vec3 wp; varying float kind;
 void vertex() {
-	vec3 o = MODEL_MATRIX[3].xyz; float h = max(0.0, VERTEX.y); float t = TIME * 1.1 + dot(o.xz, vec2(0.21, 0.33)) + INSTANCE_CUSTOM.x * 1.5; float g = sin(t) * 0.6 + sin(t * 2.7 + VERTEX.x * 3.0) * 0.3 + 0.35;
+	vec3 o = MODEL_MATRIX[3].xyz; float h = max(0.0, VERTEX.y); float t = clock * 1.1 + dot(o.xz, vec2(0.21, 0.33)) + INSTANCE_CUSTOM.x * 1.5; float g = sin(t) * 0.6 + sin(t * 2.7 + VERTEX.x * 3.0) * 0.3 + 0.35;
 	VERTEX.xz += vec2(0.8, 0.6) * g * sway * h * wind; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); COLOR.rgb *= 0.82 + 0.36 * INSTANCE_CUSTOM.y; kind = UV.x > 1.5 ? 1.0 : 0.0;
 }
 void fragment() {

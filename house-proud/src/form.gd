@@ -43,7 +43,8 @@ static func ring(c: Vector3, hx: float, hz: float, r: float, seg := 5, along := 
 		for v in pts: o.append(c + Vector3(v.x, 0, v.y))
 	return o
 ## A skin over rings of equal count. eye: a point the skin faces
-static func loft(b: Buf, rings: Array, eye: Vector3, fill := false) -> void:
+## out: eye is a point inside, and the skin faces away from it
+static func loft(b: Buf, rings: Array, eye: Vector3, fill := false, out := false) -> void:
 	var base := b.p.size(); var m: int = rings[0].size(); var from := b.i.size(); var run := 0.0
 	for k in rings.size():
 		if k > 0: run += (rings[k][0] as Vector3).distance_to(rings[k - 1][0])
@@ -56,7 +57,7 @@ static func loft(b: Buf, rings: Array, eye: Vector3, fill := false) -> void:
 	var way := 0.0
 	for k in range(from, b.i.size(), 3): var p0 := b.p[b.i[k]]; var g := (b.p[b.i[k + 1]] - p0).cross(b.p[b.i[k + 2]] - p0); way += g.dot(eye - p0)
 	for k in range(from, b.i.size(), 3):
-		if way < 0: var t := b.i[k + 1]; b.i[k + 1] = b.i[k + 2]; b.i[k + 2] = t
+		if (way < 0) != out: var t := b.i[k + 1]; b.i[k + 1] = b.i[k + 2]; b.i[k + 2] = t
 		var p0 := b.p[b.i[k]]; var g := (b.p[b.i[k + 1]] - p0).cross(b.p[b.i[k + 2]] - p0); for e in 3: b.n[b.i[k + e]] += g
 	for k in rings.size(): var a := base + k * (m + 1); var g := b.n[a] + b.n[a + m]; b.n[a] = g; b.n[a + m] = g
 	for k in range(base, b.p.size()): b.n[k] = b.n[k].normalized() if b.n[k].length() > 1e-12 else Vector3.UP; var t := (Vector3.RIGHT - b.n[k] * b.n[k].x); t = t.normalized() if t.length() > 0.05 else Vector3.BACK; b.t[k * 4] = t.x; b.t[k * 4 + 1] = t.y; b.t[k * 4 + 2] = t.z

@@ -33,6 +33,6 @@ static func room(what: String) -> Dictionary:
 	return h
 
 static func whole(name: String) -> Dictionary: # whole, whole_hip, whole_flat, whole_mono
-	var h := House.whole(); var k := name.get_slice("_", 1) if "_" in name else ""
+	var h := Demo.whole() if name.ends_with("full") else House.whole(); var k := name.get_slice("_", 1) if "_" in name else ""
 	if k in Roof.KINDS: h.exterior.roof = k; h.exterior.erase("pitch")
 	return h

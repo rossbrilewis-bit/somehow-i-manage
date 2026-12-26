@@ -102,8 +102,9 @@ struct Mesh {
 		thin();
 	}
 	// Furniture has far finer corners than light needs. One corner per small patch facing one way is traced; the others blend the nearest ones.
-	void thin() {
-		const float cell = .034f; size_t N = p.size(); rep.clear(); from.clear(); part.clear(); if (N < 400) return; struct K { int64_t k; uint32_t v; }; std::vector<K> ks(N); auto key = [](int x, int y, int z) { return ((int64_t)(x + 40000) << 40) | ((int64_t)(y + 40000) << 20) | (int64_t)(z + 40000); };
+	void thin() { for (float c : {.034f, .044f, .056f, .07f}) { thin(c); if (rep.size() < 4500) break; } }
+	void thin(float cell) {
+		size_t N = p.size(); rep.clear(); from.clear(); part.clear(); if (N < 400) return; struct K { int64_t k; uint32_t v; }; std::vector<K> ks(N); auto key = [](int x, int y, int z) { return ((int64_t)(x + 40000) << 40) | ((int64_t)(y + 40000) << 20) | (int64_t)(z + 40000); };
 		auto side = [&](V3 q) { V3 a(std::fabs(q.x), std::fabs(q.y), std::fabs(q.z)); return a.x > a.y && a.x > a.z ? (q.x > 0 ? 0 : 1) : a.y > a.z ? (q.y > 0 ? 2 : 3) : (q.z > 0 ? 4 : 5); }; auto ce = [&](float f) { return (int)std::floor(f / cell); };
 		for (size_t i = 0; i < N; i++) ks[i] = {key(ce(p[i].x), ce(p[i].y), ce(p[i].z)), (uint32_t)i}; std::sort(ks.begin(), ks.end(), [](const K &a, const K &b) { return a.k < b.k || (a.k == b.k && a.v < b.v); });
 		std::vector<K> rs; for (size_t i = 0; i < N;) { size_t j = i; while (j < N && ks[j].k == ks[i].k) j++; for (int s = 0; s < 6; s++) { V3 m; int c = 0; for (size_t q = i; q < j; q++) if (side(n[ks[q].v]) == s) { m += p[ks[q].v]; c++; } if (!c) continue; m = m * (1.f / c); float bd = 1e9; uint32_t b = 0; for (size_t q = i; q < j; q++) if (side(n[ks[q].v]) == s) { V3 d = p[ks[q].v] - m; float l = dot(d, d); if (l < bd) { bd = l; b = ks[q].v; } } rs.push_back({ks[i].k, b}); } i = j; }

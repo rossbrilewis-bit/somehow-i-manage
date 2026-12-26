@@ -15,6 +15,8 @@ const UNITS := {
 	"range": {"name": "Range cooker", "on": "b", "w": 0.9, "lim": [0.9, 1.2], "price": 5400, "icon": "chef-hat"},
 	"dish": {"name": "Dishwasher", "on": "b", "w": 0.6, "lim": [0.6, 0.6], "price": 1390, "icon": "washing-machine"},
 	"dish_in": {"name": "Hidden dishwasher", "on": "b", "w": 0.6, "lim": [0.6, 0.6], "price": 1690, "icon": "washing-machine"},
+	"washer": {"name": "Washing machine", "on": "b", "w": 0.6, "lim": [0.6, 0.66], "price": 1290, "icon": "washing-machine"},
+	"dryer": {"name": "Dryer", "on": "b", "w": 0.6, "lim": [0.6, 0.66], "price": 1490, "icon": "wind"},
 	"wine": {"name": "Wine fridge", "on": "b", "w": 0.4, "lim": [0.3, 0.6], "price": 1590, "icon": "wine"},
 	"fridge": {"name": "Fridge", "on": "t", "w": 0.94, "lim": [0.8, 1.1], "price": 3490, "icon": "refrigerator"},
 	"fridge_in": {"name": "Hidden fridge", "on": "t", "w": 0.7, "lim": [0.6, 0.9], "price": 4200, "icon": "refrigerator"},
@@ -95,7 +97,7 @@ func _make(item: Dictionary, holes: Array) -> Array:
 		"k_wall": _wall()
 		"k_tall": _tall()
 		_: _base(holes)
-	var fins := {"fin": it.fin, "top": it.get("top", it.fin), "splash": it.get("splash", {"f": "paint"}), "hand": {"f": "metal", "c": it.metal}, "tap": {"f": "metal", "c": it.get("tap", "#c9c9c6")}, "dark": {"f": "paint", "c": "#1d1b19"}, "steel": {"f": "metal", "c": "#8f9091"}, "app": {"steel": {"f": "metal", "c": "#8c8d8f"}, "black": {"f": "metal", "c": "#3a3a3c"}, "white": {"f": "glaze", "c": "#efeee9"}}[it.get("app", "steel")], "black": {"f": "glaze", "c": "#0c0c0d"}, "china": {"f": "glaze", "c": "#f2f0ea"}, "iron": {"f": "satin", "c": "#1c1c1d"}, "mark": {"f": "satin", "c": "#6b6e70"}, "wood": {"f": "v_oak"}}
+	var fins := {"fin": it.fin, "top": it.get("top", it.fin), "splash": it.get("splash", {"f": "paint"}), "hand": {"f": "metal", "c": it.metal}, "tap": {"f": "metal", "c": it.get("tap", "#c9c9c6")}, "dark": {"f": "paint", "c": "#1d1b19"}, "steel": {"f": "metal", "c": "#8f9091"}, "app": {"steel": {"f": "metal", "c": "#8c8d8f"}, "black": {"f": "metal", "c": "#3a3a3c"}, "white": {"f": "glaze", "c": "#efeee9"}}[it.get("app", "steel")], "black": {"f": "glaze", "c": "#0c0c0d"}, "china": {"f": "glaze", "c": "#f2f0ea"}, "iron": {"f": "satin", "c": "#1c1c1d"}, "mark": {"f": "satin", "c": "#6b6e70"}, "drum": {"f": "metal", "c": "#6f7174"}, "wood": {"f": "v_oak"}}
 	var o := []; var mid := (float(it.d) + 0.035 - float(it.get("over", 0.0))) * 0.5
 	for k in s:
 		var q: Buf = s[k]
@@ -151,6 +153,7 @@ func _base(holes: Array) -> void:
 				Form.soft(b("app"), ONE, Vector3(a + G, FOOT, d - 0.02), Vector3(q.x1 - G, top - 0.004, d + 0.02), 0.004, "xXyYZ", 0.1); Form.soft(b("black"), ONE, Vector3(a + 0.01, top - 0.075, d + 0.018), Vector3(q.x1 - 0.01, top - 0.012, d + 0.0215), 0.002, "xXyYZ", 0.1); _bar("app", Vector3(a + 0.05, top - 0.12, d + 0.02), Vector3(q.x1 - 0.05, top - 0.12, d + 0.02))
 			"dish_in": _front(a, FOOT, W, H, true)
 			"wine": _wine(a, W, top)
+			"washer", "dryer": _drum(c, 0.0, q.k == "dryer")
 	# the two ends, the back of an island, and the stone
 	for q in [[x0, "x"], [x1, "X"]]:
 		if sp[0 if q[1] == "x" else -1].k == "range": continue
@@ -236,6 +239,19 @@ func _range(x: float, W: float) -> void:
 		if q[3] - q[2] > 0.3: Form.soft(b("black"), ONE, Vector3(q[0] + 0.06, q[2] + 0.09, dd + 0.004), Vector3(q[1] - 0.06, q[3] - 0.13, dd + 0.0085), 0.002, "xXyYZ", 0.1)
 		_bar("steel", Vector3(q[0] + 0.03, q[3] - 0.045, dd + 0.005), Vector3(q[1] - 0.03, q[3] - 0.045, dd + 0.005), 0.009, 0.045)
 	_gas(x + W * 0.5, W - 0.012, top, dd * 0.5 + 0.0, 0.54, false)
+func _drum(x: float, y: float, dry: bool) -> void: # one machine, 60 cm wide and 85 tall
+	var a := b("app"); var z := 0.6; var c := Vector3(x, y + 0.40, z); var turn := Basis(Vector3.RIGHT, PI / 2); a.box(ONE, Vector3(x - 0.2975, y + 0.012, 0.03), Vector3(x + 0.2975, y + 0.85, z), "xXyY", 0.08); a.box(ONE, Vector3(x - 0.2975, y + 0.722, z - 0.01), Vector3(x + 0.2975, y + 0.85, z), "Z", 0.05)
+	var o := [] # the front, with a round hole for the door: a corner of the mesh hidden behind the door would be dark and smear
+	for q in [0.0, 0.05, 0.15, 0.35, 0.65, 1.0]:
+		var hole := Form.ring(Vector3.ZERO, 0.218, 0.218, 0.217, 5, 5); var rim := Form.ring(Vector3(0, 0, -0.033), 0.2975, 0.355, 0.002, 5, 5); var g := PackedVector3Array()
+		for i in rim.size(): var v := hole[i].lerp(rim[i], q); g.append(Vector3(x + v.x, y + 0.40 + v.z, z))
+		o.append(g)
+	Form.loft(a, o, Vector3(x, y + 0.4, z + 5))
+	b("dark").box(ONE, Vector3(x - 0.27, y, 0.05), Vector3(x + 0.27, y + 0.012, z - 0.03), "xXZ", 0.2); b("mark").box(ONE, Vector3(x - 0.297, y + 0.7225, z - 0.002), Vector3(x + 0.297, y + 0.7245, z + 0.0006), "Z", 0.2)
+	b("drum").lathe(Transform3D(turn, c), [Vector2(0.222, 0), Vector2(0.222, 0.010), Vector2(0.214, 0.022), Vector2(0.186, 0.026), Vector2(0.176, 0.020)], 56, true); b("black").lathe(Transform3D(turn, c), [Vector2(0.177, 0.021), Vector2(0.150, 0.030), Vector2(0.10, 0.034), Vector2(0.0001, 0.036)], 48, true); Form.soft(b("drum"), ONE, c + Vector3(0.178, -0.05, 0.018), c + Vector3(0.206, 0.05, 0.036), 0.006, "xXyYZ", 0.05)
+	Form.soft(b("black"), ONE, Vector3(x + 0.06, y + 0.755, z - 0.01), Vector3(x + 0.245, y + 0.812, z + 0.002), 0.002, "xXyYZ", 0.1); b("drum").lathe(Transform3D(turn, Vector3(x, y + 0.785, z)), [Vector2(0.032, 0), Vector2(0.032, 0.004), Vector2(0.027, 0.006), Vector2(0.025, 0.024), Vector2(0.0001, 0.026)], 30)
+	if not dry: Form.soft(a, ONE, Vector3(x - 0.285, y + 0.745, z - 0.01), Vector3(x - 0.085, y + 0.83, z + 0.0025), 0.002, "xXyYZ", 0.1)
+	else: b("mark").box(ONE, Vector3(x - 0.26, y + 0.04, z), Vector3(x + 0.26, y + 0.085, z + 0.0015), "xXyYZ", 0.1)
 func _wine(x: float, W: float, top: float) -> void:
 	var a := b("black"); var H := top - FOOT; var y := FOOT; var f := 0.035; b("dark").box(ONE, Vector3(x + 0.01, y, 0.05), Vector3(x + W - 0.01, y + H, d), "Z", 0.2)
 	for q in [Rect2(x + G, y, f, H - G), Rect2(x + W - f - G, y, f, H - G), Rect2(x + f, y, W - f * 2, f), Rect2(x + f, y + H - f - G, W - f * 2, f)]: Form.soft(a, ONE, Vector3(q.position.x, q.position.y, d - 0.03), Vector3(q.end.x, q.end.y, d + 0.02), 0.002, "xXyYzZ", 0.1)

@@ -1,7 +1,7 @@
 class_name Hud extends Control
 ## Every button and sheet. It only asks Main to do things; it never changes the house itself.
-const TABS := [["sofa", "Furniture", ["sofa", "armchair", "ottoman", "coffee table", "side table", "storage", "joinery", "shelf", "dining", "tech"]], ["lamp", "Lighting", ["lamp", "light"]], ["cooking-pot", "Kitchen", ["plan", "kitchen", "stool", "cookware"]], ["flower-2", "Decor", ["plant", "decor", "cushion", "mirror", "art"]], ["blinds", "Rugs and curtains", ["rug", "made"]], ["paint-roller", "Walls, floor and ceiling", []], ["door-open", "Windows and doors", []], ["archive", "Storage", []]]
-const NAMES := {"sofa": "Sofas", "armchair": "Armchairs", "ottoman": "Ottomans", "coffee table": "Coffee tables", "side table": "Side tables", "storage": "Cabinets", "shelf": "Shelves", "dining": "Dining", "tech": "Tech", "lamp": "Lamps", "light": "Ceiling and wall lights", "joinery": "Fitted cabinets", "plant": "Plants", "decor": "Objects", "plan": "Plan", "kitchen": "Units", "stool": "Stools", "cookware": "Pots and food", "cushion": "Cushions", "mirror": "Mirrors", "art": "Art", "rug": "Rugs", "made": "Curtains and panels"}
+const TABS := [["sofa", "Furniture", ["sofa", "armchair", "ottoman", "coffee table", "side table", "storage", "joinery", "shelf", "dining", "bed", "bedside", "dresser", "desk", "tech", "garage"]], ["lamp", "Lighting", ["lamp", "light"]], ["cooking-pot", "Kitchen, bathroom, laundry", ["plan", "kitchen", "stool", "cookware", "bath", "laundry"]], ["flower-2", "Decor", ["plant", "decor", "cushion", "mirror", "art"]], ["blinds", "Rugs and curtains", ["rug", "made"]], ["paint-roller", "Walls, floor and ceiling", []], ["door-open", "Windows and doors", []], ["archive", "Storage", []]]
+const NAMES := {"bed": "Beds", "bedside": "Bedside tables", "dresser": "Bedroom storage", "desk": "Desks", "garage": "Garage", "bath": "Bathroom", "laundry": "Laundry", "sofa": "Sofas", "armchair": "Armchairs", "ottoman": "Ottomans", "coffee table": "Coffee tables", "side table": "Side tables", "storage": "Cabinets", "shelf": "Shelves", "dining": "Dining", "tech": "Tech", "lamp": "Lamps", "light": "Ceiling and wall lights", "joinery": "Fitted cabinets", "plant": "Plants", "decor": "Objects", "plan": "Plan", "kitchen": "Units", "stool": "Stools", "cookware": "Pots and food", "cushion": "Cushions", "mirror": "Mirrors", "art": "Art", "rug": "Rugs", "made": "Curtains and panels"}
 const T_WALLS := 5; const T_OPEN := 6; const T_STORE := 7
 const HOURS := {"morning": "sunrise", "day": "sun", "evening": "sunset", "night": "moon"}
 var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"; var unit := 0; var whole := true; var room_kind := "living"; var cams: PanelContainer; var plan_: PanelContainer; var b_rooms: Button; var b_cam: Button; var b_reset: Button; var meas: PanelContainer; var mixing := false
@@ -191,7 +191,7 @@ func _tools() -> void:
 	var made: bool = Craft.INFO.has(p.it.key); var parts: Dictionary = p.info.get("set", {})
 	if p.it.has("units"): put.call("layout-grid", "Units", func(): unit = 0; _pop("units"))
 	else: put.call("replace", "Swap", func(): _swap(p))
-	if made and (parts.has("metal")): put.call("sliders-horizontal", "Style", func(): _pop("fit"))
+	if made and parts.has("metal") or p.info.get("opts", {}): put.call("sliders-horizontal", "Style", func(): _pop("fit"))
 	if Cat.parts(p.it) or p.info.get("lum", 0) > 0: put.call("palette", "Colour", func(): _pop("colour"))
 	if p.info.get("lum", 0) > 0: put.call("lightbulb", "Light", func(): _pop("lamp"))
 	put.call("maximize", "Size and angle", func(): _pop("size"))
@@ -209,7 +209,7 @@ func _pop(k: String) -> void:
 	var p: Piece = main.chosen; var id: String = p.it.id
 	match k:
 		"colour":
-			if p.info.get("kind") in ["joinery", "kitchen"]: _cabinet(c, p); return
+			if p.info.get("set", {}).has("fin") and (p.info.kind in ["joinery", "kitchen"] or p.it.key in ["b_vanity", "b_inset", "b_shower"]): _cabinet(c, p); return
 			_colours(c, p)
 		"units": _units(c, p)
 		"fill":
@@ -224,12 +224,13 @@ func _pop(k: String) -> void:
 			r = UI.row(6); c.add_child(r); r.add_child(UI.pill("Shuffle", func(): give.call({"seed": randi() % 9999 + 1}), false, "refresh-cw")); r.add_child(UI.pill("Empty the shelves", func(): main.fill(main.stage.pieces.get(id), {"k": "none"}); close_pop(), false, "trash-2"))
 			_say(c, "You can also drag books onto a shelf: they fill it by themselves.")
 		"fit":
-			var a: Dictionary = p.info.set
+			var a: Dictionary = p.info.get("set", {})
 			if p.it.has("units"): _fit_kitchen(c, p); return
 			if a.has("front"): _line(c, "Fronts", Craft.FRONTS, p.it.get("front", a.front), func(q): _fit(id, {"front": q}))
 			if a.has("lay"): _line(c, "Inside", Craft.LAYS, p.it.get("lay", a.lay), func(q): _fit(id, {"lay": q}))
 			if a.has("knob"): _line(c, "Handles", Craft.KNOBS, p.it.get("knob", a.knob), func(q): _fit(id, {"knob": q}))
-			_dots(c, "Metal", Joinery.METALS, p.it.get("metal", a.metal), func(q): _fit(id, {"metal": q}))
+			for q in p.info.get("opts", {}): _line(c, p.info.opts[q][0], p.info.opts[q][1], p.it.get(q, a.get(q, "full")), func(v): _fit(id, {q: v}))
+			if a.has("metal"): _dots(c, "Metal", Joinery.METALS, p.it.get("metal", a.metal), func(q): _fit(id, {"metal": q}))
 		"lamp":
 			var l: Dictionary = p.it.get("lamp", {}); var on := UI.row(); c.add_child(on); on.add_child(UI.pill("On", func(): _lamp(id, {"on": true}), l.get("on", true))); on.add_child(UI.pill("Off", func(): _lamp(id, {"on": false}), not l.get("on", true))); _light(c, p)
 		"size":
@@ -282,15 +283,20 @@ func _cabinet(c: Control, p: Piece) -> void:
 	var id: String = p.it.id; var parts := {"fin": "Cabinet"}
 	var fitted := p.it.has("units"); var give := func(d: Dictionary) -> void: _size(id, d)
 	if fitted: parts = {"fin": "Cupboards"}; _who(c, "colour"); give = func(d: Dictionary) -> void: _dress(p, d)
+	var tiled: bool = p.it.key in ["b_shower", "b_inset"]
+	if tiled: parts = {"fin": "Wall" if p.it.key == "b_shower" else "Side"}
 	if p.info.set.has("splash") and float(p.it.get("sh", 0.0)) > 0.02: parts["splash"] = "Splashback"
-	if p.info.set.has("top"): parts["top"] = "Worktop" if fitted else "Top"
+	if p.info.set.has("top"): parts["top"] = "Floor" if tiled else "Worktop" if fitted or p.it.key == "b_vanity" else "Top"
 	if p.info.set.has("tint"): parts["tint"] = "Cushion"
-	if p.info.set.has("metal"): parts["metal"] = "Handles"
+	if p.info.set.has("metal"): parts["metal"] = "Metal" if p.it.key.begins_with("b_") else "Handles"
 	if not parts.has(face): face = "fin"
 	if parts.size() > 1: _line(c, "Part", parts, face, func(k): face = k; pop_kind = ""; _pop("colour"))
 	if face in ["tint", "metal"]: c.add_child(_swatches(func(col): give.call({face: col}), 10, p.it.get(face, ""))); return
 	var now: Dictionary = p.it.get(face, p.info.set[face]); var list := {"satin": "Painted"}
-	for k in Cat.finishes: if face != "splash" and Cat.finishes[k].use == "j" and not (fitted and face == "top") or face in ["top", "splash"] and "c" in Cat.finishes[k].use or face == "splash" and "w" in Cat.finishes[k].use and _sort(k) == "hard": list[k] = Cat.finishes[k].name
+	if tiled:
+		list = {}
+		for k in Cat.finishes: if face == "top" and Cat.finishes[k].use.contains("f") and _sort(k) not in ["wood", "carpet"] or face == "fin" and "w" in Cat.finishes[k].use and _sort(k) == "hard": list[k] = Cat.finishes[k].name
+	else: for k in Cat.finishes: if face != "splash" and Cat.finishes[k].use == "j" and not (fitted and face == "top") or face in ["top", "splash"] and "c" in Cat.finishes[k].use or face == "splash" and "w" in Cat.finishes[k].use and _sort(k) == "hard": list[k] = Cat.finishes[k].name
 	_line(c, "Made of", list, now.f, func(k): give.call({face: {"f": k, "c": now.get("c", "#e4dccb")} if k == "satin" or Cat.finishes[k].o.has("own") else {"f": k}}); pop_kind = ""; _pop("colour"))
 	if now.f == "satin" or Cat.finishes.get(now.f, {}).get("o", {}).has("own"): c.add_child(_swatches(func(col): give.call({face: {"f": now.f, "c": col}})))
 # ---- kitchens
@@ -474,7 +480,7 @@ func _fill() -> void:
 	if kind == "plan": _plan(); return
 	var st := [["", "All styles"]]
 	for s in Cat.STYLES: st.append([s, Cat.STYLES[s]])
-	if kind not in ["made", "joinery", "kitchen", "cookware"]: body.add_child(_chips(st, style, func(s): style = s; _fill()))
+	if kind not in ["made", "joinery", "kitchen", "cookware", "bath", "laundry", "garage"]: body.add_child(_chips(st, style, func(s): style = s; _fill()))
 	var s := UI.scroll(); s.size_flags_vertical = SIZE_EXPAND_FILL; s.name = "Goods"; body.add_child(s); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); g.mouse_filter = MOUSE_FILTER_PASS; s.add_child(g); var n := 0
 	if true:
 		for k in Craft.INFO: if Craft.INFO[k].kind == kind and not style: g.add_child(_ware(k, Craft.INFO[k].name, "Any size" if Craft.INFO[k].has("lim") else UI.money(Craft.INFO[k].price), _thumb(k), Craft.INFO[k].icon)); n += 1
