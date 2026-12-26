@@ -20,7 +20,7 @@ static func cut(w: Dictionary) -> Array: # the part of a wall's finish that need
 ## Panelling takes the paint of its wall, or the colour of the trim where the wall is papered or tiled
 static func wood(fin: Dictionary, trim: Dictionary) -> Dictionary: return {"f": "satin", "c": fin.get("c", "#ece5d8")} if fin.f in ["paint", "satin", "lime"] else trim
 func wipe() -> void:
-	for m in made: rig.remove(m[2]); rig.g.free_mesh(m[1]); m[0].queue_free()
+	for m in made: rig.remove(m[2]); rig.g.free_mesh(m[1]); if m[0]: m[0].queue_free()
 	for g in glass: g.queue_free()
 	for p in probes: p.queue_free()
 	made.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); probes.clear(); shape.clear()
@@ -94,6 +94,7 @@ func _opening(st: Dictionary, r: Dictionary, e: Dictionary, q: Dictionary, fr: T
 	var fb := Buf.new(); var hb := Buf.new(); var col := {"f": "satin", "c": o.get("frame", "#1f1f1f")}; var W := x1 - x0; var turn := -atan2(fr.basis.x.z, fr.basis.x.x); var panes := []
 	if o.type == "door":
 		panes = Joinery.door(fb, hb, fr, R, o); _block(fr * Vector3((x0 + x1) * 0.5, y1 * 0.5, -0.045), Vector3(W, y1, 0.05), turn)
+		if not panes: var sb := Buf.new(); sb.box(fr, Vector3(x0 - 0.02, y0 - 0.02, -0.083), Vector3(x1 + 0.02, y1 + 0.02, -0.066), "xXyYzZ", 0.5); var sm := rig.add_mesh(sb.surf(Color(0.5, 0.5, 0.5))); made.append([null, sm, rig.add(null, sm, Transform3D.IDENTITY)]) # not drawn: it keeps daylight from creeping round the edges
 		if out and panes: var p: Array = panes[0]; var l: Array = panes[-1]; var c := fr * Vector3((p[0] + l[2]) * 0.5, (p[1] + p[3]) * 0.5, -t * 0.55); var hu: Vector3 = fr.basis.x * (l[2] - p[0]) * 0.5; var hv: Vector3 = Vector3.UP * (p[3] - p[1]) * 0.5; ports.append_array([c.x, c.y, c.z, hu.x, hu.y, hu.z, hv.x, hv.y, hv.z])
 	else:
 		panes = Joinery.window(fb, hb, fr, R, o, t)
@@ -131,10 +132,11 @@ func _ground() -> void:
 ## Give a wall, floor or ceiling another finish, without building anything again. key: "wall:room:wall", "floor:room", "ceiling:room"
 func refinish(key: String, fin: Dictionary) -> void:
 	for m in made:
-		if m[0].get_meta("key") != key: continue
+		if not m[0]: continue
+		if not m[0] or m[0].get_meta("key") != key: continue
 		if not m[0].has_meta("avg0"): m[0].set_meta("avg0", m[0].get_meta("avg"))
 		var a: Color = m[0].get_meta("avg0"); var b := Cat.average(fin); m[0].material_override = Cat.surface(fin); m[0].set_meta("avg", b); rig.g.look_inst(m[2], Color(b.r / maxf(a.r, 0.01), b.g / maxf(a.g, 0.01), b.b / maxf(a.b, 0.01)), 0.0, true, -1)
 func mark(key: String) -> void: # a light touch of colour on the chosen surface
-	for m in made: var k: String = m[0].get_meta("key"); m[0].set_instance_shader_parameter("picked", 1.0 if k == key or key and k == key.replace("wall:", "mould:") else 0.0)
+	for m in made.filter(func(x): return x[0] != null): var k: String = m[0].get_meta("key"); m[0].set_instance_shader_parameter("picked", 1.0 if k == key or key and k == key.replace("wall:", "mould:") else 0.0)
 func peek(on: bool) -> void:
 	for m in outs + ceils: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED

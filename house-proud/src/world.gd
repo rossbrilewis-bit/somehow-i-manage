@@ -34,7 +34,7 @@ var garden: Garden; var town: Town
 var green := []
 func light_green(dir: Vector3, c: Vector3, sc: Vector3) -> void:
 	green = [dir, c, sc]
-	if garden: for m in garden.mats: m.set_shader_parameter("sun_dir", dir); m.set_shader_parameter("sun_col", c); m.set_shader_parameter("sky_col", sc)
+	if garden: for m in garden.mats: m.set_shader_parameter("sun_dir", dir); m.set_shader_parameter("sun_col", c); m.set_shader_parameter("sky_col", sc * (2.5 if tod == "night" else 1.0)); m.set_shader_parameter("home", Vector4(1.0, 0.72, 0.44, 4.2) * Vector4(1, 1, 1, 0) * {"night": 0.55, "evening": 0.10}.get(tod, 0.0) + Vector4(0, 0, 0, 4.2))
 func plant(lo: Vector2, hi: Vector2, deck: float) -> void:
 	if not garden: return
 	garden.plant(lo, hi, deck); expose(lens, out_k)
