@@ -12,7 +12,10 @@ const why = () => { console.log(maybe('adb logcat -d -s godot:V DEBUG:F libc:F A
   for (let i = 0; i < 2; i++) { const th = maybe(`adb shell debuggerd -b ${p}`).split(/\n(?=")/); for (const t of [...th.filter(t => /^"(VkThread|.*proud)/i.test(t)), ...th.filter(t => /^"Thread-/i.test(t))].slice(0, 7)) console.log(t.split('\n').slice(0, 34).map(l => l.replace(/\/data\/app\/\S+\/lib/, 'lib').slice(0, 190)).join('\n')); execSync('sleep 5'); }
 };
 const log = () => maybe('adb logcat -d -t 1500 -s godot:V'), last = (l, w) => { const x = l.split('\n').filter(x => x.includes(w)).pop(); return x ? JSON.parse(x.slice(x.indexOf(w) + w.length)) : null; };
-const state = () => { try { return last(log(), 'PROBE '); } catch { return null; } }, buttons = () => { try { return last(log(), 'BUTTONS ') ?? {}; } catch { return {}; } };
+const state = () => { try { return last(log(), 'PROBE '); } catch { return null; } }, 
+  /* the buttons come in several lines, because Android cuts a long one off: the last set that is whole */
+  whole = l => { let now = null, all = {}; for (const x of l.split('\n')) { const m = x.match(/BUTTONS (\d+)\/(\d+) (\{.*\})/); if (!m) continue; if (m[1] === '1') now = {}; if (!now) continue; try { Object.assign(now, JSON.parse(m[3])); } catch { now = null; continue; } if (m[1] === m[2]) all = now; } return all; },
+  buttons = () => whole(log());
 const front = () => maybe('adb shell dumpsys window').split('\n').filter(l => /mCurrentFocus/.test(l)).map(l => l.trim()).join(' | ');
 const clear = async () => { for (let i = 0; i < 8; i++) { const w = front().match(/Application Not Responding: ([\w.]+)/)?.[1]; if (!w || w === APP) return; console.log('closing a pop-up about', w); maybe(`adb shell am force-stop ${w}`); await nap(2000); } };
 /** a picture of the glass, a small copy in the log, and how much of it is lit */
