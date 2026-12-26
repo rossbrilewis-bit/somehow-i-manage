@@ -63,6 +63,6 @@ static func worth(job: Dictionary) -> int:
 ## The client's house as it is handed over: the other rooms are lived in, the rooms of the job are empty but for what must stay
 static func start(job: Dictionary) -> Dictionary:
 	var h := Homes.make(job.plan); h.name = "%s's home" % str(job.client).trim_prefix("The ") if not str(job.client).begins_with("The ") else str(job.client).trim_prefix("The ").capitalize() + " home"; h["job"] = job.id; h["style"] = job.style
-	for r in h.storeys[0].rooms: if r.id not in job.scope: Auto.new(h, r.id, job.get("lived", "co" if job.style == "ab" else job.style), 0.25, 7).furnish()
+	for r in House.rooms(h): if r.id not in job.scope: Auto.new(h, r.id, job.get("lived", "co" if job.style == "ab" else job.style), 0.25, 7).furnish()
 	for s in job.get("start", []): h.items.append({"id": "k%d" % h.items.size(), "key": s[0], "room": s[1], "pos": [s[2], 0.0 if Cat.items[s[0]].place == "floor" else 0.75, s[3]], "rot": deg_to_rad(s[4]), "keep": true})
 	return h

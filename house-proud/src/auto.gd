@@ -16,7 +16,7 @@ func _init(house: Dictionary, room: String, style_ := "co", lux_ := 0.5, luck :=
 	for q in poly: lo = lo.min(q); hi = hi.max(q)
 	for e in edges: # nothing may stand in a doorway or right in front of glass doors
 		for q in e.holes: if q.rect.position.y < 0.3: taken.append(_box(e, q.rect.get_center().x, q.rect.size.x + (0.1 if q.o.type == "door" else -0.7), 0.95 if q.o.type == "door" else 0.55, 0.0))
-	for i in h.items: if i.get("room", "") == room and i.pos[1] < 0.3 and Cat.items.has(i.key) and Cat.items[i.key].place == "floor": var b := foot(i); taken.append(b)
+	for i in h.items: if i.get("room", "") == room and House.over(h, i) < 0.3 and Cat.items.has(i.key) and Cat.items[i.key].place == "floor": var b := foot(i); taken.append(b)
 ## Where a thing stands on the plan
 static func foot(i: Dictionary) -> Rect2:
 	var a := Vector3(-0.3, 0, -0.3); var b := Vector3(0.3, 1, 0.3); var s: float = i.get("s", 1.0)
@@ -56,7 +56,7 @@ func pick(kind: String, fits := func(_i): return true) -> Dictionary:
 	l.sort_custom(func(a, b): return a.price < b.price); return l[clampi(roundi(lux * (l.size() - 1) + rng.randf_range(-0.6, 0.6)), 0, l.size() - 1)]
 func put(key: String, at: Vector2, y := 0.0, rot := 0.0, more := {}) -> Dictionary:
 	var n: int = h.items.size(); while h.items.any(func(q): return q.id == "i%d" % n): n += 1
-	var i := {"id": "i%d" % n, "key": key, "room": r.id, "pos": [snappedf(at.x, 0.001), snappedf(y, 0.001), snappedf(at.y, 0.001)], "rot": snappedf(rot, 0.0001)}; i.merge(more); h.items.append(i); return i
+	var i := {"id": "i%d" % n, "key": key, "room": r.id, "pos": [snappedf(at.x, 0.001), snappedf(y + House.base(h, r.id), 0.001), snappedf(at.y, 0.001)], "rot": snappedf(rot, 0.0001)}; i.merge(more); h.items.append(i); return i
 ## Stands something with its back to a wall, and keeps the floor in front of it
 func stand(i: Dictionary, s: Dictionary, gap := 0.02, y := 0.0, more := {}) -> Vector2:
 	var at: Vector2 = s.p + s.n * (gap - float(_v(i.lo).z)); put(i.key, at, y, s.rot, more); 

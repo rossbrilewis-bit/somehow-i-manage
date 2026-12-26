@@ -32,6 +32,9 @@ func sight(cut: bool, from: String) -> void:
 	else: see = shell.seen(cam, from); shell.show_rooms(false, room.id, see)
 	for p: Piece in pieces.values(): p.near = see.has(p.home)
 func floor_at(q: Vector2, y := 0.0) -> float: # how high feet stand at this place on the plan
+	for s in shell.steps:
+		var l: Vector3 = s.inv * Vector3(q.x, 0, q.y); if l.x < -0.05 or l.x > s.o.W + 0.05 or l.z < -0.1 or l.z > s.o.L + 0.05: continue
+		var up: float = s.y + Stairs.high(s.o, Vector2(l.x, l.z)); if absf(up - y) < 0.9: return up
 	for s in shell.shape: if absf(s.y - y) < 1.6 and Geometry2D.is_point_in_polygon(q, s.poly): return s.y
 	return 0.0 if shell.decked(q) else world.garden.foot(q.x, q.y) if world.garden else -0.3
 func _rest() -> void: await get_tree().process_frame

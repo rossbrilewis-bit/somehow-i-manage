@@ -91,19 +91,23 @@ static func lay(b: Buf, pl: Plane, poly: PackedVector3Array, most: float, back :
 				for k in range(1, z.size() - 1): b.i.append_array([at, at + k + 1, at + k] if back else [at, at + k, at + k + 1])
 
 ## top: the covering. edge: boards along the eaves and up the gables. under: seen from below. wall: the triangles of wall under a gable, down to `sill`
-static func build(poly: PackedVector2Array, y: float, x: Dictionary, top: Buf, edge: Buf, under: Buf, wall: Buf) -> void:
+static func build(poly: PackedVector2Array, y: float, x: Dictionary, top: Buf, edge: Buf, under: Buf, wall: Buf, keep := []) -> void: # keep: the storey above stands here, and the roof is cut away round it
+	var no := []; for q: Rect2 in keep: no.append(sides(q, y - 2.0) + [Plane(Vector3.UP, y + 9.0)])
 	var kind: String = x.get("roof", "flat"); var tilt := 0.0 if kind == "flat" else deg_to_rad(clampf(float(x.get("pitch", 22 if kind != "mono" else 6)), 3.0, 50.0)); var e: float = x.get("eave", 0.6); var thick := THICK if kind != "flat" else 0.28; var rs := rects(poly); var all: Rect2 = rs[0]
 	for r in rs: all = all.merge(r)
 	var y0: float = y + 0.05 + thick - e * tan(tilt); var big := []; var low := []; var wl := []
 	for r: Rect2 in rs:
 		var g := r.grow(e); var s := slopes(g, y0, kind, tilt, all.grow(e)); big.append([s, sides(g, y0 - thick)]); low.append(lower(s, thick)); wl.append([lower(s, thick + 0.002), sides(r, y + 0.045)])
+	var bare := func(l: Array) -> Array:
+		for s in no: l = minus(l, s, 0.0)
+		return l
 	for f in skin(big):
-		if f[2]: lay(top, f[0], f[1], 0.7)
+		if f[2]: for q in bare.call([f[1]]): lay(top, f[0], q, 0.7)
 		else:
 			var l := [f[1]]
 			for k in big.size(): l = minus(l, low[k] + sides(rs[k].grow(e + 0.01), y0 - 9.0), 0.0)
-			for q in l: lay(edge, f[0], q, 0.5)
+			for q in bare.call(l): lay(edge, f[0], q, 0.5)
 	var lows := []
 	for k in rs.size(): lows.append([low[k], sides(rs[k].grow(e), y0 - thick * 2.0)])
-	for f in skin(lows): if f[2]: lay(under, f[0], f[1], 0.45, true)
-	for f in skin(wl): if not f[2]: lay(wall, f[0], f[1], 0.4)
+	for f in skin(lows): if f[2]: for q in bare.call([f[1]]): lay(under, f[0], q, 0.45, true)
+	for f in skin(wl): if not f[2]: for q in bare.call([f[1]]): lay(wall, f[0], q, 0.4)

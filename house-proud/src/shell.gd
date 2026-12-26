@@ -14,7 +14,7 @@ func put(b: Buf, fin: Dictionary, key: String, dark := false, colour := Color(-1
 static func plan(house: Dictionary) -> Array:
 	var o := [house.exterior]
 	for st in house.storeys:
-		o.append([st.height, st.corners, st.walls, st.openings])
+		o.append([st.height, st.corners, st.walls, st.openings, st.get("stairs", [])])
 		for r in st.rooms: o.append([r.id, r.loop, r.finish.skirting, r.finish.cornice, r.finish.trim, r.finish.walls.keys().map(func(k): return [k, cut(r.finish.walls[k])])])
 	return o
 static func cut(w: Dictionary) -> Array: # the part of a wall's finish that needs building again when it changes
@@ -26,29 +26,49 @@ func wipe() -> void:
 	shown = ""
 	for g in glass: g.queue_free()
 	for p in probes: p.queue_free()
-	made.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); probes.clear(); shape.clear(); links.clear(); doors.clear()
+	made.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); probes.clear(); shape.clear(); links.clear(); doors.clear(); steps.clear()
 	for c in solid.get_children(): c.queue_free()
 
-var planned := ""
+var planned := ""; var steps := [] # the stairs, for the feet
+## The part of a storey that nothing stands on: it needs a roof of its own
+static func bare(low: Dictionary, high: Dictionary) -> Array:
+	var l := []; for r in House.rings(low): l.append(House.outline(low, r, -1.0).poly)
+	for r in House.rings(high):
+		var o := []; var p: PackedVector2Array = House.outline(high, r, -1.0).poly
+		for q in l: for z in Geometry2D.clip_polygons(q, p): if House.area(z) > 1.0 and not Geometry2D.is_polygon_clockwise(z): o.append(z)
+		l = o
+	return l
+static func holes_in(house: Dictionary, s: int) -> Array: # the holes that stairs from below make in the floor of a storey
+	if s <= 0 or s > house.storeys.size(): return []
+	var st: Dictionary = house.storeys[s - 1]; return st.get("stairs", []).map(func(a): return Stairs.hole(a, st.height))
 func build(house: Dictionary) -> void:
 	wipe(); h = house; planned = House.words(plan(house)); if not solid.is_inside_tree(): add_child(solid)
 	var y := 0.0
 	for s in h.storeys.size():
 		var st: Dictionary = h.storeys[s]
-		for r in st.rooms: _room(st, r, y)
-		rooms = [""]; _outside(st, y, s == h.storeys.size() - 1); y += float(st.height) + 0.3
+		for r in st.rooms: _room(st, r, y, holes_in(h, s), holes_in(h, s + 1) if s < h.storeys.size() - 1 else [])
+		rooms = [""]; _outside(st, y, s == h.storeys.size() - 1, h.storeys[s + 1] if s < h.storeys.size() - 1 else {}); y += float(st.height) + House.SLAB
+	for s in h.storeys.size() - 1: for a in h.storeys[s].get("stairs", []): _stair(a, h.storeys[s], h.storeys[s + 1])
 	_ground(); rig.g.set_portals(ports)
 
 static func at(p: Vector2, y := 0.0) -> Vector3: return Vector3(p.x, y, p.y)
 func _block(c: Vector3, s: Vector3, turn := 0.0) -> CollisionShape3D: var k := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; k.shape = b; k.position = c; k.rotation.y = turn; solid.add_child(k); return k
 
-func _room(st: Dictionary, r: Dictionary, y: float) -> void:
+func _stair(a: Dictionary, st: Dictionary, over: Dictionary) -> void:
+	var q := Vector2(a.x, a.z); var low := ""; var up := ""; var lines := []; var y := 0.0; var m := Stairs.hole(a, st.height).get_center()
+	for s in shape: if Geometry2D.is_point_in_polygon(q, s.poly) and st.rooms.any(func(r): return r.id == s.id): low = s.id; y = s.y; lines.append(s.poly)
+	for s in shape: if Geometry2D.is_point_in_polygon(m, s.poly) and over.rooms.any(func(r): return r.id == s.id): up = s.id; lines.append(s.poly)
+	if low != "" and up != "": steps.append(Stairs.build(self, a, st, y, low, up, lines))
+func _room(st: Dictionary, r: Dictionary, y: float, gone := [], above := []) -> void:
 	rooms = [r.id]; var o := House.outline(st, r); var H: float = st.height; var poly: PackedVector2Array = o.poly; var f: Dictionary = r.finish; var lo := poly[0]; var hi := poly[0]; var xs := []; var zs := []; var fine: float = FINE[rig.quality]
 	for p in poly: lo = lo.min(p); hi = hi.max(p); xs.append(p.x); zs.append(-p.y)
 	shape.append({"id": r.id, "poly": poly, "y": y, "h": H, "edges": o.edges, "lo": lo, "hi": hi})
-	var inside := func(c: Vector2) -> bool: return Geometry2D.is_point_in_polygon(Vector2(c.x, -c.y), poly)
+	var inside := func(c: Vector2) -> bool: return Geometry2D.is_point_in_polygon(Vector2(c.x, -c.y), poly) and not gone.any(func(q): return q.has_point(Vector2(c.x, -c.y)))
+	var cx := xs.duplicate(); var cz := zs.duplicate()
+	for q in gone: xs.append_array([q.position.x, q.end.x]); zs.append_array([-q.position.y, -q.end.y])
+	for q in above: cx.append_array([q.position.x, q.end.x]); cz.append_array([-q.position.y, -q.end.y])
 	var fl := Buf.new(); fl.sheet(Vector3(0, y, 0), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(lo.x, hi.x, xs, minf(fine, 0.05), 0.03), Buf.lines(-hi.y, -lo.y, zs, minf(fine, 0.05), 0.03), [], inside); var mf := put(fl, f.floor, "floor:" + r.id); mf.set_meta("floor", true)
-	var ce := Buf.new(); ce.sheet(Vector3(0, y + H, 0), Vector3.RIGHT, Vector3.BACK, Buf.lines(lo.x, hi.x, xs, fine * 1.8, 0.05), Buf.lines(lo.y, hi.y, zs.map(func(a): return -a), fine * 1.8, 0.05), [], func(c: Vector2) -> bool: return Geometry2D.is_point_in_polygon(c, poly)); ceils.append(put(ce, f.ceiling, "ceiling:" + r.id))
+	var ce := Buf.new(); ce.sheet(Vector3(0, y + H, 0), Vector3.RIGHT, Vector3.BACK, Buf.lines(lo.x, hi.x, cx, fine * 1.8, 0.05), Buf.lines(lo.y, hi.y, cz.map(func(a): return -a), fine * 1.8, 0.05), [], func(c: Vector2) -> bool: return Geometry2D.is_point_in_polygon(c, poly) and not above.any(func(q): return q.has_point(c))); ceils.append(put(ce, f.ceiling, "ceiling:" + r.id))
 	var trim := Buf.new(); var sk: float = f.skirting
 	for e in o.edges:
 		var a: Vector2 = e.a; var b: Vector2 = e.b; var u2 := (b - a).normalized(); var u := at(u2); var n := Vector3(-u.z, 0, u.x); var w: Dictionary = e.wall; var hx := []; var hy := [sk]; var rects := []
@@ -64,7 +84,14 @@ func _room(st: Dictionary, r: Dictionary, y: float) -> void:
 		for R: Rect2 in hs + [Rect2(e.len + t, 0, 0, 0)]: var walk: bool = R.position.y < 0.3 and R.size.x > 0; if walk or R.size.x == 0: _block(fr * Vector3((solidx - t + R.position.x) * 0.5 if solidx == 0.0 else (solidx + R.position.x) * 0.5, H * 0.5, -t * 0.5), Vector3(maxf(0.01, R.position.x - solidx + (t if solidx == 0.0 else 0.0)), H, t), -atan2(u.z, u.x)); solidx = maxf(solidx, R.end.x)
 		for q in e.holes: _opening(st, r, q, fr, e.d + float(q.wall.t) * 0.5, trim, f)
 	put(trim, f.trim, "trim:" + r.id); var big := Rect2()
-	_block(Vector3((lo.x + hi.x) * 0.5, y - 0.1, (lo.y + hi.y) * 0.5), Vector3(hi.x - lo.x + 0.4, 0.2, hi.y - lo.y + 0.4))
+	var slabs := [Rect2(lo - Vector2(0.2, 0.2), hi - lo + Vector2(0.4, 0.4))] if y < 0.1 else Roof.rects(poly).map(func(q): return q.grow(0.05))
+	for g: Rect2 in gone:
+		var rest := []
+		for q: Rect2 in slabs:
+			if not q.intersects(g): rest.append(q); continue
+			for z in [Rect2(q.position, Vector2(g.position.x - q.position.x, q.size.y)), Rect2(Vector2(g.end.x, q.position.y), Vector2(q.end.x - g.end.x, q.size.y)), Rect2(q.position, Vector2(q.size.x, g.position.y - q.position.y)), Rect2(Vector2(q.position.x, g.end.y), Vector2(q.size.x, q.end.y - g.end.y))]: if z.size.x > 0.02 and z.size.y > 0.02: rest.append(z)
+		slabs = rest
+	for q: Rect2 in slabs: _block(Vector3(q.get_center().x, y - 0.1, q.get_center().y), Vector3(q.size.x, 0.2, q.size.y))
 	for q: Rect2 in Roof.rects(poly): if q.get_area() > big.get_area(): big = q
 	lo = big.position; hi = big.end
 	var pr := ReflectionProbe.new(); pr.size = Vector3(hi.x - lo.x + 0.3, H + 0.3, hi.y - lo.y + 0.3); pr.position = Vector3((lo.x + hi.x) * 0.5, y + H * 0.5, (lo.y + hi.y) * 0.5); pr.origin_offset = Vector3(0, -H * 0.5 + 1.35, 0); pr.box_projection = true; pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.max_distance = 60000; pr.blend_distance = 0.0; pr.enable_shadows = true; pr.cull_mask = 0b10011; add_child(pr); probes.append(pr)
@@ -178,7 +205,7 @@ static func glass_mat() -> ShaderMaterial:
 	if not _glass: _glass = ShaderMaterial.new(); _glass.shader = load("res://src/fx/glass.gdshader")
 	return _glass
 
-func _outside(st: Dictionary, y: float, top: bool) -> void:
+func _outside(st: Dictionary, y: float, top: bool, over := {}) -> void:
 	var H: float = st.height; var x: Dictionary = h.exterior; var trim: Dictionary = x.get("trim", {"f": "satin", "c": "#2b2b2c"})
 	for ring in House.rings(st):
 		var o := House.outline(st, ring, -1.0)
@@ -186,8 +213,13 @@ func _outside(st: Dictionary, y: float, top: bool) -> void:
 			var p: Vector2 = e.b; var q: Vector2 = e.a; var u := at((q - p).normalized()); var hx := []; var hy := [0.0]; var rects := []
 			for z in e.holes: var R: Rect2 = z.rect; var X: float = e.len - R.end.x; rects.append(Rect2(X, R.position.y, R.size.x, R.size.y)); hx.append_array([X, X + R.size.x]); hy.append_array([R.position.y, R.end.y])
 			var bf := Buf.new(); bf.sheet(at(p, y), u, Vector3.UP, Buf.lines(0, e.len, hx, 0.3, 0.06), Buf.lines(-0.3 if y == 0 else -0.25, H + 0.05, hy, 0.3, 0.06), rects); var mi := put(bf, x.wall, "outside:" + e.wall.id); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED; outs.append(mi)
-		if not top: continue
-		var rt := Buf.new(); var re := Buf.new(); var ru := Buf.new(); var rw := Buf.new(); Roof.build(o.poly, y + H, x, rt, re, ru, rw)
+		if top: _roof(o.poly, y + H, x, trim, [])
+	if top: return
+	var keep := []; for ring in House.rings(over): for q: Rect2 in Roof.rects(House.outline(over, ring, -1.0).poly): keep.append(q)
+	for p in bare(st, over): _roof(p, y + H, x, trim, keep)
+func _roof(poly: PackedVector2Array, y: float, x: Dictionary, trim: Dictionary, keep: Array) -> void: # keep: the storey above, which this roof stops at
+	if true:
+		var rt := Buf.new(); var re := Buf.new(); var ru := Buf.new(); var rw := Buf.new(); Roof.build(poly, y, x, rt, re, ru, rw, keep)
 		for q in [[rt, x.get("roofc", {"f": "satin", "c": "#2b2b2c"}), "roof"], [re, trim, "fascia"], [ru, x.get("soffit", {"f": "satin", "c": "#e9e6df"} if x.get("roof", "flat") != "flat" else trim), "soffit"], [rw, x.wall, "outside:gable"]]:
 			var mi := put(q[0], q[1], q[2]); if mi: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED; outs.append(mi)
 

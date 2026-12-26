@@ -27,9 +27,12 @@ func pick(o: Vector3, d: Vector3, skip: Piece = null, want := "") -> Dictionary:
 	return {}
 
 func place_of(p: Piece) -> String: return p.info.place
+var on := -1.0 # the floor somebody walks on; below 0: the floor of the room being worked on
+func level() -> float: return on if on >= 0.0 else stage.room.get("y", 0.0)
 func room_at(q: Vector2) -> Dictionary:
 	var best := {}; var bd := 1e9
 	for s in stage.shell.shape:
+		if absf(s.y - level()) > 0.1: continue
 		if Geometry2D.is_point_in_polygon(q, s.poly): return s
 		var d: float = q.distance_to((s.lo + s.hi) * 0.5)
 		if d < bd: bd = d; best = s

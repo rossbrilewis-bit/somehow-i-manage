@@ -41,9 +41,10 @@ static func make(key: String) -> Dictionary:
 	return h
 ## Lamps in the ceiling of a room, evenly spread
 static func spots(h: Dictionary, r: Dictionary) -> void:
-	var st: Dictionary = h.storeys[0]; var p: PackedVector2Array = House.outline(st, r).poly; var lo := p[0]; var hi := p[0]
+	var st: Dictionary = House.floor_of(h, r.id); var p: PackedVector2Array = House.outline(st, r).poly; var lo := p[0]; var hi := p[0]
 	for q in p: lo = lo.min(q); hi = hi.max(q)
 	var nx := maxi(1, roundi((hi.x - lo.x) / 2.3)); var nz := maxi(1, roundi((hi.y - lo.y) / 2.4))
+	var up: Array = st.get("stairs", []).map(func(a): return Stairs.hole(a, st.height).grow(0.15)); var y := House.base(h, r.id)
 	for i in nx: for j in nz:
-		var q := Vector2(lerpf(lo.x, hi.x, (i + 0.5) / nx), lerpf(lo.y, hi.y, (j + 0.5) / nz))
-		if Geometry2D.is_point_in_polygon(q, p) and not Geometry2D.offset_polygon(p, -0.35).is_empty() and Geometry2D.is_point_in_polygon(q, Geometry2D.offset_polygon(p, -0.35)[0]): h.items.append({"id": "i%d" % h.items.size(), "key": "downlight", "room": r.id, "pos": [snappedf(q.x, 0.01), st.height, snappedf(q.y, 0.01)], "rot": 0.0})
+		var q := Vector2(lerpf(lo.x, hi.x, (i + 0.5) / nx), lerpf(lo.y, hi.y, (j + 0.5) / nz)); if up.any(func(a): return a.has_point(q)): continue
+		if Geometry2D.is_point_in_polygon(q, p) and not Geometry2D.offset_polygon(p, -0.35).is_empty() and Geometry2D.is_point_in_polygon(q, Geometry2D.offset_polygon(p, -0.35)[0]): h.items.append({"id": "i%d" % h.items.size(), "key": "downlight", "room": r.id, "pos": [snappedf(q.x, 0.01), snappedf(y + float(st.height), 0.001), snappedf(q.y, 0.01)], "rot": 0.0})

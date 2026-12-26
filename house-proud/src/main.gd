@@ -75,7 +75,7 @@ func add_opening(type: String, model := "") -> void:
 	if w.is_empty():
 		for q in stage.shell.walls.values(): if q.n.dot(d) < -0.05 and (w.is_empty() or q.n.dot(d) < w.n.dot(d)): w = q
 	if w.is_empty(): return
-	t = (w.a - o).dot(w.n) / minf(-0.05, d.dot(w.n)); var p: Vector3 = o + d * clampf(t, 0.0, 30.0); var st: Dictionary = house.storeys[0]; var wl := House.wall(st, w.wall); var a := House.corner(st, wl.a); var n := {"id": "o%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "wall": w.wall, "type": type, "at": (Vector2(p.x, p.z) - a).dot((House.corner(st, wl.b) - a).normalized()), "frame": "#f2f0ea" if type == "door" else "#1f1f1f"}
+	t = (w.a - o).dot(w.n) / minf(-0.05, d.dot(w.n)); var p: Vector3 = o + d * clampf(t, 0.0, 30.0); var st: Dictionary = House.floor_of(house, stage.room.id); var wl := House.wall(st, w.wall); var a := House.corner(st, wl.a); var n := {"id": "o%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "wall": w.wall, "type": type, "at": (Vector2(p.x, p.z) - a).dot((House.corner(st, wl.b) - a).normalized()), "frame": "#f2f0ea" if type == "door" else "#1f1f1f"}
 	if type == "door": n.merge({"w": Joinery.WIDE.get(model, 0.86), "h": 2.05, "sill": 0.0, "model": model, "swing": 1, "gx": 1, "gy": 4})
 	else: n.merge(Joinery.OPEN[type]); n.erase("name"); House.panes(n)
 	if not House.settle(st, n): n.w = minf(n.w, 0.9)
@@ -611,7 +611,7 @@ func design() -> void:
 	if mode == "walk" or mode == "photo" and back_mode == "walk": view = "free"; want = [cam.position - cam.global_basis.z * 2.0, head.x, clampf(head.y, -0.6, 0.2), 2.0]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = 2.0
 	body.position.y = -50; seat = null; mode = "design"
 	if me: me.visible = false; me.shade.visible = false
-	_doors(1.0); stick = -1; look_id = -1; mode = "design"; back_mode = "design"; hud.desk.leave(); hud.design()
+	_doors(1.0); stick = -1; look_id = -1; mode = "design"; back_mode = "design"; hand.on = -1.0; hud.desk.leave(); hud.design()
 ## The camera at once where it is going
 func settle() -> void: eye_now = eye; wide_now = wide; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; stage.snap = true; _camera(1.0); wake()
 func photo() -> void:
@@ -637,7 +637,8 @@ func back() -> void: # the phone's own Back button
 		"show": hud.desk.skip = true; return
 		"result": design(); return
 		"brief": hud.desk.board(); return
-		"board": hud.home(); return
+		"board", "build": hud.home(); return
+		"plans": hud.builder.ask(); return
 	match mode:
 		"photo":
 			if back_mode == "walk": mode = "walk"; hud.walk()
@@ -698,7 +699,7 @@ func _camera(dt: float) -> void:
 		var e: Vector3
 		if seat and is_instance_valid(seat): e = seat.transform * Vector3(0, 0, 0.05); e.y = seat.position.y + SEAT[seat.info.kind]
 		else:
-			var v := Basis(Vector3.UP, head.x) * Vector3(stick_v.x, 0, stick_v.y) * (1.5 if third else 1.9); body.velocity = body.velocity.lerp(v, 1.0 - exp(-dt * 9.0)); body.velocity.y = 0; body.move_and_slide(); var fy := stage.floor_at(Vector2(body.position.x, body.position.z), body.position.y); body.position.y = lerpf(body.position.y, fy + 0.02, 1.0 - exp(-dt * 12.0)); e = body.position + Vector3.UP * 1.62; _doors(dt); var here := _room_of(body.position + Vector3.UP); if here and here != stage.room.id: stage.enter(here); house["at"] = here
+			var v := Basis(Vector3.UP, head.x) * Vector3(stick_v.x, 0, stick_v.y) * (1.5 if third else 1.9); body.velocity = body.velocity.lerp(v, 1.0 - exp(-dt * 9.0)); body.velocity.y = 0; body.move_and_slide(); var fy := stage.floor_at(Vector2(body.position.x, body.position.z), body.position.y); hand.on = maxf(0.0, _storey(body.position.y)); body.position.y = lerpf(body.position.y, fy + 0.02, 1.0 - exp(-dt * 12.0)); e = body.position + Vector3.UP * 1.62; _doors(dt); var here := _room_of(body.position + Vector3.UP); if here and here != stage.room.id: stage.enter(here); house["at"] = here
 		if me: e = _follow(dt, e)
 		cam.position = e if third and back_off > 0.0 and cam.position.distance_to(e) < 0.4 else cam.position.lerp(e, 1.0 - exp(-dt * 14.0)); cam.basis = Basis.from_euler(Vector3(head.y, head.x, 0)); cam.fov = fov + 4; stage.sight(false, _room_of(cam.position)); return
 	if mode == "photo": want[1] = head.x; want[2] = head.y
@@ -714,8 +715,12 @@ func _camera(dt: float) -> void:
 	if stage.room.is_empty(): return
 	if view == "free" and stage.shell.shape.size() > 1: for s in stage.shell.shape: if s.id != stage.room.id and absf(s.y - stage.room.y) < 0.1 and Geometry2D.is_point_in_polygon(Vector2(target.x, target.z), s.poly) and dt < 1.0: stage.enter(s.id); house["at"] = s.id; hud.refresh()
 	stage.sight(_room_of(p) != stage.room.id, stage.room.id)
+func _storey(y: float) -> float: # the floor this height belongs to
+	var b := 0.0
+	for s in stage.shell.shape: if s.y < y + 0.9 and s.y > b: b = s.y
+	return b
 func _room_of(p: Vector3) -> String:
-	for s in stage.shell.shape: if p.y > s.y - 0.05 and p.y < s.y + s.h - 0.03 and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), s.poly): return s.id
+	for s in stage.shell.shape: if p.y > s.y - 0.05 and p.y < s.y + s.h + (0.27 if stage.shell.steps else -0.03) and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), s.poly): return s.id
 	return ""
 ## Sharpness follows what the phone can do: down soon when it struggles, up again when it has had room to spare for a while.
 func _pace(dt: float) -> void:

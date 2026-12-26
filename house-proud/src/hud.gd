@@ -6,9 +6,9 @@ const T_WALLS := 5; const T_OPEN := 6; const T_STORE := 7
 const HOURS := {"morning": "sunrise", "day": "sun", "evening": "sunset", "night": "moon"}
 var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"; var unit := 0; var whole := true; var room_kind := "living"; var cams: PanelContainer; var plan_: PanelContainer; var b_rooms: Button; var b_cam: Button; var b_reset: Button; var meas: PanelContainer; var mixing := false
 
-var desk: Desk
+var desk: Desk; var builder: Builder
 func _ready() -> void:
-	desk = Desk.new(self)
+	desk = Desk.new(self); builder = Builder.new(self)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; theme = UI.theme(); shade = TextureRect.new(); shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT); shade.mouse_filter = MOUSE_FILTER_IGNORE; shade.stretch_mode = TextureRect.STRETCH_SCALE; shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shade.visible = false; add_child(shade)
 	ring = Control.new(); ring.set_anchors_and_offsets_preset(PRESET_FULL_RECT); ring.mouse_filter = MOUSE_FILTER_IGNORE; ring.draw.connect(_ring); add_child(ring); safe.set_anchors_and_offsets_preset(PRESET_FULL_RECT); safe.mouse_filter = MOUSE_FILTER_IGNORE; add_child(safe); page.mouse_filter = MOUSE_FILTER_IGNORE; safe.add_child(page); over.set_anchors_and_offsets_preset(PRESET_FULL_RECT); over.mouse_filter = MOUSE_FILTER_IGNORE; add_child(over); get_viewport().size_changed.connect(_edges); _edges()
 func _edges() -> void: # clear of the camera hole and the rounded corners
@@ -29,6 +29,7 @@ func home() -> void:
 	if l: b1 = UI.pill("Carry on with " + str(l[0].name).left(22), func(): main.enter(Store.load_house(l[0].id)), true, "", 60); b1.name = "CarryOn"; c.add_child(b1)
 	var b0 := UI.pill("Career", desk.board, false, "star", 60); b0.name = "Career"; c.add_child(b0)
 	l = l.filter(func(q): return not q.job)
+	var b3 := UI.pill("Build a house", builder.ask, false, "house", 60); b3.name = "BuildHouse"; c.add_child(b3)
 	var b2 := UI.pill("Decorate a new room", func(): ask_new(), l.is_empty(), "", 60); b2.name = "New"; c.add_child(b2); var r := UI.row(8); c.add_child(r); r.add_child(UI.pill("Backup", ask_backup, false, "save")); r.add_child(UI.pill("Settings", ask_settings, false, "settings"))
 	if l:
 		var right := UI.scroll(); right.anchor_left = 0; right.anchor_right = 1; right.anchor_bottom = 1; right.offset_left = 470; right.name = "Houses"; page.add_child(right); var g := HFlowContainer.new(); g.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 14); g.mouse_filter = MOUSE_FILTER_PASS; right.add_child(g)

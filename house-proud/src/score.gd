@@ -13,8 +13,8 @@ const WASH := ["washer", "dryer"]
 static func info(i: Dictionary) -> Dictionary: return Cat.items[i.key] if Cat.items.has(i.key) else Craft.INFO.get(i.key, {})
 static func inside(h: Dictionary, room: String) -> Array: # everything in a room but the plain lamps in its ceiling
 	var r := House.room(h, room); if r.is_empty(): return []
-	var p: PackedVector2Array = House.outline(h.storeys[0], r).poly
-	return h.items.filter(func(i): return i.key != "downlight" and _in(i, p))
+	var p: PackedVector2Array = House.outline(House.floor_of(h, room), r).poly; var lv := House.base(h, room)
+	return h.items.filter(func(i): return i.key != "downlight" and absf(House.level(h, i) - lv) < 0.1 and _in(i, p))
 static func _in(i: Dictionary, p: PackedVector2Array) -> bool:
 	var q := Vector2(i.pos[0], i.pos[2]); if Geometry2D.is_point_in_polygon(q, p): return true
 	var t := Transform3D(Basis(Vector3.UP, float(i.get("rot", 0.0))), Vector3(q.x, 0, q.y)) * Vector3(0, 0, 0.05); return Geometry2D.is_point_in_polygon(Vector2(t.x, t.z), p)
@@ -43,12 +43,12 @@ static func price(i: Dictionary) -> float:
 ## What was spent in a room: furniture, what was done to walls and floor, and new windows and doors. was: the house as the client handed it over
 static func spent(h: Dictionary, room: String, was := {}) -> float:
 	var s := 0.0; for i in inside(h, room): s += price(i)
-	var r := House.room(h, room); var o := House.outline(h.storeys[0], r); var old := House.room(was, room) if was else {}; var f0: Dictionary = old.get("finish", {"walls": {}, "floor": {}})
+	var r := House.room(h, room); var o := House.outline(House.floor_of(h, room), r); var old := House.room(was, room) if was else {}; var f0: Dictionary = old.get("finish", {"walls": {}, "floor": {}})
 	if House.words(r.finish.floor) != House.words(f0.floor): s += _dear(r.finish.floor) * House.area(o.poly)
-	for e in o.edges: var a: Dictionary = r.finish.walls.get(e.wall.id, r.finish.walls.all); var b: Dictionary = f0.walls.get(e.wall.id, f0.walls.get("all", {})); if House.words(a) != House.words(b): s += _dear(a) * float(e.len) * float(h.storeys[0].height)
+	for e in o.edges: var a: Dictionary = r.finish.walls.get(e.wall.id, r.finish.walls.all); var b: Dictionary = f0.walls.get(e.wall.id, f0.walls.get("all", {})); if House.words(a) != House.words(b): s += _dear(a) * float(e.len) * float(House.floor_of(h, room).height)
 	if was:
-		var had := {}; for q in was.storeys[0].openings: had[q.id] = q
-		for e in o.edges: for q in e.holes: if q.o.type != "door" or q.o.get("model", "") != "gap": if not had.has(q.o.id) or had[q.o.id].type != q.o.type or had[q.o.id].get("model", "") != q.o.get("model", "") or absf(had[q.o.id].w - q.o.w) + absf(had[q.o.id].h - q.o.h) > 0.05: s += (420.0 if q.o.type == "door" else 620.0 * float(q.o.w) * float(q.o.h)) * (1.0 if House.outer(h.storeys[0], q.wall) else 0.5)
+		var had := {}; for st in was.storeys: for q in st.openings: had[q.id] = q
+		for e in o.edges: for q in e.holes: if q.o.type != "door" or q.o.get("model", "") != "gap": if not had.has(q.o.id) or had[q.o.id].type != q.o.type or had[q.o.id].get("model", "") != q.o.get("model", "") or absf(had[q.o.id].w - q.o.w) + absf(had[q.o.id].h - q.o.h) > 0.05: s += (420.0 if q.o.type == "door" else 620.0 * float(q.o.w) * float(q.o.h)) * (1.0 if House.outer(House.floor_of(h, room), q.wall) else 0.5)
 	return s
 static func _dear(f: Dictionary) -> float: return float(Cat.finishes.get(f.get("f", "paint"), {"price": 14}).price) + (float(Cat.finishes.get(f.b.get("f", "paint"), {"price": 14}).price) * 0.4 if f.get("b") is Dictionary else 0.0)
 static func total(h: Dictionary, job: Dictionary, was := {}) -> float:
@@ -57,13 +57,13 @@ static func total(h: Dictionary, job: Dictionary, was := {}) -> float:
 # ---- walking about
 ## Can you get to every door and every piece? Squares of 12 cm; a person is 50 cm wide.
 static func walks(h: Dictionary, room: String) -> Array:
-	var st: Dictionary = h.storeys[0]; var r := House.room(h, room); var o := House.outline(st, r); var p: PackedVector2Array = o.poly; var lo := p[0]; var hi := p[0]; var bad := []
+	var st: Dictionary = House.floor_of(h, room); var r := House.room(h, room); var o := House.outline(st, r); var p: PackedVector2Array = o.poly; var lo := p[0]; var hi := p[0]; var bad := []
 	for q in p: lo = lo.min(q); hi = hi.max(q)
 	var c := 0.12; var nx := int((hi.x - lo.x) / c) + 1; var nz := int((hi.y - lo.y) / c) + 1; var free := PackedInt32Array(); free.resize(nx * nz); var solid := []
 	for i in inside(h, room):
 		var f := info(i); var tall: float = Auto._v(f.hi).y * float(i.get("s", 1.0)) if f.has("hi") else 1.0
-		if float(i.pos[1]) > 1.2 or f.get("place", "") in ["rug", "wall", "ceil", "top"] or i.key in ["curtain", "sheer", "panel", "arch", "b_mat", "b_paper", "b_rail"] or tall < 0.08: continue
-		if float(i.pos[1]) < 0.4: solid.append([i, Auto.foot(i), f])
+		if House.over(h, i) > 1.2 or f.get("place", "") in ["rug", "wall", "ceil", "top"] or i.key in ["curtain", "sheer", "panel", "arch", "b_mat", "b_paper", "b_rail"] or tall < 0.08: continue
+		if House.over(h, i) < 0.4: solid.append([i, Auto.foot(i), f])
 	for z in nz: for x in nx:
 		var q := lo + Vector2(x, z) * c; var ok := Geometry2D.is_point_in_polygon(q, p)
 		if ok: for e in o.edges: if Geometry2D.get_closest_point_to_segment(q, e.a, e.b).distance_to(q) < 0.22: ok = e.holes.any(func(w): return w.rect.position.y < 0.1 and absf((q - e.a).dot((e.b - e.a).normalized()) - w.rect.get_center().x) < w.rect.size.x * 0.5 - 0.15); if not ok: break
@@ -96,9 +96,9 @@ static func walks(h: Dictionary, room: String) -> Array:
 static func _hard(s: Array) -> bool: return s[2].get("kind", "") not in ["plant", "lamp", "dining", "stool", "desk", "decor", "cushion"] and not s[0].has("units") and absf(fmod(absf(float(s[0].get("rot", 0.0))), PI * 0.5) - PI * 0.25) > 0.6
 ## A free circle to turn a wheelchair in, this wide?
 static func turning(h: Dictionary, room: String, wide: float) -> bool:
-	var p: PackedVector2Array = House.outline(h.storeys[0], House.room(h, room)).poly; var lo := p[0]; var hi := p[0]; var l := []
+	var p: PackedVector2Array = House.outline(House.floor_of(h, room), House.room(h, room)).poly; var lo := p[0]; var hi := p[0]; var l := []
 	for q in p: lo = lo.min(q); hi = hi.max(q)
-	for i in inside(h, room): if info(i).get("place", "") not in ["rug", "wall", "ceil", "top"] and i.key not in ["curtain", "sheer", "panel", "arch", "b_mat", "b_paper", "b_rail"] and float(i.pos[1]) < 0.6: l.append(Auto.foot(i))
+	for i in inside(h, room): if info(i).get("place", "") not in ["rug", "wall", "ceil", "top"] and i.key not in ["curtain", "sheer", "panel", "arch", "b_mat", "b_paper", "b_rail"] and House.over(h, i) < 0.6: l.append(Auto.foot(i))
 	var y := lo.y + wide * 0.5
 	while y <= hi.y - wide * 0.5:
 		var x := lo.x + wide * 0.5
@@ -140,7 +140,7 @@ static func _places(i: Dictionary) -> int: # how many can sit on it
 	var k: String = info(i).get("kind", ""); return 3 if k == "sofa" else 1 if k in ["armchair", "ottoman", "stool"] or i.key.begins_with("seat") else 0
 static func _glass(h: Dictionary, room: String) -> float: # square metres of window to the outside
 	var n := 0.0
-	for e in House.outline(h.storeys[0], House.room(h, room)).edges: for q in e.holes: if q.o.type != "door" and House.outer(h.storeys[0], q.wall): n += float(q.o.w) * float(q.o.h)
+	for e in House.outline(House.floor_of(h, room), House.room(h, room)).edges: for q in e.holes: if q.o.type != "door" and House.outer(House.floor_of(h, room), q.wall): n += float(q.o.w) * float(q.o.h)
 	return n
 const FAMILY := {"blue": [0.50, 0.70], "green": [0.20, 0.48], "yellow": [0.11, 0.18], "red": [0.94, 0.05], "pink": [0.86, 0.96], "orange": [0.03, 0.11]}
 static func family(c: Color, f: String) -> bool:

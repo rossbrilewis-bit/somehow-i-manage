@@ -33,6 +33,28 @@ static func room(h: Dictionary, id: String) -> Dictionary:
 	for st in h.storeys: for r in st.rooms: if r.id == id: return r
 	return {}
 
+const SLAB := 0.3 ## between a ceiling and the floor above it
+## The storey a room is on, and how high its floor is
+static func floor_of(h: Dictionary, id: String) -> Dictionary:
+	for st in h.storeys: for r in st.rooms: if r.id == id: return st
+	return h.storeys[0]
+static func rooms(h: Dictionary) -> Array:
+	var o := []; for st in h.storeys: o.append_array(st.rooms)
+	return o
+static func base(h: Dictionary, id: String) -> float:
+	var y := 0.0
+	for st in h.storeys:
+		for r in st.rooms: if r.id == id: return y
+		y += float(st.height) + SLAB
+	return 0.0
+static func level(h: Dictionary, i: Dictionary) -> float: # the floor a piece is above
+	var y := 0.0; var best := 0.0
+	for st in h.storeys:
+		if float(i.pos[1]) > y - 0.15: best = y
+		y += float(st.height) + SLAB
+	return best
+static func over(h: Dictionary, i: Dictionary) -> float: return float(i.pos[1]) - level(h, i)
+
 ## The loop pushed sideways by d[i] at every edge (positive: inwards)
 static func inset(p: PackedVector2Array, d: PackedFloat32Array) -> PackedVector2Array:
 	var n := p.size(); var o := PackedVector2Array()
@@ -79,10 +101,10 @@ static func part(st: Dictionary, e: Dictionary, x: float) -> Array:
 	return best
 
 ## A storey from a list of rooms, each [id, kind, name, [x, z, x, z, ...]] going clockwise from above. Where one room's corner touches another's side, that side is cut in two, so every wall lies between two corners.
-static func lay(rooms: Array, height := 2.7) -> Dictionary:
-	var st := {"height": height, "corners": {}, "walls": [], "rooms": [], "openings": [], "stairs": []}; var pts := []; var ids := {}; var seen := {}
+static func lay(rooms: Array, height := 2.7, tag := "") -> Dictionary: # tag: before every name, so that two storeys never share one
+	var st := {"tag": tag, "height": height, "corners": {}, "walls": [], "rooms": [], "openings": [], "stairs": []}; var pts := []; var ids := {}; var seen := {}
 	var name := func(q: Vector2) -> String:
-		var k := "%d_%d" % [roundi(q.x * 100), roundi(q.y * 100)]
+		var k := tag + "%d_%d" % [roundi(q.x * 100), roundi(q.y * 100)]
 		if not ids.has(k): ids[k] = k; st.corners[k] = [snappedf(q.x, 0.01), snappedf(q.y, 0.01)]; pts.append(Vector2(st.corners[k][0], st.corners[k][1]))
 		return ids[k]
 	for r in rooms: for i in r[3].size() / 2: name.call(Vector2(r[3][i * 2], r[3][i * 2 + 1]))
@@ -112,7 +134,7 @@ static func open_up(st: Dictionary, a: String, b: String, at: Vector2, o: Dictio
 		if not has.call(ra, w) or (b and not has.call(rb, w)) or (not b and not outer(st, w)): continue
 		var p := Geometry2D.get_closest_point_to_segment(at, corner(st, w.a), corner(st, w.b)); if p.distance_to(at) < bd: bd = p.distance_to(at); best = w; o["at"] = p.distance_to(corner(st, w.a))
 	if best.is_empty(): push_error("no wall between %s and %s" % [a, b]); return
-	o["wall"] = best.id; o["id"] = "n%d" % st.openings.size(); o.merge({"sill": 0.0, "frame": "#1f1f1f" if o.type != "door" else "#f2f0ea", "h": 2.05 if o.type == "door" else 2.2}); 
+	o["wall"] = best.id; o["id"] = str(st.get("tag", "")) + "n%d" % st.openings.size(); o.merge({"sill": 0.0, "frame": "#1f1f1f" if o.type != "door" else "#f2f0ea", "h": 2.05 if o.type == "door" else 2.2}); 
 	if o.type == "door": o.merge({"w": 0.82, "model": "flush", "swing": 1})
 	panes(o); if settle(st, o): st.openings.append(o)
 	else: push_error("no room for the opening between %s and %s" % [a, b])
