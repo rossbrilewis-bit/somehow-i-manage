@@ -21,7 +21,7 @@ uniform sampler2D refl : filter_linear, repeat_disable;
 uniform vec4 area = vec4(0.0);
 #endif
 varying vec3 op; varying vec3 on; varying vec3 wn0;
-void vertex() { bake_vertex(VERTEX_ID); op = VERTEX; on = NORMAL; wn0 = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
+void vertex() { vec3 be, bd; bake_fetch(VERTEX_ID, be, bd); bake_e = be; bake_d = bd; op = VERTEX; on = NORMAL; wn0 = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
 void fragment() {
 	vec4 a = texture(ta, UV); a.rgb *= flat_col; vec3 r = mix(vec3(1.0, rough, metal), texture(tr, UV).rgb * vec3(1.0, rough, metal), has_r);
 #ifdef LEAF

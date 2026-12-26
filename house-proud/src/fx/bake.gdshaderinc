@@ -10,11 +10,11 @@ instance uniform int bake_at = -1;
 instance uniform vec3 bake_flat = vec3(0.2); // light for things that are not in the bake
 varying vec3 bake_e;
 varying vec3 bake_d;
-void bake_vertex(int id) {
-	if (bake_at < 0) { bake_e = bake_flat; bake_d = vec3(0.0, 0.3, 0.0); return; }
+void bake_fetch(int id, out vec3 e, out vec3 d) {
+	if (bake_at < 0) { e = bake_flat; d = vec3(0.0, 0.3, 0.0); return; }
 	int k = bake_at + id; ivec2 c = ivec2(k & 2047, k >> 11);
-	bake_e = mix(texelFetch(bake_a, c, 0).rgb, texelFetch(bake_b, c, 0).rgb, bake_mix);
-	bake_d = mix(texelFetch(bake_da, c, 0).rgb, texelFetch(bake_db, c, 0).rgb, bake_mix) * 2.0 - 1.0;
+	e = mix(texelFetch(bake_a, c, 0).rgb, texelFetch(bake_b, c, 0).rgb, bake_mix);
+	d = mix(texelFetch(bake_da, c, 0).rgb, texelFetch(bake_db, c, 0).rgb, bake_mix) * 2.0 - 1.0;
 }
 // n0: the smooth surface, n: with its bumps. Both in the world.
 vec3 bake_light(vec3 n0, vec3 n) { return bake_e * max(0.0, 1.0 + 1.35 * dot(n, bake_d)) / max(0.25, 1.0 + 1.35 * dot(n0, bake_d)); }

@@ -25,7 +25,7 @@ instance uniform float picked = 0.0;
 varying vec3 wn0;
 float h1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h2(vec2 p) { return vec2(h1(p + 17.3), h1(p * 1.7 + 71.9)); }
-void vertex() { bake_vertex(VERTEX_ID); wn0 = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
+void vertex() { vec3 be, bd; bake_fetch(VERTEX_ID, be, bd); bake_e = be; bake_d = bd; wn0 = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
 void fragment() {
 	vec2 p = UV; float ct = cos(turn), st = sin(turn); p = mat2(vec2(ct, -st), vec2(st, ct)) * p;
 	float w = piece.x, l = piece.y, edge = 1.0; vec2 id = vec2(0.0), c = p, en = vec2(0.0); float rot = 0.0, rib = 0.0, rao = 1.0;
