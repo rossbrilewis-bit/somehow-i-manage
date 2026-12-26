@@ -18,11 +18,11 @@ void bake_fetch(int id, out vec3 e, out vec3 d) {
 	d = mix(texelFetch(bake_da, c, 0).rgb, texelFetch(bake_db, c, 0).rgb, bake_mix) * 2.0 - 1.0;
 }
 // n0: the smooth surface, n: with its bumps. Both in the world.
-vec3 bake_light(vec3 n0, vec3 n) { return balance * bake_e * max(0.0, 1.0 + 1.35 * dot(n, bake_d)) / max(0.25, 1.0 + 1.35 * dot(n0, bake_d)); }
+vec3 bake_light(vec3 n0, vec3 n) { return balance * max(bake_e, vec3(0.0)) * max(0.0, 1.0 + 1.35 * dot(n, bake_d)) / max(0.25, 1.0 + 1.35 * dot(n0, bake_d)); }
 // A soft shine from where most of the light comes from.
 vec3 bake_shine(vec3 n, vec3 v, float rough, vec3 f0) {
 	float l = length(bake_d); if (l < 0.05) return vec3(0.0);
 	vec3 d = bake_d / l, h = normalize(d + v); float a = max(rough * rough, 0.09) + (1.0 - l) * 0.5; a *= a;
 	float nh = clamp(dot(n, h), 0.0, 1.0), q = nh * nh * (a - 1.0) + 1.0; float vh = clamp(dot(v, h), 0.0, 1.0);
-	return balance * bake_e * l * clamp(dot(n, d), 0.0, 1.0) * (a / (q * q)) * 0.25 / max(0.1, vh * vh * (rough + 0.5)) * f0;
+	return balance * max(bake_e, vec3(0.0)) * l * clamp(dot(n, d), 0.0, 1.0) * (a / (q * q)) * 0.25 / max(0.1, vh * vh * (rough + 0.5)) * f0;
 }
