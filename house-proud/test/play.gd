@@ -45,6 +45,7 @@ func run() -> void:
 	if "career" in parts: await career_part(); return done()
 	if "build" in parts: await build_part(); return done()
 	if "plan" in parts: await plan_part(); return done()
+	if "hitch" in parts: await hitch_part(); return done()
 	await press("New"); await rest(1); await pic("new")
 	if "house" in parts: await press("WholeHouse"); await rest(3)
 	if not await press("Furnished"): return done()
@@ -335,6 +336,23 @@ func build_part() -> void:
 			p = q
 		say(absf(y - (up if way > 0 else 0.0)) < 0.05, "the stairs lead %s (%.2f)" % ["up" if way > 0 else "down", y]); say(high < 0.25, "no step is higher than a leg can climb (%.2f)" % high)
 
+
+## Walking must begin at once: nobody may be fetched and no shader built when the button is pressed
+static func built(l := false) -> Variant:
+	var n := 0; var o := []; for k in [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW]: var q := RenderingServer.get_rendering_info(k); n += q; o.append(q)
+	return o if l else n
+func hitch_part() -> void:
+	main.tests = false
+	if not find("Furnished"): await press("New"); await rest(3)
+	await press("Furnished"); await until(func(): return main.mode == "design" and not main.busy, "the room opens", 300); await light(); get_viewport().disable_3d = false; await rest(4)
+	for one in ["first person", "third person"]:
+		var was: int = built(); var old: Array = built(true); var longest := 0; var t := Time.get_ticks_usec(); var usual := 0
+		for i in 3: await get_tree().process_frame; usual = maxi(usual, Time.get_ticks_usec() - t); t = Time.get_ticks_usec()
+		if one == "first person": main.walk()
+		else: main.outside_me()
+		var work := Time.get_ticks_usec() - t
+		for i in 5: await get_tree().process_frame; longest = maxi(longest, Time.get_ticks_usec() - t); t = Time.get_ticks_usec()
+		print("%s: %d ms of work, longest picture %d ms, usually %d; %d shaders built (mesh, surface, draw: %s, then %s; the special ones are built on the side and stop nothing)" % [one, work / 1000, longest / 1000, usual / 1000, built() - was, old, built(true)]); say(work < 60000, "%s: starts at once" % one); say(built() - was <= 0, "%s: no shader has to be built" % one)
 
 ## The plan editor, with a finger
 func plan_part() -> void:

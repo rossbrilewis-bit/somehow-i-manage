@@ -51,6 +51,8 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Decided**: stairs and upper floors move to stage 5, where the two-storey plans come; the furnished house has one floor.
 - **Kitchen release** 0.1.15 is out. Order from the owner: 1, 2, 3, 6, 5, 9, 8, 4, 7, a release after each, and career mode (6) extended after 4.
 
+- **STOP after stage 9 (the owner, 26 Dec):** when the WiFi stage is finished, publish the APK to the games page, send the link, then do nothing more until the owner says to resume. Stages 8, 4 and 7 wait for that.
+
 ### Faults known
 1. Speed on the real phone is unknown. The game lowers its own sharpness if it is slow.
 2. The kowhai wallpaper is sparse. Beech leaves are blocky close up.
