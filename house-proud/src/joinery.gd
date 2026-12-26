@@ -62,14 +62,22 @@ static func mould(b: Buf, fr: Transform3D, kind: String, r: Rect2) -> void:
 ## A leaf with sunk panels or openings: the front is at z1. through: the cells are holes (for glass)
 static func leaf(b: Buf, fr: Transform3D, r: Rect2, z0: float, z1: float, cells: Array, sink: float, through := false, back := true, most := 0.14) -> void:
 	var X := fr.basis.x; var Y := fr.basis.y; var Z := fr.basis.z; var hx := []; var hy := []; var P := func(x: float, y: float, z: float) -> Vector3: return fr * Vector3(x, y, z)
-	for c: Rect2 in cells: hx.append_array([c.position.x, c.end.x]); hy.append_array([c.position.y, c.end.y])
-	var ys := Buf.lines(r.position.y, r.end.y, hy, most); b.sheet(P.call(0, 0, z1), X, Y, Buf.lines(r.position.x, r.end.x, hx, most), ys, cells)
-	if back: var mir := cells.map(func(c): return Rect2(-c.end.x, c.position.y, c.size.x, c.size.y)) if through else []; b.sheet(P.call(0, 0, z0), -X, Y, Buf.lines(-r.end.x, -r.position.x, hx.map(func(x): return -x) if through else [], most), ys if through else Buf.lines(r.position.y, r.end.y, [], most), mir)
-	b.box(fr, Vector3(r.position.x, r.position.y, z0), Vector3(r.end.x, r.end.y, z1), "xXyY", 0.25); var d := z1 - z0 if through else sink
 	for c: Rect2 in cells:
-		var w := PackedFloat32Array([0, c.size.x]); var h := PackedFloat32Array([0, c.size.y]); var k := PackedFloat32Array([0, d]); var a := c.position; var e := c.end
+		hx.append_array([c.position.x, c.end.x]); hy.append_array([c.position.y, c.end.y])
+		if not through and c.size.x > 0.03: hx.append_array([c.position.x + 0.008, c.end.x - 0.008])
+		if not through and c.size.y > 0.03: hy.append_array([c.position.y + 0.008, c.end.y - 0.008])
+	# Every surface that meets another shares its corners. Where they differ, the sky shows through as white dots.
+	var xs := Buf.lines(r.position.x, r.end.x, hx, most); var ys := Buf.lines(r.position.y, r.end.y, hy, most); var part := func(l: PackedFloat32Array, a: float, e: float) -> PackedFloat32Array:
+		var o := PackedFloat32Array()
+		for v in l: if v > a - 0.0004 and v < e + 0.0004: o.append(v - a)
+		return o
+	b.sheet(P.call(0, 0, z1), X, Y, xs, ys, cells); var ax: PackedFloat32Array = part.call(xs, r.position.x, r.end.x); var ay: PackedFloat32Array = part.call(ys, r.position.y, r.end.y); var th := PackedFloat32Array([0, z1 - z0])
+	if back: var bx := PackedFloat32Array(Array(xs).map(func(v): return -v)); bx.reverse(); b.sheet(P.call(0, 0, z0), -X, Y, bx, ys, cells.map(func(c): return Rect2(-c.end.x, c.position.y, c.size.x, c.size.y)) if through else [])
+	b.sheet(P.call(r.position.x, r.position.y, z0), Z, Y, th, ay); b.sheet(P.call(r.end.x, r.position.y, z1), -Z, Y, th, ay); b.sheet(P.call(r.position.x, r.position.y, z0), X, Z, ax, th); b.sheet(P.call(r.position.x, r.end.y, z1), X, -Z, ax, th); var d := z1 - z0 if through else sink
+	for c: Rect2 in cells:
+		var w: PackedFloat32Array = part.call(xs, c.position.x, c.end.x); var h: PackedFloat32Array = part.call(ys, c.position.y, c.end.y); var k := PackedFloat32Array([0, d]); var a := c.position; var e := c.end
 		b.sheet(P.call(a.x, a.y, z1), -Z, Y, k, h); b.sheet(P.call(e.x, a.y, z1 - d), Z, Y, k, h); b.sheet(P.call(a.x, a.y, z1), X, -Z, w, k); b.sheet(P.call(a.x, e.y, z1 - d), X, Z, w, k)
-		if not through: b.sheet(P.call(a.x, a.y, z1 - d), X, Y, Buf.lines(0, c.size.x, [], most, 0.008), Buf.lines(0, c.size.y, [], most, 0.008))
+		if not through: b.sheet(P.call(a.x, a.y, z1 - d), X, Y, w, h)
 static func cells(r: Rect2, side: float, top: float, bottom: float, nx: int, ny: int, mid: float) -> Array:
 	var o := []; var i0 := Rect2(r.position + Vector2(side, bottom), r.size - Vector2(side * 2, top + bottom)); var w := (i0.size.x - mid * (nx - 1)) / nx; var h := (i0.size.y - mid * (ny - 1)) / ny
 	if w < 0.02 or h < 0.02: return o
@@ -132,13 +140,13 @@ static func door(b: Buf, h: Buf, fr: Transform3D, R: Rect2, o: Dictionary, leave
 			"four": c = cells(q, s, s, s * 1.6, 2, 2, s * 0.85)
 			"six": c = cells(q, s, s, s * 1.6, 2, 3, s * 0.8)
 			"groove": c = grooves(q, 0.09, 0.006)
-			"plank": c = grooves(q, 0.14, 0.008)
+			"plank": c = grooves(q, 0.14, 0.005)
 			"garage": for i in range(1, 5): c.append(Rect2(q.position.x, q.position.y + q.size.y * i / 5.0 - 0.006, q.size.x, 0.012))
 			"glazed", "pair": glass = cells(q, s, s, s * 1.8, 1, 1, s)
 			"half": var a := cells(q, s, s, s * 1.5, 1, 2, s); if a.size() == 2: c = [a[0]]; glass = [a[1]]
 		if glass and c: leaf(b, fr, Rect2(q.position, Vector2(q.size.x, glass[0].position.y - q.position.y - s * 0.5)), z0, z1, c, 0.012); leaf(b, fr, Rect2(q.position.x, glass[0].position.y - s * 0.5, q.size.x, q.end.y - glass[0].position.y + s * 0.5), z0, z1, glass, 0.0, true)
 		elif glass: leaf(b, fr, q, z0, z1, glass, 0.0, true)
-		else: leaf(b, fr, q, z0, z1, c, 0.004 if m == "groove" else 0.008 if m in ["plank", "garage"] else 0.012)
+		else: leaf(b, fr, q, z0, z1, c, 0.004 if m in ["groove", "plank"] else 0.008 if m == "garage" else 0.012)
 		for g: Rect2 in glass:
 			var gx := clampi(int(o.get("gx", 1)), 1, 6); var gy := clampi(int(o.get("gy", 4)), 1, 8); panes.append([g.position.x, g.position.y, g.end.x, g.end.y, (z0 + z1) * 0.5])
 			for i in range(1, gx): var x := g.position.x + g.size.x * i / gx; b.box(fr, Vector3(x - 0.011, g.position.y, z0 + 0.008), Vector3(x + 0.011, g.end.y, z1 - 0.008), "xXzZ", 0.2)

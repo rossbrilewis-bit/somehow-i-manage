@@ -16,7 +16,7 @@ func until(f: Callable, what: String, secs := 60.0) -> bool:
 	return true
 func pic(name: String) -> void: # the room is only drawn for pictures: without a graphics chip each one takes seconds
 	if "quick" in parts: return
-	var v := get_viewport(); v.disable_3d = main.mode in ["home", "loading"]; await rest(3); await RenderingServer.frame_post_draw; Glow.grab(v.get_texture().get_image()).save_png("%s/%s.png" % [out, name]); v.disable_3d = true
+	var v := get_viewport(); v.disable_3d = main.mode in ["home", "loading"]; await rest(3); main.wake(); await RenderingServer.frame_post_draw; Glow.grab(v.get_texture().get_image()).save_png("%s/%s.png" % [out, name]); v.disable_3d = true
 func finger(at: Vector2, down: bool, i := 0) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = at * scale(); e.pressed = down; Input.parse_input_event(e)
 func slide(from: Vector2, to: Vector2, i := 0) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = to * scale(); e.relative = (to - from) * scale(); Input.parse_input_event(e)
 func scale() -> float: return DisplayServer.window_get_size().x / get_viewport().get_visible_rect().size.x
@@ -116,7 +116,7 @@ func idle_part() -> void:
 	var d0 := Engine.get_frames_drawn(); var c := v.get_visible_rect().size * Vector2(0.5, 0.45); var yaw0: float = main.yaw; finger(c, true); await rest(1); slide(c, c + Vector2(60, 0)); await rest(3)
 	say(Engine.get_frames_drawn() - d0 >= 2 and absf(main.yaw - yaw0) > 0.001, "the first move of a finger is drawn at once (%d pictures in 4 looks)" % (Engine.get_frames_drawn() - d0)); finger(c + Vector2(60, 0), false); await rest(150)
 	var p: Piece = main.stage.pieces.values()[2]; main.choose(p); await rest(60); await still.call("a piece is chosen", 2); main.drop(); await rest(30)
-	d0 = Engine.get_frames_drawn(); var c0 := main.clock; await press("Walk"); await rest(90); var a := Engine.get_frames_drawn(); await rest(60); say(Engine.get_frames_drawn() - a > 50 and main.clock > c0, "walking draws every time, and the water moves (%d of 60)" % (Engine.get_frames_drawn() - a))
+	d0 = Engine.get_frames_drawn(); var c0 := main.clock; await press("WalkAround"); await rest(90); var a := Engine.get_frames_drawn(); await rest(60); say(Engine.get_frames_drawn() - a > 50 and main.clock > c0, "walking draws every time, and the water moves (%d of 60)" % (Engine.get_frames_drawn() - a))
 
 func kitchen_part() -> void:
 	# every ready-made kitchen, in both rooms
