@@ -60,3 +60,10 @@ for b in new:
     for k in ('P', 'N', 'U', 'I', 'col', 'mat', 'ao'): v = b[k].reshape(-1) + off if k == 'I' else b[k]; a = z['trim_' + k]; v = v.reshape(-1, 3) if k == 'I' and a.ndim > 1 else v; z['trim_' + k] = np.concatenate([a, v.astype(a.dtype)])
     off += len(b['P'])
 np.savez_compressed(f, **z)
+# The steering wheels that came with the cars are stuck fast: the game draws one that turns (src/gfx/helm.ts), so take these out.
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+for key, near in dict(brannock=[(.36, .97, .19)], falke=[(.39, .88, .24)], cumbre=[(-.01, .64, .69), (-.01, .6, .7)], sorano=[(.48, .8, .39)]).items():
+    f = f'{d}/{key}.npz'; z = dict(np.load(f)); P = z['trim_P'].reshape(-1, 3); I = z['trim_I'].reshape(-1, 3); inv = np.unique(np.round(P / .0015).astype(int), axis=0, return_inverse=True)[1].ravel(); J = inv[I]; n = inv.max() + 1; L = connected_components(coo_matrix((np.ones(len(J) * 2), (np.r_[J[:, 0], J[:, 1]], np.r_[J[:, 1], J[:, 2]])), shape=(n, n)), False)[1][inv]; out = []
+    for q in np.unique(L): Q = P[L == q]; m = (Q.min(0) + Q.max(0)) / 2; s = Q.max(0) - Q.min(0); out += [q] if any(np.abs(m - np.array(w)).max() < .012 for w in near) and .22 < s[0] < .4 else []
+    keep = ~np.isin(L[I[:, 0]], out); z['trim_I'] = I[keep].reshape(z['trim_I'].shape if z['trim_I'].ndim == 1 and keep.all() else (-1, 3) if z['trim_I'].ndim > 1 else -1); print(key, 'steering wheel out:', (~keep).sum(), 'triangles'); np.savez_compressed(f, **z)

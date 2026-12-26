@@ -4,3 +4,4 @@ android
 *.apk
 emulator*
 shots
+__pycache__/

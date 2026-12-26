@@ -50,6 +50,10 @@ R.c=mix(R.c,vec3(.24,.17,.12),.22)*1.05;
 #elif LOOK==3
 R.c*=.72;
 #endif
+
+#if LOOK==1
+R.c=mix(vec3(dot(R.c,vec3(.3333))),R.c,.18)*vec3(.98,1.,1.03);
+#endif
 /* rubber laid where everybody drives, and a paler middle where they do not */float w=abs(lat-line);float wheel=exp(-pow((w-.8)*2.4,2.))*.8+exp(-pow(w*1.1,2.))*.5;R.c*=1.-wheel*.34*(.7+.6*N.b);R.r=mix(R.r,R.r*.78,wheel);
 /* paint */float wear=smoothstep(.2,.62,R.h*.5+N.a*.35+M.a*.3);float P=0.;vec3 pc=vec3(.62);float fw=fwidth(lat)*.7+.004;
 #if LOOK==1
@@ -69,12 +73,12 @@ if(e>-uDirt.x-.2){Bit L=land(vP,g,e,v1.x);float edge=e+(M.g-.5)*uDirt.y+(N.r-.5)
 #if LOOK==0
 /* leaves blown across, thickest at the edges */{float lf=smoothstep(.55,.82,M.r*.45+N.r*.55+smoothstep(-2.8,.2,e)*.34-wheel*.3);if(lf>0.&&e<1.){vec4 lc=texture2D(tA,vP.xz/uSize.x*1.15);float m=smoothstep(.62,.72,lc.a)*lf;o.c=mix(o.c,mix(vec3(dot(lc.rgb*lc.rgb,vec3(.33))),lc.rgb*lc.rgb,.72)*vec3(.92,.8,.68),m);o.r=mix(o.r,.75,m);}}
 #endif
-float wet=uWet,pud=0.;if(e<1.){float dip=N.a*.5+N.r*.5;pud=smoothstep(.56,.72,dip+smoothstep(.5,1.,abs(lat)/hw)*.12-R.h*.12)*smoothstep(.25,1.,wet);o.c*=mix(1.,.5,wet);o.r=mix(o.r,o.r*.42,wet);o.r=mix(o.r,.05,pud);o.n=mix(o.n,vec3(0.,1.,0.),max(pud,wet*.35));if(uRain>0.&&pud>.1){vec2 rp=vP.xz*2.2;vec2 id=floor(rp);float ph=fract(sin(dot(id,vec2(12.9,78.2)))*43758.5+uT*1.6);vec2 f=fract(rp)-.5;float d=length(f);float rg=sin((d-ph*.5)*50.)*smoothstep(.08,.0,abs(d-ph*.5))*(1.-ph);o.n=normalize(o.n+vec3(f.x,0.,f.y)/max(d,.01)*rg*.35*pud);}}
+float wet=uWet,pud=0.;if(e<1.){float dip=N.a*.5+N.r*.5;pud=smoothstep(.56,.72,dip+smoothstep(.5,1.,abs(lat)/hw)*.12-R.h*.12)*smoothstep(.25,1.,wet);o.c*=mix(1.,.5,wet);o.r=mix(o.r,o.r*.3,wet);o.r=mix(o.r,.05,pud);o.n=mix(o.n,vec3(0.,1.,0.),max(pud,wet*.35));if(uRain>0.&&pud>.1){vec2 rp=vP.xz*2.2;vec2 id=floor(rp);float ph=fract(sin(dot(id,vec2(12.9,78.2)))*43758.5+uT*1.6);vec2 f=fract(rp)-.5;float d=length(f);float rg=sin((d-ph*.5)*50.)*smoothstep(.08,.0,abs(d-ph*.5))*(1.-ph);o.n=normalize(o.n+vec3(f.x,0.,f.y)/max(d,.01)*rg*.35*pud);}}
 vec3 n=tilt(g,o.n);float sh=shade(vP,g)*mix(1.,.22,v1.x);vec3 c=lit(o.c,n,v,vP,o.r,0.,o.ao*mix(1.,.75,v1.x),sh);
 #ifdef MIRROR
-if(wet>.2&&e<1.){vec2 q=gl_FragCoord.xy*uMir.xy;vec3 m=textureLod(tMir,q+n.xz*vec2(.12,.35)*uMir.w,o.r*3.5).rgb;float fr=.03+.97*pow(1.-max(dot(n,v),0.),5.);c+=(m-env(reflect(-v,n),o.r))*fr*uMir.z*(1.-o.r*.8);}
+if(uMir.z>0.&&e<1.6){vec2 q=gl_FragCoord.xy*uMir.xy;q.x=1.-q.x;vec2 of=n.xz*vec2(.1,.22);of-=g.xz*vec2(.1,.22);float lod=1.+o.r*5.;vec3 m=textureLod(tMir,q+of,lod).rgb*.4+textureLod(tMir,q+of+vec2(0.,.012+.03*o.r),lod).rgb*.3+textureLod(tMir,q+of-vec2(0.,.012+.03*o.r),lod).rgb*.3;float fr=.03+(1.-o.r*.75)*.97*pow(1.-max(dot(n,v),0.),5.);vec3 F0=.04+(max(1.-o.r,.04)-.04)*vec3(pow(1.-max(dot(n,v),0.),5.));c+=(m*fr*1.25-env(reflect(-v,n),o.r)*F0*o.ao)*uMir.z*mix(.6,1.,pud);}
 #endif
-${FIN}}`.replace('uniform sampler2D tR,tRn;', '\n#ifdef MIRROR\nuniform sampler2D tMir;uniform vec4 uMir;\n#endif\nuniform sampler2D tR,tRn;'), { ...u, uRoad: { value: new THREE.Vector4(T.hw, T.len, 1, 0) }, uDirt: { value: new THREE.Vector2(...(T.c.look === 'forest' ? [0.75, 1.5] : T.c.look === 'desert' ? [1.0, 2.0] : [0.12, 0.25]) as [number, number]) }, tMir: { value: null }, uMir: { value: new THREE.Vector4() } }, { defines: { ...D } });
+${FIN}}`.replace('uniform sampler2D tR,tRn;', '\n#ifdef MIRROR\nuniform sampler2D tMir;uniform vec4 uMir;\n#endif\nuniform sampler2D tR,tRn;'), { ...u, uRoad: { value: new THREE.Vector4(T.hw, T.len, 1, 0) }, uDirt: { value: new THREE.Vector2(...(T.c.look === 'forest' ? [0.75, 1.5] : T.c.look === 'desert' ? [1.0, 2.0] : [0.12, 0.25]) as [number, number]) }, tMir: { value: null }, uMir: { value: new THREE.Vector4() } }, { defines: { ...D, MIRROR: 1 } });
     this.mats.push(this.landMat, this.roadMat); await breath(); this.strip(); await breath(); await this.chunks(breath);
   }
   private mesh(g: THREE.BufferGeometry, m: THREE.Material, order = 0) { g.computeBoundingSphere(); g.computeBoundingBox(); const o = new THREE.Mesh(g, m); o.matrixAutoUpdate = false; o.renderOrder = order; this.geos.push(g); this.group.add(o); return o; }
