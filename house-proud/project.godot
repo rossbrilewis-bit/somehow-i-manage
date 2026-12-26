@@ -15,7 +15,8 @@ Cat="*res://src/cat.gd"
 Store="*res://src/store.gd"
 
 [display]
-window/size/viewport_width=1386
+
+window/frame_pacing/android/enable_frame_pacing.emulator=falsewindow/size/viewport_width=1386
 window/size/viewport_height=640
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"

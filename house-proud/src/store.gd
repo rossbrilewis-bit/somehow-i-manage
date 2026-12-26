@@ -1,7 +1,7 @@
 extends Node
 ## Saved houses. Each write goes to a new file first, then takes the place of the old one, and the last good copy is kept beside it.
 const DIR := "user://houses"
-var prefs := {"quality": -1, "hints": {}, "last": ""}
+var prefs := {"quality": -1, "hints": {}, "sound": true, "last": ""}
 
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR); var p = _read("user://prefs.json")

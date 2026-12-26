@@ -7,7 +7,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 ## Lessons
 
 **Code copied between games carries its bugs along.**
-- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match`, `backspin`, `low-pass`, `warhorn`, `last-ups` and `overrun`. Give each new game its own two ports (`PORT`, `FIND_PORT`): Low Pass and Backspin first picked the same ones. The next free pair is 48020 and 48021.
+- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match`, `backspin`, `low-pass`, `warhorn`, `last-ups` and `overrun`. Give each new game its own two ports (`PORT`, `FIND_PORT`): Low Pass and Backspin first picked the same ones. House Proud has 48020 and 48021. The next free pair is 48022 and 48023.
 - When you fix something in shared code, search every game for it and tell the owner which others have it. Before copying from a game, check the newest game for fixes it lacks.
 
 **Measure the old version beside the new one before saying what a fix did.** The tap fix was explained wrongly twice: first as a busy phone, then as a fault every phone had. Measure touch on Android before telling the owner; a desktop browser differs.
@@ -187,6 +187,12 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **An arrest needs something the player can see happen.** Being near an officer for a few seconds filled a hidden meter in Last Seen, so it said "arrested" to somebody running away. Now an officer has to knock you down first. `last-seen/dev/cops.ts` counts what the police do at each star, and `chase.ts lazy` still checks that somebody who stands still is caught.
 
 **Send a searcher past the place, not to the corner nearest it.** Police drove to the closest crossroads and then on at random, so somebody standing halfway down a street was never found (`trip` in `last-seen/src/sim/law.ts`).
+
+**Two libraries built for different Android versions do not share a thread's own memory.** House Proud's C++ light library was built for Android 10 and godot-cpp for Android 7, so the game closed as soon as it made the first object, on Android only. `native/build.sh` in `house-proud` now compares the two and stops the build.
+
+**In GDScript, `else` belongs to the last `if` on the line above it.** `if a: if b: c()` followed by `else:` ran the wrong way and silenced sounds kept starting again. Nothing complains.
+
+**When an app hangs on the emulator, print what each thread is doing** (`why` in `house-proud/test/android.mjs`), and try several kinds of emulator graphics in one run, side by side.
 
 ## Releasing
 

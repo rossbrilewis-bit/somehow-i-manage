@@ -5,12 +5,12 @@ var stage := Stage.new(); var cam := Camera3D.new(); var hand: Hand; var hud: Hu
 var past: Array[String] = []; var future: Array[String] = []; var dirty := 0.0; var touches := {}; var t0 := 0; var from := Vector2.ZERO; var drag := ""; var moved := false; var grab := {}; var gap := 0.0; var mid := Vector2.ZERO
 var target := Vector3(0.6, 0.95, 0.9); var yaw := 0.0; var pitch := -0.1; var dist := 4.7; var want := [Vector3(0.6, 0.95, 0.9), 0.0, -0.1, 4.7]; var fov := 62.0
 var body := CharacterBody3D.new(); var head := Vector2.ZERO; var stick := -1; var stick_from := Vector2.ZERO; var stick_v := Vector2.ZERO; var look_id := -1; var seat: Piece; var back_mode := "design"
-var ring := MeshInstance3D.new(); var slow := 0.0; var quick := 0.0; var level := 3; var frames := 0; var busy := false; var tests := false
+var ring := MeshInstance3D.new(); var slow := 0.0; var quick := 0.0; var level := 3; var frames := 0; var busy := false; var tests := false; var air := Air.new()
 
 func _ready() -> void:
 	print("House Proud ", ProjectSettings.get_setting("application/config/version"), " starts")
 	if "--probe" in OS.get_cmdline_args() or "--probe" in OS.get_cmdline_user_args(): var pr := Probe.new(); pr.main = self; add_child(pr)
-	get_tree().auto_accept_quit = false; get_tree().quit_on_go_back = false; Engine.max_fps = 60; add_child(stage); add_child(cam); cam.near = 0.05; cam.far = 90000; cam.cull_mask = 0xfffff; stage.cam = cam; hand = Hand.new(stage); var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.24; s.height = 1.5; c.shape = s; c.position.y = 0.95; body.add_child(c); add_child(body); body.position = Vector3(0, -50, 0)
+	get_tree().auto_accept_quit = false; get_tree().quit_on_go_back = false; Engine.max_fps = 60; add_child(stage); add_child(cam); cam.near = 0.05; cam.far = 90000; cam.cull_mask = 0xfffff; stage.cam = cam; air.main = self; add_child(air); hand = Hand.new(stage); var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.24; s.height = 1.5; c.shape = s; c.position.y = 0.95; body.add_child(c); add_child(body); body.position = Vector3(0, -50, 0)
 	var pm := PlaneMesh.new(); var rm := ShaderMaterial.new(); rm.shader = load("res://src/fx/ring.gdshader"); rm.render_priority = 2; ring.mesh = pm; ring.material_override = rm; ring.layers = 4; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ring.visible = false; add_child(ring)
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.main = self; layer.add_child(hud); stage.step.connect(hud.loading); stage.turning.connect(hud.fade_over); level = int(Store.prefs.quality) if int(Store.prefs.quality) >= 0 else 3; _level(); home()
 func home() -> void:
@@ -106,7 +106,7 @@ func choose_surface(key: String) -> void: choose(null); surface = key; stage.she
 func add(key: String) -> void:
 	var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "key": key, "room": "", "pos": [0, 0, 0], "rot": 0.0}
 	if Craft.INFO.has(key): it.merge(Craft.INFO[key].set.duplicate(true))
-	var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
+	air.play("place"); var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
 func patch(p: Piece, d: Dictionary) -> void:
 	var it := p.it; edit(func(): it.merge(d, true)); if stage.pieces.has(it.id) and (not is_instance_valid(p) or chosen != stage.pieces[it.id]): choose(stage.pieces[it.id])
 	if Craft.INFO.has(it.key) and stage.pieces.has(it.id): _tidy(stage.pieces[it.id])
@@ -244,7 +244,7 @@ func _let_go() -> void:
 		if f: var wl := House.wall(f[0], f[1].wall); var a := House.corner(f[0], wl.a); var u := (House.corner(f[0], wl.b) - a).normalized(); var way := 1.0 if Vector2(g.from.wall.u.x, g.from.wall.u.z).dot(u) > 0 else -1.0; refit(opening, {"at": f[1].at + g.x * way, "sill": maxf(0.1, snappedf(f[1].sill + g.y, 0.05)) if f[1].sill > 0.05 else 0.0})
 		return
 	if not chosen or not grab.has("last"): return
-	var p := chosen; var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}
+	var p := chosen; var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}; air.play("place")
 func _up(e: InputEventScreenTouch) -> void:
 	if mode != "design":
 		if e.index == stick: stick = -1; stick_v = Vector2.ZERO; hud.stick_show(Vector2.ZERO, Vector2.ZERO)

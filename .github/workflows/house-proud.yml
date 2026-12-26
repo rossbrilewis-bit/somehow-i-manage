@@ -86,7 +86,11 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      matrix: { gpu: [swiftshader_indirect, swangle_indirect, lavapipe] }
+      matrix:
+        include:
+          - { gpu: swiftshader_indirect, api: 35 }
+          - { gpu: lavapipe, api: 35 }
+          - { gpu: swiftshader_indirect, api: 34 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -101,7 +105,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           # As near to a POCO F7 as an emulator gets. test/android.mjs sets its screen.
-          api-level: 35
+          api-level: ${{ matrix.api }}
           cores: 4
           ram-size: 6144M
           disk-size: 6G
@@ -114,7 +118,7 @@ jobs:
           script: node test/android.mjs
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "house-proud-emulator-${{ matrix.gpu }}", path: "house-proud/emulator*", if-no-files-found: ignore }
+        with: { name: "house-proud-emulator-${{ matrix.gpu }}-${{ matrix.api }}", path: "house-proud/emulator*", if-no-files-found: ignore }
 
   release:
     # From main only: a pre-release of its own, so the Somehow I Manage "latest" page is left alone.

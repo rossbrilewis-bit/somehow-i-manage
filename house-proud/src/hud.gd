@@ -61,6 +61,8 @@ func _backup_from(ok: bool, paths: PackedStringArray) -> void:
 func ask_settings() -> void:
 	var c := _ask("Settings", 640); _say(c, "Picture quality. Automatic keeps things smooth and is best for most phones."); var r := UI.row(8); c.add_child(r)
 	for q in [["Automatic", -1], ["Light", 1], ["High", 2], ["Highest", 3]]: r.add_child(UI.pill(q[0], func(): Store.prefs.quality = q[1]; Store.keep_prefs(); main.level = q[1] if q[1] >= 0 else 3; main._level(); ask_settings(), int(Store.prefs.quality) == q[1]))
+	var q2 := UI.row(8); c.add_child(q2); q2.add_child(UI.label("Sound", 17, UI.INK))
+	for q in [["Sound on", true], ["Sound off", false]]: q2.add_child(UI.pill(q[0], func(): Store.prefs.sound = q[1]; Store.keep_prefs(); ask_settings(), bool(Store.prefs.get("sound", true)) == q[1]))
 	_say(c, "Version %s. Furniture from Amazon Berkeley Objects (CC BY 4.0) and Poly Haven, surfaces from Poly Haven and ambientCG, land from LINZ (CC BY 4.0)." % ProjectSettings.get_setting("application/config/version"))
 	if main.mode != "home": c.add_child(UI.pill("Back to my houses", func(): close_ask(); main.leave(), false, "house"))
 

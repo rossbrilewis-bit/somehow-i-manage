@@ -6,11 +6,12 @@ let bad = 0; const done = [], T0 = Date.now(), say = (k, s) => console.log(`::${
 const until = async (f, ms = 60000) => { for (const t = Date.now(); Date.now() - t < ms; await nap(700)) { try { const v = await f(); if (v) return v; } catch { /* not yet */ } } return null; };
 /* what the game itself said, and where it fell over */
 const why = () => { console.log(maybe('adb logcat -d -s godot:V DEBUG:F libc:F AndroidRuntime:E vulkan:V GodotVulkan:V').split('\n').filter(l => !/PROBE|BUTTONS|    r[a-z0-9]+ +0|^-----/.test(l)).slice(-130).map(l => l.slice(0, 260)).join('\n'));
+  console.log(maybe('adb logcat -d -b main,system,events').split('\n').filter(l => /houseproud|Godot|VkThread|wm_/i.test(l) && !/PROBE|BUTTONS/.test(l)).slice(-70).map(l => l.slice(0, 230)).join('\n'));
   /* and what it is busy with: the stack of every thread that is working */
   const p = pidOf(); if (!p) return; maybe('adb root'); execSync('sleep 4'); console.log(maybe(`adb shell top -H -b -n 1 -p ${p}`).split('\n').slice(0, 22).join('\n'));
-  for (let i = 0; i < 2; i++) { const th = maybe(`adb shell debuggerd -b ${p}`).split(/\n(?=")/); for (const t of th.filter(t => /^"(VkThread|GLThread|WorkerThread|.*proud|Thread-)/i.test(t)).slice(0, 7)) console.log(t.split('\n').slice(0, 16).map(l => l.replace(/\/data\/app\/\S+\/lib/, 'lib').slice(0, 190)).join('\n')); execSync('sleep 5'); }
+  for (let i = 0; i < 2; i++) { const th = maybe(`adb shell debuggerd -b ${p}`).split(/\n(?=")/); for (const t of [...th.filter(t => /^"(VkThread|.*proud)/i.test(t)), ...th.filter(t => /^"Thread-/i.test(t))].slice(0, 7)) console.log(t.split('\n').slice(0, 34).map(l => l.replace(/\/data\/app\/\S+\/lib/, 'lib').slice(0, 190)).join('\n')); execSync('sleep 5'); }
 };
-const log = () => maybe('adb logcat -d -t 400 -s godot:V'), last = (l, w) => { const x = l.split('\n').filter(x => x.includes(w)).pop(); return x ? JSON.parse(x.slice(x.indexOf(w) + w.length)) : null; };
+const log = () => maybe('adb logcat -d -t 1500 -s godot:V'), last = (l, w) => { const x = l.split('\n').filter(x => x.includes(w)).pop(); return x ? JSON.parse(x.slice(x.indexOf(w) + w.length)) : null; };
 const state = () => { try { return last(log(), 'PROBE '); } catch { return null; } }, buttons = () => { try { return last(log(), 'BUTTONS ') ?? {}; } catch { return {}; } };
 const front = () => maybe('adb shell dumpsys window').split('\n').filter(l => /mCurrentFocus/.test(l)).map(l => l.trim()).join(' | ');
 const clear = async () => { for (let i = 0; i < 8; i++) { const w = front().match(/Application Not Responding: ([\w.]+)/)?.[1]; if (!w || w === APP) return; console.log('closing a pop-up about', w); maybe(`adb shell am force-stop ${w}`); await nap(2000); } };
@@ -25,7 +26,7 @@ try {
   if (!check(await until(() => state()?.mode === 'home', 180000), 'the app starts and shows the first screen')) { await shot('black'); why(); throw new Error('never started'); }
   console.log('state', JSON.stringify(state())); check(state().win[0] > state().win[1], 'it lies on its side: ' + state().win.join(' x ')); await nap(3000); await shot('home');
   await press('New'); await nap(2500); await press('Furnished'); const t = Date.now(); await nap(6000); await shot('loading');
-  const beat = setInterval(() => console.log('  loading', JSON.stringify(state())?.slice(0, 260)), 30000); const ok = await until(() => state()?.mode === 'design', 900000); clearInterval(beat);
+  const beat = setInterval(() => console.log('  loading', JSON.stringify(state())?.slice(0, 260)), 30000); let heard = Date.now(), at = -1; const ok = await until(() => { const s = state(); if (s && s.t !== at) { at = s.t; heard = Date.now(); } return s?.mode === 'design' ? 'yes' : Date.now() - heard > 200000 ? 'silent' : 0; }, 1500000) === 'yes'; clearInterval(beat);
   if (!check(ok, 'the room opens')) { why(); throw new Error('no room'); }
   say('notice', `the room took ${((Date.now() - t) / 1000).toFixed(0)} s; ${JSON.stringify(state())}`); await until(() => state()?.lit >= 1, 120000); await nap(12000); const m = await shot('design'); check(m[0] > 0.12 && m[1] > 0.05, `the room is really on the screen (light ${m[0].toFixed(2)}, contrast ${m[1].toFixed(2)})`);
   const n = state().items; await press('Furniture'); await nap(4000); await shot('drawer'); await press('Armchairs'); await nap(4000); await press('Add_chair_pod'); check(await until(() => state()?.items === n + 1 && state().chosen === 'chair_pod', 90000), 'a tap brings a chair'); await press('Undo'); check(await until(() => state()?.items === n, 60000), 'undo takes it away');
