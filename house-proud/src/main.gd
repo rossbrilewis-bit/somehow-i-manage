@@ -14,7 +14,9 @@ func _ready() -> void:
 	var pm := PlaneMesh.new(); var rm := ShaderMaterial.new(); rm.shader = load("res://src/fx/ring.gdshader"); rm.render_priority = 2; ring.mesh = pm; ring.material_override = rm; ring.layers = 4; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ring.visible = false; add_child(ring)
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.main = self; layer.add_child(hud); stage.step.connect(hud.loading); stage.turning.connect(hud.fade_over); level = int(Store.prefs.quality) if int(Store.prefs.quality) >= 0 else 3; _level(); home()
 func home() -> void:
-	mode = "home"; drop(); get_viewport().disable_3d = true; hud.home()
+	mode = "home"; drop(); hud.desk.leave(); get_viewport().disable_3d = true
+	if house.has("brief") and hud.which in ["design", "result", "show", "walk"]: hud.desk.board()
+	else: hud.home()
 
 func enter(h: Dictionary) -> void:
 	if busy: return
@@ -175,6 +177,7 @@ func _set_place(p: Piece, g: Dictionary, old: Transform3D, grown := 1.0) -> void
 ## Something else in the place of the chosen piece
 func swap(key: String) -> void:
 	if not chosen: return
+	if chosen.it.get("keep", false): hud.toast("This has to stay. The client asked for it."); return
 	var old := chosen.it; var pl: String = chosen.info.place; var info: Dictionary = Cat.items.get(key, Craft.INFO.get(key, {}))
 	if info.is_empty() or info.place != pl: add(key); return
 	var i: int = house.items.find(old); if i < 0: return
@@ -202,6 +205,7 @@ func copy() -> void:
 	it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
 func remove(keep: bool) -> void:
 	if not chosen: return
+	if chosen.it.get("keep", false): hud.toast("This has to stay. The client asked for it."); return
 	var it := chosen.it; drop(); edit(func():
 		house.items.erase(it)
 		if keep: it.erase("on"); house.storage.append(it))
@@ -607,7 +611,9 @@ func design() -> void:
 	if mode == "walk" or mode == "photo" and back_mode == "walk": view = "free"; want = [cam.position - cam.global_basis.z * 2.0, head.x, clampf(head.y, -0.6, 0.2), 2.0]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = 2.0
 	body.position.y = -50; seat = null; mode = "design"
 	if me: me.visible = false; me.shade.visible = false
-	_doors(1.0); stick = -1; look_id = -1; mode = "design"; back_mode = "design"; hud.design()
+	_doors(1.0); stick = -1; look_id = -1; mode = "design"; back_mode = "design"; hud.desk.leave(); hud.design()
+## The camera at once where it is going
+func settle() -> void: eye_now = eye; wide_now = wide; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; stage.snap = true; _camera(1.0); wake()
 func photo() -> void:
 	drop(); back_mode = mode
 	if mode == "design": head = Vector2(yaw, pitch)
@@ -627,6 +633,11 @@ func leave() -> void:
 func back() -> void: # the phone's own Back button
 	if busy: return
 	if hud.close_top(): return
+	match hud.which:
+		"show": hud.desk.skip = true; return
+		"result": design(); return
+		"brief": hud.desk.board(); return
+		"board": hud.home(); return
 	match mode:
 		"photo":
 			if back_mode == "walk": mode = "walk"; hud.walk()
@@ -652,6 +663,7 @@ func _process(dt: float) -> void:
 	held += minf(dt, 0.08) # how long the finger has been down; a stutter does not make a quick tap a long one
 	if mode == "walk" or mode == "photo" and back_mode == "walk": clock += minf(dt, 0.1); wake()
 	if mode in ["design", "photo", "walk"] and not busy:
+		if hud.desk.step(dt): wake()
 		if dirty > 0: dirty -= dt; if dirty <= 0: save_now()
 		_camera(dt); _in_the_way(); _mark(); _pace(dt); hud.tick(dt)
 ## From a corner under the ceiling, a tall plant or curtain beside the camera would fill the picture: it is not drawn from there

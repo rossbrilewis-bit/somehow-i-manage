@@ -3,6 +3,9 @@ class_name Tries
 static func _it(h: Dictionary, k: String, x: float, y: float, z: float, r: float, d := {}) -> void: var i := {"id": "t%d" % h.items.size(), "key": k, "room": "living", "pos": [x, y, z], "rot": deg_to_rad(r)}; i.merge(Craft.INFO[k].set.duplicate(true) if Craft.INFO.has(k) else {}); i.merge(d, true); h.items.append(i)
 static func room(what: String) -> Dictionary:
 	if what.begins_with("whole"): return whole(what)
+	if what.begins_with("style_"): # a small home in one style, for the pictures in a brief
+		var q := Homes.make("unit"); for k in ["living", "bed", "kitchen"]: Auto.new(q, k, what.trim_prefix("style_"), 0.75, 4).furnish()
+		return q
 	var h := Demo.room(); var r: Dictionary = h.storeys[0].rooms[0]; var st: Dictionary = h.storeys[0]; h.items = h.items.filter(func(i): return i.key in ["sofa_curve"]); var w: Dictionary = r.finish.walls
 	match what:
 		"walls":

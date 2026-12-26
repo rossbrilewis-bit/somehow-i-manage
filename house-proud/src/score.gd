@@ -160,6 +160,7 @@ static func _ramp(x: float, pts: Array) -> float:
 	for i in range(1, pts.size()): if x <= pts[i][0]: return lerpf(pts[i - 1][1], pts[i][1], (x - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]))
 	return pts[-1][1]
 static var _shop := {}
+static func low(st: String) -> String: return Cat.STYLES[st] if st in ["sc", "ad"] else str(Cat.STYLES[st]).to_lower() # Art Deco and Scandinavian keep their capitals
 static func _made_in(kind: String, styles: Array) -> bool: # is there anything of this kind in the shops in that style? If not, nobody is to blame
 	for s in styles:
 		if not _shop.has(kind + s): _shop[kind + s] = Cat.items.values().any(func(i): return i.kind == kind and s in i.styles)
@@ -193,7 +194,7 @@ static func rate(h: Dictionary, job: Dictionary, was := {}, extra := []) -> Dict
 		var q := 0.0; var n := 0
 		for r in job.scope: for i in inside(h, r): if price(i) > 150.0: q += price(i); n += 1
 		q = q / maxi(n, 1); c.append({"k": "wow", "name": "Quality and wow", "s": _ramp(q, [[200.0, 1.0], [700.0, 2.6], [1300.0, 4.2], [1800.0, 5.0]]) * clampf(part * 1.1, 0.0, 1.0), "why": "Pieces cost %s on average. %s" % [UI.money(q), "It feels like luxury." if q > 1300.0 else "With no limit, they hoped for finer things."]})
-	var su := _suits(h, job); var name: String = Cat.STYLES[job.style]; c.append({"k": "style", "name": "Style", "s": _ramp(su[0], [[0.2, 0.5], [0.45, 2.0], [0.7, 3.9], [0.88, 5.0]]) * clampf(part * 1.4, 0.0, 1.0), "why": ("Just the %s home they dreamt of." if su[0] > 0.85 else "Mostly %s." if su[0] > 0.6 else "They asked for %s and see little of it.") % name.to_lower() + (" The %s belongs in another house." % str(su[1].name).to_lower() if su[1] and su[0] <= 0.85 else "")})
+	var su := _suits(h, job); c.append({"k": "style", "name": "Style", "s": _ramp(su[0], [[0.2, 0.5], [0.45, 2.0], [0.7, 3.9], [0.88, 5.0]]) * clampf(part * 1.4, 0.0, 1.0), "why": ("Just the %s home they dreamt of." if su[0] > 0.85 else "Mostly %s." if su[0] > 0.6 else "They asked for %s and see little of it.") % low(job.style) + (" The %s belongs in another house." % str(su[1].name).to_lower() if su[1] and su[0] <= 0.85 else "")})
 	var no := []; var got := 0; for w in job.needs: if met(h, w, job): got += 1
 	else: no.append(w[-1])
 	c.append({"k": "needs", "name": "What they asked for", "s": _ramp(float(got) / maxi(1, job.needs.size()), [[0.0, 0.0], [0.5, 2.2], [1.0, 5.0]]), "why": "Everything on the list is there." if no.is_empty() else "Missing: %s." % ", ".join(no).to_lower()})

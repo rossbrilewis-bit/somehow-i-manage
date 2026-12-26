@@ -25,12 +25,12 @@ static func _write(path: String, text: String) -> bool:
 func save(h: Dictionary) -> bool: h.edited = int(Time.get_unix_time_from_system()); prefs.last = h.id; keep_prefs(); return _write("%s/%s.json" % [DIR, h.id], JSON.stringify(h))
 func load_house(id: String) -> Dictionary: var d = _read("%s/%s.json" % [DIR, id]); return mend(d) if d else {}
 func list() -> Array:
-	var o := []; var seen := {}
+	var o := []; var seen := {}; Career.wake()
 	for f in DirAccess.get_files_at(DIR):
 		var id := f.get_slice(".", 0)
 		if seen.has(id) or f.get_extension() not in ["json", "bak"]: continue
 		seen[id] = true; var h := load_house(id)
-		if h: o.append({"id": id, "name": h.name, "edited": h.edited, "location": h.location, "items": h.items.size(), "style": h.style})
+		if h: o.append({"id": id, "name": h.name, "edited": h.edited, "location": h.location, "items": h.items.size(), "style": h.style, "job": h.has("brief") and Career.d.open.values().has(h.id)})
 	o.sort_custom(func(a, b): return a.edited > b.edited); return o
 func forget(id: String) -> void: # kept as .gone for a slip of the finger
 	for e in [".json", ".json.bak"]: if FileAccess.file_exists("%s/%s%s" % [DIR, id, e]): DirAccess.rename_absolute("%s/%s%s" % [DIR, id, e], "%s/%s.gone" % [DIR, id])
@@ -51,7 +51,7 @@ static func mend(h: Dictionary) -> Dictionary:
 func pack() -> String:
 	var a := []
 	for l in list(): a.append(load_house(l.id))
-	return JSON.stringify({"app": "House Proud", "v": 1, "when": Time.get_datetime_string_from_system(), "houses": a})
+	return JSON.stringify({"app": "House Proud", "v": 1, "when": Time.get_datetime_string_from_system(), "houses": a, "career": Career.d})
 func unpack(text: String) -> int: # how many came in; -1: not one of our files
 	var j := JSON.new()
 	if j.parse(text) != OK or not j.data is Dictionary: return -1
@@ -63,4 +63,5 @@ func unpack(text: String) -> int: # how many came in; -1: not one of our files
 		if not str(h.id).is_valid_filename() or str(h.id).contains("."): continue
 		if FileAccess.file_exists("%s/%s.json" % [DIR, h.id]) and JSON.stringify(load_house(h.id)) != JSON.stringify(h): h.id = "h%d_%d" % [int(Time.get_unix_time_from_system()), randi() % 100000]; h.name = str(h.name) + " (backup)"
 		if _write("%s/%s.json" % [DIR, h.id], JSON.stringify(h)): n += 1
-	return n if a.size() else -1
+	if j.data.get("career") is Dictionary: Career.bring(j.data.career)
+	return n if a.size() or j.data.has("career") else -1

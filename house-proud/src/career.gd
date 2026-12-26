@@ -6,6 +6,10 @@ static func _blank() -> Dictionary: return {"v": 1, "rep": 0.0, "done": {}, "ope
 static func wake() -> void:
 	if d: return
 	d = _blank(); var j = Store._read(PATH); if j is Dictionary: d.merge(j, true)
+## From a backup: the one with the better name stays
+static func bring(c: Dictionary) -> void:
+	wake()
+	if float(c.get("rep", 0.0)) > float(d.rep) or d.open.is_empty() and d.done.is_empty(): d = _blank(); d.merge(c, true); keep()
 static func keep() -> void: Store._write(PATH, JSON.stringify(d))
 static func level() -> int:
 	wake(); var l := 0; for i in Jobs.LEVELS.size(): if float(d.rep) >= Jobs.LEVELS[i][1]: l = i
@@ -60,7 +64,11 @@ static func invent(lv: int, from := {}) -> Dictionary:
 	while scope.size() < many: var r: Dictionary = any.call(rooms); if r.id not in scope: scope.append(r.id)
 	var style: String = any.call(Cat.STYLES.keys()); var who: String = any.call(Person.WHO); var name := "%s %s" % [any.call(FIRST), any.call(LAST)]; var k0: String = House.room(h, scope[0]).kind; var short: String = name.get_slice(" ", 0); var job: String = any.call(WORK)
 	var o := {"id": "m%d" % int(d.n), "client": name, "about": "%s, %d" % [job, g.randi_range(24, 74)], "who": who, "level": lv, "hard": g.randi_range(1, 3), "tag": "practical" if g.randf() < 0.5 else "style", "style": style, "also": [], "plan": plan, "scope": scope, "lux": clampf(0.1 + lv * 0.2 + g.randf_range(-0.1, 0.1), 0.0, 1.0), "ask": any.call(SAYS), "needs": []}
+	var glad := []; for q in d.done: if d.done[q].stars >= 4.3 and find(q) and find(q).client != from.get("client", ""): glad.append(find(q))
+	if from.is_empty() and glad and g.randf() < 0.4: # somebody who was happy comes back
+		var q: Dictionary = glad[g.randi() % glad.size()]; name = q.client; short = name.get_slice(" ", 0) if not name.begins_with("The ") else name; o.client = name; o.about = q.about; o.who = q.who; o.style = q.style; o["back"] = true
 	o["story"] = "%s %s." % [short, TELLS.get(k0, "wants a home to be proud of")]; if from: o.story += " %s said there was only one person to call: you." % from.client; o["friend"] = from.client
+	if o.has("back"): o.story = "%s has never stopped talking about what you did last time. Now there is another place, and nobody else was asked." % short
 	var pool := []
 	for r in scope: pool += _wishes(r, House.room(h, r), g)
 	while o.needs.size() < mini(1 + o.hard + scope.size() / 2, 5) and pool: var w: Array = pool.pop_at(g.randi() % pool.size()); o.needs.append(w)

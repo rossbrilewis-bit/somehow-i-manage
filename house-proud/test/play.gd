@@ -41,7 +41,9 @@ func want(s: String) -> bool: return parts.is_empty() or parts == PackedStringAr
 func light() -> void: await until(func(): return not main.stage.rig.working(), "the light settles", 240)
 
 func run() -> void:
-	await rest(5); say(main.mode == "home", "starts on the first screen"); await pic("home"); await press("New"); await rest(1); await pic("new")
+	await rest(5); say(main.mode == "home", "starts on the first screen"); await pic("home")
+	if "career" in parts: await career_part(); return done()
+	await press("New"); await rest(1); await pic("new")
 	if "house" in parts: await press("WholeHouse"); await rest(3)
 	if not await press("Furnished"): return done()
 	await rest(3); await pic("loading")
@@ -314,3 +316,14 @@ func house_part() -> void:
 	var g: Dictionary = st.shell.doors.values().filter(func(q): return q.at.distance_to(Vector3(0, 0, -3.1)) < 0.4)[0]; var l: Dictionary = g.leaves[1]; main.body.position = g.fr * Vector3((l.x0 + l.x1) * 0.5, 0.02, 1.2); await steer(0, 2.2); say(at_plan("") == "" and main.body.position.z < -3.3, "out through the ranch slider onto the deck (%.1f)" % main.body.position.z); await pic("walk_deck")
 	await steer(0, 3.4); var gy := st.world.garden.up(main.body.position.x, main.body.position.z); say(main.body.position.z < -7.0 and absf(main.body.position.y - gy) < 0.35, "onto the grass (%.2f m, the ground is at %.2f)" % [main.body.position.y, gy]); await steer(180, 0.3); await pic("walk_garden")
 	await press("Decorate"); await rest(4); say(st.shell.doors.values().all(func(q): return q.k == 0.0), "every door is shut again")
+
+## The career: take a job, furnish the room, show it, and see the stars and the board
+func career_part() -> void:
+	Career.d = {}; Career.wake(); await press("Career"); await rest(3); say(main.hud.which == "board" and find("Job_tess") != null, "the board shows the clients"); await pic("board"); await press("Job_tess"); await rest(3); say(main.hud.which == "brief", "the brief opens"); await pic("brief"); main.back(); await rest(2); say(main.hud.which == "board", "Back goes to the board"); await press("Job_tess"); await rest(2); await press("TakeJob")
+	await until(func(): return main.mode == "design" and not main.busy, "the client's home opens", 300); say(main.house.get("job", "") == "tess", "it is the right home"); say(find("Tracker") != null and "of $10,000" in find("Tracker").text, "the money shows: " + find("Tracker").text.strip_edges()); await press("Tracker"); await rest(3); say(find("Work") != null, "the list opens"); await pic("work")
+	var cut: Dictionary = main.house.split; say(absf(float(cut.room) - 10000.0) < 1.0, "all the money is for the one room"); await press("LessMoneyForThisRoom"); await rest(2); say(float(main.house.split.room) == 9600.0, "money can be moved (%s)" % main.house.split.room); await press("MoreMoneyForThisRoom"); await rest(2); await press("HandOver"); await rest(3); say(find("KeepWorking") != null, "an empty room is not shown by accident"); await press("KeepWorking"); await rest(2)
+	main.edit(func(): Auto.new(main.house, "room", "sc", 0.1).furnish(); Pupil.help(main.house, main.house.brief)); await until(func(): return not main.stage.rig.working(), "the room is furnished", 200); await rest(3); if not find("Work"): await press("Tracker"); await rest(3)
+	await pic("work_done"); await press("HandOver"); await rest(6); say(main.hud.which == "show" and find("Says") and find("Says").visible, "the client walks round and speaks"); say(main.hud.desk.guest and main.hud.desk.guest.visible, "and stands in the room"); await pic("show")
+	await press("Skip"); await until(func(): return main.hud.which == "result", "the stars", 30); await rest(80); var st: float = main.hud.desk.last.stars; say(st >= 3.5, "good work gets good stars (%.1f)" % st); say(Career.best("tess") == st and Career.d.rep > 0.0, "the stars and the name are kept (%.1f)" % Career.d.rep); await pic("result"); await press("KeepImproving"); await rest(3); say(main.hud.which == "design" and find("Tracker") != null, "the work can go on")
+	await press("WalkAround"); await rest(10); say(main.hud.desk.guest.visible, "the client lives there now"); await pic("lives"); await press("Decorate"); await rest(3); main.leave(); await until(func(): return main.hud.which == "board", "back at the board", 30); await rest(3); say(Career.board().done.size() == 1, "the job is among the finished"); await pic("board_after"); main.back(); await rest(3); say(main.hud.which == "home" and Store.list().any(func(q): return q.job), "the first screen again")
+	var text: String = Store.pack(); var rep: float = Career.d.rep; Career.d = {}; DirAccess.remove_absolute(Career.PATH); DirAccess.remove_absolute(Career.PATH + ".bak"); Career.wake(); say(Career.d.rep == 0.0, "a phone without a career"); Store.unpack(text); say(Career.d.rep == rep and Career.best("tess") == st, "a backup brings it back"); Career.d = {}; Career.wake(); say(Career.d.rep == rep, "and it is written down"); say(Desk.locked({"brief": {"needs": []}}, "clock_tall") != "" and Desk.locked({}, "clock_tall") == "", "rare pieces wait for a better name, but only in the career")

@@ -6,7 +6,9 @@ const T_WALLS := 5; const T_OPEN := 6; const T_STORE := 7
 const HOURS := {"morning": "sunrise", "day": "sun", "evening": "sunset", "night": "moon"}
 var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"; var unit := 0; var whole := true; var room_kind := "living"; var cams: PanelContainer; var plan_: PanelContainer; var b_rooms: Button; var b_cam: Button; var b_reset: Button; var meas: PanelContainer; var mixing := false
 
+var desk: Desk
 func _ready() -> void:
+	desk = Desk.new(self)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; theme = UI.theme(); shade = TextureRect.new(); shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT); shade.mouse_filter = MOUSE_FILTER_IGNORE; shade.stretch_mode = TextureRect.STRETCH_SCALE; shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shade.visible = false; add_child(shade)
 	ring = Control.new(); ring.set_anchors_and_offsets_preset(PRESET_FULL_RECT); ring.mouse_filter = MOUSE_FILTER_IGNORE; ring.draw.connect(_ring); add_child(ring); safe.set_anchors_and_offsets_preset(PRESET_FULL_RECT); safe.mouse_filter = MOUSE_FILTER_IGNORE; add_child(safe); page.mouse_filter = MOUSE_FILTER_IGNORE; safe.add_child(page); over.set_anchors_and_offsets_preset(PRESET_FULL_RECT); over.mouse_filter = MOUSE_FILTER_IGNORE; add_child(over); get_viewport().size_changed.connect(_edges); _edges()
 func _edges() -> void: # clear of the camera hole and the rounded corners
@@ -25,6 +27,8 @@ func home() -> void:
 	var left := UI.sheet(30, 24); left.name = "Welcome"; left.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE); left.custom_minimum_size.x = 440; page.add_child(left); var c := UI.col(6); left.add_child(c); c.add_child(UI.label("House Proud", 58, UI.INK, UI.serif)); var sub := UI.label("Fernhill, Queenstown", 19, UI.SOFT); c.add_child(sub); var gap := Control.new(); gap.size_flags_vertical = SIZE_EXPAND_FILL; gap.mouse_filter = MOUSE_FILTER_IGNORE; c.add_child(gap)
 	var l: Array = Store.list(); var b1: Button
 	if l: b1 = UI.pill("Carry on with " + str(l[0].name).left(22), func(): main.enter(Store.load_house(l[0].id)), true, "", 60); b1.name = "CarryOn"; c.add_child(b1)
+	var b0 := UI.pill("Career", desk.board, false, "star", 60); b0.name = "Career"; c.add_child(b0)
+	l = l.filter(func(q): return not q.job)
 	var b2 := UI.pill("Decorate a new room", func(): ask_new(), l.is_empty(), "", 60); b2.name = "New"; c.add_child(b2); var r := UI.row(8); c.add_child(r); r.add_child(UI.pill("Backup", ask_backup, false, "save")); r.add_child(UI.pill("Settings", ask_settings, false, "settings"))
 	if l:
 		var right := UI.scroll(); right.anchor_left = 0; right.anchor_right = 1; right.anchor_bottom = 1; right.offset_left = 470; right.name = "Houses"; page.add_child(right); var g := HFlowContainer.new(); g.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 14); g.mouse_filter = MOUSE_FILTER_PASS; right.add_child(g)
@@ -101,13 +105,16 @@ func design() -> void:
 	var rail := UI.sheet(5, 34); pin(rail, 1, 1); rail.name = "Rail"; page.add_child(rail); var rv := UI.col(2); rail.add_child(rv)
 	for i in TABS.size(): var b := UI.round(TABS[i][0], TABS[i][1], func(): open_tab(-1 if tab == i else i), 56); b.name = "Kitchen" if i == 2 else b.name; rv.add_child(b); tabs.append(b)
 	refresh()
+	desk.start_work()
 ## The list of camera angles, under its button. It stays open, so that tapping "Corner view" again goes on to the next corner.
 func _cams() -> void:
+	desk.close()
 	if cams and is_instance_valid(cams): close_cams(); return
 	close_pop(); close_rooms(); if tab >= 0: open_tab(-1)
 	cams = UI.sheet(8, 22); cams.name = "Cameras"; pin(cams, 1, 0, 0, 70); page.add_child(cams); views()
 ## The floor plan: tap a room to go there
 func _rooms() -> void:
+	desk.close()
 	if plan_ and is_instance_valid(plan_): close_rooms(); return
 	close_pop(); close_cams(); if tab >= 0: open_tab(-1)
 	plan_ = UI.sheet(14, 22); plan_.name = "Rooms"; pin(plan_, 1, 0, 0, 70); page.add_child(plan_); var c := UI.col(10); plan_.add_child(c); var r: Rect2 = main.bounds(); var k := minf(520.0 / r.size.x, 300.0 / r.size.y); var m := Plan.new(); m.name = "Plan"; m.main = main; m.k = k; m.lo = r.position; m.custom_minimum_size = r.size * k; m.size_flags_horizontal = SIZE_SHRINK_CENTER; c.add_child(m); var q := UI.row(8); c.add_child(q)
@@ -170,7 +177,7 @@ func _hours() -> void: for t in hours: UI.lit(hours[t], main.house.time == t); v
 func quiet(on: bool) -> void: page.modulate.a = 0.25 if on else 1.0 # while a piece is being dragged
 func refresh() -> void:
 	if which != "design" or not b_undo: return
-	b_undo.disabled = main.past.is_empty(); b_redo.disabled = main.future.is_empty(); b_undo.modulate.a = 0.45 if b_undo.disabled else 1.0; b_redo.modulate.a = 0.45 if b_redo.disabled else 1.0; _hours()
+	b_undo.disabled = main.past.is_empty(); b_redo.disabled = main.future.is_empty(); b_undo.modulate.a = 0.45 if b_undo.disabled else 1.0; b_redo.modulate.a = 0.45 if b_redo.disabled else 1.0; _hours(); desk.tick()
 	if main.view == "out" and tab >= 0 and tab not in [T_WALLS, T_OPEN]: open_tab(-1); return
 	for i in tabs.size(): tabs[i].visible = main.view != "out" or i in [T_WALLS, T_OPEN]; UI.lit(tabs[i], i == tab); for q in ["normal", "hover", "pressed"]: tabs[i].get_theme_stylebox(q).shadow_size = 0
 	_tools()
@@ -423,6 +430,7 @@ func _swap(p: Piece) -> void:
 	var k: String = p.info.kind; swapping = p.it.id
 	for i in TABS.size(): if k in TABS[i][2]: open_tab(i, true); kind = k; _fill(); return
 func _take(k: String) -> void: # a tap in the catalogue
+	var no := Desk.locked(main.house, k); if no: toast("The shops keep this for %s and up." % no); return
 	if not swapping or not main.chosen or main.chosen.it.id != swapping: swapping = ""; main.add(k); return
 	main.swap(k)
 	if tools and is_instance_valid(tools): tools.set_meta("for", "")
@@ -453,6 +461,7 @@ func _swatches(does: Callable, wide := 10, now := "") -> Control:
 # ---- the catalogue
 func open_tab(i: int, keep := false) -> void:
 	tab = i; close_pop(); close_cams(); close_rooms(); mixing = false
+	if i >= 0: desk.close()
 	if not keep: swapping = ""
 	if drawer: page.remove_child(drawer); drawer.queue_free(); drawer = null
 	if i < 0: main.stage.shell.mark(""); refresh(); return
@@ -490,6 +499,7 @@ func _fill() -> void:
 			g.add_child(_ware(k, it.name, UI.money(it.price), _thumb(k), "")); n += 1
 		if n == 0: _say(body, "Nothing in this style yet. Try All styles.")
 func _ware(k: String, name: String, under: String, pic: Texture2D, ic: String) -> Button:
+	var no := Desk.locked(main.house, k); if no: under = "When " + no
 	var b := Button.new(); b.custom_minimum_size = Vector2(118, 158); b.focus_mode = FOCUS_NONE; b.mouse_filter = MOUSE_FILTER_PASS; UI.skin(b, Color("#f1f0ec"), 12); b.name = "Add_" + k; b.pressed.connect(func(): _take(k)); var t := TextureRect.new(); t.texture = pic if pic else UI.icon(ic, 40) if ic else null; t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if pic else TextureRect.STRETCH_KEEP_CENTERED; t.position = Vector2(5, 4); t.size = Vector2(108, 106); t.mouse_filter = MOUSE_FILTER_IGNORE; b.add_child(t)
 	var l := UI.label(name, 14, UI.INK); l.position = Vector2(8, 111); l.size = Vector2(102, 20); l.clip_text = true; l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; b.add_child(l); var m := UI.label(under, 13, UI.SOFT); m.position = Vector2(8, 131); b.add_child(m); return b
 func _store() -> void:
@@ -592,7 +602,7 @@ func _finish(fin: Dictionary) -> void:
 
 # ---- walking and photographs
 func walk() -> void:
-	_wipe("walk"); var l := UI.row(); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("armchair", "Decorate", main.design)); var r := UI.row(); pin(r, 1, 0); page.add_child(r); r.add_child(UI.round("camera", "Photo", main.photo))
+	desk.at_home(); _wipe("walk"); var l := UI.row(); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("armchair", "Decorate", main.design)); var r := UI.row(); pin(r, 1, 0); page.add_child(r); r.add_child(UI.round("camera", "Photo", main.photo))
 	if main.third: r.add_child(UI.round("user-round", "Change person", main.someone_else))
 	r.add_child(UI.round("eye" if main.third else "person-standing", "Through your eyes" if main.third else "See yourself", main.outside_me)); var hint := "Drag on the left to walk, on the right to look. Tap a seat to sit down, or a lamp to switch it."
 	if main.seat: var b := UI.pill("Stand up", main.stand_up, true, "person-standing", 56); pin(b, 0.5, 1); page.add_child(b)
@@ -604,6 +614,7 @@ func close_top() -> bool: # Back closes the topmost thing first
 	if close_pop(): return true
 	if close_cams(): return true
 	if close_rooms(): return true
+	if desk.close(): return true
 	if tab >= 0: open_tab(-1); return true
 	return false
 func stick_show(a: Vector2, v: Vector2) -> void: stick_n = a; stick_v = v; ring.queue_redraw()
