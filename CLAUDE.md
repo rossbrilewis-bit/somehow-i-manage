@@ -132,6 +132,11 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Anything turned a little in every picture must be turned about an axis exactly 1 long.** In Last Ups it was 1.02, so the ball stretched with each picture: fine at first, a white blade across the field after a game. Look at pictures from the end of a game, not only the start, and check that round things are still round (`built` in `last-ups/test/play.cjs`).
 
+**Check who is playing, not only that the game can be won.** Last Ups went out with the computer batting and pitching for the owner in all 36 career events: the career never marked the player's side as theirs. Every check passed, because the pretend player moved the bat directly and the test on the screen counted the computer's win as its own.
+- In every mode, do nothing for a minute: nothing may be thrown or swung for you. Then play it to the end and count that every turn was yours (`yours` in `last-ups/test/run.ts`).
+- Play each kind of event with a finger on the glass, on the emulator as well (`yours` in `last-ups/test/play.cjs`).
+- Run a new test against the broken version first. It has to fail there.
+
 **Two messages in one place: the last one wins.** "Desk left" was wiped off at once by "You pitch to the computer". Say the important one last, and have a test wait for its words.
 
 **Cap an inning, a round or a turn that skill can stretch.** Two good players could bat all day in Last Ups. A test with players who never miss found it: 36 runs and still the first inning.
