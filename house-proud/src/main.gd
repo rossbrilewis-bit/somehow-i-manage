@@ -16,8 +16,10 @@ func home() -> void:
 func enter(h: Dictionary) -> void:
 	if busy: return
 	busy = true; house = h; past.clear(); future.clear(); mode = "loading"; hud.show_loading(h.name); await get_tree().process_frame; _start_view(); await stage.open(h)
-	while stage.rig.last_pass < 1: await get_tree().process_frame; hud.loading(0.68 + 0.27 * stage.rig.g.pass_count() / 5.0, "Working out the light")
-	get_viewport().disable_3d = false; hud.loading(0.97, "Opening the curtains")
+	var all := maxi(1, Cat.left()); var was_packed: int = Cat.packed
+	while stage.rig.last_pass < 1 or Cat.left() > 0:
+		await get_tree().process_frame; hud.loading(0.62 + 0.24 * (1.0 - float(Cat.left()) / all) + 0.1 * minf(1.0, stage.rig.g.pass_count() / 4.0), "Preparing the materials. This is only slow the first time." if Cat.packed - was_packed > 3 and Cat.left() > 0 else "Working out the light")
+	get_viewport().disable_3d = tests; hud.loading(0.97, "Opening the curtains")
 	for i in 5: await get_tree().process_frame # the first pictures are drawn behind the loading screen
 	mode = "design"; busy = false; hud.design(); save_now()
 func _start_view() -> void:
@@ -206,7 +208,9 @@ func photo() -> void:
 func shoot() -> void:
 	hud.visible = false
 	for i in 3: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; var im := Glow.grab(get_viewport().get_texture().get_image()); hud.visible = true; hud.flash(); var name := "HouseProud_%s.jpg" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_"); var dir := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES) + "/House Proud"
+	await RenderingServer.frame_post_draw; var im := Glow.grab(get_viewport().get_texture().get_image()); hud.visible = true; hud.flash(); var name := "HouseProud_%s.jpg" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_"); var dir := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES)
+	if dir.length() < 4: dir = OS.get_user_data_dir() + "/gallery"
+	dir += "/House Proud"
 	if DirAccess.make_dir_recursive_absolute(dir) != OK or im.save_jpg(dir + "/" + name, 0.95) != OK: DirAccess.make_dir_recursive_absolute("user://photos"); im.save_jpg("user://photos/" + name, 0.95); hud.toast("Photo kept inside the game: the gallery refused it.")
 	else: hud.toast("Photo saved to your gallery")
 func snapshot() -> void: # the little picture on the first screen
@@ -241,6 +245,7 @@ func _process(dt: float) -> void:
 		if dirty > 0: dirty -= dt; if dirty <= 0: save_now()
 		_camera(dt); _pace(dt); hud.tick(dt)
 func _camera(dt: float) -> void:
+	if dt < 1.0: dt = minf(dt, 0.1)
 	if mode == "walk" or mode == "photo" and back_mode == "walk":
 		var e: Vector3
 		if seat and is_instance_valid(seat): e = seat.transform * Vector3(0, 0, 0.05); e.y = seat.position.y + SEAT[seat.info.kind]

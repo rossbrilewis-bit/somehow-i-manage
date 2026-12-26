@@ -14,8 +14,8 @@ func open(h: Dictionary) -> void:
 	pieces.clear(); house = {}; step.emit(0.03, "Opening the view"); await _rest(); world.open(h.location); step.emit(0.18, "Building the walls"); await _rest(); shell.build(h); house = h; rig.first = true; snap = true; var n := 0; var last := Time.get_ticks_msec()
 	for i in h.items:
 		_add(i); n += 1
-		if Time.get_ticks_msec() - last > 60: step.emit(0.25 + 0.4 * n / h.items.size(), "Bringing in the furniture"); await _rest(); last = Time.get_ticks_msec()
-	step.emit(0.66, "Working out the light"); await _rest(); time(h.time)
+		if Time.get_ticks_msec() - last > 60: step.emit(0.25 + 0.3 * n / h.items.size(), "Bringing in the furniture"); await _rest(); last = Time.get_ticks_msec()
+	step.emit(0.58, "Working out the light"); await _rest(); time(h.time)
 func _rest() -> void: await get_tree().process_frame
 ## Makes the room match the saved house again, touching only what differs. Used by every edit, and by undo.
 func sync(h: Dictionary) -> void:
@@ -68,7 +68,7 @@ func _expose(dt: float) -> void:
 	check -= dt
 	if check <= 0 and cam and not pending:
 		check = 0.25; var s := get_viewport().get_visible_rect().size; var eye := eye_for(); var e := rig.g.view_light(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 220); var d: Dictionary = World.TOD[house.time]
-		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright; bal_want = clampf(pow(0.37 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.08, 1.0)
+		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright; bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.08, 1.0)
 		var t := rig.g.view_tint(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 160); var w: float = {"morning": 0.62, "day": 0.82, "evening": 0.55, "night": 0.6}[house.time]; wb_want = Vector3(pow(t.r, -w), pow(t.g, -w), pow(maxf(t.b, 0.05), -w)); wb_want /= wb_want.dot(Vector3(0.2126, 0.7152, 0.0722))
 		if e <= 0: lens_want = 0.25 / d.sky * bright; bal_want = 1.0
 	var k := 1.0 if snap else 1.0 - exp(-dt * 3.0); var a := lerpf(log(lens), log(lens_want), k); var b := lerpf(log(bal), log(bal_want), k)

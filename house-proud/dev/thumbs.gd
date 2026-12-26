@@ -19,7 +19,7 @@ func _ready() -> void:
 		var b := Basis.from_euler(ang); var need := 0.0
 		for q in 8: var p := b.inverse() * (Vector3(lo.x if q & 1 else hi.x, lo.y if q & 2 else hi.y, lo.z if q & 4 else hi.z) - mid); need = maxf(need, maxf(absf(p.x), absf(p.y)) * 1.12 / tan(deg_to_rad(10)) + p.z)
 		c.global_transform = Transform3D(b, mid + b.z * need); c.near = need * 0.1; c.far = need * 6; rig.first = true; rig.ask(false)
-		while rig.working(): await get_tree().process_frame
+		while rig.working() or Cat.left() > 0: await get_tree().process_frame
 		await get_tree().process_frame; v.render_target_update_mode = SubViewport.UPDATE_ONCE; await get_tree().process_frame; await RenderingServer.frame_post_draw; var im := v.get_texture().get_image(); im.convert(Image.FORMAT_RGBH if false else im.get_format())
 		im.linear_to_srgb() if im.get_format() == Image.FORMAT_RGB8 and false else null
 		im.resize(224, 224, Image.INTERPOLATE_LANCZOS); im.save_jpg("%s/%s.jpg" % [a[0], k], 0.9)

@@ -1,8 +1,8 @@
 extends Node
 # Plays the real app with made-up fingers and looks at what happened. gdx --path . res://test/play.tscn --resolution 1386x640 -- <where to put pictures> [words to choose parts]
-var main: Main; var out := ""; var bad := 0; var n := 0; var parts := []
+var main: Main; var out := ""; var bad := 0; var n := 0; var parts := PackedStringArray()
 func _ready() -> void:
-	var a := OS.get_cmdline_user_args(); out = a[0]; parts = a.slice(1); main = load("res://src/main.tscn").instantiate(); main.tests = true; add_child(main); run()
+	var a := OS.get_cmdline_user_args(); out = a[0]; parts = a.slice(1); main = load("res://src/main.tscn").instantiate(); main.tests = true; add_child(main); main.level = 0; main._level(); get_viewport().msaa_3d = Viewport.MSAA_DISABLED; get_viewport().scaling_3d_scale = 1.0; run()
 func say(ok: bool, what: String) -> void:
 	n += 1; print("%s %s (%.1f s)" % ["ok    " if ok else "FAILED", what, Time.get_ticks_msec() / 1000.0])
 	if not ok: bad += 1
@@ -14,7 +14,9 @@ func until(f: Callable, what: String, secs := 60.0) -> bool:
 		if Time.get_ticks_msec() - t > secs * 1000: say(false, what + " (gave up after %d s; mode %s, passes %d)" % [secs, main.mode, main.stage.rig.g.pass_count()]); return false
 		await get_tree().process_frame
 	return true
-func pic(name: String) -> void: await rest(2); await RenderingServer.frame_post_draw; Glow.grab(get_viewport().get_texture().get_image()).save_png("%s/%s.png" % [out, name])
+func pic(name: String) -> void: # the room is only drawn for pictures: without a graphics chip each one takes seconds
+	if "quick" in parts: return
+	var v := get_viewport(); v.disable_3d = main.mode in ["home", "loading"]; await rest(3); await RenderingServer.frame_post_draw; Glow.grab(v.get_texture().get_image()).save_png("%s/%s.png" % [out, name]); v.disable_3d = true
 func finger(at: Vector2, down: bool, i := 0) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = at * scale(); e.pressed = down; Input.parse_input_event(e)
 func slide(from: Vector2, to: Vector2, i := 0) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = to * scale(); e.relative = (to - from) * scale(); Input.parse_input_event(e)
 func scale() -> float: return DisplayServer.window_get_size().x / get_viewport().get_visible_rect().size.x
@@ -31,7 +33,7 @@ func press(name: String) -> bool:
 	if not s.encloses(r.grow(-2)): say(false, "%s is off the screen at %s" % [name, r]); return false
 	await tap(r.get_center()); return true
 func where(p: Piece, up := 0.5) -> Vector2: return main.cam.unproject_position(p.global_transform * (p.box.position + p.box.size * Vector3(0.5, up, 0.5)))
-func want(s: String) -> bool: return parts.is_empty() or s in parts
+func want(s: String) -> bool: return parts.is_empty() or parts == PackedStringArray(["quick"]) or s in parts
 func light() -> void: await until(func(): return not main.stage.rig.working(), "the light settles", 90)
 
 func run() -> void:
@@ -39,7 +41,7 @@ func run() -> void:
 	if not await press("Furnished"): return done()
 	await rest(3); await pic("loading")
 	if not await until(func(): return main.mode == "design", "the room opens", 100): return done()
-	say(true, "the room opens"); await rest(4); await light(); await rest(10); await pic("design"); main._pace(0.0)
+	say(true, "the room opens"); get_viewport().disable_3d = true; await rest(4); await light(); await rest(10); await pic("design"); main._pace(0.0)
 	if want("edit"): await edit_part()
 	if want("time"): await time_part()
 	if want("walk"): await walk_part()
@@ -49,7 +51,7 @@ func done() -> void: print("%d checks, %d failed" % [n, bad]); get_tree().quit(1
 
 func edit_part() -> void:
 	var y: float = main.want[1]; await drag(Vector2(500, 330), Vector2(620, 330)); say(absf(main.want[1] - y) > 0.3, "one finger turns the view"); await drag(Vector2(620, 330), Vector2(500, 330)); await rest(20); say(main.chosen == null, "turning the view chooses nothing")
-	await press("Furniture"); await rest(4); await pic("drawer"); say(find("Drawer") != null, "the catalogue opens"); var had: int = main.house.items.size(); await press("Add_chair_pod"); await rest(6); say(main.house.items.size() == had + 1 and main.chosen != null, "a tap in the catalogue brings a chair"); var id: String = main.chosen.it.id if main.chosen else ""; await rest(10); await pic("added")
+	await press("Furniture"); await rest(4); await pic("drawer"); say(find("Drawer") != null, "the catalogue opens"); var had: int = main.house.items.size(); await press("Armchairs"); await rest(3); await press("Add_chair_pod"); await rest(6); say(main.house.items.size() == had + 1 and main.chosen != null, "a tap in the catalogue brings a chair"); var id: String = main.chosen.it.id if main.chosen else ""; await rest(10); await pic("added")
 	if id:
 		main.hud.open_tab(-1); await rest(3); var p: Piece = main.stage.pieces[id]; var was := p.position; var at := where(p); await drag(at, at + Vector2(-150, 40), 10); p = main.stage.pieces[id]; say(p.position.distance_to(was) > 0.3, "a finger drags it: %.2f m" % p.position.distance_to(was)); var now := p.position
 		var r: float = p.it.rot; await press("TurnLeft"); say(absf(p.it.rot - r) > 0.2, "it turns"); await press("Colour"); await rest(2); await pic("colour"); main.hud.close_pop(); await press("Copy"); say(main.house.items.size() == had + 2, "copy makes another"); await press("Remove"); say(main.house.items.size() == had + 1, "remove takes it away"); await press("Undo"); say(main.house.items.size() == had + 2, "undo brings it back"); await press("Redo"); say(main.house.items.size() == had + 1, "redo takes it away again"); for i in 3: await press("Undo")

@@ -31,7 +31,7 @@ static func label(s: String, size := 18, c := INK, f: Font = null) -> Label:
 	return l
 ## A round button with a picture on it. 60 units are 13 mm on the owner's phone... enough for a thumb.
 static func round(name: String, tip: String, does: Callable, size := 58, on := false) -> Button:
-	var b := Button.new(); b.custom_minimum_size = Vector2(size, size); b.icon = icon(name, 26, Color.WHITE if on else INK); b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.tooltip_text = tip; b.accessibility_name = tip; skin(b, GREEN if on else PAPER, size / 2, Color.WHITE if on else INK, 6); b.pressed.connect(does); b.focus_mode = Control.FOCUS_NONE; b.set_meta("icon", name); b.name = tip.to_pascal_case(); return b
+	var b := Button.new(); b.custom_minimum_size = Vector2(size, size); b.icon = icon(name, 26, Color.WHITE if on else INK); b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER; b.tooltip_text = tip; b.accessibility_name = tip; skin(b, GREEN if on else PAPER, size / 2, Color.WHITE if on else INK, 6); b.pressed.connect(does); b.focus_mode = Control.FOCUS_NONE; b.set_meta("icon", name); b.name = tip.replace(",", "").to_pascal_case(); return b
 static func lit(b: Button, on: bool) -> void: # shows a round button as chosen, without moving it
 	skin(b, GREEN if on else PAPER, int(b.custom_minimum_size.y / 2), Color.WHITE if on else INK, 6); b.icon = icon(b.get_meta("icon"), 26, Color.WHITE if on else INK)
 static func skin(b: Button, c: Color, r: int, ink := INK, shade := 0, line := Color(0, 0, 0, 0), pad := 0) -> void:

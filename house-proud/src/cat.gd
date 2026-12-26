@@ -12,7 +12,41 @@ func _init() -> void:
 	for f in d.finishes: finishes[f.key] = f
 	paint = d.paint; sets = d.sets
 
-func pic(path: String) -> Texture2D: return load(path) if ResourceLoader.exists(path) else null
+## Pictures travel as small WebP files. The first time one is needed the phone turns it into ASTC, which its graphics chip draws straight from,
+## and keeps that for next time. Until it is ready the texture is one plain colour, so nothing ever waits for it but the loading screen.
+const PACK := 1 # raise this when the way pictures are kept changes
+var _pics := {}; var _done := []; var _lock := Mutex.new(); var _jobs := {}; var asked := 0; var packed := 0; var astc := OS.has_feature("mobile") and RenderingServer.has_os_feature("astc"); var box := OS.get_cache_dir() + "/house-proud-pictures"
+func pic(path: String) -> Texture2D:
+	if path.ends_with(".jpg"): return load(path) if ResourceLoader.exists(path) else null
+	if _pics.has(path): return _pics[path]
+	if not FileAccess.file_exists(path): return null
+	var im := Image.create(4, 4, false, Image.FORMAT_RGBA8); im.fill(Color(0.5, 0.5, 1.0) if path.contains("_n.") else Color(1, 0.75, 0) if path.contains("_r.") else Color(0.6, 0.58, 0.55)); var t := ImageTexture.create_from_image(im); _pics[path] = t; asked += 1
+	_jobs[path] = WorkerThreadPool.add_task(_fetch.bind(path), false, "picture"); return t
+func left() -> int: return _jobs.size()
+func _fetch(path: String) -> void: # on another thread
+	var im := make(path); _lock.lock(); _done.append([path, im]); _lock.unlock()
+func make(path: String, always := false) -> Image:
+	var b := FileAccess.get_file_as_bytes(path); var kept := "%s/%s_%d_%d.astc" % [box, path.get_file().get_basename(), b.size(), PACK]
+	if astc and not always and FileAccess.file_exists(kept):
+		var f := FileAccess.open(kept, FileAccess.READ); var w := f.get_32(); var h := f.get_32(); var n := f.get_32(); var d := f.get_buffer(n)
+		if d.size() == n and n > 0 and f.get_32() == 0x4b4f: return Image.create_from_data(w, h, true, Image.FORMAT_ASTC_4x4, d)
+	var im := Image.new()
+	if (im.load_png_from_buffer(b) if path.ends_with(".png") else im.load_webp_from_buffer(b)) != OK: push_error("bad picture " + path); return Image.create(4, 4, false, Image.FORMAT_RGBA8)
+	im.convert(Image.FORMAT_RGBA8)
+	if not astc and not always:
+		if im.get_width() > 4096: im.resize(im.get_width() / 2, im.get_height() / 2, Image.INTERPOLATE_BILINEAR)
+		im.generate_mipmaps(); return im
+	im.resize_to_po2(false, Image.INTERPOLATE_BILINEAR); im.generate_mipmaps(path.contains("_n.")); im = Glow.pack(im, path.contains("_a."), OS.get_processor_count() if im.get_width() >= 4096 else 1); packed += 1
+	if not always and im.get_format() == Image.FORMAT_ASTC_4x4:
+		DirAccess.make_dir_recursive_absolute(box); var f := FileAccess.open(kept + ".new", FileAccess.WRITE) # a full phone only means doing it again next time
+		if f: var d := im.get_data(); f.store_32(im.get_width()); f.store_32(im.get_height()); f.store_32(d.size()); f.store_buffer(d); f.store_32(0x4b4f); f.close(); DirAccess.rename_absolute(kept + ".new", kept)
+	return im
+func _process(_dt: float) -> void: # hands a few finished pictures to the graphics chip with each frame
+	var t := Time.get_ticks_usec()
+	while _jobs and Time.get_ticks_usec() - t < 6000:
+		_lock.lock(); var d: Array = _done.pop_front() if _done else []; _lock.unlock()
+		if d.is_empty(): return
+		WorkerThreadPool.wait_for_task_completion(_jobs[d[0]]); _jobs.erase(d[0]); (_pics[d[0]] as ImageTexture).set_image(d[1])
 
 ## The shape of a piece of furniture: {head, surf: [arrays], mesh: [ArrayMesh]}
 func model(key: String, folder := "items") -> Dictionary:

@@ -14,7 +14,6 @@ def imp(f, mode, hq=False, normal=False, mip=True, hdr=0, limit=0):
     if not os.path.exists(p) or f"compress/mode={mode}\n" not in open(p).read() or f"compress/high_quality={str(hq).lower()}" not in open(p).read(): open(p, "w").write(t)
 for f in glob.glob(H + "/assets/**/*", recursive=True):
     b = os.path.basename(f)
-    if f.endswith(".webp"): imp(f, 2, not b.endswith("_r.webp"), b.endswith("_n.webp") and "/land/" not in f)
-    elif f.endswith("_s.png"): imp(f, 2, True)
+    if f.endswith((".webp", ".png")): open(f + ".import", "w").write('[remap]\n\nimporter="keep"\n') # shipped as they are; the phone makes its own copies (Cat.make)
     elif f.endswith(".hdr"): imp(f, 3, mip="env" in b)
     elif f.endswith(".jpg") : imp(f, 1, mip=False)

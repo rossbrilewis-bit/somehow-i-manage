@@ -78,7 +78,7 @@ func fade_over() -> void: # the last picture melts into the new hour
 	shade.modulate.a = 1.0; shade.visible = true; m.set_shader_parameter("k", 1.0); var t := create_tween(); t.tween_interval(0.1); t.tween_method(func(x): m.set_shader_parameter("k", x), 1.0, 0.0, 0.7); t.tween_callback(func(): shade.visible = false; shade.texture = null)
 func flash() -> void: var c := ColorRect.new(); c.color = Color.WHITE; c.set_anchors_and_offsets_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE; add_child(c); var t := create_tween(); t.tween_property(c, "color:a", 0.0, 0.35); t.tween_callback(c.queue_free)
 func toast(s: String) -> void:
-	if toast_l: toast_l.queue_free()
+	if toast_l: remove_child(toast_l); toast_l.queue_free()
 	toast_l = PanelContainer.new(); toast_l.add_theme_stylebox_override("panel", UI.box(UI.INK, 20, 14)); toast_l.mouse_filter = MOUSE_FILTER_IGNORE; toast_l.add_child(UI.label(s, 17, Color.WHITE)); toast_l.name = "Toast"; pin(toast_l, 0.5, 0.0, 0, 92); add_child(toast_l)
 	if tw: tw.kill()
 	tw = create_tween(); tw.tween_interval(2.6); tw.tween_property(toast_l, "modulate:a", 0.0, 0.4)

@@ -6,7 +6,7 @@ func _ready() -> void:
 		s.time(t); t0 = Time.get_ticks_msec()
 		var q := a[3].split(";"); var f := q[0].split(","); c.position = Vector3(float(f[0]), float(f[1]), float(f[2])); c.rotation_degrees = Vector3(float(f[4]), float(f[3]), 0); c.fov = float(f[5]); get_viewport().get_camera_3d()
 		get_viewport().disable_3d = true
-		while s.rig.working(): await get_tree().process_frame
+		while s.rig.working() or Cat.left() > 0: await get_tree().process_frame
 		await get_tree().process_frame; print(t, " baked in ", Time.get_ticks_msec() - t0, " ms, last pass ", s.rig.g.pass_ms(), " ms"); get_viewport().disable_3d = false
 		for v in q.size():
 			f = q[v].split(","); c.position = Vector3(float(f[0]), float(f[1]), float(f[2])); c.rotation_degrees = Vector3(float(f[4]), float(f[3]), 0); c.fov = float(f[5]); s.check = 0; s.snap = true; await get_tree().process_frame; s.snap = true; s._probes(); for i in 2: await get_tree().process_frame
@@ -15,4 +15,5 @@ func _ready() -> void:
 				for i in 2: await get_tree().process_frame
 				await RenderingServer.frame_post_draw; Glow.grab(get_viewport().get_texture().get_image()).save_png("%s_%s_%d%s.png" % [a[0], t, v, "" if looks.size() == 1 else "_" + str(lk)])
 			print("  lens %.2f balance %.2f" % [s.lens, s.bal])
+	if "mirror" in a: for p in s.pieces.values(): if p.mirror: Glow.grab(p.mirror.view.get_texture().get_image()).save_png(a[0] + "_glass.png"); print("mirror ", p.mirror.view.size, " ", p.mirror.cam.global_transform, " near ", p.mirror.cam.near, " size ", p.mirror.cam.size, " off ", p.mirror.cam.frustum_offset, " cur ", p.mirror.cam.current)
 	get_tree().quit()

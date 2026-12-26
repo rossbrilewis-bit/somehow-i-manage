@@ -8,6 +8,7 @@ const TOD := {
 	"evening": {"sky": 0.42, "sun": 1.9, "c": Color(1.0, 0.56, 0.30), "haze": Color(0.86, 0.72, 0.68), "far": 42000.0, "reach": Vector4(0, 0, 1, 0)},
 	"night": {"sky": 0.012, "sun": 0.020, "c": Color(0.62, 0.76, 1.0), "haze": Color(0.50, 0.62, 0.95), "far": 50000.0, "reach": Vector4(0, 0, 0, 1)}}
 const ORDER := ["morning", "day", "evening", "night"]
+const SUNNY := 0.55 # patches of sun are held back a little, as they are when several exposures are put together
 var place := ""; var info := {}; var tod := "day"; var face := 0.0; var env := Environment.new(); var sky_mat := ShaderMaterial.new(); var sun := DirectionalLight3D.new(); var lands: Array[ShaderMaterial] = []; var water: ShaderMaterial; var out_k := 1.0; var lens := 1.0; var skies := {}; var trees: Array = []; var sun_c := Color.WHITE; var wb := Vector3.ONE
 
 func _init() -> void:
@@ -53,6 +54,6 @@ func at(t: String) -> void:
 
 ## e: the camera's exposure. o: how the view outside is balanced against the room, as photographers do with a second picture.
 func expose(e: float, o: float) -> void:
-	lens = e; out_k = o; var d: Dictionary = TOD[tod]; sky_mat.set_shader_parameter("k", d.sky * e * o); var q := Color(sun_c.r * wb.x, sun_c.g * wb.y, sun_c.b * wb.z); var top := maxf(q.r, maxf(q.g, q.b)); sun.light_color = Color(q.r / top, q.g / top, q.b / top).linear_to_srgb(); sun.light_energy = d.sun * e * top; RenderingServer.global_shader_parameter_set("balance", wb); RenderingServer.global_shader_parameter_set("expo", e); RenderingServer.global_shader_parameter_set("bal", o)
+	lens = e; out_k = o; var d: Dictionary = TOD[tod]; sky_mat.set_shader_parameter("k", d.sky * e * o); var q := Color(sun_c.r * wb.x, sun_c.g * wb.y, sun_c.b * wb.z); var top := maxf(q.r, maxf(q.g, q.b)); sun.light_color = Color(q.r / top, q.g / top, q.b / top).linear_to_srgb(); sun.light_energy = d.sun * e * top * SUNNY; RenderingServer.global_shader_parameter_set("balance", wb); RenderingServer.global_shader_parameter_set("expo", e); RenderingServer.global_shader_parameter_set("bal", o)
 	for m in lands: m.set_shader_parameter("out_k", e * o)
 	if water: water.set_shader_parameter("out_k", e * o)

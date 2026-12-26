@@ -50,7 +50,7 @@ void fragment() {
 	if (sheen > 0.0) { float f = pow(clamp(1.0 - abs(dot(wn_, V)), 0.0, 1.0), 3.0); em += li * al * f * sheen * m; }
 	if (COLOR.g > 0.1) em += lamp.rgb * lamp.a * lamp_glow * glow_k * (0.55 + 0.45 * a.rgb) * COLOR.g; // the lit shade
 #ifdef MIRROR
-	float gl = smoothstep(0.7, 0.9, r.b) * (1.0 - smoothstep(0.12, 0.3, r.g)) * smoothstep(0.9, 0.98, on.z); vec2 ru = (op.xy - area.xy) / (area.zw - area.xy); vec3 rf = texture(refl, vec2(1.0 - ru.x, 1.0 - ru.y)).rgb * 0.93;
+	vec3 mg = texture(ta, UV).rgb; float gl = (1.0 - smoothstep(0.03, 0.07, max(mg.r, max(mg.g, mg.b)) - min(mg.r, min(mg.g, mg.b)))) * smoothstep(0.2, 0.28, mg.g) * smoothstep(0.9, 0.98, on.z); /* the five models all paint their glass a plain grey */ vec2 ru = (op.xy - area.xy) / (area.zw - area.xy); vec3 rf = texture(refl, vec2(1.0 - ru.x, 1.0 - ru.y)).rgb * 0.93;
 	if (gl > 0.0) { ALBEDO *= 1.0 - gl; METALLIC *= 1.0 - gl; SPECULAR *= 1.0 - gl; em *= 1.0 - gl; IRRADIANCE.rgb *= 1.0 - gl; ROUGHNESS = mix(ROUGHNESS, 1.0, gl); em += rf / expo * gl; }
 #endif
 	EMISSION = em * expo + vec3(0.95, 0.72, 0.35) * picked * 0.05;
