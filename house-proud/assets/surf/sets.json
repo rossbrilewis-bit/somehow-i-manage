@@ -1,0 +1,453 @@
+{
+"oak": {
+"key": "oak",
+"w": 1.83,
+"g": false,
+"avg": [
+0.3674,
+0.2154,
+0.0972
+],
+"grain": "y"
+},
+"whiteoak": {
+"key": "whiteoak",
+"w": 1.0,
+"g": false,
+"avg": [
+0.2841,
+0.1958,
+0.1243
+],
+"grain": "y"
+},
+"walnut": {
+"key": "walnut",
+"w": 1.0,
+"g": false,
+"avg": [
+0.1738,
+0.1591,
+0.1428
+],
+"grain": "x"
+},
+"ash": {
+"key": "ash",
+"w": 1.0,
+"g": false,
+"avg": [
+0.4233,
+0.3054,
+0.2105
+],
+"grain": "x"
+},
+"smoked": {
+"key": "smoked",
+"w": 1.0,
+"g": false,
+"avg": [
+0.5075,
+0.332,
+0.2141
+],
+"grain": "x"
+},
+"greyoak": {
+"key": "greyoak",
+"w": 1.0,
+"g": false,
+"avg": [
+0.6286,
+0.4796,
+0.3674
+],
+"grain": "x"
+},
+"blackoak": {
+"key": "blackoak",
+"w": 1.0,
+"g": false,
+"avg": [
+0.1473,
+0.1205,
+0.0958
+],
+"grain": "x"
+},
+"maple": {
+"key": "maple",
+"w": 1.0,
+"g": false,
+"avg": [
+0.7627,
+0.678,
+0.4951
+],
+"grain": "x"
+},
+"paint": {
+"key": "paint",
+"w": 1.2,
+"g": true,
+"avg": [
+0.5,
+0.5,
+0.5
+],
+"grain": "y"
+},
+"plaster": {
+"key": "plaster",
+"w": 2.0,
+"g": true,
+"avg": [
+0.5,
+0.5,
+0.5
+],
+"grain": "y"
+},
+"brick": {
+"key": "brick",
+"w": 1.8,
+"g": true,
+"avg": [
+0.5,
+0.5,
+0.5
+],
+"grain": "x"
+},
+"redbrick": {
+"key": "redbrick",
+"w": 1.6,
+"g": false,
+"avg": [
+0.2822,
+0.139,
+0.0841
+],
+"grain": "x"
+},
+"concrete": {
+"key": "concrete",
+"w": 2.0,
+"g": false,
+"avg": [
+0.1831,
+0.1429,
+0.1008
+],
+"grain": "x"
+},
+"grass": {
+"key": "grass",
+"w": 0.5,
+"g": true,
+"avg": [
+0.5,
+0.5,
+0.5
+],
+"grain": "x"
+},
+"marble": {
+"key": "marble",
+"w": 1.8,
+"g": false,
+"avg": [
+0.7443,
+0.7339,
+0.7032
+],
+"grain": "x"
+},
+"noir": {
+"key": "noir",
+"w": 1.8,
+"g": false,
+"avg": [
+0.0135,
+0.0129,
+0.0116
+],
+"grain": "x"
+},
+"verde": {
+"key": "verde",
+"w": 1.8,
+"g": false,
+"avg": [
+0.0055,
+0.009,
+0.0078
+],
+"grain": "x"
+},
+"cream": {
+"key": "cream",
+"w": 1.8,
+"g": false,
+"avg": [
+0.6531,
+0.5606,
+0.4511
+],
+"grain": "x"
+},
+"travertine": {
+"key": "travertine",
+"w": 1.2,
+"g": false,
+"avg": [
+0.7452,
+0.6099,
+0.4214
+],
+"grain": "x"
+},
+"silver": {
+"key": "silver",
+"w": 1.2,
+"g": false,
+"avg": [
+0.3784,
+0.3122,
+0.2453
+],
+"grain": "x"
+},
+"terrazzo": {
+"key": "terrazzo",
+"w": 1.0,
+"g": false,
+"avg": [
+0.6959,
+0.6518,
+0.6279
+],
+"grain": "x"
+},
+"terranoir": {
+"key": "terranoir",
+"w": 1.0,
+"g": false,
+"avg": [
+0.0668,
+0.0678,
+0.075
+],
+"grain": "x"
+},
+"terracolor": {
+"key": "terracolor",
+"w": 1.0,
+"g": false,
+"avg": [
+0.6433,
+0.6017,
+0.5611
+],
+"grain": "y"
+},
+"porcelain": {
+"key": "porcelain",
+"w": 0.9,
+"g": false,
+"avg": [
+0.1245,
+0.0894,
+0.0624
+],
+"grain": "y"
+},
+"zellige": {
+"key": "zellige",
+"w": 1.0,
+"g": true,
+"avg": [
+0.5,
+0.5,
+0.5
+],
+"grain": "x"
+},
+"pile": {
+"key": "pile",
+"w": 0.6,
+"g": true,
+"avg": [
+0.4342,
+0.4342,
+0.4342
+],
+"grain": "y"
+},
+"loop": {
+"key": "loop",
+"w": 0.6,
+"g": true,
+"avg": [
+0.5,
+0.5,
+0.5
+],
+"grain": "x"
+},
+"sisal": {
+"key": "sisal",
+"w": 1.7,
+"g": false,
+"avg": [
+0.5037,
+0.4482,
+0.302
+],
+"grain": "x"
+},
+"shag": {
+"key": "shag",
+"w": 0.35,
+"g": true,
+"avg": [
+0.5,
+0.5,
+0.5
+],
+"grain": "x"
+},
+"boucle": {
+"key": "boucle",
+"w": 0.31,
+"g": true,
+"avg": [
+0.4577,
+0.4577,
+0.4577
+],
+"grain": "y"
+},
+"linen": {
+"key": "linen",
+"w": 0.27,
+"g": true,
+"avg": [
+0.5,
+0.5,
+0.5
+],
+"grain": "y"
+},
+"velvet": {
+"key": "velvet",
+"w": 0.28,
+"g": true,
+"avg": [
+0.5,
+0.5,
+0.5
+],
+"grain": "x"
+},
+"leather": {
+"key": "leather",
+"w": 0.5,
+"g": true,
+"avg": [
+0.4974,
+0.4974,
+0.4974
+],
+"grain": "y"
+},
+"deck": {
+"key": "deck",
+"w": 2.0,
+"g": false,
+"avg": [
+0.1686,
+0.0346,
+0.004
+],
+"grain": "x"
+},
+"paver": {
+"key": "paver",
+"w": 2.0,
+"g": false,
+"avg": [
+0.1412,
+0.1151,
+0.0874
+],
+"grain": "x"
+},
+"weatherboard": {
+"key": "weatherboard",
+"w": 2.0,
+"g": true,
+"avg": [
+0.5,
+0.5,
+0.5
+],
+"grain": "y"
+},
+"gravel": {
+"key": "gravel",
+"w": 1.5,
+"g": false,
+"avg": [
+0.7145,
+0.6879,
+0.635
+],
+"grain": "y"
+},
+"lawn": {
+"key": "lawn",
+"w": 1.4,
+"g": false,
+"avg": [
+0.1294,
+0.1651,
+0.0318
+],
+"grain": "y"
+},
+"shingle": {
+"key": "shingle",
+"w": 2.0,
+"g": false,
+"avg": [
+0.3026,
+0.2585,
+0.1976
+],
+"grain": "x"
+},
+"schist": {
+"key": "schist",
+"w": 2.5,
+"g": false,
+"avg": [
+0.0808,
+0.0419,
+0.0166
+],
+"grain": "x"
+},
+"teakdeck": {
+"key": "teakdeck",
+"w": 1.0,
+"g": false,
+"avg": [
+0.4425,
+0.2292,
+0.0933
+],
+"grain": "x"
+}
+}

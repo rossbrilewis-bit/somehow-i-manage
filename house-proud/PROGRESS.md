@@ -39,6 +39,6 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 
 ## Paused 26 Dec 2026, at the owner's request
 - Written but never run yet: `src/` (rig, world, house, shell, piece, mirror, craft, stage, demo) and `dev/look`, `dev/shot`. The light tracer has not been run either.
-- `assets/` is not in the repository yet. Rebuild it with `tools/furniture.py`, `surfaces.py`, `terrain.py queenstown`, `skies.py`, then `export.py`.
+- `assets/` is in the repository, not checked by eye yet. To rebuild it: `tools/furniture.py`, `surfaces.py`, `terrain.py queenstown`, `skies.py`, then `export.py`.
 - The first `godot --headless --path . --import` had done about a quarter of the pictures; run it again to go on.
 - Next: finish the import, run `dev/look` for the land, make the all-round views (`assets/land/queenstown_env_<time>.hdr`), then the first picture of the living room with `dev/shot`.
