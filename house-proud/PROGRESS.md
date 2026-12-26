@@ -43,12 +43,13 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - `dev/check.sh` finds script mistakes in a second (ignore "Compile Error" and lines that only say `Cat` is unknown). `gdx` is xvfb-run + `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`, 1 to 2 minutes a picture. Write its output to a file and watch that; piped output is lost when it is stopped.
 - Commands: `gdx --path . res://dev/look.tscn --resolution 960x444 -- queenstown day <out> 0 -4 70` and `gdx --path . res://dev/shot.tscn --resolution 960x444 -- <out> day 0 "-2.9,1.45,-2.3,-140,-5,68"`.
 
-### Faults seen in the first picture, worst first
-1. Far too orange and too dark. Cream walls look tan. Suspects: no white balance (a photographer sets one; do it from the average colour of what the camera sees), bounce colour of the oak too strong, and sky light still a plain constant because the all-round views do not exist yet.
-2. The sofa and armchair show a tartan. The fabric picture is laid too large or shimmers when far away (`weave_w`, `FABRIC` in `src/cat.gd`, `item_body.gdshaderinc`).
+### Faults seen in the pictures, worst first
+1. Fixed: orange light (white balance, `view_tint`), tartan bouclé (wrong scan; `shag` is used now), no all-round views (`dev/env.gd`, then `tools/env.py`, then `tools/export.py`).
+2. Walls look tan and dim beside the skirting. The exposure was raised from 0.34 to 0.58 in `src/stage.gd`; check it. The skirting may only be mirroring the window.
 3. The ribs of the arched panel are stepped, and the panel is hard to see against the wall.
-4. The mirror is dark; not checked up close. The lamp shade is lit but casts no visible light by day.
-5. Furniture floats a little: contact shadows on the floor and rug are weak.
+4. The edge of the sun patch is ragged: check the real size of the shadow picture.
+5. Contact shadows under furniture are weak, and the ceiling is blotchy at quality 0.
+6. The ground round the house is a dark blur and needs lawn, plants and trees. The lake was made without a view to reflect, so make the all-round views once more now that they exist.
 
 ### Next
-Make the all-round views (`assets/land/queenstown_env_<time>.hdr`, u = atan2(x, -z) in the house's own directions, used by the water, the tracer and reflections), fix the faults above, look at all four times of day beside real property photographs, then the decorating screens. Still missing: `src/main.tscn`, `icon.png`, saves, screens, walking, sound, tests, the APK workflow.
+Fix the faults above, look at all four times of day beside real property photographs, then the decorating screens. Still missing: `src/main.tscn`, `icon.png`, saves, screens, walking, sound, tests, the APK workflow.
