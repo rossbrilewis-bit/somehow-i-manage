@@ -5,7 +5,8 @@ const FINE := [0.10, 0.07, 0.055]
 
 func put(b: Buf, fin: Dictionary, key: String, dark := false, colour := Color(-1, 0, 0)) -> MeshInstance3D:
 	if b.empty(): return null
-	var mi := MeshInstance3D.new(); mi.mesh = b.mesh(); mi.material_override = Cat.surface(fin); add_child(mi); var m := rig.add_mesh(b.surf(Cat.average(fin) if colour.r < 0 else colour)); var i := rig.add(mi, m, Transform3D.IDENTITY); made.append([mi, m, i]); parts[i] = key; mi.set_meta("inst", i); mi.set_meta("key", key); if dark: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mi := MeshInstance3D.new(); mi.mesh = b.mesh(); mi.material_override = Cat.surface(fin); add_child(mi); var m := rig.add_mesh(b.surf(Cat.average(fin) if colour.r < 0 else colour)); var i := rig.add(mi, m, Transform3D.IDENTITY); made.append([mi, m, i]); parts[i] = key; mi.set_meta("inst", i); mi.set_meta("key", key); if key.get_slice(":", 0) in ["outside", "deck", "ground", "roof"]: mi.set_instance_shader_parameter("outside", 1.0)
+	if dark: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 func wipe() -> void:
 	for m in made: rig.remove(m[2]); rig.g.free_mesh(m[1]); m[0].queue_free()

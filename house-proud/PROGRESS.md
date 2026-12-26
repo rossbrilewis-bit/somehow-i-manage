@@ -44,12 +44,14 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - Commands: `gdx --path . res://dev/look.tscn --resolution 960x444 -- queenstown day <out> 0 -4 70` and `gdx --path . res://dev/shot.tscn --resolution 960x444 -- <out> day 0 "-2.9,1.45,-2.3,-140,-5,68"`.
 
 ### Faults seen in the pictures, worst first
-1. Fixed: orange light (white balance, `view_tint`), tartan bouclé (wrong scan; `shag` is used now), no all-round views (`dev/env.gd`, then `tools/env.py`, then `tools/export.py`).
-2. Walls look tan and dim beside the skirting. The exposure was raised from 0.34 to 0.58 in `src/stage.gd`; check it. The skirting may only be mirroring the window.
-3. The ribs of the arched panel are stepped, and the panel is hard to see against the wall.
-4. The edge of the sun patch is ragged: check the real size of the shadow picture.
-5. Contact shadows under furniture are weak, and the ceiling is blotchy at quality 0.
-6. The ground round the house is a dark blur and needs lawn, plants and trees. The lake was made without a view to reflect, so make the all-round views once more now that they exist.
+Pictures of the room by day and in the evening now look close to a property photograph. Fixed so far: orange light, tartan boucle, black specks on edges, exposure thrown off by near things, bright spots from lamps (cap in `Glow::look`), the deck glaring beside the toned view (`bal`). The last two are not looked at yet.
+1. The evening and morning set need another look, and night has never been seen.
+2. The edge of the sun patch is ragged: check the real size of the shadow picture.
+3. The ribs of the arched panel are stepped, and contact shadows under furniture are weak.
+4. The ground round the house is a dark blur and needs lawn, plants and trees. The buildings on the hill to the left are smeared shapes: hide them with trees.
+5. The lake was made without a view to reflect: run `dev/env.gd` and `tools/env.py` once more.
+6. A bake takes 40 to 77 s here with the drawing going on beside it. Time it on its own, and make the first pass quick.
+Good test views: `2.0,1.35,1.75,40,-4,72` (towards the lake) and `-2.9,1.35,-2.3,-140,-4,62` (towards the sofa).
 
 ### Next
 Fix the faults above, look at all four times of day beside real property photographs, then the decorating screens. Still missing: `src/main.tscn`, `icon.png`, saves, screens, walking, sound, tests, the APK workflow.

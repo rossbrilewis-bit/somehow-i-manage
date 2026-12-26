@@ -41,6 +41,6 @@ func at(t: String) -> void:
 
 ## e: the camera's exposure. o: how the view outside is balanced against the room, as photographers do with a second picture.
 func expose(e: float, o: float) -> void:
-	lens = e; out_k = o; var d: Dictionary = TOD[tod]; sky_mat.set_shader_parameter("k", d.sky * e * o); var q := Color(sun_c.r * wb.x, sun_c.g * wb.y, sun_c.b * wb.z); var top := maxf(q.r, maxf(q.g, q.b)); sun.light_color = Color(q.r / top, q.g / top, q.b / top).linear_to_srgb(); sun.light_energy = d.sun * e * top; RenderingServer.global_shader_parameter_set("balance", wb); RenderingServer.global_shader_parameter_set("expo", e)
+	lens = e; out_k = o; var d: Dictionary = TOD[tod]; sky_mat.set_shader_parameter("k", d.sky * e * o); var q := Color(sun_c.r * wb.x, sun_c.g * wb.y, sun_c.b * wb.z); var top := maxf(q.r, maxf(q.g, q.b)); sun.light_color = Color(q.r / top, q.g / top, q.b / top).linear_to_srgb(); sun.light_energy = d.sun * e * top; RenderingServer.global_shader_parameter_set("balance", wb); RenderingServer.global_shader_parameter_set("expo", e); RenderingServer.global_shader_parameter_set("bal", o)
 	for m in lands: m.set_shader_parameter("out_k", e * o)
 	if water: water.set_shader_parameter("out_k", e * o)

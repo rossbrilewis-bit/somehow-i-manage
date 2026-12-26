@@ -6,6 +6,7 @@ global uniform highp sampler2D bake_db : filter_nearest, repeat_disable;
 global uniform float bake_mix;
 global uniform float lamp_glow;
 global uniform vec3 balance; // white balance for the light indoors
+global uniform float bal; // how far the view outside is toned down
 global uniform float expo; // the camera's exposure, applied here so that everything stays in range
 instance uniform int bake_at = -1;
 instance uniform vec3 bake_flat = vec3(0.2); // light for things that are not in the bake

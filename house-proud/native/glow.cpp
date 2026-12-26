@@ -80,7 +80,7 @@ void Glow::surface(const Hit &h, V3 d, V3 &n, V3 &alb, int base[3], float w[3]) 
 // What a ray sees: 0 daylight, 1 lamps. Uses what is already known about the light where it lands.
 V3 Glow::look(V3 o, V3 d, int kind, Rng &r) const {
 	V3 k(1); for (int s = 0; s < 6; s++) { Hit h; if (!closest(o, d, h)) return kind ? V3(0) : k * sky(d); const Inst &i = inst[h.inst]; const Mesh &m = *meshes[i.mesh]; V3 c; float a = m.see || i.glass > 0 ? through(m, i, h, c) : 0; if (a > 0 && r.f() < a) { if (i.glass < .8f) k *= c * i.tint; o = o + d * (h.t + 1e-3f); continue; }
-		if (i.at < 0) return 0; V3 n, alb; int b[3]; float w[3]; surface(h, d, n, alb, b, w); V3 e; for (int q = 0; q < 3; q++) e += cache[kind][b[q]] * w[q]; return k * alb * e; }
+		if (i.at < 0) return 0; V3 n, alb; int b[3]; float w[3]; surface(h, d, n, alb, b, w); V3 e; for (int q = 0; q < 3; q++) e += cache[kind][b[q]] * w[q]; V3 L = k * alb * e; if (kind) { float l = lum(L); if (l > .25f) L = L * (.25f / l); } return L; } /* the inside of a lampshade, a finger from the bulb, must not turn into bright spots on the wall */
 	return 0;
 }
 void Glow::gather() { pts.clear(); pts.reserve(total); for (size_t k = 0; k < inst.size(); k++) { const Inst &i = inst[k]; if (!i.on || !i.bake || !i.shown || i.mesh < 0) continue; const Mesh &m = *meshes[i.mesh]; for (size_t v = 0; v < m.p.size(); v++) { Pt p; p.n = i.m.nrm(m.n[v]); p.p = i.m.pt(m.p[v]) + p.n * .004f; p.inst = (int)k; p.v = i.at + (int)v; pts.push_back(p); } } }

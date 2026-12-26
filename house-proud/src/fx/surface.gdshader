@@ -22,6 +22,7 @@ uniform float rough_add = 0.0;
 uniform float bump = 1.0;
 uniform float metal = 0.0;
 instance uniform float picked = 0.0;
+instance uniform float outside = 0.0;
 varying vec3 wn0;
 float h1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h2(vec2 p) { return vec2(h1(p + 17.3), h1(p * 1.7 + 71.9)); }
@@ -45,6 +46,6 @@ void fragment() {
 	if (pattern != 0 && pattern != 7) { float aa = fwidth(p.x) + fwidth(p.y); float g = gap * 0.5, j = 1.0 - smoothstep(g - aa * 0.4, g + aa * 0.6, edge); j *= clamp(gap / max(gap, aa * 0.7), 0.0, 1.0); al = mix(al, joint, j); ro = mix(ro, 0.85, j); ao *= 1.0 - 0.45 * j; float b = (1.0 - smoothstep(g, g + bevel, edge)) * clamp(bevel / max(1e-4, aa), 0.0, 1.0); nm.xy += en * b * 0.35 * (1.0 - j); }
 	nm.x += rib; mat2 back = mat2(vec2(ct, st), vec2(-st, ct)); nm.xy = back * nm.xy; nm.z = sqrt(max(0.05, 1.0 - min(0.95, dot(nm.xy, nm.xy))));
 	vec3 n = normalize(TANGENT * nm.x + BINORMAL * nm.y + normalize(NORMAL) * nm.z); NORMAL = n; mat3 iv = mat3(INV_VIEW_MATRIX); vec3 wn = iv * n, V = iv * VIEW;
-	ALBEDO = al; ROUGHNESS = ro; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.25; SPECULAR = 0.5; vec3 li = bake_light(normalize(wn0), wn); IRRADIANCE = vec4(li * expo, 1.0);
-	EMISSION = bake_shine(wn, V, ro, mix(vec3(0.04), al, metal)) * ao * expo + vec3(0.95, 0.72, 0.35) * picked * 0.04;
+	float ob = mix(1.0, bal, outside); ALBEDO = al * ob; ROUGHNESS = ro; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.25; SPECULAR = 0.5; vec3 li = bake_light(normalize(wn0), wn); IRRADIANCE = vec4(li * expo, 1.0);
+	EMISSION = bake_shine(wn, V, ro, mix(vec3(0.04), al, metal)) * ao * expo * ob + vec3(0.95, 0.72, 0.35) * picked * 0.04;
 }

@@ -53,5 +53,6 @@ bake_db={ "type": "sampler2D", "value": "" }
 bake_mix={ "type": "float", "value": 1.0 }
 lamp_glow={ "type": "float", "value": 1.0 }
 balance={ "type": "vec3", "value": Vector3(1, 1, 1) }
+bal={ "type": "float", "value": 1.0 }
 expo={ "type": "float", "value": 1.0 }
 wind={ "type": "float", "value": 1.0 }
