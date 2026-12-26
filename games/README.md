@@ -5,7 +5,7 @@
 | Game | What it is | Download |
 |---|---|---|
 | **Game Night**<br>Updated 25 Dec 2026, 19:39 | Three party and board games, plus card and dice scorecards | [**Download** (4 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/game-night/GameNight.apk) |
-| **Somehow I Manage**<br>Updated 26 Dec 2026, 08:26 | Football management | [**Download** (4 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/latest/SomehowIManage.apk) |
+| **Somehow I Manage**<br>Updated 26 Dec 2026, 08:49 | Football management | [**Download** (4 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/latest/SomehowIManage.apk) |
 | **Redline '93**<br>Updated 25 Dec 2026, 18:50 | Retro low-poly racing | [**Download** (4 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/redline93/Redline93.apk) |
 | **Tap Tap Revenge v2**<br>Updated 25 Dec 2026, 19:52 | Rhythm game with 100 songs | [**Download** (about 140 MB, use Wi-Fi)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/tap-tap-revenge-v2/TapTapRevengeV2.apk) |
 | **Cold Bore**<br>Updated 25 Dec 2026, 19:40 | First-person sniper, with a career and Wi-Fi multiplayer | [**Download** (about 160 MB, use Wi-Fi)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/cold-bore/ColdBore.apk) |
