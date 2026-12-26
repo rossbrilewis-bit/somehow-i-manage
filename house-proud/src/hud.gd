@@ -592,7 +592,9 @@ func _finish(fin: Dictionary) -> void:
 
 # ---- walking and photographs
 func walk() -> void:
-	_wipe("walk"); var l := UI.row(); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("armchair", "Decorate", main.design)); var r := UI.row(); pin(r, 1, 0); page.add_child(r); r.add_child(UI.round("camera", "Photo", main.photo)); var hint := "Drag on the left to walk, on the right to look. Tap a seat to sit down, or a lamp to switch it."
+	_wipe("walk"); var l := UI.row(); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("armchair", "Decorate", main.design)); var r := UI.row(); pin(r, 1, 0); page.add_child(r); r.add_child(UI.round("camera", "Photo", main.photo))
+	if main.third: r.add_child(UI.round("user-round", "Change person", main.someone_else))
+	r.add_child(UI.round("eye" if main.third else "person-standing", "Through your eyes" if main.third else "See yourself", main.outside_me)); var hint := "Drag on the left to walk, on the right to look. Tap a seat to sit down, or a lamp to switch it."
 	if main.seat: var b := UI.pill("Stand up", main.stand_up, true, "person-standing", 56); pin(b, 0.5, 1); page.add_child(b)
 	elif not Store.prefs.hints.has("walk"): Store.prefs.hints["walk"] = 1; Store.keep_prefs(); toast(hint)
 func photo() -> void:

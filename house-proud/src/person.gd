@@ -27,11 +27,14 @@ func be(name: String) -> void:
 		sk.set_bone_rest(i, Transform3D(Basis.IDENTITY, at[i] - (at[up[i]] if up[i] >= 0 else Vector3.ZERO)))
 	sk.reset_bone_poses(); size = at[0].y / moves.walk.hip; var mesh := ArrayMesh.new(); var o: int = f[2]; var b: PackedByteArray = f[1]
 	for s in head.surf:
-		var v := int(s.v); var a := []; a.resize(Mesh.ARRAY_MAX); var take := func(bytes: int) -> PackedByteArray: var r := b.slice(o, o + bytes); return r
-		var p: PackedByteArray = take.call(v * 12); o += v * 12; var n: PackedByteArray = take.call(v * 12); o += v * 12; var u: PackedByteArray = take.call(v * 8); o += v * 8; var bi: PackedByteArray = take.call(v * 16); o += v * 16; var w: PackedByteArray = take.call(v * 16); o += v * 16; var ix: PackedByteArray = take.call(int(s.i) * 4); o += int(s.i) * 4
-		a[Mesh.ARRAY_VERTEX] = p.to_vector3_array(); a[Mesh.ARRAY_NORMAL] = n.to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = u.to_vector2_array(); a[Mesh.ARRAY_BONES] = bi.to_int32_array(); a[Mesh.ARRAY_WEIGHTS] = w.to_float32_array(); a[Mesh.ARRAY_INDEX] = ix.to_int32_array()
+		var v := int(s.v); var a := []; a.resize(Mesh.ARRAY_MAX); var cuts: Array[PackedByteArray] = []
+		for z in [v * 12, v * 12, v * 8, v * 16, v * 16, v * 4, int(s.i) * 4]: cuts.append(b.slice(o, o + z)); o += z
+		a[Mesh.ARRAY_VERTEX] = cuts[0].to_vector3_array(); a[Mesh.ARRAY_NORMAL] = cuts[1].to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = cuts[2].to_vector2_array(); a[Mesh.ARRAY_BONES] = cuts[3].to_int32_array(); a[Mesh.ARRAY_WEIGHTS] = cuts[4].to_float32_array(); a[Mesh.ARRAY_INDEX] = cuts[6].to_int32_array(); var c := PackedColorArray(); c.resize(v); var ao := cuts[5].to_float32_array()
+		for i in v: c[i] = Color(ao[i], ao[i], ao[i])
+		a[Mesh.ARRAY_COLOR] = c
 		if s.n == "cloth": var st := SurfaceTool.new(); st.create_from_arrays(a); st.generate_tangents(); a = st.commit_to_arrays()
-		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var m := ShaderMaterial.new(); m.shader = load("res://src/fx/person.gdshader"); m.set_shader_parameter("ta", Cat.pic("res://assets/people/%s_%s.webp" % [name, s.n])); m.set_shader_parameter("rough", ROUGH[s.n]); m.set_shader_parameter("cut", 1.0 if s.n in ["hair", "brow", "lash"] else 0.0); m.set_shader_parameter("skin", 1.0 if s.n == "skin" else 0.0)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var m := ShaderMaterial.new(); m.shader = load("res://src/fx/person_hair.gdshader" if s.n == "hair" else "res://src/fx/person_brow.gdshader" if s.n in ["brow", "lash"] else "res://src/fx/person.gdshader"); m.set_shader_parameter("ta", Cat.pic("res://assets/people/%s_%s.webp" % [name, s.n])); m.set_shader_parameter("rough", ROUGH[s.n]); m.set_shader_parameter("skin", 1.0 if s.n == "skin" else 0.0)
+		if s.n == "skin": m.set_shader_parameter("dye", Color(0.94, 0.89, 0.86))
 		if s.n == "cloth": m.set_shader_parameter("tn", Cat.pic("res://assets/people/%s_cloth_n.webp" % name)); m.set_shader_parameter("has_n", 1.0)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
 	body.mesh = mesh; body.skin = sk.create_skin_from_rest_transforms(); body.skeleton = NodePath(".."); body.custom_aabb = AABB(Vector3(-1.2, -0.3, -1.2), Vector3(2.4, 2.4, 2.4)); act(0.0, 0.0)
@@ -41,7 +44,9 @@ func unseen(yes: bool) -> void: own = yes; body.layers = HIDDEN if yes else 1; s
 func feel(rig: Rig, dt: float) -> void:
 	since += dt
 	if since > 0.12 or sh.is_empty():
-		since = 0.0; want = rig.g.probe(global_position + Vector3.UP * (1.15 if sat < 0.5 else 0.9), rig.day, rig.lamp, 72); if sh.is_empty() or dt >= 1.0: sh = want.duplicate()
+		since = 0.0; var now := rig.g.probe(global_position + Vector3.UP * (1.15 if sat < 0.5 else 0.9), rig.day, rig.lamp, 72)
+		if now[0] + now[1] + now[2] > 0.0 or want.is_empty(): want = now # nothing at all means that the light is being worked out just now
+		if sh.is_empty() or dt >= 1.0: sh = want.duplicate()
 	var k := 1.0 - exp(-dt * 7.0); for i in 12: sh[i] = lerpf(sh[i], want[i], k)
 	for i in 4: body.set_instance_shader_parameter(["sh0", "shx", "shy", "shz"][i], Vector3(sh[i * 3], sh[i * 3 + 1], sh[i * 3 + 2]))
 	body.set_instance_shader_parameter("feet", floor_y)

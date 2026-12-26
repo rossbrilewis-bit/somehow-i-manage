@@ -51,6 +51,7 @@ func run() -> void:
 	if want("tools"): await tools_part()
 	if want("time"): await time_part()
 	if want("walk"): await walk_part()
+	if want("person"): await person_part()
 	if want("pinch"): await pinch_part()
 	if want("views"): await views_part()
 	if want("shelves"): await shelves_part()
@@ -187,6 +188,23 @@ func time_part() -> void:
 	for t in ["evening", "night"]:
 		var t0 := Time.get_ticks_msec(); await press(t.capitalize()); await until(func(): return main.stage.pending == "" and main.stage.world.tod == t, "it becomes " + t); print("       changed after %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0)); await light(); await rest(12); await pic(t)
 	await until(func(): return main.air.now.crickets > 0.1 and main.air.now.birds < 0.001 and main.air.loops.crickets.playing and not main.air.loops.birds.playing, "at night the birds are quiet and the crickets sing"); var soft: float = main.air.now.water; Store.prefs.sound = false; await until(func(): return main.air.loops.values().all(func(p): return not p.playing), "sound off is silent"); Store.prefs.sound = true; await until(func(): return main.air.now.water > soft * 0.9, "and on again"); say(true, "sounds follow the hour, and can be turned off")
+## The person: seen from behind, walking, sitting, in the glass; never seen in first person
+func person_part() -> void:
+	Store.prefs["third"] = false; Store.prefs["who"] = "ella"; await press("WalkAround"); await until(func(): return main.me and main.me.visible, "the person arrives", 20); var me: Person = main.me
+	say(me.body.layers == Person.HIDDEN and not me.shade.visible, "through your own eyes only the mirrors show you"); await press("SeeYourself"); await rest(20); say(main.third and me.body.layers == 1 and me.body.visible, "See yourself shows the person")
+	var p := me.position; var gap := main.cam.position.distance_to(p + Vector3.UP * 1.4); say(gap > 0.5 and gap < 3.2, "the camera is behind them (%.2f m)" % gap); await pic("person_stand"); var legs := me.turn.duplicate(); main.head = Vector2(0.4, -0.1)
+	var v := get_viewport().get_visible_rect().size; var a := Vector2(v.x * 0.2, v.y * 0.6); finger(a, true); await rest(1); slide(a, a + Vector2(60, -60)); await rest(30); await pic("person_walk"); var moved := me.position.distance_to(p); var to := Vector2(main.body.velocity.x, main.body.velocity.z)
+	say(moved > 0.15, "they walk: %.2f m" % moved); say(me.go > 0.8 and me.turn != legs, "and their legs move"); say(to.length() < 0.2 or absf(angle_difference(me.rotation.y, atan2(to.x, to.y))) < 0.6, "they face the way they go"); finger(a + Vector2(60, -60), false); await rest(30); say(me.go < 0.1, "they stand still again (%.2f)" % me.go)
+	var foot: Array = me._where(me.sk.get_bone_pose_position(0))[1]; var low := minf(foot[me.bone.LeftToeBase].y, foot[me.bone.RightToeBase].y); say(absf(low - me.at[me.bone.LeftToeBase].y) < 0.03, "their feet are on the floor (%.3f)" % (low - me.at[me.bone.LeftToeBase].y))
+	for k in ["sofa", "dining", "armchair"]:
+		var l := main.stage.pieces.values().filter(func(q): return q.info.get("kind", "") == k and main.can_sit(q)); if l.is_empty(): continue
+		main.sit(l[0]); await rest(50); say(me.sat > 0.95 and me.seat_y > 0.3 and me.seat_y < 0.7, "sits on the %s, %.2f m high" % [k, me.seat_y]); foot = me._where(me.sk.get_bone_pose_position(0))[1]; say(absf(foot[me.bone.LeftFoot].y - me.at[me.bone.LeftFoot].y) < 0.06, "with their feet on the floor (%.3f)" % (foot[me.bone.LeftFoot].y - me.at[me.bone.LeftFoot].y)); main.head = Vector2(l[0].rotation.y + 0.7, -0.15); await rest(20); await pic("person_" + k); main.back(); await rest(6)
+	var ds: Array = main.stage.shell.doors.values()
+	if ds: # stand two steps from a door and tap it
+		var d: Dictionary = ds[-1]; var side: float = signf((main.body.position - d.at).dot(d.n)); var at: Vector3 = d.at + d.n * side * 2.1; main.body.position = Vector3(at.x, 0.02, at.z); await press("ThroughYourEyes"); main.head = Vector2(atan2(d.n.x * side, d.n.z * side), 0.0); await rest(40); var was_k: float = d.want
+		main._tap_walk(main.cam.unproject_position(d.at + Vector3.UP * 1.2)); say(d.want != was_k and d.has("held"), "a tap opens a door"); await rest(45); say(d.k > 0.9, "and it stays open (%.2f)" % d.k); main._tap_walk(main.cam.unproject_position(d.at + Vector3.UP * 1.2)); await rest(45); say(d.k < 0.1, "another tap shuts it (%.2f)" % d.k); await press("SeeYourself"); await rest(10)
+	for w in 3: var was := me.who; await press("ChangePerson"); await until(func(): return Cat.left() == 0, "the next person is ready", 20); await rest(6); say(me.who != was and me.visible, me.who + " takes over"); await pic("person_" + me.who)
+	await press("ThroughYourEyes"); say(not main.third and me.body.layers == Person.HIDDEN, "back to your own eyes"); main.back(); await rest(4); say(main.mode == "design" and not me.visible, "nobody stands about while you decorate")
 func walk_part() -> void:
 	await press("WalkAround"); say(main.mode == "walk", "walking starts"); await rest(20); var p := main.body.position; await pic("walk"); finger(Vector2(200, 450), true); await rest(1); slide(Vector2(200, 450), Vector2(200, 380)); await rest(25); await pic("walk2"); finger(Vector2(200, 380), false); await rest(3); say(main.body.position.distance_to(p) > 0.1, "the left thumb walks: %.2f m" % main.body.position.distance_to(p)); say(main.stick < 0 and main.stick_v == Vector2.ZERO, "lifting the thumb stops"); say(main.air.steps >= 1, "footsteps are heard: %d" % main.air.steps)
 	for q in main.stage.pieces.values(): if main.can_sit(q): main.sit(q); break

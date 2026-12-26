@@ -91,6 +91,18 @@ def surf(v, w, vt, faces, twist=None):  # corners shared where place and picture
     ww = w[vi]; b = np.argsort(-ww, axis=1)[:, :4]; q = np.take_along_axis(ww, b, 1); q[q.sum(1) < 1e-6, 0] = 1; q /= q.sum(1)[:, None]
     return dict(p=v[vi], n=n[vi], uv=uv, b=b, w=q, idx=np.array(idx))
 
+def creases(parts, k):  # how much of the open air each corner sees: every part drawn as a depth picture from many sides
+    P = np.concatenate([p['p'] for _, p in parts]) * k; N = np.concatenate([p['n'] for _, p in parts]); pts = []; own = 0
+    for _, p in parts:
+        t = p['p'][p['idx'].reshape(-1, 3)] * k
+        for a, b in ((1 / 3, 1 / 3), (0, 0), (1, 0), (0, 1), (.5, .5), (.5, 0), (0, .5), (.6, .2), (.2, .6), (.2, .2)): pts.append(t[:, 0] * (1 - a - b) + t[:, 1] * a + t[:, 2] * b)
+    Q = np.concatenate(pts); seen = np.zeros(len(P)); tot = np.zeros(len(P)); g = .006; n = 160
+    for i in range(n):
+        z = 1 - 2 * (i + .5) / n; a = i * 2.399963; d = np.array([np.sqrt(1 - z * z) * np.cos(a), z, np.sqrt(1 - z * z) * np.sin(a)]); u = np.cross(d, [0.3, .5, .81]); u /= np.linalg.norm(u); v = np.cross(d, u)
+        c = N @ d; up = np.flatnonzero(c > .02); q = np.stack([Q @ u, Q @ v], 1); lo = q.min(0) - .02; ij = ((q - lo) / g).astype(int); W = ij.max(0) + 3; buf = np.full(W[0] * W[1], -9.); np.maximum.at(buf, ij[:, 0] * W[1] + ij[:, 1], Q @ d)
+        buf = cv2.erode(cv2.dilate(buf.reshape(W).astype(np.float32), np.ones((3, 3))), np.ones((3, 3))).ravel(); S = P[up] + N[up] * .008; e = ((np.stack([S @ u, S @ v], 1) - lo) / g).astype(int).clip(0, W - 1); gap = buf[e[:, 0] * W[1] + e[:, 1]] - S @ d
+        free = 1 - np.clip((gap - .008) / .012, 0, 1) * np.clip(1 - (gap - .30) / .5, 0, 1); seen[up] += free * c[up]; tot[up] += c[up]
+    return seen / np.maximum(tot, 1e-6)
 def rd(p): return cv2.imread(p, cv2.IMREAD_UNCHANGED)
 def pic(name, im, size, q=88):
     if im.shape[0] != size: im = cv2.resize(im, (size, size), interpolation=cv2.INTER_AREA)
@@ -107,6 +119,9 @@ def tee(im, col):  # the shirt without its badge and stripes, in a colour of our
     grain = cv2.GaussianBlur(np.random.default_rng(1).normal(0, .16, (h, w)).astype(np.float32), (0, 0), 1.6); soft = cv2.GaussianBlur(bad.astype(np.float32), (0, 0), 3); soft = np.maximum(soft, bad); fine = np.clip(L / np.maximum(1, base), .8, 1.2) * (1 - soft) + (1 + grain) * soft; low = np.clip(base / mid, .75, 1.15); low = np.where(near > 0, low, 1)
     new = np.clip(hexc(col)[None, None] * (1 + (low - 1) * .5)[..., None] * (1 + (fine - 1) * .6)[..., None], 0, 255); return np.where(zone[..., None] > 0, new, im)
 
+def plain(im):  # a white shirt loses its small badge
+    im = im.copy(); f = im.astype(int); h, w = f.shape[:2]; white = (f.min(2) > 150).astype(np.uint8); white = cv2.morphologyEx(white, cv2.MORPH_CLOSE, np.ones((61, 61))); white = cv2.erode(white, np.ones((31, 31))); near = cv2.GaussianBlur(f.mean(2).astype(np.float32), (0, 0), 25); odd = ((f.max(2) - f.min(2) > 26) | (f.mean(2) < near - 28)) & (white > 0)
+    odd = cv2.dilate(odd.astype(np.uint8), np.ones((9, 9))); print('   badge', odd.sum(), 'of', white.sum()); return cv2.inpaint(im, odd, 7, cv2.INPAINT_TELEA)
 def make(name, o):
     v = body(o); parts = []; cl, sh = [fit(f'{S}/clothes/{c}/{c}.mhclo', v) for c in (o['cloth'], o['shoes'])]; gone = cl[4] | sh[4]
     keep = [f for f, g in zip(BF, BG) if g == 'body' and not all(q[0] in gone for q in f)]
@@ -116,16 +131,19 @@ def make(name, o):
     br = fit(f"{S}/eyebrows/{o['brow']}/{o['brow']}.mhclo", v); la = fit(f'{S}/eyelashes/eyelashes01/eyelashes01.mhclo', v); ey = fit(f'{S}/eyes/high-poly/high-poly.mhclo', v)
     ei = rd(f"{S}/eyes/materials/{o['eyes']}_eye.png"); eh, ew = ei.shape[:2]; glass = lambda f: ei[min(eh - 1, int((1 - np.mean([ey[2][q[1]][1] for q in f])) * eh)), min(ew - 1, int(np.mean([ey[2][q[1]][0] for q in f]) * ew)), 3] < 20
     parts += [('brow', surf(*br[:4])), ('lash', surf(*la[:4])), ('eyes', surf(ey[0], ey[1], ey[2], [f for f in ey[3] if not glass(f)]))]
+    cut = .118 / o['tall'] * 16.6; ymin = min(p['p'][:, 1].min() for _, p in parts)  # the sock inside the trouser leg would come through the cloth
+    parts = [(n, p if n != 'shoes' else {**p, 'idx': p['idx'].reshape(-1, 3)[(p['p'][p['idx'].reshape(-1, 3), 1] < ymin + cut).any(1)].ravel()}) for n, p in parts]
     H, T = joints(v); low = min(p['p'][:, 1].min() for _, p in parts); top = v[[q[0] for f, g in zip(BF, BG) if g == 'body' for q in f], 1].max(); k = o['tall'] / (top - low); base = np.array([0, low, 0])
-    head = dict(name=name, bones=order, par=par, at=((H - base) * k).round(5).tolist(), tail=((T - base) * k).round(5).tolist(), tall=o['tall'], sex=o['sex'], surf=[]); blob = b''
+    head = dict(name=name, bones=order, par=par, at=((H - base) * k).round(5).tolist(), tail=((T - base) * k).round(5).tolist(), tall=o['tall'], sex=o['sex'], surf=[]); blob = b''; ao = creases(parts, k); print('   open air: least %.2f middle %.2f' % (ao.min(), np.median(ao)))
     for n, p in parts:
-        nv = len(p['p']); head['surf'].append(dict(n=n, v=nv, i=len(p['idx']))); u = ((p['p'] - base) * k).astype('<f4')
-        blob += u.tobytes() + p['n'].astype('<f4').tobytes() + p['uv'].astype('<f4').tobytes() + p['b'].astype('<i4').tobytes() + p['w'].astype('<f4').tobytes() + p['idx'].astype('<i4').tobytes()
+        nv = len(p['p']); mine = ao[:nv]; ao = ao[nv:]; head['surf'].append(dict(n=n, v=nv, i=len(p['idx']))); u = ((p['p'] - base) * k).astype('<f4')
+        blob += u.tobytes() + p['n'].astype('<f4').tobytes() + p['uv'].astype('<f4').tobytes() + p['b'].astype('<i4').tobytes() + p['w'].astype('<f4').tobytes() + mine.astype('<f4').tobytes() + p['idx'].astype('<i4').tobytes()
     j = json.dumps(head).encode(); j += b' ' * (-len(j) % 4); open(f'{OUT}/{name}.person', 'wb').write(b'PRS1' + struct.pack('<I', len(j)) + j + blob)
     # pictures: only what can be seen of the skin
     im = rd(glob.glob(f"{S}/skins/{o['skin']}/*diffuse*.png")[0])[:, :, :3]; m = cover(im.shape, BT, keep, 14); im = im.copy(); im[m == 0] = np.median(im[m > 0], axis=0); pic(name + '_skin', im, 2048, 90)
     c = o['cloth']; a = rd(f'{S}/clothes/{c}/{c}_diffuse.png'); a = a[:, :, :3]
     if 'tee' in o: a = tee(a, o['tee'])
+    if c == 'male_casualsuit06': a = plain(a)
     ao = f'{S}/clothes/{c}/{c}_ao.png'
     if os.path.exists(ao): q = rd(ao); q = q if q.ndim == 2 else q[:, :, :3].mean(2); q = cv2.resize(q.astype(np.float32), (a.shape[1], a.shape[0])) / 255; a = np.clip(a.astype(np.float32) * (.35 + .65 * q[..., None]), 0, 255)
     m = cover(a.shape, cl[2], cl[3], 14); a = a.astype(np.uint8).copy(); a[m == 0] = np.median(a[m > 0], axis=0); pic(name + '_cloth', a, 2048, 88)
@@ -133,7 +151,9 @@ def make(name, o):
     s = o['shoes']; g = glob.glob(f'{S}/clothes/{s}/*diffuse*.png') or glob.glob(f'{S}/clothes/{s}/*.png'); a = rd(g[0])[:, :, :3]; m = cover(a.shape, sh[2], sh[3], 10); a = a.copy(); a[m == 0] = np.median(a[m > 0], axis=0); pic(name + '_shoes', a, 1024)
     for n, p, z in (('hair', f"{S}/hair/{o['hair'][0]}", 1024), ('brow', f"{S}/eyebrows/{o['brow']}", 512), ('lash', f'{S}/eyelashes/eyelashes01', 512)):
         g = [x for x in glob.glob(p + '/*.png') if 'normal' not in x and '_ao' not in x and 'bump' not in x]; a = rd(g[0]); al = a[:, :, 3] if a.ndim == 3 and a.shape[2] == 4 else np.full(a.shape[:2], 255, np.uint8)
-        rgb = a[:, :, :3].astype(np.float32); f = (al > 100).astype(np.float32); q = cv2.GaussianBlur(rgb * f[..., None], (0, 0), 9) / np.maximum(1e-3, cv2.GaussianBlur(f, (0, 0), 9))[..., None]; rgb = np.where(f[..., None] > 0, rgb, q)  # no pale rim round the strands
+        rgb = a[:, :, :3].astype(np.float32); f = (al > 100).astype(np.float32); q = cv2.GaussianBlur(rgb * f[..., None], (0, 0), 9) / np.maximum(1e-3, cv2.GaussianBlur(f, (0, 0), 9))[..., None]; rgb = np.where(f[..., None] > 0, rgb, q)
+        if n == 'hair': tone = np.median(rgb[al > 128], axis=0)
+        if n == 'brow': rgb = np.ones_like(rgb) * (tone * .55 + 12)  # no pale rim round the strands
         pic(name + '_' + n, np.dstack([np.clip(rgb, 0, 255).astype(np.uint8), al]), z, 90)
     g = ei[:, :, :3].astype(np.float32); L = g.mean(2, keepdims=True); pic(name + '_eyes', np.clip(L + (g - L) * .7, 0, 255).astype(np.uint8), 512, 92)
     print(name, 'corners', sum(s['v'] for s in head['surf']), {s['n']: s['v'] for s in head['surf']}, 'tall', o['tall']); return head
@@ -179,6 +199,7 @@ def onto(path, head, a, b, step):  # the recorded turns on our bones: world turn
     for i, n in enumerate(order):
         A = np.eye(3)
         if n in ALIGN: to = off[names.index(ALIGN[n])]; to = to if np.linalg.norm(to) > .01 else off[names.index(n)]; A = arc(at[order.index(ALIGN[n])] - at[i], to)
+        if n.endswith('Shoulder'): A = rot('Z', np.radians(-11 if n[0] == 'L' else 11)) @ rot('Y', np.radians(6 if n[0] == 'L' else -6))  # the bodies are made with their arms held out: hanging arms let the shoulders down
         src = names.index(n) if n in names else None
         for t in range(len(X)): G[t, i] = R[t, src] @ A if src is not None else G[t, par[i]]
         if n in ('LThumb', 'RThumb', 'LeftFingerBase', 'RightFingerBase', 'LeftHandFinger1', 'RightHandFinger1'): G[:, i] = G[:, par[i]]
@@ -218,11 +239,22 @@ def moves(head):
         j = (i + 1) % L; l, p = low[i]; l2, p2 = low[j]; k = int(np.argmin(l)) // 3; b = order.index(('Left', 'Right')[k] + 'ToeBase'); v = p[b][2] - p2[b][2]
         if min(l2[k * 3:k * 3 + 3]) - min(l2) < .012: go += v; n += 1
     speed = go / n * 120; k = np.ones(9) / 9; ys = np.convolve(np.concatenate([ys[-4:], ys, ys[:4]]), k, 'valid'); r = np.zeros((L, 3)); r[:, 1] = ys; sway = root[s:s + L, 0] * hip[1] / 17.; sway = sway - np.linspace(sway[0], sway[-1], L); r[:, 0] = sway - sway.mean()
-    print('walk: %.2f m a second, %.2f s a stride, hips %.3f to %.3f (rest %.3f), sway %.3f' % (speed, L / 120, ys.min(), ys.max(), hip[1], np.ptp(r[:, 0]))); pick = np.arange(0, L, 3); out.append(save_move('walk', head, C[pick], r[pick], L / 120, dict(speed=round(speed, 4))))
+    G0 = C[0]; print('walk: %.2f m a second, %.2f s a stride, hips %.3f to %.3f (rest %.3f), sway %.3f' % (speed, L / 120, ys.min(), ys.max(), hip[1], np.ptp(r[:, 0]))); pick = np.arange(0, L, 3); out.append(save_move('walk', head, C[pick], r[pick], L / 120, dict(speed=round(speed, 4))))
     # standing: a quiet stretch of a person who waits, there and back again so that it closes
-    G, root = onto(f'{M}/111/111_28.bvh', head, 200, 1400, 8); f = np.array([g[0] @ np.array([0, 0, 1]) for g in G]).mean(0); G, root = turn_to(G, root, -np.arctan2(f[0], f[2])); P = np.array([pose(head, g) for g in G]); mv = np.abs(np.diff(P, axis=0)).sum((1, 2)); n = 75; s = int(np.argmin([mv[i:i + n].sum() for i in range(len(G) - n)])); C = G[s:s + n]; m = root[s:s + n] * hip[1] / 17.
-    C = np.concatenate([C, C[-2:0:-1]]); m = np.concatenate([m, m[-2:0:-1]]); ys = np.array([-min(soles(head, g)[0]) for g in C]); r = m - m.mean(0); r[:, 1] = ys; feet = np.array([soles(head, g)[1] for g in C]); print('stand: frames', len(C), 'moves %.4f' % mv[s:s + n].mean(), 'foot apart %.2f' % np.abs(feet[0][order.index('LeftFoot')] - feet[0][order.index('RightFoot')]).max())
+    best = None
+    for f in ('140/140_06', '077/77_02', '082/82_08', '111/111_28'):
+        G, root = onto(f'{M}/{f}.bvh', head, 60, 2400, 8); a = np.array([g[0] @ np.array([0, 0, 1]) for g in G]).mean(0); G, root = turn_to(G, root, -np.arctan2(a[0], a[2])); P = np.array([pose(head, g) for g in G]); mv = np.abs(np.diff(P, axis=0)).sum((1, 2)); n = min(75, len(G) - 2); c = [mv[i:i + n].sum() for i in range(len(G) - n)]; q = int(np.argmin(c)); p = P[q]; F = [order.index(x) for x in ('LeftFoot', 'RightFoot', 'LeftHand', 'RightHand')]
+        wide = np.linalg.norm((p[F[0]] - p[F[1]])[[0, 2]]); print('  stand', f, 'frames', len(G), 'moves %.3f' % (c[q] / n), 'feet apart %.2f' % wide, 'hands', (p[F[2]] - p[0]).round(2), (p[F[3]] - p[0]).round(2)); score = c[q] / n + 2 * abs(wide - .2) + (9 if n < 60 else 0)
+        if best is None or score < best[0]: best = (score, G[q:q + n], root[q:q + n], f)
+    _, C, m, f = best; m = m * hip[1] / 17.
+    p = pose(head, C[0]); a, b = order.index('LeftFoot'), order.index('RightFoot'); th = max(0, (abs(p[a][0] - p[b][0]) - .20) / 2 / hip[1])  # legs a little closer together
+    C = C.copy(); L = [order.index(x) for x in ('LeftUpLeg', 'LeftLeg')]; R_ = [order.index(x) for x in ('RightUpLeg', 'RightLeg')]
+    for i in L: C[:, i] = np.einsum('ij,tjk->tik', rot('Z', -th), C[:, i])
+    for i in R_: C[:, i] = np.einsum('ij,tjk->tik', rot('Z', th), C[:, i])
+    # both feet stay where they are: the hips move over them
+    C = np.concatenate([C, C[-2:0:-1]]); m = np.concatenate([m, m[-2:0:-1]]); ys = np.array([-min(soles(head, g)[0]) for g in C]); r = m - m.mean(0); r[:, 1] = ys; feet = np.array([soles(head, g)[1] for g in C]); print('stand:', f, len(C))
     r[:, [0, 2]] = -np.array([(p[order.index('LeftFoot')] + p[order.index('RightFoot')])[[0, 2]] / 2 for p in feet]); out.append(save_move('stand', head, C, r, len(C) / 15))
+    for n, g in (('rest', np.array([np.eye(3)] * NB)), ('walk', G0), ('stand', C[0])): p = pose(head, g); a, b, ne = (order.index(x) for x in ('LeftArm', 'RightArm', 'Neck')); print('  shoulders', n, 'apart %.3f' % np.linalg.norm(p[a] - p[b]), 'below the neck %.3f' % (p[ne][1] - (p[a][1] + p[b][1]) / 2))
     h = json.dumps(dict(bones=order, moves=[m for m, _ in out], hip=hip.tolist())).encode(); h += b' ' * (-len(h) % 4); open(f'{OUT}/moves.bin', 'wb').write(b'MOV1' + struct.pack('<I', len(h)) + h + b''.join(b for _, b in out))
 heads = {n: make(n, o) for n, o in PEOPLE.items() if not ONLY or n in ONLY}
 if 'ben' in heads: moves(heads['ben'])
