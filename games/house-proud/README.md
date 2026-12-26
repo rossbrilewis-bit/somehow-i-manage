@@ -1,6 +1,6 @@
 # House Proud
 
-Design a home that looks like a photograph. Start with a living room or a kitchen above Lake Wakatipu in Queenstown, with the real mountains outside. Furnish it, plan the kitchen, paint, paper and panel the walls, move and change the windows and doors, build in cabinets, hang lights, and walk through it in the morning, by day, in the evening and at night.
+Design a home that looks like a photograph. Start with a living room, a kitchen or a whole house above Lake Wakatipu in Queenstown, with the real mountains outside. Furnish it, plan the kitchen, paint, paper and panel the walls, move and change the windows and doors, build in cabinets, hang lights, and walk through it in the morning, by day, in the evening and at night.
 
 ## [Download for Android](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/house-proud/HouseProud.apk) (383 MB, use Wi-Fi)
 
@@ -18,6 +18,14 @@ The version number is on the [release page](https://github.com/rossbrilewis-bit/
 ![Choosing a wallpaper](tools.jpg)
 
 ## What's new
+
+**Version 0.1.16, the whole house, and you in it**
+- A furnished house with eleven rooms: living, kitchen, three bedrooms, two bathrooms, laundry, study, hall and garage. Or start with it empty
+- See yourself: four people who walk through the house and sit on the furniture, seen from behind or through their own eyes. Mirrors show you too
+- Tap a door to open or close it while you walk. You can go outside and round the house
+- Change the outside: cladding, roof shape and roofing, eaves, colours and the garage door
+- Beds, bedside tables, chests of drawers, desks, baths, showers, basins, washing machines, bunk beds and a pool table
+- Much less battery: the game now draws only when something changes. While you decorate, water and leaves stand still; they move when you walk
 
 **Version 0.1.15, the kitchen, and what the first test asked for**
 - Kitchens: ready-made layouts that fit your walls, or cupboard by cupboard, with islands, sinks, taps, ovens, fridges, tiles and stone, and a check that it would work in real life

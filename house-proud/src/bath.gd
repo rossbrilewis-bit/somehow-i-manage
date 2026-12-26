@@ -11,8 +11,10 @@ const INFO := {
 	"b_stack": {"name": "Folded towels", "kind": "bath", "place": "top", "icon": "shirt", "price": 60, "set": {"w": 0.36, "h": 0.24, "d": 0.26, "tint": "#e9e2d4"}, "lim": {"w": [0.2, 0.6], "h": [0.06, 0.5], "d": [0.16, 0.4]}},
 	"b_bottles": {"name": "Bottles", "kind": "bath", "place": "top", "icon": "droplet", "price": 48, "set": {"w": 0.2, "metal": "#2a2826", "fin": {"f": "glaze", "c": "#6b4527"}}, "lim": {"w": [0.07, 0.4]}, "opts": {}},
 	"b_mat": {"name": "Bath mat", "kind": "bath", "place": "floor", "icon": "bath", "price": 55, "set": {"w": 0.8, "d": 0.5, "tint": "#e9e2d4"}, "lim": {"w": [0.5, 1.4], "d": [0.4, 0.9]}},
-	"l_washer": {"name": "Washing machine", "kind": "laundry", "place": "drop", "icon": "washing-machine", "price": 1290, "set": {"model": "one", "app": "white"}, "opts": {"model": ["How many", {"one": "Washer", "side": "Washer and dryer", "stack": "Stacked"}], "app": ["Colour", {"white": "White", "steel": "Steel", "black": "Black"}]}},
-	"l_iron": {"name": "Drying rack", "kind": "laundry", "place": "floor", "icon": "shirt", "price": 75, "set": {"w": 1.1, "h": 0.95, "metal": "#f2f0ea", "tint": "#cfd8dc"}, "lim": {"w": [0.7, 1.6], "h": [0.8, 1.2]}, "opts": {}}}
+	"l_washer": {"name": "Washing machine", "kind": "laundry", "place": "drop", "icon": "washing-machine", "price": 1290, "set": {"model": "one", "fin": {"f": "satin", "c": "#f1f0ec"}}, "opts": {"model": ["How many", {"one": "Washer", "side": "Washer and dryer", "stack": "Stacked"}]}},
+	"l_iron": {"name": "Drying rack", "kind": "laundry", "place": "floor", "icon": "shirt", "price": 75, "set": {"w": 1.1, "h": 0.95, "metal": "#f2f0ea", "tint": "#cfd8dc"}, "lim": {"w": [0.7, 1.6], "h": [0.8, 1.2]}, "opts": {}},
+	"bunk": {"name": "Bunk beds", "kind": "bed", "place": "drop", "icon": "bed-double", "price": 640, "set": {"w": 2.06, "h": 1.72, "d": 1.0, "ladder": "right", "fin": {"f": "v_pale"}, "tint": "#dfe5e3"}, "lim": {"w": [1.8, 2.2], "h": [1.5, 1.9], "d": [0.9, 1.2]}, "opts": {"ladder": ["Ladder", {"left": "Left", "right": "Right"}]}},
+	"pool": {"name": "Pool table", "kind": "tech", "place": "floor", "icon": "circle-dot", "price": 2100, "set": {"w": 2.5, "h": 0.82, "d": 1.4, "legs": "square", "fin": {"f": "v_walnut"}, "tint": "#2f6b4f", "metal": "#b08d57"}, "lim": {"w": [2.0, 2.8], "h": [0.78, 0.86], "d": [1.1, 1.55]}, "opts": {"legs": ["Legs", {"square": "Square", "slab": "Solid ends"}]}}}
 
 static func craft(item: Dictionary) -> Array: var k := Bath.new(); return k._all(item)
 func _all(item: Dictionary) -> Array:
@@ -30,8 +32,10 @@ func _all(item: Dictionary) -> Array:
 		"b_mat": _mat()
 		"l_washer": _laundry()
 		"l_iron": _airer()
+		"bunk": _bunk()
+		"pool": _pool()
 	var m: String = it.get("metal", "#c9c9c6"); var tone := {"f": "metal", "c": m} if Color(m).get_luminance() < 0.75 else {"f": "satin", "c": m}
-	var fins := {"fin": it.get("fin", {"f": "paint"}), "top": it.get("top", {"f": "paint"}), "hand": tone, "tap": tone, "dark": {"f": "paint", "c": "#1d1b19"}, "steel": {"f": "metal", "c": "#8f9091"}, "app": {"steel": {"f": "metal", "c": "#8c8d8f"}, "black": {"f": "metal", "c": "#3a3a3c"}, "white": {"f": "satin", "c": "#f1f0ec"}}[it.get("app", "white")], "black": {"f": "glaze", "c": "#0c0c0d"}, "china": {"f": "glaze", "c": "#f4f2ec"}, "drum": {"f": "metal", "c": "#6f7174"}, "mark": {"f": "satin", "c": "#b9bbbc"}, "label": {"f": "satin", "c": "#ece6d8"}, "roll": {"f": "paint", "c": it.get("tint", "#f7f5f0")}}
+	var fins := {"fin": it.get("fin", {"f": "paint"}), "top": it.get("top", {"f": "paint"}), "hand": tone, "tap": tone, "dark": {"f": "paint", "c": "#1d1b19"}, "steel": {"f": "metal", "c": "#8f9091"}, "app": {"steel": {"f": "metal", "c": "#8c8d8f"}, "black": {"f": "metal", "c": "#3a3a3c"}, "white": {"f": "satin", "c": "#f1f0ec"}}[it.get("app", "white")] if it.key != "l_washer" else it.fin, "black": {"f": "glaze", "c": "#0c0c0d"}, "china": {"f": "glaze", "c": "#f4f2ec"}, "drum": {"f": "metal", "c": "#6f7174"}, "mark": {"f": "satin", "c": "#b9bbbc"}, "red": {"f": "glaze", "c": "#a5281f"}, "blue": {"f": "glaze", "c": "#1f3f7d"}, "gold": {"f": "glaze", "c": "#d9a21f"}, "linen": {"f": "paint", "c": "#f3f1ea"}, "label": {"f": "satin", "c": "#ece6d8"}, "roll": {"f": "paint", "c": it.get("tint", "#f7f5f0")}}
 	var o := []
 	for k in s:
 		var q: Buf = s[k]
@@ -184,3 +188,36 @@ func _airer() -> void:
 	for k in 7: Form.tube(t, [Vector3(x0, h * 0.93, lerpf(-D * 0.9, D * 0.9, k / 6.0)), Vector3(x1, h * 0.93, lerpf(-D * 0.9, D * 0.9, k / 6.0))], 0.004, 10)
 	for x in [x0, x1]: Form.tube(t, [Vector3(x, h * 0.93, -D * 0.9), Vector3(x, h * 0.93, D * 0.9)], 0.006, 10)
 	_towel(x0 * 0.5, w * 0.4, h * 0.93, -D * 0.6, 0.42, 0.40); _towel(x1 * 0.46, w * 0.38, h * 0.93, D * 0.3, 0.36, 0.45)
+## Two beds one above the other: posts, rails, slats, a guard rail and a ladder
+func _bunk() -> void:
+	var f := b("fin"); var t := 0.06; var y1 := 0.30; var y2 := h - 0.52
+	for x in [x0, x1 - t]: for z in [0.0, d - t]: Form.soft(f, ONE, Vector3(x, 0, z), Vector3(x + t, h, z + t), 0.006)
+	for y in [y1, y2]:
+		for z in [0.012, d - 0.036]: Form.soft(f, ONE, Vector3(x0 + t, y - 0.07, z), Vector3(x1 - t, y + 0.07, z + 0.024), 0.004)
+		for x in [x0 + 0.018, x1 - 0.042]: Form.soft(f, ONE, Vector3(x, y - 0.07, t), Vector3(x + 0.024, y + 0.07, d - t), 0.004)
+		for k in 9: var x := lerpf(x0 + t + 0.06, x1 - t - 0.06, k / 8.0); f.box(ONE, Vector3(x - 0.045, y - 0.02, 0.036), Vector3(x + 0.045, y, d - 0.036), "yYxX", 0.2)
+		Form.soft(b("linen"), ONE, Vector3(x0 + t + 0.01, y, 0.04), Vector3(x1 - t - 0.01, y + 0.15, d - 0.04), 0.045); var side := 1.0 if it.ladder == "right" else -1.0
+		Form.soft(b("cloth"), ONE, Vector3(minf(-side * (x1 - 0.62), side * (x1 - t - 0.005)), y + 0.05, 0.036), Vector3(maxf(-side * (x1 - 0.62), side * (x1 - t - 0.005)), y + 0.20, d - 0.036), 0.05)
+		Form.soft(b("linen"), ONE, Vector3(minf(-side * (x1 - t - 0.04), -side * (x1 - 0.50)), y + 0.13, d * 0.5 - 0.32), Vector3(maxf(-side * (x1 - t - 0.04), -side * (x1 - 0.50)), y + 0.26, d * 0.5 + 0.32), 0.055)
+		for x in [x0 + 0.018, x1 - 0.042]: for k in 2: var yy: float = y + 0.24 + k * 0.13; if yy < h - 0.03: Form.soft(f, ONE, Vector3(x, yy, t), Vector3(x + 0.024, yy + 0.07, d - t), 0.004)
+	var lx := x1 - t - 0.46 if it.ladder == "right" else x0 + t + 0.06; var g0 := x0 + t if it.ladder == "right" else lx + 0.40; var g1 := lx if it.ladder == "right" else x1 - t
+	for yy in [y2 + 0.24, y2 + 0.38]: Form.soft(f, ONE, Vector3(g0, yy, d - 0.036), Vector3(g1, yy + 0.06, d - 0.012), 0.004); Form.soft(f, ONE, Vector3(x0 + t, yy, 0.012), Vector3(x1 - t, yy + 0.06, 0.036), 0.004)
+	for x in [lx, lx + 0.365]: Form.soft(f, ONE, Vector3(x, 0, d - 0.01), Vector3(x + 0.035, h - 0.02, d + 0.03), 0.005)
+	for k in 5: var yy := 0.25 + k * (y2 - 0.12) / 4.6; Form.tube(f, [Vector3(lx + 0.03, yy, d + 0.01), Vector3(lx + 0.37, yy, d + 0.01)], 0.015, 14)
+## A pool table, its middle at the origin: cloth, cushions, six pockets, and a game just begun
+func _pool() -> void:
+	var f := b("fin"); var hz := d * 0.5; var r := 0.10; var top := h; var bed := h - 0.035; var c := b("cloth")
+	f.box(ONE, Vector3(x0 + 0.06, bed - 0.20, -hz + 0.06), Vector3(x1 - 0.06, bed - 0.03, hz - 0.06), "xXzZy", 0.15); c.box(ONE, Vector3(x0 + r, bed - 0.02, -hz + r), Vector3(x1 - r, bed, hz - r), "Y", 0.12)
+	for z in [-hz, hz - r]: for q in [[x0 + 0.13, -0.07], [0.07, x1 - 0.13]]: Form.soft(f, ONE, Vector3(q[0], bed - 0.05, z), Vector3(q[1], top, z + r), 0.012)
+	for x in [x0, x1 - r]: Form.soft(f, ONE, Vector3(x, bed - 0.05, -hz + 0.13), Vector3(x + r, top, hz - 0.13), 0.012)
+	for s_ in [-1.0, 1.0]:
+		for q in [[x0 + 0.17, -0.09], [0.09, x1 - 0.17]]: Form.soft(c, ONE, Vector3(q[0], bed - 0.005, minf(s_ * (hz - r), s_ * (hz - r - 0.045))), Vector3(q[1], top - 0.004, maxf(s_ * (hz - r), s_ * (hz - r - 0.045))), 0.01)
+		Form.soft(c, ONE, Vector3(minf(s_ * (x1 - r), s_ * (x1 - r - 0.045)), bed - 0.005, -hz + 0.17), Vector3(maxf(s_ * (x1 - r), s_ * (x1 - r - 0.045)), top - 0.004, hz - 0.17), 0.01)
+	for q in [Vector2(x0 + 0.085, -hz + 0.085), Vector2(x0 + 0.085, hz - 0.085), Vector2(x1 - 0.085, -hz + 0.085), Vector2(x1 - 0.085, hz - 0.085), Vector2(0, -hz + 0.06), Vector2(0, hz - 0.06)]:
+		var at := Transform3D(Basis.IDENTITY, Vector3(q.x, 0, q.y)); b("dark").lathe(at, [Vector2(0.058, bed - 0.12), Vector2(0.060, top - 0.008), Vector2(0.060, top - 0.006), Vector2(0.052, top - 0.006), Vector2(0.050, bed - 0.10), Vector2(0.0001, bed - 0.115)], 24); b("hand").lathe(at, [Vector2(0.078, bed - 0.05), Vector2(0.080, top - 0.004), Vector2(0.077, top + 0.001), Vector2(0.060, top + 0.001), Vector2(0.058, top - 0.006)], 28)
+	if it.legs == "slab": for x in [x0 + 0.30, x1 - 0.42]: Form.soft(f, ONE, Vector3(x, 0, -hz + 0.2), Vector3(x + 0.12, bed - 0.19, hz - 0.2), 0.01)
+	else: for x in [x0 + 0.12, x1 - 0.24]: for z in [-hz + 0.12, hz - 0.24]: Form.soft(f, ONE, Vector3(x, 0, z), Vector3(x + 0.12, bed - 0.19, z + 0.12), 0.01)
+	var R := 0.0286; var n := 0; var hue := ["red", "gold", "blue", "dark", "china"]
+	for k in 5: for j in k + 1: b(hue[(n * 2 + k) % 5] if n != 4 else "dark").ball(Vector3(x1 * 0.5 + k * R * 1.74, bed + R, (j - k * 0.5) * R * 2.02), R, 20); n += 1
+	b("china").ball(Vector3(x0 * 0.5, bed + R, 0.06), R, 24)
+	for q in [[Vector3(x0 * 0.80, top + 0.012, hz - 0.33), Vector3(x0 * 0.80 + 1.42, top + 0.022, hz - 0.02)]]: Form.tube(b("label"), [q[0], q[0].lerp(q[1], 0.5), q[1]], 0.0085, 12)

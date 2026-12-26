@@ -38,7 +38,7 @@ func press(name: String) -> bool:
 	await tap(r.get_center()); return true
 func where(p: Piece, up := 0.5) -> Vector2: return main.cam.unproject_position(p.global_transform * (p.box.position + p.box.size * Vector3(0.5, up, 0.5)))
 func want(s: String) -> bool: return parts.is_empty() or parts == PackedStringArray(["quick"]) or s in parts
-func light() -> void: await until(func(): return not main.stage.rig.working(), "the light settles", 90)
+func light() -> void: await until(func(): return not main.stage.rig.working(), "the light settles", 240)
 
 func run() -> void:
 	await rest(5); say(main.mode == "home", "starts on the first screen"); await pic("home"); await press("New"); await rest(1); await pic("new")
