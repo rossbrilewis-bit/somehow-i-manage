@@ -201,7 +201,7 @@ func surface(key: String) -> void: # a wall, the floor or the ceiling was tapped
 	else: _fill()
 func _target() -> String:
 	var k := main.surface; var r: String = main.stage.shell.shape[0].id; var w: Array = main.stage.shell.walls.keys()
-	if group == "walls": return k if k.begins_with("wall") else w[0]
+	if group == "walls": return k if k.begins_with("wall") else "wall:" + w[0]
 	return ("floor:" if group == "floor" else "ceiling:") + r
 func _now() -> Dictionary:
 	var a := _target().split(":"); var f: Dictionary = House.room(main.house, a[1]).finish; return f.walls.get(a[2], f.walls.all) if a[0] == "wall" else f[a[0]]

@@ -28,7 +28,7 @@ void fragment() {
 	ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = 0.42; ALPHA_ANTIALIASING_EDGE = 0.3; ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(ta, 0));
 #endif
 	vec3 al = a.rgb; float m = COLOR.r;
-	if (tint.a > 0.0) { float l = dot(al, vec3(0.2126, 0.7152, 0.0722)); al = mix(al, tint.rgb * clamp(l / main_lum, 0.0, 2.2), m * tint.a); }
+	if (tint.a > 0.0) { float l = dot(al, vec3(0.2126, 0.7152, 0.0722)); float leg = max(smoothstep(2.4, 4.0, l / main_lum), smoothstep(0.4, 0.8, r.b)); /* steel legs keep their own colour */ al = mix(al, tint.rgb * clamp(l / main_lum, 0.0, 2.2), m * tint.a * (1.0 - leg)); }
 	vec3 nm = has_n > 0.5 ? texture(tn, UV).xyz * 2.0 - 1.0 : vec3(0.0, 0.0, 1.0); nm.z = sqrt(max(0.0, 1.0 - dot(nm.xy, nm.xy)));
 	vec3 n0 = normalize(NORMAL), ge = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
 	vec3 n = normalize(TANGENT * nm.x + BINORMAL * nm.y + n0 * nm.z);
@@ -39,7 +39,7 @@ void fragment() {
 	n = normalize(n + (VIEW_MATRIX * MODEL_MATRIX * vec4((ax * wn.x + ay * wn.y) * m * weave_k, 0.0)).xyz);
 #endif
 	NORMAL = n; mat3 iv = mat3(INV_VIEW_MATRIX); vec3 wn_ = iv * n, w0 = normalize(wn0); if (!FRONT_FACING) w0 = -w0;
-	ALBEDO = al * (1.0 + picked * 0.35); ROUGHNESS = clamp(r.g, 0.06, 1.0); METALLIC = r.b; AO = r.r; SPECULAR = 0.5;
+	ALBEDO = al * (1.0 + picked * 0.35); ROUGHNESS = clamp(r.g, 0.06, 1.0); METALLIC = r.b; AO = r.r; SPECULAR = mix(0.5, 0.24, smoothstep(0.25, 0.6, r.g) * (1.0 - r.b));
 	vec3 li = bake_light(w0, wn_);
 #ifdef LEAF
 	li = mix(li, bake_e, 0.5); BACKLIGHT = al * 0.55;

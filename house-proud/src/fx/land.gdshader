@@ -24,12 +24,13 @@ void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec3 a = texture(ta, UV).rgb; vec3 n = texture(tn, UV).xyz * 2.0 - 1.0; n = normalize(mat3(MODEL_MATRIX) * vec3(n.x, n.z, n.y)); float lit = dot(texture(ts, UV), tod); float d = length(wp - CAMERA_POSITION_WORLD);
 	float l = dot(a, vec3(0.3, 0.6, 0.1)); a = mix(vec3(l), a, 1.12) * 1.05;
+	a += vec3(0.030, 0.040, 0.022) * (1.0 - smoothstep(0.0, 0.09, l)); /* woods in the photograph are nearly black */
 	float s = no(wp.xz * 0.004) * 0.5 + no(wp.xz * 0.013) * 0.3 + no(wp.xz * 0.05) * 0.2; float sn = smoothstep(-0.5, 0.5, (wp.y - snow_line + (s - 0.5) * 520.0) / snow_soft); sn *= smoothstep(0.42, 0.72, n.y + (s - 0.5) * 0.25); sn *= 1.0 - smoothstep(0.55, 0.95, l * 0.0);
 	a = mix(a, vec3(0.86, 0.89, 0.94), sn);
 	if (near_k > 0.0) {
 		vec2 q = wp.xz; float r = length(max(abs(q) - vec2(9.0, 8.0), vec2(0.0))) + (no(q * 0.21) - 0.5) * 9.0; float k = near_k * (1.0 - smoothstep(26.0, 46.0, r));
 		if (k > 0.001) {
-			vec3 g = mix(texture(turf, q * 0.41).rgb, texture(turf, q.yx * 0.093 + 0.37).rgb, 0.4); g = g.rrr * 2.0; vec3 m = texture(lawn, q * 0.52).rgb; m = mix(vec3(dot(m, vec3(0.3, 0.6, 0.1))), m, 0.72) * vec3(0.58, 0.64, 0.75); float dry = no(q * 0.13 + 7.0) * 0.6 + no(q * 0.6) * 0.4;
+			vec3 g = mix(texture(turf, q * 0.41).rgb, texture(turf, q.yx * 0.093 + 0.37).rgb, 0.4); g = mix(g.rrr * 2.0, vec3(0.86), smoothstep(7.0, 26.0, d)); /* far off the pattern would show */ vec3 m = texture(lawn, q * 0.52).rgb; m = mix(vec3(dot(m, vec3(0.3, 0.6, 0.1))), m, 0.72) * vec3(0.58, 0.64, 0.75); float dry = no(q * 0.13 + 7.0) * 0.6 + no(q * 0.6) * 0.4;
 			g *= mix(vec3(0.080, 0.100, 0.034), vec3(0.200, 0.160, 0.078), smoothstep(0.35, 0.72, dry)); g = mix(m, g, smoothstep(2.0, 9.0, r + 4.0 * dry)); float under = 0.72 + 0.28 * smoothstep(0.25, 0.6, no(q * 1.7)); a = mix(a, g * under, k); lit = mix(lit, dot(vec4(1.0), tod), k); n = normalize(mix(n, vec3(0.0, 1.0, 0.0), k * 0.4));
 		}
 	}

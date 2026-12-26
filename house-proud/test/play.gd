@@ -56,7 +56,10 @@ func edit_part() -> void:
 		main.hud.open_tab(-1); await rest(3); var p: Piece = main.stage.pieces[id]; var was := p.position; var at := where(p); await drag(at, at + Vector2(-150, 40), 10); p = main.stage.pieces[id]; say(p.position.distance_to(was) > 0.3, "a finger drags it: %.2f m" % p.position.distance_to(was)); var now := p.position
 		var r: float = p.it.rot; await press("TurnLeft"); say(absf(p.it.rot - r) > 0.2, "it turns"); await press("Colour"); await rest(2); await pic("colour"); main.hud.close_pop(); await press("Copy"); say(main.house.items.size() == had + 2, "copy makes another"); await press("Remove"); say(main.house.items.size() == had + 1, "remove takes it away"); await press("Undo"); say(main.house.items.size() == had + 2, "undo brings it back"); await press("Redo"); say(main.house.items.size() == had + 1, "redo takes it away again"); for i in 3: await press("Undo")
 		await press("Undo"); p = main.stage.pieces.get(id); say(p != null and p.position.distance_to(was) < 0.01, "undo puts the chair back where it was: " + str(p.position.distance_to(was) if p else -1)); await press("Undo"); say(main.house.items.size() == had, "and then takes it out")
-	await press("WallsFloorAndCeiling"); await rest(5); await pic("walls"); main.hud.open_tab(-1)
+	await press("WallsFloorAndCeiling"); await rest(5); await pic("walls"); var room: Dictionary = main.house.storeys[0].rooms[0]
+	if await press("Finish_grasscloth"): await rest(4); room = main.house.storeys[0].rooms[0]; say(room.finish.walls.all.f == "grasscloth", "a tap papers all the walls")
+	await press("Floor"); await rest(3); if await press("Finish_oakpale"): await rest(4); room = main.house.storeys[0].rooms[0]; say(room.finish.floor.f == "oakpale", "and lays a new floor"); await pic("finished")
+	main.hud.open_tab(-1); await press("Undo"); await press("Undo"); room = main.house.storeys[0].rooms[0]; say(room.finish.walls.all.f != "grasscloth" and room.finish.floor.f != "oakpale", "undo takes both back")
 	var stood := inside(); say(stood == "", "nothing stands through a wall" + stood)
 func inside() -> String:
 	var o := ""

@@ -33,7 +33,7 @@ func light_colour() -> Color:
 	var l: Dictionary = it.get("lamp", {})
 	if l.has("c"): var c := Color(l.c).srgb_to_linear(); var y := maxf(0.08, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722); return Color(c.r / y, c.g / y, c.b / y)
 	return Cat.kelvin(float(l.get("k", 2700)))
-func shade_glow() -> float: return clampf(float(info.lum) * float(it.get("lamp", {}).get("p", 1.0)) / 900.0, 0.0, 2.5) * (0.45 if info.get("down", false) else 0.8)
+func shade_glow() -> float: return clampf(float(info.lum) * float(it.get("lamp", {}).get("p", 1.0)) / 900.0, 0.0, 2.5) * (0.36 if info.get("down", false) else 0.42)
 ## Adds this lamp's bulbs for the tracer
 func lamps() -> PackedFloat32Array:
 	var a := PackedFloat32Array(); var l: Dictionary = it.get("lamp", {})

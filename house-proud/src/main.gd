@@ -5,10 +5,12 @@ var stage := Stage.new(); var cam := Camera3D.new(); var hand: Hand; var hud: Hu
 var past: Array[String] = []; var future: Array[String] = []; var dirty := 0.0; var touches := {}; var t0 := 0; var from := Vector2.ZERO; var drag := ""; var moved := false; var grab := {}; var gap := 0.0; var mid := Vector2.ZERO
 var target := Vector3(0.6, 0.95, 0.9); var yaw := 0.0; var pitch := -0.1; var dist := 4.7; var want := [Vector3(0.6, 0.95, 0.9), 0.0, -0.1, 4.7]; var fov := 62.0
 var body := CharacterBody3D.new(); var head := Vector2.ZERO; var stick := -1; var stick_from := Vector2.ZERO; var stick_v := Vector2.ZERO; var look_id := -1; var seat: Piece; var back_mode := "design"
-var slow := 0.0; var quick := 0.0; var level := 3; var frames := 0; var busy := false; var tests := false
+var ring := MeshInstance3D.new(); var slow := 0.0; var quick := 0.0; var level := 3; var frames := 0; var busy := false; var tests := false
 
 func _ready() -> void:
+	if "--probe" in OS.get_cmdline_args() or "--probe" in OS.get_cmdline_user_args(): var pr := Probe.new(); pr.main = self; add_child(pr)
 	get_tree().auto_accept_quit = false; get_tree().quit_on_go_back = false; Engine.max_fps = 60; add_child(stage); add_child(cam); cam.near = 0.05; cam.far = 90000; cam.cull_mask = 0xfffff; stage.cam = cam; hand = Hand.new(stage); var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.24; s.height = 1.5; c.shape = s; c.position.y = 0.95; body.add_child(c); add_child(body); body.position = Vector3(0, -50, 0)
+	var pm := PlaneMesh.new(); var rm := ShaderMaterial.new(); rm.shader = load("res://src/fx/ring.gdshader"); rm.render_priority = 2; ring.mesh = pm; ring.material_override = rm; ring.layers = 4; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ring.visible = false; add_child(ring)
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.main = self; layer.add_child(hud); stage.step.connect(hud.loading); stage.turning.connect(hud.fade_over); level = int(Store.prefs.quality) if int(Store.prefs.quality) >= 0 else 3; _level(); home()
 func home() -> void:
 	mode = "home"; drop(); get_viewport().disable_3d = true; hud.home()
@@ -20,7 +22,7 @@ func enter(h: Dictionary) -> void:
 	while stage.rig.last_pass < 1 or Cat.left() > 0:
 		await get_tree().process_frame; hud.loading(0.62 + 0.24 * (1.0 - float(Cat.left()) / all) + 0.1 * minf(1.0, stage.rig.g.pass_count() / 4.0), "Preparing the materials. This is only slow the first time." if Cat.packed - was_packed > 3 and Cat.left() > 0 else "Working out the light")
 	get_viewport().disable_3d = tests; hud.loading(0.97, "Opening the curtains")
-	for i in 5: await get_tree().process_frame # the first pictures are drawn behind the loading screen
+	await _measure() # the first pictures are drawn behind the loading screen
 	mode = "design"; busy = false; hud.design(); save_now()
 func _start_view() -> void:
 	var c: Dictionary = house.camera; want = [Vector3(c.x, c.y, c.z), c.yaw, c.pitch, c.dist] if c.has("dist") else [Vector3(0.35, 0.95, 0.75), deg_to_rad(-133), deg_to_rad(-6), 4.4]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; _camera(1.0)
@@ -243,7 +245,15 @@ func _notification(n: int) -> void:
 func _process(dt: float) -> void:
 	if mode in ["design", "photo", "walk"] and not busy:
 		if dirty > 0: dirty -= dt; if dirty <= 0: save_now()
-		_camera(dt); _pace(dt); hud.tick(dt)
+		_camera(dt); _mark(); _pace(dt); hud.tick(dt)
+## Puts the marker round the chosen piece, on the floor, the ceiling or the wall
+func _mark() -> void:
+	var on := chosen != null and is_instance_valid(chosen) and mode == "design"; ring.visible = on
+	if not on: return
+	var b := chosen.box; var pl := hand.place_of(chosen); var flat := pl in ["wall", "drop"]; var m := 0.14 if not flat else 0.10; var s := Vector2(b.size.x + m, (b.size.y if flat else b.size.z) + m); var c := b.get_center()
+	(ring.mesh as PlaneMesh).size = s; ring.material_override.set_shader_parameter("size", s)
+	if flat: ring.global_transform = chosen.global_transform * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(c.x, c.y, b.position.z + 0.012))
+	else: ring.global_transform = chosen.global_transform * Transform3D(Basis.IDENTITY, Vector3(c.x, b.end.y - 0.02 if pl == "ceil" else b.end.y + 0.02 if pl == "rug" else b.position.y + 0.03, c.z))
 func _camera(dt: float) -> void:
 	if dt < 1.0: dt = minf(dt, 0.1)
 	if mode == "walk" or mode == "photo" and back_mode == "walk":
@@ -263,5 +273,16 @@ func _pace(dt: float) -> void:
 	else: slow = maxf(0.0, slow - dt * 0.7); quick += dt
 	if slow > 1.2 and level > 0: level -= 1; _level(); slow = 0.0; quick = -6.0
 	elif quick > 14.0 and level < 3: level += 1; _level(); quick = -20.0
+## Times this phone behind the loading screen and starts from what it can do, instead of making it struggle first.
+func _measure() -> void:
+	var v := get_viewport().get_viewport_rid()
+	for i in 4: await get_tree().process_frame
+	if tests or int(Store.prefs.quality) >= 0: return
+	RenderingServer.viewport_set_measure_render_time(v, true); var a := []
+	for i in 9: var t := Time.get_ticks_usec(); await get_tree().process_frame; var g := RenderingServer.viewport_get_measured_render_time_gpu(v); a.append(g if g > 0.05 else (Time.get_ticks_usec() - t) / 1000.0)
+	RenderingServer.viewport_set_measure_render_time(v, false); a = a.slice(4); a.sort(); timed = a[a.size() / 2]; var cost := [0.36, 0.55, 0.78, 1.0]; var full: float = timed / cost[level]; level = 0
+	for i in 4: if full * cost[i] < 13.0: level = i
+	_level(); print("one picture: %.1f ms, sharpness %d of 3" % [timed, level]); slow = 0.0; quick = 0.0; frames = 0
+var timed := 0.0
 func _level() -> void:
 	var v := get_viewport(); v.scaling_3d_scale = [0.55, 0.7, 0.85, 1.0][level]; v.msaa_3d = Viewport.MSAA_2X if level < 2 else Viewport.MSAA_4X; Mirror.best = [320, 480, 700, 900][level]; stage.rig.quality = 0 if level < 2 else 1; RenderingServer.directional_shadow_atlas_set_size([2048, 3072, 4096, 4096][level], false)

@@ -6,7 +6,7 @@ const TOD := {
 	"morning": {"sky": 0.62, "sun": 2.3, "c": Color(1.0, 0.72, 0.46), "haze": Color(0.86, 0.80, 0.78), "far": 30000.0, "reach": Vector4(1, 0, 0, 0)},
 	"day": {"sky": 1.0, "sun": 3.6, "c": Color(1.0, 0.94, 0.85), "haze": Color(0.60, 0.72, 0.92), "far": 60000.0, "reach": Vector4(0, 1, 0, 0)},
 	"evening": {"sky": 0.42, "sun": 1.9, "c": Color(1.0, 0.56, 0.30), "haze": Color(0.86, 0.72, 0.68), "far": 42000.0, "reach": Vector4(0, 0, 1, 0)},
-	"night": {"sky": 0.012, "sun": 0.020, "c": Color(0.62, 0.76, 1.0), "haze": Color(0.50, 0.62, 0.95), "far": 50000.0, "reach": Vector4(0, 0, 0, 1)}}
+	"night": {"sky": 0.008, "sun": 0.009, "c": Color(0.62, 0.76, 1.0), "haze": Color(0.50, 0.62, 0.95), "far": 50000.0, "reach": Vector4(0, 0, 0, 1)}}
 const ORDER := ["morning", "day", "evening", "night"]
 const SUNNY := 0.55 # patches of sun are held back a little, as they are when several exposures are put together
 var place := ""; var info := {}; var tod := "day"; var face := 0.0; var env := Environment.new(); var sky_mat := ShaderMaterial.new(); var sun := DirectionalLight3D.new(); var lands: Array[ShaderMaterial] = []; var water: ShaderMaterial; var out_k := 1.0; var lens := 1.0; var skies := {}; var trees: Array = []; var sun_c := Color.WHITE; var wb := Vector3.ONE
@@ -26,10 +26,11 @@ func open(name: String) -> void:
 		var m: Dictionary = Cat.model("%s_%d" % [name, r], "land"); var mi := MeshInstance3D.new(); mi.mesh = m.mesh[0]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 2; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/land.gdshader"); var p := "res://assets/land/%s_%d" % [name, r]
 		q.set_shader_parameter("ta", Cat.pic(p + "_a.webp")); q.set_shader_parameter("tn", Cat.pic(p + "_n.webp")); q.set_shader_parameter("ts", Cat.pic(p + "_s.png")); q.set_shader_parameter("snow_line", info.snow); mi.material_override = q; lands.append(q); turn.add_child(mi)
 		if r == 0: q.set_shader_parameter("near_k", 1.0); q.set_shader_parameter("turf", Cat.pic("res://assets/surf/grass_a.webp")); q.set_shader_parameter("lawn", Cat.pic("res://assets/surf/lawn_a.webp")); garden = Garden.new(); garden.survey(mi.mesh, face); add_child(garden)
+	town = Town.new(); turn.add_child(town); town.make(name)
 	if info.has("water"):
 		var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(90000, 90000); pm.subdivide_width = 40; pm.subdivide_depth = 40; w.mesh = pm; w.position.y = info.water; w.layers = 2; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; water = ShaderMaterial.new(); water.shader = load("res://src/fx/water.gdshader"); w.material_override = water; turn.add_child(w)
 
-var garden: Garden
+var garden: Garden; var town: Town
 var green := []
 func light_green(dir: Vector3, c: Vector3, sc: Vector3) -> void:
 	green = [dir, c, sc]
@@ -48,12 +49,12 @@ func at(t: String) -> void:
 	sun.look_at_from_position(dir * 10.0, Vector3.ZERO, Vector3.UP); sun_c = d.c
 	var c := Vector3(d.c.r, d.c.g, d.c.b) * float(d.sun); var sc := Vector3(h.sky[0], h.sky[1], h.sky[2]) * float(d.sky); var hz := Color(d.haze); var hl := hz.srgb_to_linear(); var hv := Vector3(hl.r, hl.g, hl.b); hv *= maxf(0.0001, hor.dot(Vector3(0.21, 0.72, 0.07))) / hv.dot(Vector3(0.21, 0.72, 0.07)) * 0.8
 	light_green(dir, c, sc)
-	for m in lands + ([water] if water else []): m.set_shader_parameter("tod", d.reach); m.set_shader_parameter("sun_dir", dir); m.set_shader_parameter("sun_col", c); m.set_shader_parameter("sky_col", sc); m.set_shader_parameter("haze", hv); m.set_shader_parameter("haze_far", d.far)
+	for m in lands + (town.mats if town else []) + ([water] if water else []): m.set_shader_parameter("tod", d.reach); m.set_shader_parameter("sun_dir", dir); m.set_shader_parameter("sun_col", c); m.set_shader_parameter("sky_col", sc); m.set_shader_parameter("haze", hv); m.set_shader_parameter("haze_far", d.far)
 	if water: var e := "res://assets/land/%s_env_%s.hdr" % [place, t]; if ResourceLoader.exists(e): water.set_shader_parameter("env", load(e)); water.set_shader_parameter("turn", 0.0)
 	expose(lens, out_k)
 
 ## e: the camera's exposure. o: how the view outside is balanced against the room, as photographers do with a second picture.
 func expose(e: float, o: float) -> void:
 	lens = e; out_k = o; var d: Dictionary = TOD[tod]; sky_mat.set_shader_parameter("k", d.sky * e * o); var q := Color(sun_c.r * wb.x, sun_c.g * wb.y, sun_c.b * wb.z); var top := maxf(q.r, maxf(q.g, q.b)); sun.light_color = Color(q.r / top, q.g / top, q.b / top).linear_to_srgb(); sun.light_energy = d.sun * e * top * SUNNY; RenderingServer.global_shader_parameter_set("balance", wb); RenderingServer.global_shader_parameter_set("expo", e); RenderingServer.global_shader_parameter_set("bal", o)
-	for m in lands: m.set_shader_parameter("out_k", e * o)
+	for m in lands + (town.mats if town else []): m.set_shader_parameter("out_k", e * o)
 	if water: water.set_shader_parameter("out_k", e * o)

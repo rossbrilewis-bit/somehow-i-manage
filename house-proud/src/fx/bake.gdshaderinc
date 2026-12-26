@@ -20,7 +20,7 @@ void bake_fetch(int id, out vec3 e, out vec3 d) {
 }
 // n0: the smooth surface, n: with its bumps. Both in the world.
 // Photographers take some of the colour out of bounced light; so do we.
-vec3 bake_calm() { vec3 e = max(bake_e, vec3(0.0)) * balance; return mix(vec3(dot(e, vec3(0.2126, 0.7152, 0.0722))), e, 0.7); }
+vec3 bake_calm() { vec3 e = max(bake_e, vec3(0.0)) * balance; return mix(vec3(dot(e, vec3(0.2126, 0.7152, 0.0722))), e, 0.58); }
 vec3 bake_light(vec3 n0, vec3 n) { return bake_calm() * max(0.0, 1.0 + 1.35 * dot(n, bake_d)) / max(0.25, 1.0 + 1.35 * dot(n0, bake_d)); }
 // A soft shine from where most of the light comes from.
 vec3 bake_shine(vec3 n, vec3 v, float rough, vec3 f0) {

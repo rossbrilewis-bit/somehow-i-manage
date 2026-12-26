@@ -68,8 +68,8 @@ func _expose(dt: float) -> void:
 	check -= dt
 	if check <= 0 and cam and not pending:
 		check = 0.25; var s := get_viewport().get_visible_rect().size; var eye := eye_for(); var e := rig.g.view_light(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 220); var d: Dictionary = World.TOD[house.time]
-		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright; bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.08, 1.0)
-		var t := rig.g.view_tint(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 160); var w: float = {"morning": 0.62, "day": 0.82, "evening": 0.55, "night": 0.6}[house.time]; wb_want = Vector3(pow(t.r, -w), pow(t.g, -w), pow(maxf(t.b, 0.05), -w)); wb_want /= wb_want.dot(Vector3(0.2126, 0.7152, 0.0722))
+		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright * float({"evening": 0.80, "night": 0.78}.get(house.time, 1.0)); bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.08, 1.0)
+		var t := rig.g.view_tint(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 160); var w: float = {"morning": 0.62, "day": 0.82, "evening": 0.42, "night": 0.55}[house.time]; wb_want = Vector3(pow(t.r, -w), pow(t.g, -w), pow(maxf(t.b, 0.05), -w)); wb_want /= wb_want.dot(Vector3(0.2126, 0.7152, 0.0722))
 		if e <= 0: lens_want = 0.25 / d.sky * bright; bal_want = 1.0
 	var k := 1.0 if snap else 1.0 - exp(-dt * 3.0); var a := lerpf(log(lens), log(lens_want), k); var b := lerpf(log(bal), log(bal_want), k)
 	if absf(exp(a) / lens - 1.0) > 0.002 or absf(exp(b) / bal - 1.0) > 0.002 or snap: lens = exp(a); bal = exp(b); world.wb = world.wb.lerp(wb_want, k); world.expose(lens, bal); for p in shell.probes: p.intensity = clampf(lens / probe_lens, 0.05, 20.0)

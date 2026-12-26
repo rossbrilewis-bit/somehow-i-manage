@@ -143,3 +143,13 @@ APK AND GITHUB
 
 - 26 Dec 2026, with a picture of a living room: "At least this standard of graphics, if not better. Lighting is an important one too. Agreed have different areas of new Zealand, tuki tuk river in hawkes bay, lake Taupo, sea views with rangitoto, takapuna beach views, mount maunganui etc, Queenstown.. etc etc"
 - 26 Dec 2026: "Make it like max 10 styles, minimalist, art deco, modern, abstract, contemporary etc". The ten: Minimalist, Modern, Contemporary, Art Deco, Abstract, Scandinavian, Mid-century, Industrial, Coastal, Classic.
+
+## Added by the owner, 26 December 2026
+
+> I want to have panelling options, wall paper and painting / any mix of the day those. Also I assume there is cabintery to place. Are we also able to adjust window sizing/styles/framing/ranch slides etc. Change door types also, change light fitting styles etc
+
+> Essentially flexibility on design
+
+> Also I assume there's exterior landscaping design included also, like hedges, flowers/planting, decks, outdoor furniture, pools/hottubs etc
+
+(Stage 3. The owner was told that the first version has a ready-made garden and deck that cannot be changed yet.)

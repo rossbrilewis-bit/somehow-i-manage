@@ -3,3 +3,9 @@ bin/
 *.apk
 *.idsig
 android/
+shots/
+*.log
+found.txt
+emulator*
+small.jpg
+__pycache__/

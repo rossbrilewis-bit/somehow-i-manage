@@ -1,0 +1,117 @@
+# Builds House Proud, the home design game (house-proud/), as an Android APK. Godot, not a web page like the other games.
+name: House Proud
+
+on:
+  push:
+    branches: [main, claude/eloquent-archimedes-lq2f5o]
+    paths: ['house-proud/**', '.github/workflows/house-proud.yml', '!house-proud/**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: house-proud-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run: { working-directory: house-proud, shell: bash }
+
+env:
+  GODOT: 4.7.2
+  HP_BUILD: /home/runner/hp-build
+
+jobs:
+  # Plays the real app with made-up fingers and software graphics.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "${{ env.HP_BUILD }}/godot-cpp-linux", key: "godot-cpp-linux-${{ hashFiles('house-proud/native/profile.json') }}" }
+      - run: ../.github/house-proud-setup.sh linux
+      - run: native/build.sh linux
+      - run: godot --headless --path . --import > import.log 2>&1 || true
+      - run: dev/check.sh | sort -u | tee found.txt && [ ! -s found.txt ]
+      - run: godot --headless --path . -s test/pack.gd
+      - run: mkdir -p shots && xvfb-run -a -s "-screen 0 2772x1280x24" godot --audio-driver Dummy --path . res://test/play.tscn --resolution 1386x640 -- "$PWD/shots" 2>&1 | grep -vE "^\s*$" | tee play.log && ! grep -E "FAILED|SCRIPT ERROR" play.log && grep -q "checks, 0 failed" play.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: house-proud-shots, path: house-proud/shots, if-no-files-found: ignore }
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/cache@v4
+        with: { path: "~/.local/share/godot/export_templates", key: godot-templates-4.7.2 }
+      - uses: actions/cache@v4
+        with: { path: "${{ env.HP_BUILD }}", key: "godot-cpp-android-${{ hashFiles('house-proud/native/profile.json') }}" }
+      - run: ../.github/house-proud-setup.sh android
+      - run: native/build.sh linux && native/build.sh android-arm64 && native/build.sh android-x86_64
+      - run: godot --headless --path . --import > import.log 2>&1 || true
+      - name: Signing key
+        env: { KEYSTORE_B64: "${{ secrets.ANDROID_KEYSTORE_B64 }}" }
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::No signing key"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/key.jks"
+      - name: Build the APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ runner.temp }}/key.jks
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: sim
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          sed -i 's/^version\/code=.*/version\/code=${{ github.run_number }}/; s/^version\/name="0\.1\.0"/version\/name="0.1.${{ github.run_number }}"/' export_presets.cfg
+          sed -i 's/^config\/version=.*/config\/version="0.1.${{ github.run_number }}"/' project.godot
+          godot --headless --path . --export-release Android HouseProud.apk > export.log 2>&1 || true
+          tail -5 export.log; ls -la HouseProud.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1); "$BT/apksigner" verify --print-certs HouseProud.apk | head -3; "$BT/aapt2" dump badging HouseProud.apk | grep -E "^package|uses-permission|native-code"
+      - uses: actions/upload-artifact@v4
+        with: { name: house-proud, path: house-proud/HouseProud.apk, compression-level: 0 }
+      - name: Test build for the emulator
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/debug.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 9999 -dname CN=test > /dev/null 2>&1
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/debug.jks" GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          godot --headless --path . --export-debug Emulator Emulator.apk > export2.log 2>&1 || true; tail -3 export2.log; ls -la Emulator.apk; rm -rf .godot/imported
+      - run: sudo apt-get install -y imagemagick > /dev/null || true
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run on an emulator
+        timeout-minutes: 55
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          # As near to a POCO F7 as an emulator gets. test/android.mjs sets its screen.
+          api-level: 35
+          cores: 4
+          ram-size: 6144M
+          disk-size: 6G
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          working-directory: house-proud
+          script: node test/android.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: house-proud-emulator, path: "house-proud/emulator*", if-no-files-found: ignore }
+
+  release:
+    # From main only: a pre-release of its own, so the Somehow I Manage "latest" page is left alone.
+    if: github.ref == 'refs/heads/main'
+    needs: [test, android]
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: . } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: house-proud }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          gh release delete house-proud --cleanup-tag -y || true
+          gh release create house-proud --prerelease --target "${{ github.sha }}" --title "House Proud (version 0.1.${{ github.run_number }})" --notes "Download HouseProud.apk on your Android phone and open it. $(( $(stat -c %s HouseProud.apk) / 1000000 )) MB, so use Wi-Fi." HouseProud.apk
