@@ -40,7 +40,7 @@ class Glow : public RefCounted {
 	int pw = 0, ph = 0, pdone = 0; std::vector<V3> pcol, palb, pnrm; std::vector<float> pdep; std::vector<uint8_t> pout; std::atomic<int> prow{0}; Xf pcam; float pfov = 1; std::atomic<bool> pbusy{false};
 
 	void top_build(); bool closest(V3 o, V3 d, Hit &h) const; V3 vis(V3 o, V3 d, float t, bool sun = false) const; V3 sky(V3 d) const; float portal_pdf(V3 p, V3 d) const;
-	void surface(const Hit &h, V3 d, V3 &n, V3 &alb, int base[3], float w[3]) const; V3 look(V3 o, V3 d, int kind, Rng &r) const;
+	void surface(const Hit &h, V3 d, V3 &n, V3 &alb, int base[3], float w[3]) const; V3 look(V3 o, V3 d, int kind, Rng &r) const; void look2(V3 o, V3 d, Rng &r, V3 &day, V3 &lamp) const; std::vector<uint8_t> hid; template <class T> void spread(std::vector<T> &s); void uncover(std::vector<Smp> &s);
 	void pass(int n, int rays, bool first); void job(int passes, int rays, bool warm); template <class F> void each(int n, int grain, F f); void smooth(std::vector<Smp> &s, int turns, float sig);
 	struct Pt { V3 p, n; int inst, v; }; std::vector<Pt> pts; void gather();
 	V3 tx(int id, float u, float v) const; void photo_job(int spp); V3 shade_photo(V3 o, V3 d, Rng &r, int depth, V3 *alb, V3 *nrm, float *dep, V3 *first) const;

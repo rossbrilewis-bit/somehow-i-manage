@@ -91,6 +91,7 @@ struct Mesh {
 	std::vector<uint32_t> nb0, nb; // neighbours of each corner, for smoothing
 	struct alignas(16) Tri4 { f4 ax, ay, az, ux, uy, uz, vx, vy, vz; int32_t id[4]; };
 	std::vector<Tri4> t4; Bvh bvh; bool see = false; // see: some light goes through it somewhere
+	std::vector<uint32_t> rep, from; std::vector<float> part; // corners that are traced, and for every corner the four it borrows from (empty: all are traced)
 	void finish() {
 		size_t nt = idx.size() / 3; std::vector<Box> bx(nt); for (size_t i = 0; i < nt; i++) for (int k = 0; k < 3; k++) bx[i].add(p[idx[i * 3 + k]]);
 		bvh.build(bx, 4); t4.clear(); pack();
@@ -98,6 +99,17 @@ struct Mesh {
 		for (size_t i = 0; i < nt; i++) for (int k = 0; k < 3; k++) { uint32_t a = idx[i * 3 + k], b = idx[i * 3 + (k + 1) % 3]; e.push_back({a, b}); e.push_back({b, a}); }
 		std::sort(e.begin(), e.end()); e.erase(std::unique(e.begin(), e.end()), e.end()); nb.resize(e.size()); for (size_t i = 0; i < e.size(); i++) { nb0[e[i].first + 1]++; nb[i] = e[i].second; } for (size_t i = 0; i < p.size(); i++) nb0[i + 1] += nb0[i];
 		for (size_t i = 3; i < col.size(); i += 4) if (col[i]) { see = true; break; }
+		thin();
+	}
+	// Furniture has far finer corners than light needs. One corner per small patch facing one way is traced; the others blend the nearest ones.
+	void thin() {
+		const float cell = .034f; size_t N = p.size(); rep.clear(); from.clear(); part.clear(); if (N < 400) return; struct K { int64_t k; uint32_t v; }; std::vector<K> ks(N); auto key = [](int x, int y, int z) { return ((int64_t)(x + 40000) << 40) | ((int64_t)(y + 40000) << 20) | (int64_t)(z + 40000); };
+		auto side = [&](V3 q) { V3 a(std::fabs(q.x), std::fabs(q.y), std::fabs(q.z)); return a.x > a.y && a.x > a.z ? (q.x > 0 ? 0 : 1) : a.y > a.z ? (q.y > 0 ? 2 : 3) : (q.z > 0 ? 4 : 5); }; auto ce = [&](float f) { return (int)std::floor(f / cell); };
+		for (size_t i = 0; i < N; i++) ks[i] = {key(ce(p[i].x), ce(p[i].y), ce(p[i].z)), (uint32_t)i}; std::sort(ks.begin(), ks.end(), [](const K &a, const K &b) { return a.k < b.k || (a.k == b.k && a.v < b.v); });
+		std::vector<K> rs; for (size_t i = 0; i < N;) { size_t j = i; while (j < N && ks[j].k == ks[i].k) j++; for (int s = 0; s < 6; s++) { V3 m; int c = 0; for (size_t q = i; q < j; q++) if (side(n[ks[q].v]) == s) { m += p[ks[q].v]; c++; } if (!c) continue; m = m * (1.f / c); float bd = 1e9; uint32_t b = 0; for (size_t q = i; q < j; q++) if (side(n[ks[q].v]) == s) { V3 d = p[ks[q].v] - m; float l = dot(d, d); if (l < bd) { bd = l; b = ks[q].v; } } rs.push_back({ks[i].k, b}); } i = j; }
+		if (rs.size() > N * .7f) return; rep.resize(rs.size()); for (size_t i = 0; i < rs.size(); i++) rep[i] = rs[i].v; from.assign(N * 4, 0); part.assign(N * 4, 0);
+		for (size_t i = 0; i < N; i++) { float best[4] = {0, 0, 0, 0}; uint32_t id[4] = {0, 0, 0, 0}; int cx = ce(p[i].x), cy = ce(p[i].y), cz = ce(p[i].z); for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { int64_t k = key(cx + x, cy + y, cz + z); auto it = std::lower_bound(rs.begin(), rs.end(), k, [](const K &a, int64_t b) { return a.k < b; }); for (; it != rs.end() && it->k == k; ++it) { uint32_t r = it->v; float nn = dot(n[i], n[r]); if (nn < .25f) continue; V3 d = p[i] - p[r]; float off = std::fabs(dot(d, n[r])); float w = nn * nn * nn / (dot(d, d) + off * off * 8 + 6e-5f); for (int q = 0; q < 4; q++) if (w > best[q]) { for (int e = 3; e > q; e--) { best[e] = best[e - 1]; id[e] = id[e - 1]; } best[q] = w; id[q] = r; break; } } }
+			float t = best[0] + best[1] + best[2] + best[3]; if (t <= 0) { float bd = 1e9; int64_t k = key(cx, cy, cz); auto it = std::lower_bound(rs.begin(), rs.end(), k, [](const K &a, int64_t b) { return a.k < b; }); for (; it != rs.end() && it->k == k; ++it) { float l = 2 - dot(n[i], n[it->v]); if (l < bd) { bd = l; id[0] = it->v; } } best[0] = t = 1; } for (int q = 0; q < 4; q++) { from[i * 4 + q] = id[q]; part[i * 4 + q] = best[q] / t; } }
 	}
 	void leaf(int32_t &c) { int l = ~c, a = l >> 3, n = (l & 7) + 1, id = (int)t4.size(); t4.emplace_back(); Tri4 &t = t4.back(); memset(&t, 0, sizeof t);
 		for (int k = 0; k < 4; k++) { t.id[k] = -1; if (k >= n) continue; uint32_t q = bvh.prim[a + k]; V3 A = p[idx[q * 3]], u = p[idx[q * 3 + 1]] - A, v = p[idx[q * 3 + 2]] - A; t.id[k] = (int)q; t.ax[k] = A.x; t.ay[k] = A.y; t.az[k] = A.z; t.ux[k] = u.x; t.uy[k] = u.y; t.uz[k] = u.z; t.vx[k] = v.x; t.vy[k] = v.y; t.vz[k] = v.z; }
