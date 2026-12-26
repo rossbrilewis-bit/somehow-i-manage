@@ -19,9 +19,8 @@ const LIGHTS = (() => { const src = THREE.ShaderChunk.lights_fragment_begin, [a,
 #endif
 ` + b; })();
 export interface Extra { /** helpers and varyings for the fragment part */ head?: string; vhead?: string; vert?: string; /** sets diffuseColor and rough, metal */ color?: string; normal?: string; rough?: string; metal?: string; /** after the lights */ after?: string; glow?: string; ground?: boolean; uniforms?: Record<string, THREE.IUniform>; noLamp?: boolean; end?: string; vend?: string }
-let made = 0;
 export function dress<T extends THREE.Material>(m: T, x: Extra = {}): T {
-  const key = 'd' + made++; m.customProgramCacheKey = () => key;
+  /* named by its text, so that every kind of car shares one shader and every person another: counting up gave each its own, 96 to build instead of a couple of dozen */ const { uniforms: _, ...text } = x, key = JSON.stringify(text); m.customProgramCacheKey = () => key;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, x.uniforms ?? {}); let v = s.vertexShader, f = s.fragmentShader;
     v = v.replace('#include <common>', `#include <common>\nvarying vec3 vW;\n${x.vhead ?? ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${x.vert ?? ''}`).replace('#include <fog_vertex>', `{ vec4 w4 = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\n w4 = instanceMatrix * w4;\n#endif\n vW = ( modelMatrix * w4 ).xyz; }\n${x.vend ?? ''}`);

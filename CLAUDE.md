@@ -65,6 +65,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 - Many small uploads are slow, whatever their size. The ground went over in 1,200 pieces; in a dozen (`tile` in `low-pass/src/gfx/land.ts`) starts fell from about 50 seconds to 21.
 - three.js `PMREMGenerator` (reflections) never works smaller than 256, whatever size you ask for. Low Pass uses 64 (`src/gfx/view.ts`) and looks the same.
 - Every different shader costs a slow phone a second or two. Numbers written into a shader's text make a new one each time; hand them over as a uniform and one shader does for every surface (`surf` in `last-ups/src/gfx/mat.ts`). Last Ups went from 20 to 12.
+- Give a changed material a cache name made from its text, never a counter. Last Seen counted, so every kind of car and every person built its own copy: 96 shaders where 31 do (`dress` in `last-seen/src/gfx/dress.ts`). Print `renderer.info.programs.length` once the menu shows.
 - Work reflections out beforehand and ship them (`last-ups/dev/env.cjs`). three.js 0.188 keeps them as a cube in several sizes, not the flat sheet of older versions.
 - Ask for every shader (`compileAsync`) before drawing anything. Drawing first builds the shadow shaders without the lamp, then again with it on the first picture in play.
 - A start time close to its limit passes one run and fails the next. Get well under it before releasing.
