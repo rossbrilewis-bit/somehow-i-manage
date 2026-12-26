@@ -16,6 +16,10 @@ uniform float glow_k = 1.0;
 instance uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 instance uniform vec4 lamp : source_color = vec4(0.0); // rgb colour of the light, a how bright the shade looks
 instance uniform float picked = 0.0;
+#ifdef MIRROR
+uniform sampler2D refl : filter_linear, repeat_disable;
+uniform vec4 area = vec4(0.0);
+#endif
 varying vec3 op; varying vec3 on; varying vec3 wn0;
 void vertex() { bake_vertex(VERTEX_ID); op = VERTEX; on = NORMAL; wn0 = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
 void fragment() {
@@ -40,11 +44,14 @@ void fragment() {
 #ifdef LEAF
 	li = mix(li, bake_e, 0.5); BACKLIGHT = al * 0.55;
 #endif
-	IRRADIANCE = vec4(li, 1.0);
+	IRRADIANCE = vec4(li * expo, 1.0);
 	vec3 V = iv * VIEW; vec3 f0 = mix(vec3(0.04), al, r.b); float occ = clamp(r.r, 0.0, 1.0);
 	vec3 em = bake_shine(wn_, V, r.g, f0) * occ;
 	if (sheen > 0.0) { float f = pow(clamp(1.0 - abs(dot(wn_, V)), 0.0, 1.0), 3.0); em += li * al * f * sheen * m; }
 	if (COLOR.g > 0.1) em += lamp.rgb * lamp.a * lamp_glow * glow_k * (0.55 + 0.45 * a.rgb) * COLOR.g; // the lit shade
-	em += vec3(0.95, 0.72, 0.35) * picked * 0.05;
-	EMISSION = em;
+#ifdef MIRROR
+	float gl = smoothstep(0.7, 0.9, r.b) * (1.0 - smoothstep(0.12, 0.3, r.g)) * smoothstep(0.9, 0.98, on.z); vec2 ru = (op.xy - area.xy) / (area.zw - area.xy); vec3 rf = texture(refl, vec2(1.0 - ru.x, 1.0 - ru.y)).rgb * 0.93;
+	if (gl > 0.0) { ALBEDO *= 1.0 - gl; METALLIC *= 1.0 - gl; SPECULAR *= 1.0 - gl; em *= 1.0 - gl; IRRADIANCE.rgb *= 1.0 - gl; ROUGHNESS = mix(ROUGHNESS, 1.0, gl); em += rf / expo * gl; }
+#endif
+	EMISSION = em * expo + vec3(0.95, 0.72, 0.35) * picked * 0.05;
 }

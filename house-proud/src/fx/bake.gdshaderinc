@@ -5,6 +5,7 @@ global uniform highp sampler2D bake_da : filter_nearest, repeat_disable;
 global uniform highp sampler2D bake_db : filter_nearest, repeat_disable;
 global uniform float bake_mix;
 global uniform float lamp_glow;
+global uniform float expo; // the camera's exposure, applied here so that everything stays in range
 instance uniform int bake_at = -1;
 instance uniform vec3 bake_flat = vec3(0.2); // light for things that are not in the bake
 varying vec3 bake_e;

@@ -36,3 +36,9 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Saving** A version number in every save. Write to a new file, then swap, and keep the last good one. Change every field, save, load, compare.
 - **Installing** Same key, same app ID, version number from the build number. Publish from `main` only.
 - **Checking** Look at the pictures, not only at green ticks. A pass on the second try has failed once. Try a new test on the broken version first.
+
+## Paused 26 Dec 2026, at the owner's request
+- Written but never run yet: `src/` (rig, world, house, shell, piece, mirror, craft, stage, demo) and `dev/look`, `dev/shot`. The light tracer has not been run either.
+- `assets/` is not in the repository yet. Rebuild it with `tools/furniture.py`, `surfaces.py`, `terrain.py queenstown`, `skies.py`, then `export.py`.
+- The first `godot --headless --path . --import` had done about a quarter of the pictures; run it again to go on.
+- Next: finish the import, run `dev/look` for the land, make the all-round views (`assets/land/queenstown_env_<time>.hdr`), then the first picture of the living room with `dev/shot`.

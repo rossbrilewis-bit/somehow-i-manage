@@ -43,7 +43,7 @@ reflections/reflection_atlas/reflection_count=16
 reflections/sky_reflections/roughness_layers=7
 global_illumination/gi/use_half_resolution=true
 environment/defaults/default_clear_color=Color(0.06, 0.065, 0.06, 1)
-viewport/hdr_2d=false
+viewport/hdr_2d=true
 
 [shader_globals]
 bake_a={ "type": "sampler2D", "value": "" }
@@ -52,4 +52,5 @@ bake_da={ "type": "sampler2D", "value": "" }
 bake_db={ "type": "sampler2D", "value": "" }
 bake_mix={ "type": "float", "value": 1.0 }
 lamp_glow={ "type": "float", "value": 1.0 }
+expo={ "type": "float", "value": 1.0 }
 wind={ "type": "float", "value": 1.0 }

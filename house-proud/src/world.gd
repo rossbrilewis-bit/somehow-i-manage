@@ -1,0 +1,46 @@
+class_name World extends Node3D
+## The land outside: real ground, water and sky. Turned so that the front of the house (-z) faces the view.
+
+## sky, sun: brightness. c: colour of the sun. k: extra brightness of the picture of the sky. Written for each time of day.
+const TOD := {
+	"morning": {"sky": 0.62, "sun": 2.3, "c": Color(1.0, 0.72, 0.46), "haze": Color(0.86, 0.80, 0.78), "far": 30000.0, "reach": Vector4(1, 0, 0, 0)},
+	"day": {"sky": 1.0, "sun": 3.6, "c": Color(1.0, 0.94, 0.85), "haze": Color(0.60, 0.72, 0.92), "far": 60000.0, "reach": Vector4(0, 1, 0, 0)},
+	"evening": {"sky": 0.42, "sun": 1.9, "c": Color(1.0, 0.56, 0.30), "haze": Color(0.86, 0.72, 0.68), "far": 42000.0, "reach": Vector4(0, 0, 1, 0)},
+	"night": {"sky": 0.012, "sun": 0.020, "c": Color(0.62, 0.76, 1.0), "haze": Color(0.50, 0.62, 0.95), "far": 50000.0, "reach": Vector4(0, 0, 0, 1)}}
+const ORDER := ["morning", "day", "evening", "night"]
+var place := ""; var info := {}; var tod := "day"; var face := 0.0; var env := Environment.new(); var sky_mat := ShaderMaterial.new(); var sun := DirectionalLight3D.new(); var lands: Array[ShaderMaterial] = []; var water: ShaderMaterial; var out_k := 1.0; var lens := 1.0; var skies := {}; var trees: Array = []
+
+func _init() -> void:
+	sky_mat.shader = load("res://src/fx/sky.gdshader"); var s := Sky.new(); s.sky_material = sky_mat; s.radiance_size = Sky.RADIANCE_SIZE_256; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
+	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_agx_white = 12.0; env.tonemap_agx_contrast = 1.32; env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_strength = 1.0; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.6; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.08
+	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL; sun.directional_shadow_max_distance = 26.0; sun.shadow_blur = 1.0; sun.shadow_bias = 0.02; sun.shadow_normal_bias = 0.6; sun.light_angular_distance = 0.0; sun.directional_shadow_fade_start = 0.95; sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(sun)
+
+func open(name: String) -> void:
+	if name == place: return
+	for c in get_children(): if c != sun: c.queue_free()
+	lands.clear(); water = null; place = name; info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/land/%s.json" % name)); face = deg_to_rad(info.face); var turn := Node3D.new(); turn.rotation.y = face; add_child(turn)
+	for r in info.rings.size():
+		var m: Dictionary = Cat.model("%s_%d" % [name, r], "land"); var mi := MeshInstance3D.new(); mi.mesh = m.mesh[0]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 2; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/land.gdshader"); var p := "res://assets/land/%s_%d" % [name, r]
+		q.set_shader_parameter("ta", Cat.pic(p + "_a.webp")); q.set_shader_parameter("tn", Cat.pic(p + "_n.webp")); q.set_shader_parameter("ts", Cat.pic(p + "_s.png")); q.set_shader_parameter("snow_line", info.snow); mi.material_override = q; lands.append(q); turn.add_child(mi)
+	if info.has("water"):
+		var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(90000, 90000); pm.subdivide_width = 40; pm.subdivide_depth = 40; w.mesh = pm; w.position.y = info.water; w.layers = 2; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; water = ShaderMaterial.new(); water.shader = load("res://src/fx/water.gdshader"); w.material_override = water; turn.add_child(w)
+
+func sun_dir(t: String) -> Vector3: # towards the sun, in the house's own directions
+	var a: Array = info.sun[t]; var az := deg_to_rad(a[0]) - face; var el := deg_to_rad(a[1]); return Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
+
+func at(t: String) -> void:
+	tod = t; var d: Dictionary = TOD[t]; var pic: Texture2D = load("res://assets/sky/%s.hdr" % t); var h: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sky/%s.json" % t)); var hor := Vector3(h.horizon[0], h.horizon[1], h.horizon[2]) * float(d.sky); var dir := sun_dir(t)
+	sky_mat.set_shader_parameter("pic", pic); sky_mat.set_shader_parameter("sun_az", deg_to_rad(info.sun[t][0]) - face); sky_mat.set_shader_parameter("low", hor / d.sky * 0.6)
+	sun.look_at_from_position(dir * 10.0, Vector3.ZERO, Vector3.UP); sun.light_color = d.c.linear_to_srgb()
+	var c := Vector3(d.c.r, d.c.g, d.c.b) * float(d.sun); var sc := Vector3(h.sky[0], h.sky[1], h.sky[2]) * float(d.sky); var hz := Color(d.haze); var hl := hz.srgb_to_linear(); var hv := Vector3(hl.r, hl.g, hl.b); hv *= maxf(0.0001, hor.dot(Vector3(0.21, 0.72, 0.07))) / hv.dot(Vector3(0.21, 0.72, 0.07)) * 0.8
+	for m in lands + ([water] if water else []): m.set_shader_parameter("tod", d.reach); m.set_shader_parameter("sun_dir", dir); m.set_shader_parameter("sun_col", c); m.set_shader_parameter("sky_col", sc); m.set_shader_parameter("haze", hv); m.set_shader_parameter("haze_far", d.far)
+	if water: var e := "res://assets/land/%s_env_%s.hdr" % [place, t]; if ResourceLoader.exists(e): water.set_shader_parameter("env", load(e)); water.set_shader_parameter("turn", 0.0)
+	expose(lens, out_k)
+
+## e: the camera's exposure. o: how the view outside is balanced against the room, as photographers do with a second picture.
+func expose(e: float, o: float) -> void:
+	lens = e; out_k = o; var d: Dictionary = TOD[tod]; sky_mat.set_shader_parameter("k", d.sky * e * o); sun.light_energy = d.sun * e; RenderingServer.global_shader_parameter_set("expo", e)
+	for m in lands: m.set_shader_parameter("out_k", e * o)
+	if water: water.set_shader_parameter("out_k", e * o)
