@@ -1,6 +1,6 @@
 class_name Main extends Node3D
 ## The app: which screen is showing, the camera, the fingers, and every change to the house.
-const SEAT := {"sofa": 1.12, "armchair": 1.1, "dining": 1.18}
+const SEAT := {"sofa": 1.12, "armchair": 1.1, "dining": 1.18, "stool": 1.36}
 var stage := Stage.new(); var cam := Camera3D.new(); var hand: Hand; var hud: Hud; var house := {}; var mode := "home"; var chosen: Piece; var surface := ""; var opening := ""
 var past: Array[String] = []; var future: Array[String] = []; var dirty := 0.0; var touches := {}; var t0 := 0; var from := Vector2.ZERO; var drag := ""; var moved := false; var grab := {}; var gap := 0.0; var mid := Vector2.ZERO
 var target := Vector3(0.6, 0.95, 0.9); var yaw := 0.0; var pitch := -0.1; var dist := 4.7; var want := [Vector3(0.6, 0.95, 0.9), 0.0, -0.1, 4.7]; var fov := 62.0
@@ -103,10 +103,54 @@ func choose(p: Piece) -> void:
 	hud.refresh()
 func drop() -> void: choose(null)
 func choose_surface(key: String) -> void: choose(null); surface = key; stage.shell.mark(key); hud.surface(key)
+## A run of kitchen units with other units in it: it stays where it was, and gives way or tightens when there is no room
+func units(p: Piece, list: Array, more := {}) -> bool:
+	var it := p.it; var d := more.duplicate(); var pos: Array = it.pos.duplicate()
+	if p.it.key != "k_island":
+		var w := wall_of(p)
+		if w:
+			var room := hand.room_for(p, w); var space: float = room[1] - room[0]; var wide := Kitchen.total(list)
+			if wide > space + 0.001: list = Kitchen.stretch(list, space); wide = Kitchen.total(list)
+			if wide > space + 0.004: hud.toast("There is no more room on this wall"); return false
+			var x: float = (p.position - w.a).dot(w.u); var old := Kitchen.total(it.units); var left := x - old * 0.5; var right := x + old * 0.5; var to := left + wide * 0.5
+			if absf(right - room[1]) < 0.02 and absf(left - room[0]) > 0.02: to = right - wide * 0.5 # it was against something on the right
+			to = clampf(to, room[0] + wide * 0.5, room[1] - wide * 0.5); var q: Vector3 = p.position + w.u * (to - x); pos = [q.x, q.y, q.z]
+	d.merge({"units": list, "w": Kitchen.total(list), "pos": pos}, true); edit(func(): it.merge(d, true)); var n: Piece = stage.pieces.get(it.id)
+	if n: n.place(); n.was = it.duplicate(true); if chosen != n: choose(n)
+	stage.relight(true, 0.05); hud.refresh(); return true
+func wall_of(p: Piece) -> Dictionary:
+	for w in stage.shell.walls.values(): if w.n.dot(p.transform.basis.z) > 0.9 and absf((p.position - w.a).dot(w.n)) < 0.25 and (p.position - w.a).dot(w.u) > -0.05 and (p.position - w.a).dot(w.u) < w.len + 0.05: return w
+	return {}
+## The same change for one run or for the whole kitchen
+func dress(d: Dictionary, only: Piece = null) -> void:
+	var id: String = chosen.it.id if chosen else ""
+	edit(func(): for i in house.items: if Kitchen.is_run(i.key) and (not only or i.id == only.it.id): Planner.dress(i, d))
+	if id and stage.pieces.has(id) and chosen != stage.pieces[id]: choose(stage.pieces[id])
+## How the kitchen looks now, for a new run to match
+func kitchen_look() -> Dictionary:
+	for i in house.items:
+		if i.key not in ["k_base", "k_island"]: continue
+		var o := {}
+		for k in ["front", "knob", "metal", "tap", "tapk", "fin", "top", "splash", "app", "th"]: if i.has(k): o[k] = i[k].duplicate() if i[k] is Dictionary else i[k]
+		return o
+	for i in house.items: if i.key in ["k_wall", "k_tall"]: return {"front": i.front, "knob": i.knob, "metal": i.metal, "fin": i.fin.duplicate(), "app": i.app}
+	return {}
+## A ready-made kitchen in place of the one that is there
+func lay_out(shape: String) -> bool:
+	var now := kitchen_look(); var look: Dictionary = now if now else Kitchen.LOOKS.marble.d; var list: Array = Planner.plan(shape, stage.shell, look)
+	if list.is_empty(): hud.toast("That shape does not fit in this room. Moving a door or a window can make space."); return false
+	drop(); edit(func():
+		var gone := {}
+		for i in house.items: if Kitchen.is_run(i.key) or Cat.items.get(i.key, {}).get("kind", "") in ["stool", "cookware"]: gone[i.id] = 1
+		house.items = house.items.filter(func(i): return not gone.has(i.id) and not gone.has(i.get("on", "")))
+		for i in list: i["id"] = "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000000]; i["room"] = stage.shell.shape[0].id; house.items.append(i))
+	hud.toast("%s kitchen in place. Undo brings the old one back." % Planner.SHAPES[shape]); return true
 func add(key: String) -> void:
 	var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "key": key, "room": "", "pos": [0, 0, 0], "rot": 0.0}
 	if Craft.INFO.has(key): it.merge(Craft.INFO[key].set.duplicate(true))
+	if Kitchen.is_run(key): Planner.dress(it, kitchen_look())
 	air.play("place"); var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
+	if Kitchen.is_run(key) and key != "k_island" and wall_of(p): var r := hand.room_for(p, wall_of(p)); if Kitchen.total(it.units) > r[1] - r[0] + 0.004: units(p, it.units); past.pop_back()
 func patch(p: Piece, d: Dictionary) -> void:
 	var it := p.it; edit(func(): it.merge(d, true)); if stage.pieces.has(it.id) and (not is_instance_valid(p) or chosen != stage.pieces[it.id]): choose(stage.pieces[it.id])
 	if Craft.INFO.has(it.key) and stage.pieces.has(it.id): _tidy(stage.pieces[it.id])
@@ -278,7 +322,7 @@ func _free_spot() -> void: # not inside a sofa
 		var a := r * 2.4; var q := Vector2(start.x, start.z) + Vector2(cos(a), sin(a)) * 0.12 * r; q = q.clamp(s.lo + Vector2(0.4, 0.4), s.hi - Vector2(0.4, 0.4)); body.position = Vector3(q.x, start.y, q.y)
 func _tap_walk(at: Vector2) -> void:
 	var h := hand.pick(cam.project_ray_origin(at), cam.project_ray_normal(at)); var p: Piece = h.get("piece")
-	if p and p.info.get("kind", "") == "lamp" or p and p.info.get("kind", "") == "light": var l: Dictionary = p.it.get("lamp", {}).duplicate(); l["on"] = not l.get("on", true); var it := p.it; edit(func(): it["lamp"] = l)
+	if p and (p.info.get("kind", "") in ["lamp", "light"] or p.it.key == "k_wall"): var l: Dictionary = p.it.get("lamp", {}).duplicate(); l["on"] = not l.get("on", true); var it := p.it; edit(func(): it["lamp"] = l)
 	elif p and can_sit(p): sit(p)
 func can_sit(p: Piece) -> bool: return SEAT.has(p.info.get("kind", "")) and not p.it.key.begins_with("dine")
 func sit(p: Piece) -> void: seat = p; head = Vector2(p.rotation.y + PI, -0.05); hud.walk()
@@ -303,7 +347,7 @@ func snapshot() -> void: # the little picture on the first screen
 	var s := im.get_size(); var w := mini(s.x, int(s.y * 1.6)); im = im.get_region(Rect2i((s.x - w) / 2, 0, w, s.y)); im.resize(480, 300, Image.INTERPOLATE_BILINEAR); im.save_jpg("%s/%s.jpg" % [Store.DIR, house.id], 0.85)
 func leave() -> void:
 	if busy: return
-	drop(); hud.visible = false; await get_tree().process_frame; await get_tree().process_frame; await RenderingServer.frame_post_draw; snapshot(); hud.visible = true; save_now(); home()
+	drop(); hud.hush(); hud.visible = false; await get_tree().process_frame; await get_tree().process_frame; await RenderingServer.frame_post_draw; snapshot(); hud.visible = true; save_now(); home()
 func back() -> void: # the phone's own Back button
 	if busy: return
 	if hud.close_top(): return
@@ -339,6 +383,8 @@ func _mark() -> void:
 	if not on: return
 	var b := chosen.box; var pl := hand.place_of(chosen); var flat := pl in ["wall", "drop"]; var m := 0.14 if not flat else 0.10; var s := Vector2(b.size.x + m, (b.size.y if flat else b.size.z) + m); var c := b.get_center()
 	(ring.mesh as PlaneMesh).size = s; ring.material_override.set_shader_parameter("size", s)
+	if hud.pop_kind == "units" and chosen.it.has("units"): # round the one unit being changed
+		var sp: Dictionary = Kitchen.spans(chosen.it)[clampi(hud.unit, 0, chosen.it.units.size() - 1)]; var hi: float = chosen.it.h; var z := Vector2(sp.x1 - sp.x0 + 0.05, hi + 0.05); (ring.mesh as PlaneMesh).size = z; ring.material_override.set_shader_parameter("size", z); ring.global_transform = chosen.global_transform * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3((sp.x0 + sp.x1) * 0.5, hi * 0.5, b.end.z + 0.02)); return
 	if flat: ring.global_transform = chosen.global_transform * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(c.x, c.y, b.position.z + 0.012))
 	else: ring.global_transform = chosen.global_transform * Transform3D(Basis.IDENTITY, Vector3(c.x, b.end.y - 0.02 if pl == "ceil" else b.end.y + 0.02 if pl == "rug" else b.position.y + 0.03, c.z))
 func _camera(dt: float) -> void:

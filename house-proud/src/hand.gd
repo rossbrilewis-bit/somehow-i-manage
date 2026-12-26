@@ -68,6 +68,19 @@ func _meet(p: Piece, w: Dictionary, x: float, y: float) -> Vector2:
 	if absf(lo + half_w - to) < 0.16: to = lo + half_w
 	elif absf(hi - half_w - to) < 0.16: to = hi - half_w
 	return Vector2(clampf(to, lo + half_w, maxf(lo + half_w, hi - half_w)), y)
+## The stretch of wall a run could fill without touching its neighbours, measured along the wall w
+func room_for(p: Piece, w: Dictionary) -> Array:
+	var x: float = (p.position - w.a).dot(w.u); var y: float = p.position.y - w.a.y; var lo := 0.0; var hi: float = w.len; var tall: float = p.box.size.y
+	for q: Piece in stage.pieces.values():
+		if q == p or q.info.get("kind") != "kitchen" or q.it.key == "k_island": continue
+		var r: Vector3 = q.position - w.a; var qh := Kitchen.total(q.it.units) * 0.5; if not (y < r.y + q.box.end.y - 0.35 and r.y < y + tall - 0.35): continue
+		var along: float = r.dot(w.u); var off: float = r.dot(w.n); var reach := qh
+		if q.transform.basis.z.dot(w.n) > 0.9 and absf(off) < 0.2: pass
+		elif absf(q.transform.basis.z.dot(w.u)) > 0.9 and off - qh < 0.35 and off + qh > 0.0: reach = float(q.it.d) + 0.022
+		else: continue
+		if along < x: lo = maxf(lo, along + reach)
+		else: hi = minf(hi, along - reach)
+	return [lo, hi]
 ## On a wall: w is the entry in shell.walls, at the point under the finger
 func hang(p: Piece, w: Dictionary, at: Vector3, floor_up: bool) -> Dictionary:
 	var x: float = clampf((at - w.a).dot(w.u), -p.box.position.x + 0.01, maxf(-p.box.position.x + 0.01, w.len - p.box.end.x - 0.01)); var y: float = 0.0 if floor_up else clampf(at.y - w.a.y, -p.box.position.y + 0.12, w.h - p.box.end.y - 0.03)

@@ -51,8 +51,56 @@ func run() -> void:
 	if want("time"): await time_part()
 	if want("walk"): await walk_part()
 	if want("save"): await save_part()
+	if want("kitchen"): await kitchen_part()
 	done()
 func done() -> void: print("%d checks, %d failed" % [n, bad]); get_tree().quit(1 if bad else 0)
+
+func press_in(row: String, words: String) -> bool: # a word in one of the rows that slide sideways
+	var r := find(row)
+	if not r: say(false, "no row called " + row); return false
+	for b in r.find_children("*", "Button", true, false):
+		if b.text == words:
+			if r is ScrollContainer: r.ensure_control_visible(b)
+			await rest(2); await tap(b.get_global_rect().get_center()); return true
+	say(false, "nothing called %s in %s" % [words, row]); return false
+func runs() -> Array: return main.house.items.filter(func(i): return i.has("units"))
+func touching() -> String: # do any two kitchen pieces stand in each other?
+	var l: Array = main.stage.pieces.values().filter(func(p): return p.it.has("units"))
+	for a in l:
+		for b in l:
+			if a.it.id >= b.it.id or (a.it.key == "k_wall") != (b.it.key == "k_wall") and "k_tall" not in [a.it.key, b.it.key]: continue
+			var q: Array = Geometry2D.intersect_polygons(Planner._foot(a), Planner._foot(b)); var s := 0.0
+			for z in q: s += absf(Planner._area(z))
+			if s > 0.03: return "%s and %s by %.3f m2" % [a.it.key, b.it.key, s]
+	return ""
+func kitchen_part() -> void:
+	# every ready-made kitchen, in both rooms
+	for room in ["living room", "kitchen"]:
+		if room == "kitchen": main.leave(); await until(func(): return main.mode == "home", "back to the first screen"); await rest(2); await press("New"); await rest(1); await press("KitchenAndDining"); await rest(2); await pic("new_kitchen"); await press("Furnished"); await rest(3); if not await until(func(): return main.mode == "design", "the kitchen opens", 100): return
+		if room == "kitchen": await rest(4); await light(); await rest(8); await pic("kitchen"); say(runs().size() == 5, "the kitchen comes with its five runs"); var l0: Array = Planner.check(main.stage); say(l0.is_empty(), "nothing to complain of in it %s" % [l0.map(func(q): return q.text)]); say(touching() == "", "its runs do not overlap " + touching())
+		if room == "living room": main.edit(func(): main.house.items.clear()); await rest(3)
+		await press("Kitchen"); await rest(4); var made := 0; if room == "kitchen": await pic("plan")
+		for k in Planner.SHAPES:
+			var was := JSON.stringify(main.house); await press("Plan_" + k); await rest(4)
+			if JSON.stringify(main.house) == was: print("      %s does not fit in the %s" % [k, room]); continue
+			made += 1; var bad: Array = Planner.check(main.stage).filter(func(q): return q.bad).map(func(q): return q.text); var all := []; for r in runs(): all.append_array(r.units.map(func(u): return u.k))
+			say(bad.is_empty() and touching() == "" and Kitchen.SINKS.any(func(q): return q in all) and Kitchen.HOBS.any(func(q): return q in all) and Kitchen.COLD.any(func(q): return q in all), "%s in the %s: %s %s %s" % [k, room, ", ".join(all), bad, touching()])
+		say(made >= 3, "%d of %d layouts fit in the %s" % [made, Planner.SHAPES.size(), room])
+	await press("Look_viola"); await rest(4); say(runs().all(func(r): return r.fin.f == "v_walnut"), "a whole look changes every run"); await rest(2)
+	# one run, unit by unit
+	main.hud.open_tab(-1); await rest(2); var p: Piece
+	for q in main.stage.pieces.values(): if q.it.key == "k_base" and (not p or q.it.units.size() > p.it.units.size()): p = q
+	main.choose(p); await rest(2); var id: String = p.it.id; var wide := Kitchen.total(p.it.units); await press("Units"); await rest(3); var n0: int = p.it.units.size(); var at := -1
+	for i in n0: if p.it.units[i].k in ["drawers", "doors"]: at = i
+	await press("Unit_%d" % at); await rest(2); await press_in("Kinds", "Wine fridge"); await rest(4); p = main.stage.pieces[id]; say(p.it.units[at].k == "wine" and absf(Kitchen.total(p.it.units) - wide) < 0.01, "a unit becomes a wine fridge and its neighbours take up the slack (%.2f m, was %.2f)" % [Kitchen.total(p.it.units), wide]); await pic("units")
+	var order: Array = p.it.units.map(func(u): return u.k); await press("MoveLeft"); await rest(4); p = main.stage.pieces[id]; say(p.it.units[at - 1].k == "wine" and order[at - 1] == p.it.units[at].k, "it moves one place to the left"); await press("TakeOut"); await rest(4); p = main.stage.pieces[id]; say(p.it.units.size() == n0 - 1, "it can be taken out"); await press("AddUnit"); await rest(4); p = main.stage.pieces[id]; say(p.it.units.size() == n0 and touching() == "", "and another put in " + touching())
+	await press("Style"); await rest(2); await press_in("FrontsRow", "Shaker"); await rest(4); say(runs().all(func(r): return r.front == "shaker"), "new fronts for the whole kitchen"); await press_in("HandlesRow", Craft.KNOBS.knob); await rest(3); await pic("kstyle")
+	await press("Colour"); await rest(2); await press_in("PartRow", "Worktop"); await rest(2); await press_in("MadeOfRow", Cat.finishes.top_soap.name); await rest(4); say(runs().filter(func(r): return r.has("top")).all(func(r): return r.top.f == "top_soap"), "new stone on every worktop"); await pic("kcolour")
+	main.drop(); await rest(2); await press("Kitchen"); await rest(3); await press_in("Drawer", "Units"); await rest(2)
+	# drag a new run along the wall until it clicks against another
+	var had := runs().size(); await press("Add_k_wall"); await rest(6); say(runs().size() == had + 1 and main.chosen != null, "a new run comes from the catalogue"); say(main.chosen and main.chosen.it.fin.f == runs()[0].fin.f, "it matches the kitchen that is there"); main.undo(); await rest(3); say(touching() == "", "undo leaves a whole kitchen " + touching())
+	# things on the worktop go with it
+	await press_in("Drawer", "Pots and food"); await rest(2); await press("Add_ck_lemon"); await rest(6); say(main.chosen != null and main.chosen.it.pos[1] > -0.01, "a lemon comes to the kitchen at %.2f m up" % (main.chosen.it.pos[1] if main.chosen else -1.0))
 
 func edit_part() -> void:
 	var y: float = main.want[1]; await drag(Vector2(500, 330), Vector2(620, 330)); say(absf(main.want[1] - y) > 0.3, "one finger turns the view"); await drag(Vector2(620, 330), Vector2(500, 330)); await rest(20); say(main.chosen == null, "turning the view chooses nothing")

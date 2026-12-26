@@ -10,6 +10,7 @@ func _ready() -> void:
 	for k in Craft.INFO: jobs.append(["", k])
 	for k in Joinery.OPEN: jobs.append(["o_", k])
 	for k in Joinery.DOORS: jobs.append(["d_", k])
+	for k in Kitchen.LOOKS: jobs.append(["look_", k])
 	for job in jobs:
 		n += 1
 		if n % int(a[2]) != int(a[1]) or (a.size() > 3 and job[0] + job[1] not in a[3].split(",")): continue
@@ -20,18 +21,23 @@ func _ready() -> void:
 			if k == "pend_opal": it.w = 0.9; it.h = 0.6
 			if k in ["pend_linear"]: it.h = 0.6
 			if k == "downlight": it.w = 0.0; it.d = 0.0
-			parts = Craft.make(it)
+			for q in Craft.make(it): if q.has("surf"): parts.append(q)
 			if place == "ceil": ang = Vector3(0.22, 0.5, 0)
+		elif job[0] == "look_": # a corner of a kitchen in that look: cupboards, tap, tiles and a wall unit
+			for q in [["k_base", [["drawers", 0.6], ["sink", 0.6]], 0.0, {"sh": 0.55}], ["k_wall", [["doors", 0.8], ["open", 0.4]], 1.45, {"h": 0.5, "led": false}]]:
+				var it: Dictionary = Craft.INFO[q[0]].set.duplicate(true); Planner.dress(it, Kitchen.LOOKS[k].d); it.merge(q[3], true); it.key = q[0]; it.id = "x"; it.units = q[1].map(func(z): return {"k": z[0], "w": z[1]})
+				for z in Craft.make(it): if z.has("surf"): z["up"] = q[2]; parts.append(z)
+			place = "drop"; ang = Vector3(-0.12, 0.30, 0)
 		else:
 			var o: Dictionary = {"type": "door", "model": k, "w": 1.5 if k == "pair" else 0.86, "h": 2.05, "sill": 0.0, "frame": "#3c4a42", "metal": "#b08d57", "swing": 1} if job[0] == "d_" else Joinery.OPEN[k].duplicate(); var b := Buf.new(); var h := Buf.new(); var R := Rect2(-o.w * 0.5, o.sill, o.w, o.h)
 			if job[0] == "d_": Joinery.door(b, h, Transform3D.IDENTITY, R, o)
 			else: o.type = k; o.frame = "#1f1f1f"; House.panes(o); Joinery.window(b, h, Transform3D.IDENTITY, R, o, 0.2)
 			parts = [Craft._pack(b, Cat.surface({"f": "satin", "c": o.frame}), Cat.average({"f": "satin", "c": o.frame}))]
 			if not h.empty(): var q := {"f": "metal", "c": o.get("metal", "#8c8c8a")}; parts.append(Craft._pack(h, Cat.surface(q), Cat.average(q)))
-		for q in parts: var mi := MeshInstance3D.new(); mi.mesh = q.mesh; mi.material_override = q.mat; root.add_child(mi); ids.append(rig.add(mi, rig.add_mesh(q.surf), Transform3D.IDENTITY)); mi.set_instance_shader_parameter("tint", Color(1, 1, 1, 0)); mi.set_instance_shader_parameter("lamp", Color(1, 0.86, 0.68, 0.75 if lum else 0.0)); box = q.mesh.get_aabb() if box.size == Vector3.ZERO else box.merge(q.mesh.get_aabb())
+		for q in parts: var mi := MeshInstance3D.new(); mi.mesh = q.mesh; mi.material_override = q.mat; mi.position.y = q.get("up", 0.0); root.add_child(mi); ids.append(rig.add(mi, rig.add_mesh(q.surf), mi.transform)); mi.set_instance_shader_parameter("tint", Color(1, 1, 1, 0)); mi.set_instance_shader_parameter("lamp", Color(1, 0.86, 0.68, 0.75 if lum else 0.0)); var bb: AABB = mi.transform * q.mesh.get_aabb(); box = bb if box.size == Vector3.ZERO else box.merge(bb)
 		var lo := box.position; var hi := box.end; var sz := hi - lo; var mid := (lo + hi) * 0.5; var r := maxf(sz.x, maxf(sz.y, sz.z)) * 0.5
 		if place == "drop": fl.sheet(Vector3(mid.x - r * 5, -0.001, r * 5), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(0, r * 10, [], r * 0.1), Buf.lines(0, r * 5, [], r * 0.1))
-		if place != "ceil" and job[0] == "": fl.sheet(Vector3(mid.x - r * 5, minf(0.0, lo.y) - (r * 4 if place == "wall" else 0.0), -0.002), Vector3.RIGHT, Vector3.UP, Buf.lines(0, r * 10, [], r * 0.1), Buf.lines(0, r * 10, [], r * 0.1))
+		if place != "ceil" and job[0] in ["", "look_"]: fl.sheet(Vector3(mid.x - r * 5, minf(0.0, lo.y) - (r * 4 if place == "wall" else 0.0), -0.002), Vector3.RIGHT, Vector3.UP, Buf.lines(0, r * 10, [], r * 0.1), Buf.lines(0, r * 10, [], r * 0.1))
 		if not fl.empty(): var f := MeshInstance3D.new(); f.mesh = fl.mesh(); f.material_override = white; root.add_child(f); ids.append(rig.add(f, rig.add_mesh(fl.surf(Color(0.85, 0.85, 0.83))), Transform3D.IDENTITY))
 		var b := Basis.from_euler(ang); var need := 0.0
 		for q in 8: var p := b.inverse() * (Vector3(lo.x if q & 1 else hi.x, lo.y if q & 2 else hi.y, lo.z if q & 4 else hi.z) - mid); need = maxf(need, maxf(absf(p.x), absf(p.y)) * 1.12 / tan(deg_to_rad(10)) + p.z)

@@ -1,9 +1,10 @@
 class_name Hud extends Control
 ## Every button and sheet. It only asks Main to do things; it never changes the house itself.
-const TABS := [["sofa", "Furniture", ["sofa", "armchair", "ottoman", "coffee table", "side table", "storage", "joinery", "shelf", "dining", "tech"]], ["lamp", "Lighting", ["lamp", "light"]], ["flower-2", "Decor", ["plant", "decor", "cushion", "mirror", "art"]], ["blinds", "Rugs and curtains", ["rug", "made"]], ["paint-roller", "Walls, floor and ceiling", []], ["door-open", "Windows and doors", []], ["archive", "Storage", []]]
-const NAMES := {"sofa": "Sofas", "armchair": "Armchairs", "ottoman": "Ottomans", "coffee table": "Coffee tables", "side table": "Side tables", "storage": "Cabinets", "shelf": "Shelves", "dining": "Dining", "tech": "Tech", "lamp": "Lamps", "light": "Ceiling and wall lights", "joinery": "Fitted cabinets", "plant": "Plants", "decor": "Objects", "cushion": "Cushions", "mirror": "Mirrors", "art": "Art", "rug": "Rugs", "made": "Curtains and panels"}
+const TABS := [["sofa", "Furniture", ["sofa", "armchair", "ottoman", "coffee table", "side table", "storage", "joinery", "shelf", "dining", "tech"]], ["lamp", "Lighting", ["lamp", "light"]], ["cooking-pot", "Kitchen", ["plan", "kitchen", "stool", "cookware"]], ["flower-2", "Decor", ["plant", "decor", "cushion", "mirror", "art"]], ["blinds", "Rugs and curtains", ["rug", "made"]], ["paint-roller", "Walls, floor and ceiling", []], ["door-open", "Windows and doors", []], ["archive", "Storage", []]]
+const NAMES := {"sofa": "Sofas", "armchair": "Armchairs", "ottoman": "Ottomans", "coffee table": "Coffee tables", "side table": "Side tables", "storage": "Cabinets", "shelf": "Shelves", "dining": "Dining", "tech": "Tech", "lamp": "Lamps", "light": "Ceiling and wall lights", "joinery": "Fitted cabinets", "plant": "Plants", "decor": "Objects", "plan": "Plan", "kitchen": "Units", "stool": "Stools", "cookware": "Pots and food", "cushion": "Cushions", "mirror": "Mirrors", "art": "Art", "rug": "Rugs", "made": "Curtains and panels"}
+const T_WALLS := 5; const T_OPEN := 6; const T_STORE := 7
 const HOURS := {"morning": "sunrise", "day": "sun", "evening": "sunset", "night": "moon"}
-var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"
+var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"; var unit := 0; var whole := true; var room_kind := "living"
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; theme = UI.theme(); shade = TextureRect.new(); shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT); shade.mouse_filter = MOUSE_FILTER_IGNORE; shade.stretch_mode = TextureRect.STRETCH_SCALE; shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shade.visible = false; add_child(shade)
@@ -24,7 +25,7 @@ func home() -> void:
 	var left := UI.sheet(30, 24); left.name = "Welcome"; left.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE); left.custom_minimum_size.x = 440; page.add_child(left); var c := UI.col(6); left.add_child(c); c.add_child(UI.label("House Proud", 58, UI.INK, UI.serif)); var sub := UI.label("Fernhill, Queenstown", 19, UI.SOFT); c.add_child(sub); var gap := Control.new(); gap.size_flags_vertical = SIZE_EXPAND_FILL; gap.mouse_filter = MOUSE_FILTER_IGNORE; c.add_child(gap)
 	var l: Array = Store.list(); var b1: Button
 	if l: b1 = UI.pill("Carry on with " + str(l[0].name).left(22), func(): main.enter(Store.load_house(l[0].id)), true, "", 60); b1.name = "CarryOn"; c.add_child(b1)
-	var b2 := UI.pill("Decorate a new living room", func(): ask_new(), l.is_empty(), "", 60); b2.name = "New"; c.add_child(b2); var r := UI.row(8); c.add_child(r); r.add_child(UI.pill("Backup", ask_backup, false, "save")); r.add_child(UI.pill("Settings", ask_settings, false, "settings"))
+	var b2 := UI.pill("Decorate a new room", func(): ask_new(), l.is_empty(), "", 60); b2.name = "New"; c.add_child(b2); var r := UI.row(8); c.add_child(r); r.add_child(UI.pill("Backup", ask_backup, false, "save")); r.add_child(UI.pill("Settings", ask_settings, false, "settings"))
 	if l:
 		var right := UI.scroll(); right.anchor_left = 0; right.anchor_right = 1; right.anchor_bottom = 1; right.offset_left = 470; right.name = "Houses"; page.add_child(right); var g := HFlowContainer.new(); g.size_flags_horizontal = SIZE_EXPAND_FILL; g.add_theme_constant_override("h_separation", 14); g.add_theme_constant_override("v_separation", 14); g.mouse_filter = MOUSE_FILTER_PASS; right.add_child(g)
 		for h in l: g.add_child(_card(h))
@@ -40,8 +41,10 @@ func close_ask() -> bool:
 	var had := over.get_child_count() > 0; UI.clear(over); return had
 func _say(c: Control, s: String) -> Label: var l := UI.label(s, 17, UI.SOFT); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.add_child(l); return l
 func ask_new() -> void:
-	var c := _ask("A new living room", 660); _say(c, "Start with the finished room and change it, or with an empty one. The house stands at Fernhill, above Lake Wakatipu."); var e := LineEdit.new(); e.text = "Fernhill House"; e.max_length = 32; e.name = "NameBox"; e.select_all_on_focus = true; c.add_child(e); var r := UI.row(); c.add_child(r)
-	r.add_child(UI.pill("Furnished", func(): _make(Demo.room(), e.text), true)); r.add_child(UI.pill("Empty", func(): _make(House.starter(), e.text)))
+	var k := room_kind == "kitchen"; var c := _ask("A new room", 660); _say(c, "Start with the finished room and change it, or with an empty one. The house stands at Fernhill, above Lake Wakatipu."); var rk := UI.row(); c.add_child(rk)
+	for q in [["living", "Living room"], ["kitchen", "Kitchen and dining"]]: rk.add_child(UI.pill(q[1], func(): room_kind = q[0]; ask_new(), room_kind == q[0]))
+	var e := LineEdit.new(); e.text = "Fernhill Kitchen" if k else "Fernhill House"; e.max_length = 32; e.name = "NameBox"; e.select_all_on_focus = true; c.add_child(e); var r := UI.row(); c.add_child(r)
+	r.add_child(UI.pill("Furnished", func(): _make(Demo.kitchen() if k else Demo.room(), e.text), true)); r.add_child(UI.pill("Empty", func(): _make(House.kitchen() if k else House.starter(), e.text)))
 func _make(h: Dictionary, n: String) -> void: h.name = n.strip_edges() if n.strip_edges() else "My house"; close_ask(); main.enter(h)
 func ask_house(h: Dictionary) -> void:
 	var c := _ask(h.name); var e := LineEdit.new(); e.text = h.name; e.max_length = 32; c.add_child(e); var r := UI.row(); c.add_child(r); r.add_child(UI.pill("Save name", func(): var x: Dictionary = Store.load_house(h.id); x.name = e.text.strip_edges() if e.text.strip_edges() else h.name; Store.save(x); close_ask(); home(), true)); var d := UI.pill("Delete house", func(): ask_delete(h)); r.add_child(d)
@@ -79,6 +82,7 @@ func fade_over() -> void: # the last picture melts into the new hour
 	if not m: m = ShaderMaterial.new(); m.shader = Shader.new(); m.shader.code = "shader_type canvas_item; uniform float k = 1.0; void fragment() { COLOR = vec4(texture(TEXTURE, UV).rgb, k); }"; shade.material = m
 	shade.modulate.a = 1.0; shade.visible = true; m.set_shader_parameter("k", 1.0); var t := create_tween(); t.tween_interval(0.1); t.tween_method(func(x): m.set_shader_parameter("k", x), 1.0, 0.0, 0.7); t.tween_callback(func(): shade.visible = false; shade.texture = null)
 func flash() -> void: var c := ColorRect.new(); c.color = Color.WHITE; c.set_anchors_and_offsets_preset(PRESET_FULL_RECT); c.mouse_filter = MOUSE_FILTER_IGNORE; add_child(c); var t := create_tween(); t.tween_property(c, "color:a", 0.0, 0.35); t.tween_callback(c.queue_free)
+func hush() -> void: if toast_l and is_instance_valid(toast_l): toast_l.visible = false
 func toast(s: String) -> void:
 	if toast_l: remove_child(toast_l); toast_l.queue_free()
 	toast_l = PanelContainer.new(); toast_l.add_theme_stylebox_override("panel", UI.box(UI.INK, 20, 14)); toast_l.mouse_filter = MOUSE_FILTER_IGNORE; toast_l.add_child(UI.label(s, 17, Color.WHITE)); toast_l.name = "Toast"; pin(toast_l, 0.5, 0.0, 0, 92); add_child(toast_l)
@@ -103,7 +107,7 @@ func refresh() -> void:
 	b_undo.disabled = main.past.is_empty(); b_redo.disabled = main.future.is_empty(); b_undo.modulate.a = 0.45 if b_undo.disabled else 1.0; b_redo.modulate.a = 0.45 if b_redo.disabled else 1.0; _hours()
 	for i in tabs.size(): UI.lit(tabs[i], i == tab); for q in ["normal", "hover", "pressed"]: tabs[i].get_theme_stylebox(q).shadow_size = 0
 	_tools()
-	if tab == 6: _fill()
+	if tab == T_STORE or tab >= 0 and kind == "plan": _fill()
 func _tools() -> void:
 	var p: Piece = main.chosen; var id: String = p.it.id if p else main.opening
 	if tools and is_instance_valid(tools) and tools.get_meta("for", "") == id and id:
@@ -118,7 +122,8 @@ func _tools() -> void:
 	var put := func(ic: String, tip: String, does: Callable) -> void: var b := UI.round(ic, tip, does, 56); UI.skin(b, UI.MIST, 28); r.add_child(b)
 	if pl not in ["wall", "drop"]: put.call("rotate-ccw", "Turn left", func(): main.turn(PI / 8)); put.call("rotate-cw", "Turn right", func(): main.turn(-PI / 8))
 	var made: bool = Craft.INFO.has(p.it.key); var parts: Dictionary = p.info.get("set", {})
-	put.call("replace", "Swap", func(): _swap(p))
+	if p.it.has("units"): put.call("layout-grid", "Units", func(): unit = 0; _pop("units"))
+	else: put.call("replace", "Swap", func(): _swap(p))
 	if made and (parts.has("metal")): put.call("sliders-horizontal", "Style", func(): _pop("fit"))
 	if p.info.get("recolour", false) or parts.has("fin") or parts.has("tint"): put.call("palette", "Colour", func(): _pop("colour"))
 	if p.info.get("lum", 0) > 0: put.call("lightbulb", "Light", func(): _pop("lamp"))
@@ -135,11 +140,13 @@ func _pop(k: String) -> void:
 	var p: Piece = main.chosen; var id: String = p.it.id
 	match k:
 		"colour":
-			if p.info.get("kind") == "joinery": _cabinet(c, p); return
+			if p.info.get("kind") in ["joinery", "kitchen"]: _cabinet(c, p); return
 			var ribbed := p.it.has("fin"); c.add_child(_swatches(func(col): _recolour(id, col, ribbed)))
 			if not Craft.INFO.has(p.it.key): c.add_child(UI.pill("Original colour", func(): _recolour(id, "", false)))
+		"units": _units(c, p)
 		"fit":
 			var a: Dictionary = p.info.set
+			if p.it.has("units"): _fit_kitchen(c, p); return
 			if a.has("front"): _line(c, "Fronts", Craft.FRONTS, p.it.get("front", a.front), func(q): _fit(id, {"front": q}))
 			if a.has("lay"): _line(c, "Inside", Craft.LAYS, p.it.get("lay", a.lay), func(q): _fit(id, {"lay": q}))
 			if a.has("knob"): _line(c, "Handles", Craft.KNOBS, p.it.get("knob", a.knob), func(q): _fit(id, {"knob": q}))
@@ -148,21 +155,85 @@ func _pop(k: String) -> void:
 			var l: Dictionary = p.it.get("lamp", {}); var on := UI.row(); c.add_child(on); on.add_child(UI.pill("On", func(): _lamp(id, {"on": true}), l.get("on", true))); on.add_child(UI.pill("Off", func(): _lamp(id, {"on": false}), not l.get("on", true))); _slider(c, "Brightness", 0.1, 2.0, l.get("p", 1.0), func(v): _lamp(id, {"p": v})); _slider(c, "Warm to cool", 2200, 6500, l.get("k", 2700), func(v): _lamp(id, {"k": v, "c": null})); var r := UI.row(6); c.add_child(r)
 			for col in ["#ff7a5c", "#ffb04a", "#ff8fb8", "#b48cff", "#6fa8ff", "#66e0c8", "#8fe06a"]: r.add_child(_dot(col, func(): _lamp(id, {"c": col}), 46))
 		"size":
+			if p.it.has("units"): _size_kitchen(c, p); return
 			var names := {"w": "Width", "h": "Drop" if p.info.place == "ceil" else "Height", "d": "Length" if p.it.key == "downlight" else "Size" if p.info.get("lum", 0) > 0 else "Depth"}
 			for q in p.info.lim: _slider(c, names[q], p.info.lim[q][0], p.info.lim[q][1], p.it.get(q, p.info.set[q]), func(v): _size(id, {q: 2.75 if q == "h" and p.info.place == "drop" and v > 2.6 and p.info.lim.h[1] > 2.7 else snappedf(v, 0.05 if p.info.lim[q][1] > 1 else 0.01)}), "m")
 func _fit(id: String, d: Dictionary) -> void: _size(id, d); pop_kind = ""; _pop("fit")
 ## What a cabinet is made of: the fronts, the top and the cushion each have their own
 func _cabinet(c: Control, p: Piece) -> void:
 	var id: String = p.it.id; var parts := {"fin": "Cabinet"}
-	if p.info.set.has("top"): parts["top"] = "Top"
+	var fitted := p.it.has("units"); var give := func(d: Dictionary) -> void: _size(id, d)
+	if fitted: parts = {"fin": "Cupboards"}; _who(c, "colour"); give = func(d: Dictionary) -> void: _dress(p, d)
+	if p.info.set.has("splash") and float(p.it.get("sh", 0.0)) > 0.02: parts["splash"] = "Splashback"
+	if p.info.set.has("top"): parts["top"] = "Worktop" if fitted else "Top"
 	if p.info.set.has("tint"): parts["tint"] = "Cushion"
 	if not parts.has(face): face = "fin"
 	if parts.size() > 1: _line(c, "Part", parts, face, func(k): face = k; pop_kind = ""; _pop("colour"))
-	if face == "tint": c.add_child(_swatches(func(col): _size(id, {"tint": col}))); return
+	if face == "tint": c.add_child(_swatches(func(col): give.call({"tint": col}))); return
 	var now: Dictionary = p.it.get(face, p.info.set[face]); var list := {"satin": "Painted"}
-	for k in Cat.finishes: if Cat.finishes[k].use == "j" or face == "top" and "c" in Cat.finishes[k].use: list[k] = Cat.finishes[k].name
-	_line(c, "Made of", list, now.f, func(k): _size(id, {face: {"f": k, "c": now.get("c", "#e4dccb")} if k == "satin" else {"f": k}}); pop_kind = ""; _pop("colour"))
-	if now.f == "satin": c.add_child(_swatches(func(col): _size(id, {face: {"f": "satin", "c": col}})))
+	for k in Cat.finishes: if face != "splash" and Cat.finishes[k].use == "j" and not (fitted and face == "top") or face in ["top", "splash"] and "c" in Cat.finishes[k].use or face == "splash" and "w" in Cat.finishes[k].use and _sort(k) == "hard": list[k] = Cat.finishes[k].name
+	_line(c, "Made of", list, now.f, func(k): give.call({face: {"f": k, "c": now.get("c", "#e4dccb")} if k == "satin" or Cat.finishes[k].o.has("own") else {"f": k}}); pop_kind = ""; _pop("colour"))
+	if now.f == "satin" or Cat.finishes.get(now.f, {}).get("o", {}).has("own"): c.add_child(_swatches(func(col): give.call({face: {"f": now.f, "c": col}})))
+# ---- kitchens
+func _who(c: Control, again: String) -> void: # for all of the kitchen, or just the run that was tapped
+	c.add_child(_chips([["all", "Whole kitchen"], ["one", "Only this run"]], "all" if whole else "one", func(k): whole = k == "all"; pop_kind = ""; _pop(again)))
+func _dress(p: Piece, d: Dictionary) -> void: main.dress(d, null if whole else p)
+func _fit_kitchen(c: Control, p: Piece) -> void:
+	_who(c, "fit"); var a: Dictionary = p.info.set; var give := func(d: Dictionary) -> void: _dress(p, d); pop_kind = ""; _pop("fit")
+	_line(c, "Fronts", Craft.FRONTS, p.it.front, func(q): give.call({"front": q})); _line(c, "Handles", Craft.KNOBS, p.it.knob, func(q): give.call({"knob": q})); _dots(c, "Metal", Joinery.METALS, p.it.metal, func(q): give.call({"metal": q, "tap": q}))
+	_line(c, "Appliances", Kitchen.APPS, p.it.get("app", "steel"), func(q): give.call({"app": q}))
+	if a.has("tapk"): _line(c, "Tap", Kitchen.TAPS, p.it.get("tapk", "arc"), func(q): give.call({"tapk": q}))
+	if a.has("falls"): _line(c, "Ends", {"yes": "Stone to the floor", "no": "Cupboard ends"}, "yes" if p.it.falls else "no", func(q): _fit(p.it.id, {"falls": q == "yes"}))
+	if a.has("led"): _line(c, "Light", {"yes": "Lit from below", "no": "No light"}, "yes" if p.it.get("led", true) else "no", func(q): give.call({"led": q == "yes"}))
+func _size_kitchen(c: Control, p: Piece) -> void:
+	var id: String = p.it.id; var names := {"w": "Length", "h": "Height", "d": "Depth", "over": "Overhang", "th": "Stone thickness", "sh": "Splashback"}
+	for q in p.info.lim: _slider(c, names[q], p.info.lim[q][0], p.info.lim[q][1], Kitchen.total(p.it.units) if q == "w" else p.it.get(q, p.info.set[q]), func(v):
+		var n: Piece = main.stage.pieces.get(id)
+		if not n: return
+		if q == "w": main.units(n, Kitchen.stretch(n.it.units, v)); pop_kind = ""; _pop("size")
+		else: main.patch(n, {q: snappedf(v, 0.01 if q != "th" else 0.002)}), "m")
+## The run as a row of cards. Tap one, then change what it is, where it is or how wide.
+func _units(c: Control, p: Piece) -> void:
+	var id: String = p.it.id; var list: Array = p.it.units; unit = clampi(unit, 0, list.size() - 1); var on: String = Kitchen.RUN[p.it.key]; var now: Dictionary = list[unit]; var info: Dictionary = Kitchen.UNITS[now.k]
+	var give := func(l: Array, at: int) -> void:
+		var n: Piece = main.stage.pieces.get(id); if not n: return
+		if main.units(n, l): unit = at
+		pop_kind = ""; _pop("units")
+	var s := UI.scroll(false); s.custom_minimum_size = Vector2(640, 92); s.name = "Run"; c.add_child(s); var r := UI.row(6); s.add_child(r)
+	for i in list.size():
+		var u: Dictionary = list[i]; var b := Button.new(); b.custom_minimum_size = Vector2(maxf(112, 104 * u.w), 84); b.focus_mode = FOCUS_NONE; b.mouse_filter = MOUSE_FILTER_PASS; UI.skin(b, UI.MIST if i == unit else Color("#f1f0ec"), 12, UI.INK, 0, UI.GREEN if i == unit else Color(0, 0, 0, 0)); b.name = "Unit_%d" % i; b.pressed.connect(func(): unit = i; pop_kind = ""; _pop("units")); r.add_child(b)
+		var v := UI.col(0); v.set_anchors_and_offsets_preset(PRESET_FULL_RECT); v.alignment = BoxContainer.ALIGNMENT_CENTER; b.add_child(v); var t := TextureRect.new(); t.texture = UI.icon(Kitchen.UNITS[u.k].icon, 26); t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED; t.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(t)
+		for q in [[Kitchen.UNITS[u.k].name, 13, UI.INK], ["%d cm" % roundi(u.w * 100), 12, UI.SOFT]]: var l := UI.label(q[0], q[1], q[2]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.clip_text = true; v.add_child(l)
+	var sel: Control = r.get_child(unit); (func(): if is_instance_valid(sel) and sel.is_inside_tree(): await get_tree().process_frame; if is_instance_valid(sel) and sel.is_inside_tree(): s.ensure_control_visible(sel)).call_deferred()
+	var ks := []
+	for k in Kitchen.UNITS: if on in Kitchen.UNITS[k].on: ks.append([k, Kitchen.UNITS[k].name])
+	var ch := _chips(ks, now.k, func(k):
+		var l := list.duplicate(true); var lim: Array = Kitchen.UNITS[k].lim; var gap: float = l[unit].w - clampf(l[unit].w, lim[0], lim[1]); l[unit] = {"k": k, "w": clampf(l[unit].w, lim[0], lim[1])}
+		if absf(gap) > 0.01: l = Kitchen.stretch(l, Kitchen.total(list)) # the neighbours take up the difference
+		give.call(l, unit)); ch.custom_minimum_size.x = 640; ch.name = "Kinds"; c.add_child(ch)
+	var a := UI.row(8); c.add_child(a); var put := func(ic: String, tip: String, can: bool, does: Callable) -> void: var b := UI.round(ic, tip, does, 50); UI.skin(b, UI.MIST, 25); b.disabled = not can; b.modulate.a = 1.0 if can else 0.4; a.add_child(b)
+	var wide := func(by: float) -> void: var l := list.duplicate(true); l[unit].w = clampf(snappedf(l[unit].w + by, 0.05), info.lim[0], info.lim[1]); give.call(l, unit)
+	var move := func(by: int) -> void: var l := list.duplicate(true); var u: Dictionary = l.pop_at(unit); l.insert(unit + by, u); give.call(l, unit + by)
+	put.call("arrow-left", "Move left", unit > 0, func(): move.call(-1)); put.call("arrow-right", "Move right", unit < list.size() - 1, func(): move.call(1))
+	put.call("minus", "Narrower", now.w > info.lim[0] + 0.001, func(): wide.call(-0.05)); var wl := UI.label("%d cm" % roundi(now.w * 100), 18, UI.INK, UI.bold); wl.custom_minimum_size.x = 66; wl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; wl.size_flags_vertical = SIZE_SHRINK_CENTER; a.add_child(wl); put.call("plus", "Wider", now.w < info.lim[1] - 0.001, func(): wide.call(0.05))
+	put.call("trash-2", "Take out", list.size() > 1, func(): var l := list.duplicate(true); l.remove_at(unit); give.call(l, maxi(0, unit - 1)))
+	var ad := UI.pill("Add one beside it", func():
+		var l := list.duplicate(true); var room := 9.0; var n: Piece = main.stage.pieces.get(id); var w := main.wall_of(n) if n and n.it.key != "k_island" else {}
+		if w: var q := main.hand.room_for(n, w); room = q[1] - q[0]
+		l.insert(unit + 1, {"k": "doors", "w": clampf(room - Kitchen.total(l), 0.3, 0.6)}); give.call(l, unit + 1), false, "plus", 50); ad.name = "AddUnit"; a.add_child(ad)
+func _plan() -> void:
+	var s := UI.scroll(); s.size_flags_vertical = SIZE_EXPAND_FILL; s.name = "Goods"; body.add_child(s); var c := UI.col(10); c.size_flags_horizontal = SIZE_EXPAND_FILL; c.mouse_filter = MOUSE_FILTER_PASS; s.add_child(c); var any: bool = main.house.items.any(func(i): return Kitchen.is_run(i.key))
+	if any:
+		c.add_child(UI.label("Does it work?", 17, UI.INK, UI.bold)); var l: Array = Planner.check(main.stage)
+		if l.is_empty(): var b := _note("check", "Yes. Doors open, there is room to move, and everything a cook needs is here.", UI.GREEN, Callable()); b.name = "Works"; c.add_child(b)
+		for i in l.size(): var q: Dictionary = l[i]; var b := _note("circle-alert" if q.bad else "lightbulb", q.text, UI.RED if q.bad else UI.SOFT, func(): var p: Piece = main.stage.pieces.get(q.id); if p: main.choose(p)); b.name = "Note_%d" % i; c.add_child(b)
+	c.add_child(UI.label("Ready-made layouts" if any else "Start with a layout that fits this room", 17, UI.INK, UI.bold)); var g := _grid(c)
+	for k in Planner.SHAPES: var b := _ware(k, Planner.SHAPES[k], "Fits itself", _thumb("plan_" + k), "layout-grid"); _then(b, func(): main.lay_out(k)); b.name = "Plan_" + k; g.add_child(b)
+	c.add_child(UI.label("Whole looks", 17, UI.INK, UI.bold)); g = _grid(c)
+	for k in Kitchen.LOOKS: var q: Dictionary = Kitchen.LOOKS[k]; var b := _ware(k, q.name, Cat.STYLES[q.styles.get_slice(" ", 0)], _thumb("look_" + k), "palette"); _then(b, func(): if any: main.dress(q.d) else: toast("Choose a layout first")); b.name = "Look_" + k; g.add_child(b)
+func _note(ic: String, s: String, col: Color, does: Callable) -> Button:
+	var b := Button.new(); b.focus_mode = FOCUS_NONE; b.mouse_filter = MOUSE_FILTER_PASS; UI.skin(b, Color("#f1f0ec"), 12); var r := UI.row(10); r.set_anchors_and_offsets_preset(PRESET_FULL_RECT); r.offset_left = 12; r.offset_right = -10; b.add_child(r); var t := TextureRect.new(); t.texture = UI.icon(ic, 24, col); t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED; t.mouse_filter = MOUSE_FILTER_IGNORE; r.add_child(t); var l := UI.label(s, 15, UI.INK); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; l.size_flags_horizontal = SIZE_EXPAND_FILL; l.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(l); b.custom_minimum_size = Vector2(362, 24 + 21 * ceilf(s.length() / 42.0)); if does.is_valid(): b.pressed.connect(does)
+	return b
 func _size(id: String, d: Dictionary) -> void: var p: Piece = main.stage.pieces.get(id); if p: main.patch(p, d)
 func _line(c: Control, title: String, list: Dictionary, now: String, does: Callable) -> void:
 	var r := UI.row(10); c.add_child(r); var l := UI.label(title, 16, UI.SOFT); l.custom_minimum_size.x = 84; l.size_flags_vertical = SIZE_SHRINK_CENTER; r.add_child(l); var a := []
@@ -180,7 +251,7 @@ func _open_tools() -> void:
 	var f := House.opening(main.house, main.opening); if f.is_empty(): return
 	var o: Dictionary = f[1]; tools = UI.sheet(8, 40); tools.set_meta("for", o.id); tools.name = "Tools"; pin(tools, 0.0, 1.0); page.add_child(tools); var r := UI.row(4); tools.add_child(r); var pad := MarginContainer.new(); pad.add_theme_constant_override("margin_left", 18); pad.add_theme_constant_override("margin_right", 10); pad.mouse_filter = MOUSE_FILTER_IGNORE; r.add_child(pad); var t := UI.col(0); t.alignment = BoxContainer.ALIGNMENT_CENTER; pad.add_child(t); t.add_child(UI.label(_open_name(o), 18, UI.INK, UI.bold)); t.add_child(UI.label("%.2f × %.2f m" % [o.w, o.h], 15, UI.SOFT))
 	var put := func(ic: String, tip: String, does: Callable) -> void: var b := UI.round(ic, tip, does, 56); UI.skin(b, UI.MIST, 28); r.add_child(b)
-	put.call("replace", "Swap", func(): group = group; open_tab(5)); put.call("palette", "Colour", func(): _pop("frame")); put.call("maximize", "Size", func(): _pop("hole"))
+	put.call("replace", "Swap", func(): group = group; open_tab(T_OPEN)); put.call("palette", "Colour", func(): _pop("frame")); put.call("maximize", "Size", func(): _pop("hole"))
 	if o.type != "door" or o.get("model", "") in ["glazed", "half", "pair"]: put.call("grid-2x2", "Panes", func(): _pop("panes"))
 	if o.type == "door" and o.get("model", "") not in ["pair", "barn"]: put.call("split", "Other way round", func(): _reopen({"swing": -int(o.get("swing", 1))}))
 	put.call("trash-2", "Remove", main.remove_opening)
@@ -260,7 +331,7 @@ func open_tab(i: int, keep := false) -> void:
 	if drawer: page.remove_child(drawer); drawer.queue_free(); drawer = null
 	if i < 0: main.stage.shell.mark(""); refresh(); return
 	kind = TABS[i][2][0] if TABS[i][2] else ""; drawer = UI.sheet(14, 22); drawer.name = "Drawer"; drawer.anchor_left = 1; drawer.anchor_right = 1; drawer.anchor_bottom = 1; drawer.offset_left = -78 - 400; drawer.offset_right = -78; drawer.offset_top = 74; page.add_child(drawer); body = UI.col(8); drawer.add_child(body); _fill()
-	if i != 6: refresh.call_deferred()
+	if i != T_STORE: refresh.call_deferred()
 func _chips(list: Array, now: String, does: Callable) -> Control:
 	var s := UI.scroll(false); s.custom_minimum_size.y = 44; var r := UI.row(6); s.add_child(r)
 	for q in list:
@@ -273,15 +344,17 @@ func _fill() -> void:
 	if not drawer or tab < 0: return
 	var old: ScrollContainer = body.find_child("Goods", true, false); var was := [tab, kind, group, sort, style]; var y: int = old.scroll_vertical if old and body.get_meta("was", []) == was else 0; body.set_meta("was", was)
 	UI.clear(body); body.add_child(UI.label("Swap for" if swapping else TABS[tab][1], 24, UI.INK, UI.serif))
-	if y: (func(): var g := body.find_child("Goods", true, false); if g: await get_tree().process_frame; g.scroll_vertical = y).call_deferred()
-	if tab == 4: _surfaces(); return
-	if tab == 5: _openings(); return
-	if tab == 6: _store(); return
+	if y: (func(): var g := body.find_child("Goods", true, false); if g: await get_tree().process_frame; if is_instance_valid(g): g.scroll_vertical = y).call_deferred()
+	if tab == T_WALLS: _surfaces(); return
+	if tab == T_OPEN: _openings(); return
+	if tab == T_STORE: _store(); return
 	var ks := []
 	for k in TABS[tab][2]: ks.append([k, NAMES[k]])
-	body.add_child(_chips(ks, kind, func(k): kind = k; _fill())); var st := [["", "All styles"]]
+	body.add_child(_chips(ks, kind, func(k): kind = k; _fill()))
+	if kind == "plan": _plan(); return
+	var st := [["", "All styles"]]
 	for s in Cat.STYLES: st.append([s, Cat.STYLES[s]])
-	if kind not in ["made", "joinery"]: body.add_child(_chips(st, style, func(s): style = s; _fill()))
+	if kind not in ["made", "joinery", "kitchen", "cookware"]: body.add_child(_chips(st, style, func(s): style = s; _fill()))
 	var s := UI.scroll(); s.size_flags_vertical = SIZE_EXPAND_FILL; s.name = "Goods"; body.add_child(s); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); g.mouse_filter = MOUSE_FILTER_PASS; s.add_child(g); var n := 0
 	if true:
 		for k in Craft.INFO: if Craft.INFO[k].kind == kind and not style: g.add_child(_ware(k, Craft.INFO[k].name, "Any size" if Craft.INFO[k].has("lim") else UI.money(Craft.INFO[k].price), _thumb(k), Craft.INFO[k].icon)); n += 1
@@ -302,7 +375,7 @@ func _store() -> void:
 		b.pressed.connect(func(): main.unstore(i)); g.add_child(b)
 func surface(key: String) -> void: # a wall, the floor or the ceiling was tapped
 	group = {"wall": "walls", "floor": "floor", "ceiling": "ceiling"}.get(key.get_slice(":", 0), "walls"); band = "low" if key.ends_with(":low") else ""
-	if tab != 4: open_tab(4); main.stage.shell.mark(key)
+	if tab != T_WALLS: open_tab(T_WALLS); main.stage.shell.mark(key)
 	else: _fill()
 func _target() -> String:
 	var k := main.surface.trim_suffix(":low"); var r: String = main.stage.shell.shape[0].id; var w: Array = main.stage.shell.walls.keys()

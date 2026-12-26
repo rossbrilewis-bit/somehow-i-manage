@@ -75,9 +75,9 @@ lamp_facet | B07374SBFM | Concrete facet lamp | lamp | top | in ab mo | 180 | la
 lamp_link | B07B4YVX7P | Link table lamp | lamp | top | ad co | 260 | lamp=0.58-1 lum=700
 pend_drum | B08B8TV5PR | Linen drum pendant | light | ceil | co cs cl sc | 290 | lamp=0-0.17 lum=1400
 pend_cloud | B07376VCCS | Five-globe pendant | light | ceil | ad mc co | 780 | lamp=0-0.42 lum=2200 globe
-pend_wicker | B082JH9VVD | Woven sphere pendant | light | ceil | cs sc | 420 | lamp=0-0.47 lum=1300 bulb cap=30000 err=.0009 cord=0.36-0.88-0.9
+pend_wicker | B082JH9VVD | Woven sphere pendant | light | ceil | cs sc | 420 | lamp=0-0.47 lum=1300 bulb cap=30000 err=.0016 cord=0.36-0.88-0.9
 pend_twine | B082JH6PRL | Rattan globe pendant | light | ceil | cs sc co | 390 | lamp=0-0.47 lum=1300 bulb cap=30000 err=.0009 cord=0.36-0.88-0.9
-pend_basket | B082JHJKGM | Woven bell pendant | light | ceil | cs sc cl | 360 | lamp=0-0.47 lum=1300 bulb cap=30000 err=.0009 cord=0.36-0.88-0.9
+pend_basket | B082JHJKGM | Woven bell pendant | light | ceil | cs sc cl | 360 | lamp=0-0.47 lum=1300 bulb cap=30000 err=.0022 cord=0.36-0.88-0.9
 pend_dome | B082JH9VVL | Black dome pendant | light | ceil | in mo sc mi | 260 | lum=1500 bulb
 pend_copper | B0716WM8TJ | Copper bowl pendant | light | ceil | in co | 390 | lum=1500 bulb
 pend_brass | B07DTLWMPR | Brass globe chandelier | light | ceil | ad mc | 1250 | lamp=0-0.32 lum=2600 globe

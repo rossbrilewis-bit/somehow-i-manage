@@ -7,7 +7,7 @@
 | The other surfaces (`assets/surf`) | [ambientCG](https://ambientcg.com) | CC0 |
 | Land and photographs from the air (`assets/land`) | Toitū Te Whenua Land Information New Zealand (LINZ) and the partners named on [data.linz.govt.nz](https://data.linz.govt.nz) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | Birds (`assets/sound/birds`, `song`), wind, water, crickets | [OpenGameArt](https://opengameart.org): [park ambiences by thimras](https://opengameart.org/content/park-ambiences), [bird sounds by isaiah658](https://opengameart.org/content/ambient-bird-sounds), [wind by lukerustltd](https://opengameart.org/content/wind1), [waves by randommind](https://opengameart.org/content/sea-and-river-wave-sounds), [crickets by wolfgang](https://opengameart.org/content/crickets-ambient-noise-loopable) | CC0 |
-| Wallpapers (`assets/surf/p_*`), footsteps and taps, windows, doors, cabinets, light fittings | Made for this game (`tools/papers.py`, `tools/sounds.py`, `src/joinery.gd`, `src/craft.gd`) | Our own |
+| Wallpapers (`assets/surf/p_*`), footsteps and taps, windows, doors, cabinets, light fittings | Made for this game (`tools/papers.py`, `tools/sounds.py`, `src/joinery.gd`, `src/craft.gd`), kitchens (`src/kitchen.gd`), Calacatta and viola marble (`tools/stones.py`) | Our own |
 | Icons (`assets/ui/icons.json`) | [Lucide](https://lucide.dev) | ISC |
 | Letters (`assets/ui`) | Hanken Grotesk and Bodoni Moda, from Google Fonts | SIL Open Font License 1.1 |
 | Engine | [Godot](https://godotengine.org) and godot-cpp | MIT |
