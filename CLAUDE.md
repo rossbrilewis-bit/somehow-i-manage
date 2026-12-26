@@ -7,7 +7,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 ## Lessons
 
 **Code copied between games carries its bugs along.**
-- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match`, `backspin`, `low-pass`, `warhorn` and `last-ups`. Give each new game its own two ports (`PORT`, `FIND_PORT`): Low Pass and Backspin first picked the same ones. The next free pair is 48010 and 48011.
+- New games start from older ones. `native/lan/LanHub.java` is nearly the same file in `retro-racer`, `untagged`, `rubber-match`, `backspin`, `low-pass`, `warhorn`, `last-ups` and `overrun`. Give each new game its own two ports (`PORT`, `FIND_PORT`): Low Pass and Backspin first picked the same ones. The next free pair is 48020 and 48021.
 - When you fix something in shared code, search every game for it and tell the owner which others have it. Before copying from a game, check the newest game for fixes it lacks.
 
 **Measure the old version beside the new one before saying what a fix did.** The tap fix was explained wrongly twice: first as a busy phone, then as a fault every phone had. Measure touch on Android before telling the owner; a desktop browser differs.
@@ -136,6 +136,16 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **Cap an inning, a round or a turn that skill can stretch.** Two good players could bat all day in Last Ups. A test with players who never miss found it: 36 runs and still the first inning.
 
 **Test what a plane or a car is said to do.** Low Pass's glider was meant to swap height for speed, and its engine rule quietly cancelled it.
+
+**A clear layer over the buttons kills them, and a scripted click does not notice.** Overrun's steering area lay over the pause, camera and reset buttons. `element.click()` worked; a real finger did nothing. In a test, tap with `touchscreen.tap` or `adb` at the button's place on the screen.
+
+**Compare two phones at the same moment of the match, not the same moment of the test.** Overrun's cars seemed 24 metres apart; the check had read the two pages a second apart. Have each page write down its own positions with the time and compare those (`near` in `overrun/test/wifi.cjs`). That then showed a real fault of 6 metres: a guest's clock ran late by the network delay, and its news took the same delay to come back. Measure the way there and back, and set the guest's clock from it (`trip` in `overrun/src/net/wire.ts`).
+
+**Look at free models from every side before shipping them.** One of Overrun's cars had a real maker's grille, one had a face pasted across its mouth, and one had no wheel rims. None showed from behind, where the game's camera is.
+
+**A web page cannot find other phones by itself.** The app's WiFi link needs Android. In Chrome, Overrun's phones are introduced by a public meeting point on the internet (`overrun/src/net/rtc.ts`) and then talk directly.
+
+**All the browser games share one GitHub Pages site and one address,** so one game's offline copy can serve or delete another's. Each service worker must touch only its own caches and folder. Every publish replaces the whole site: add a new browser game to `.github/workflows/pages.yml`, never to a workflow of its own.
 
 ## Releasing
 

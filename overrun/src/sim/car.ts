@@ -87,7 +87,7 @@ export class Car {
   /** a knock: dent the body, and hurt what is behind it */
   hit(v: number, x: number, y: number, z: number, nx: number, nz: number, what: Hit['what']) {
     this.hits.push({ v, x, y, z, nx, nz, what }); if (!this.hurt || v < 2.4) return; const d = smooth(2, 22, v), part = Math.abs(nz) > Math.abs(nx) ? (z > 0 ? 0 : 1) : x > 0 ? 2 : 3; this.harm[part] = Math.min(1, this.harm[part] + d * (part < 2 ? 0.6 : 0.4)); if (part > 1 || part === 0) this.bent = clamp(this.bent + (x > 0 ? -1 : 1) * d * 0.7 * (this.hurt === 2 ? 1 : 0), -1, 1);
-    const near = this.dents.find(q => Math.hypot(q.x - x, q.z - z) < 0.45); if (near) near.d = Math.min(0.24, near.d + d * 0.13); else { if (this.dents.length >= 6) this.dents.sort((a, b) => b.d - a.d).pop(); this.dents.push({ x, y, z, r: 0.55 + d * 0.5, nx, nz, d: Math.min(0.24, 0.035 + d * 0.22) }); }
+    const near = this.dents.find(q => Math.hypot(q.x - x, q.z - z) < 0.45); if (near) near.d = Math.min(0.36, near.d + d * 0.2); else { if (this.dents.length >= 6) this.dents.sort((a, b) => b.d - a.d).pop(); this.dents.push({ x, y, z, r: 0.6 + d * 0.65, nx, nz, d: Math.min(0.36, 0.04 + d * 0.34) }); }
   }
   mend() { this.dents = []; this.harm = [0, 0, 0, 0]; this.bent = 0; }
   /** how far the car points away from where it is going */

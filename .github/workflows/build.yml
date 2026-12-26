@@ -1,5 +1,5 @@
 # Builds every version of Somehow I Manage on each push to main:
-#   - web:     the single offline HTML file (+ GitHub Pages install-as-app, if Pages is enabled)
+#   - web:     the single offline HTML file (pages.yml puts it on GitHub Pages, if Pages is enabled)
 #   - android: an APK you can sideload on your phone
 #   - mac:     an Apple Silicon (M1/M2/M3) app
 # and publishes them all on the "latest" release page of the repository.
@@ -12,8 +12,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -30,19 +28,6 @@ jobs:
       - run: npm run build
       - uses: actions/upload-artifact@v4
         with: { name: web, path: dist }
-
-  pages:
-    needs: web
-    runs-on: ubuntu-latest
-    continue-on-error: true   # Pages is optional: needs Settings > Pages > Source = GitHub Actions
-    environment: { name: github-pages }
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: web, path: dist }
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: dist }
-      - uses: actions/deploy-pages@v4
 
   android:
     needs: web

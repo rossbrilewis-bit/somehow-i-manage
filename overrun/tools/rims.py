@@ -6,6 +6,7 @@ KIND = {  # spokes, twist (radians from hub to rim), width at hub and rim, how f
     'goblin': dict(n=10, twist=.0, w=(.026, .018), dish=.045, t=.026, col=(.045, .045, .05), r=.3, lip=(.35, .35, .36), split=.055, hub=.06, cap=(.5, .2, .02)),
     'falke': dict(n=16, twist=.0, w=(.016, .017), dish=.03, t=.024, col=(.55, .56, .58), r=.26, lip=(.75, .75, .77), split=.0, hub=.07, cap=(.03, .03, .035), cross=.17),
     'brannock': dict(n=5, twist=.0, w=(.058, .05), dish=.05, t=.035, col=(.06, .06, .065), r=.4, lip=(.82, .82, .84), split=0, hub=.066, cap=(.75, .75, .77)),
+    'sorano': dict(n=9, twist=.0, w=(.03, .02), dish=.045, t=.028, col=(.33, .33, .35), r=.28, lip=(.62, .62, .64), split=.05, hub=.062, cap=(.02, .02, .022)),
 }
 def shell(quads, col, mat, crease=38):  # quads or triangles of points to a mesh with soft normals across gentle bends
     T = [];
@@ -46,7 +47,7 @@ for key, K in KIND.items():
     for k in out: z['wheel_' + k] = np.concatenate(out[k]).astype('u4' if k == 'I' else 'f4')
     # the brake disc hides behind the spokes
     P = z['disc_P'].reshape(-1, 3); P[:, 0] += -.03 - P[:, 0].mean(); P[:, 1:] *= rim * .74 / np.abs(P[:, 1]).max(); z['disc_P'] = P.astype('f4'); info['tris']['wheel'] = len(z['wheel_I']) // 3; np.savez_compressed(f, **z); json.dump(info, open(f'{d}/{key}.json', 'w')); print(key, len(z['wheel_I']) // 3)
-for key in ('cumbre', 'sorano'):
+for key in ('cumbre',):
     f = f'{d}/{key}.npz'; z = dict(np.load(f)); P = z['disc_P'].reshape(-1, 3); P[:, 0] += -.035 - P[:, 0].mean(); z['disc_P'] = P; np.savez_compressed(f, **z)
 # the muscle car's grille and the coupe's were bright metal
 for key, z0, y0, y1 in (('brannock', 2.18, .55, .95), ('falke', 1.75, .35, .85)):
@@ -84,6 +85,19 @@ def tube(cx, cy, w, h, col, r, metal, steps):  # steps: (how much smaller, z), o
     for (s0, z0), (s1, z1) in zip(steps, steps[1:]):
         A, B = oval(cx, cy, w - 2 * s0, h - 2 * s0), oval(cx, cy, w - 2 * s1, h - 2 * s1); q += [((*A[i], z0), (*A[(i + 1) % len(A)], z0), (*B[(i + 1) % len(B)], z1), (*B[i], z1)) for i in range(len(A))]
     b = shell(q, col, r, 50); b['mat'][:, 1] = metal; b['ao'] = np.full(len(b['P']), .8); return b
+# Noses of their own. The coupe came with a real maker's twin grille and the grand tourer with a picture pasted across its mouth: each gets one of ours.
+def slab(rows, col, r, metal, thick=.03):  # rows of (y, half width, z in the middle, how far the ends curve back), top to bottom
+    q = []; N = 12; at = lambda R, k: (R[1] * (k / N * 2 - 1), R[0], R[2] - R[3] * (k / N * 2 - 1) ** 2); back = lambda p: (p[0], p[1], p[2] - thick)
+    for A, B in zip(rows, rows[1:]): q += [(at(A, k + 1), at(A, k), at(B, k), at(B, k + 1)) for k in range(N)]
+    for R, up in ((rows[0], 1), (rows[-1], 0)): q += [(back(at(R, k)), at(R, k), at(R, k + 1), back(at(R, k + 1))) if up else (at(R, k), back(at(R, k)), back(at(R, k + 1)), at(R, k + 1)) for k in range(N)]
+    for A, B in zip(rows, rows[1:]): q += [(back(at(A, 0)), back(at(B, 0)), at(B, 0), at(A, 0)), (at(A, N), at(B, N), back(at(B, N)), back(at(A, N)))]
+    b = shell(q, col, r, 30); b['mat'][:, 1] = metal; b['ao'] = np.full(len(b['P']), .8); return b
+def tones(f, at, col=None, r=None):  # recolour a part of the trim, and take its picture off
+    z = dict(np.load(f)); P, c, m = z['trim_P'].reshape(-1, 3), z['trim_col'].reshape(-1, 3), z['trim_mat'].reshape(-1, 3); on = at(P); c[on] = col; m[on] = [r, 0, 0]; U = z['trim_U'].reshape(-1, 2); U[on] = 0; z['trim_col'], z['trim_mat'], z['trim_U'] = c, m, U; np.savez_compressed(f, **z)
+black, grey = (.008, .008, .009), (.13, .13, .135); H = lambda y: .42 - abs(y - .64) * .5; Z = lambda y: 2.205 - max(0, y - .56) * .52 - max(0, y - .66) * .45
+put(f'{d}/falke.npz', [slab([(y, H(y), Z(y), .085) for y in (.757, .728, .69, .65, .61, .57, .525)], black, .45, 0, .05)] + [slab([(y + .007, H(y) - .02, Z(y) + .012, .083), (y - .007, H(y) - .02, Z(y) + .014, .083)], grey, .3, 1, .012) for y in (.733, .70, .667, .634, .601, .568, .54)])
+tones(f'{d}/sorano.npz', lambda P: (P[:, 2] > 1.5) & (np.abs(P[:, 0]) < .66) & (P[:, 1] < .74), .012, .5)
+put(f'{d}/sorano.npz', [slab([(y + .006, w, 2.315, .045), (y - .006, w, 2.321, .045)], grey, .3, 1, .014) for y, w in ((.50, .335), (.462, .345), (.424, .36), (.386, .365), (.348, .385), (.31, .41), (.272, .44), (.234, .47))])
 chrome = (.62, .61, .6); new = []
 for s in (1, -1):
     x = s * .56; new += [tube(x, .318, .25, .092, chrome, .16, 1, [(0, -1.93), (0, -2.052), (.004, -2.058), (.011, -2.056), (.014, -2.045), (.016, -1.99)]), tube(x, .318, .218, .06, (.012, .011, .01), .85, 0, [(0, -1.992), (.004, -1.9), (.0295, -1.88)]), box(x - .004, x + .004, .29, .346, -2.03, -1.95, (.2, .2, .2), .35, 1)]

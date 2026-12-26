@@ -13,4 +13,5 @@ try {
   void Cap.addListener('backButton', () => document.dispatchEvent(new Event('appback'))).catch(() => 0);
   // In Chrome the phone's Back would leave the page: keep one step in hand and hand it to the game
   if (!w.Capacitor?.isNativePlatform?.()) { history.replaceState(0, ''); addEventListener('pointerdown', () => { if (history.state !== 1) history.pushState(1, ''); }, { capture: true }); addEventListener('popstate', () => { if (history.state !== 1) document.dispatchEvent(new Event('appback')); }); }
+  if ('serviceWorker' in navigator && location.protocol === 'https:' && !w.Capacitor?.isNativePlatform?.()) navigator.serviceWorker.register('./sw.js').catch(() => 0);
 } catch (e) { dead(e); }

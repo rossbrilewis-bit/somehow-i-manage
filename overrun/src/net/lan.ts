@@ -9,7 +9,7 @@ export interface LanApi {
 }
 let api: LanApi | null = null;
 /** Tests plug real sockets in through window.__lan. */
-export const lan = (): LanApi | null => (api ??= (window as any).__lan ?? (Capacitor.isNativePlatform() ? registerPlugin<LanApi>('Lan') : typeof RTCPeerConnection !== 'undefined' ? new Rtc() : null));
+export const lan = (): LanApi | null => ((window as any).__net = api ??= (window as any).__lan ?? (Capacitor.isNativePlatform() ? registerPlugin<LanApi>('Lan') : typeof RTCPeerConnection !== 'undefined' ? new Rtc() : null));
 /** in Chrome a room is known by its code alone, and nobody can be found by listening */
 export const web = () => lan() instanceof Rtc;
 export const PORT = 48010;
