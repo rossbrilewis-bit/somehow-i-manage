@@ -639,6 +639,7 @@ func back() -> void: # the phone's own Back button
 		"brief": hud.desk.board(); return
 		"board", "build": hud.home(); return
 		"plans": hud.builder.ask(); return
+		"section": hud.section.close(); return
 		"architect":
 			if hud.architect.sel: hud.architect.pick({})
 			else: hud.architect.close()

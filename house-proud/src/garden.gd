@@ -15,7 +15,11 @@ func survey(mesh: Mesh, face: float) -> void:
 			for x in range(x0, x1 + 1):
 				var u := ((B.z - C.z) * (x - C.x) + (C.x - B.x) * (z - C.z)) / d; var v := ((C.z - A.z) * (x - C.x) + (A.x - C.x) * (z - C.z)) / d
 				if u >= -0.001 and v >= -0.001 and u + v <= 1.001: ground[(z + N) * (N * 2 + 1) + x + N] = u * A.y + v * B.y + (1.0 - u - v) * C.y
+var turn := 0.0; var by := Vector2.ZERO; var lift := 0.0; var clear: Array[PackedVector2Array] = [] ## how the land lies under the house now (World.settle), and what has to stay free of plants
 func raw(x: float, z: float) -> float:
+	if turn != 0.0 or by != Vector2.ZERO: var q := (Vector2(x, z) - by).rotated(turn); x = q.x; z = q.y
+	return grid(x, z) + lift
+func grid(x: float, z: float) -> float:
 	var i := clampi(floori(x), -N, N - 1); var k := clampi(floori(z), -N, N - 1); var u := x - i; var v := z - k; var w := N * 2 + 1; var at := (k + N) * w + i + N
 	return lerpf(lerpf(ground[at], ground[at + 1], u), lerpf(ground[at + w], ground[at + w + 1], u), v)
 ## The land as it is seen: level round the house (the same sum as in land.gdshader)
@@ -94,6 +98,7 @@ static func _twig() -> Texture2D: # small leaves on a sprig, drawn once
 	im.generate_mipmaps(); twig = ImageTexture.create_from_image(im); return twig
 
 func many(m: Mesh, spots: Array, wind: float, shine: float) -> void: # spots: [x, z, size, turn]
+	if clear: spots = spots.filter(func(q): return not clear.any(func(p): return Geometry2D.is_point_in_polygon(Vector2(q[0], q[1]), p)))
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; mm.instance_count = spots.size()
 	for i in spots.size(): var q: Array = spots[i]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[2]), Vector3(q[0], up(q[0], q[1]) - 0.02, q[1]))); mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0, 0))
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.layers = 2; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/strap.gdshader"); q.set_shader_parameter("sway", wind); q.set_shader_parameter("shine", shine); q.set_shader_parameter("twig", _twig()); n.material_override = q; mats.append(q); add_child(n)

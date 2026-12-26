@@ -155,4 +155,4 @@ static func make(q: Dictionary, way := "middle", flip := false) -> Dictionary:
 			House.open_up(st, a[0], a[1], Vector2(X.call(a[2]), Z.call(a[3])), o)
 	if two: var u := Stairs.shape({"kind": "u"}, H); h.storeys[0].stairs = [{"id": "s1", "x": X.call(bx + 1.06), "z": Z.call(z2 - 0.1 - u.L * 0.5), "turn": 0, "kind": "u", "look": "open" if q.look in ["modern", "plaster"] else "solid", "fin": {"f": "v_walnut" if q.look in ["modern", "villa", "chalet"] else "v_oak"}, "metal": "#1f1f1f"}]
 	for st in h.storeys: for r in st.rooms: Homes.spots(h, r)
-	h["at"] = "living"; return h
+	h["site"] = Section.first(h); h["at"] = "living"; return h

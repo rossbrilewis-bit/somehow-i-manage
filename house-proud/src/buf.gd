@@ -2,6 +2,8 @@ class_name Buf extends RefCounted
 ## Builds meshes with many small squares, so that light has corners to rest on.
 var p := PackedVector3Array(); var n := PackedVector3Array(); var t := PackedFloat32Array(); var uv := PackedVector2Array(); var i := PackedInt32Array()
 
+func point(at: Vector3, m: Vector3, w: Vector2) -> void: p.append(at); n.append(m); t.append_array([1.0, 0.0, 0.0, 1.0]); uv.append(w)
+func quad(A: int, B: int, C: int, D: int) -> void: i.append_array([A, B, C, A, C, D])
 ## Lines from a to b, close together near every stop and at most `most` apart
 static func lines(a: float, b: float, stops: Array, most: float, near := 0.0) -> PackedFloat32Array:
 	var s: Array[float] = [a, b]

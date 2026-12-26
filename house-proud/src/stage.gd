@@ -57,19 +57,24 @@ func sync(h: Dictionary) -> void:
 		if a.key != i.key or Craft.INFO.has(i.key) and (not Craft.same(a, i) or p.cuts != Kitchen.holes(shell, i)): p.gone(); _add(i); continue
 		p.place(); p.paint(); p.was = i.duplicate(true)
 	shell.h = h
-	if world.tod != h.time and pending != h.time: time(h.time, false)
+	if shell.moved: shell.moved = false; time(h.time)
+	elif world.tod != h.time and pending != h.time: time(h.time, false)
 	else: relight()
 func _add(i: Dictionary) -> Piece: var p := Piece.new(); shell.add_child(p); p.make(self, i); pieces[i.id] = p; return p
 
 ## now: change the view at once (behind the loading screen). Otherwise the view changes in the same moment as the light in the room, when that is ready.
 var pending := ""
 signal turning
+func _round(a: PackedFloat32Array) -> PackedFloat32Array: # the panorama as it lies round a house that was turned
+	var by := posmod(roundi(float(world.stands.get("turn", 0.0)) / 360.0 * 256.0), 256) * 3; if by == 0: return a
+	var o := PackedFloat32Array(); for y in 128: var r := y * 768; o.append_array(a.slice(r + by, r + 768)); o.append_array(a.slice(r, r + by))
+	return o
 func time(t: String, now := true) -> void:
 	house.time = t; pending = "" if now else t
 	if now: world.at(t)
 	var e := "res://assets/land/%s_env_%s.hdr" % [house.location, t]
 	if not envs.has(e) and ResourceLoader.exists(e): var im: Image = load(e).get_image(); im.decompress(); im.clear_mipmaps(); im.resize(256, 128, Image.INTERPOLATE_BILINEAR); im.convert(Image.FORMAT_RGBF); envs[e] = im.get_data().to_float32_array()
-	if envs.has(e): rig.g.set_env(envs[e], 256, 128, 1.0)
+	if envs.has(e): rig.g.set_env(_round(envs[e]), 256, 128, 1.0)
 	else: rig.g.set_env(PackedFloat32Array([1, 1, 1]), 1, 1, World.TOD[t].sky)
 	var d: Dictionary = World.TOD[t]; rig.g.set_sun(world.sun_dir(t), d.c, float(d.sun) * PI, 0.0047); rig.lamp = LAMP[t]; lamps(); rig.first = true; rig.ask(false)
 	if now: RenderingServer.global_shader_parameter_set("lamp_glow", LAMP[t]); snap = true

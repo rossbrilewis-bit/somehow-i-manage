@@ -46,6 +46,7 @@ func run() -> void:
 	if "build" in parts: await build_part(); return done()
 	if "plan" in parts: await plan_part(); return done()
 	if "hitch" in parts: await hitch_part(); return done()
+	if "site" in parts: await site_part(); return done()
 	await press("New"); await rest(1); await pic("new")
 	if "house" in parts: await press("WholeHouse"); await rest(3)
 	if not await press("Furnished"): return done()
@@ -355,6 +356,20 @@ func hitch_part() -> void:
 		print("%s: %d ms of work, longest picture %d ms, usually %d; %d shaders built (mesh, surface, draw: %s, then %s; the special ones are built on the side and stop nothing)" % [one, work / 1000, longest / 1000, usual / 1000, built() - was, old, built(true)]); say(work < 60000, "%s: starts at once" % one); say(built() - was <= 0, "%s: no shader has to be built" % one)
 
 ## The plan editor, with a finger
+## The section: the house is dragged and turned, and the view, the sun and the ground follow
+func site_part() -> void:
+	await press("BuildHouse"); await press("storeys_1"); await press("beds_2"); await press("ShowPlans"); await rest(3); await press("BuildThis"); await rest(3); await press("Furnished"); await until(func(): return main.mode == "design" and not main.busy, "the new house opens", 400)
+	await press("Rooms"); await rest(2); await press("Section"); await rest(4); say(main.hud.which == "section", "the section opens"); await pic("site")
+	var sec: Section = main.hud.section; var w: World = main.stage.world; var h: Dictionary = main.house; say(Section.fits(h, h.site), "the house stands inside its boundary")
+	var mid := func() -> Vector2: return sec.board.global_position + sec.board.at(Section.on(main.house.site, Section.middle(main.house)))
+	var x0: float = h.site.x; var g0 := w.land.position; await drag(mid.call(), mid.call() + Vector2(-3000, 0), 10); await rest(4); say(main.house.site.x < x0 and Section.fits(main.house, main.house.site), "it can be dragged and stops at the boundary (%.1f to %.1f m)" % [x0, main.house.site.x]); say(absf(w.land.position.x - g0.x - (x0 - main.house.site.x)) < 0.05, "the land outside moves with it")
+	var low := 1e9; var high := -1e9
+	for q in [Vector2(12, 12), Vector2(-14, 9), Vector2(0, -16)]: var e := w.garden.up(q.x, q.y); low = minf(low, e); high = maxf(high, e)
+	say(low > -12.0 and high < 12.0, "the ground is still under the house (%.1f to %.1f m)" % [low, high])
+	var s0 := w.sun_dir("day"); await press("TurnRight"); await rest(3); await press("TurnRight"); await rest(3); await press("TurnRight"); await rest(4); say(absf(float(main.house.site.turn) - 45.0) < 0.1 and Section.fits(main.house, main.house.site), "it turns"); var s1 := w.sun_dir("day"); say(absf(rad_to_deg(Vector2(s0.x, s0.z).angle_to(Vector2(s1.x, s1.z))) + 45.0) < 0.5, "the sun comes from another side of the house (%.0f degrees)" % rad_to_deg(Vector2(s0.x, s0.z).angle_to(Vector2(s1.x, s1.z)))); await until(func(): return not main.stage.rig.working(), "the light settles", 200); await pic("site_turned")
+	await press("FamilyPool"); await rest(3); say(main.house.site.pool == "family" and sec.board.pool().get_area() > 30.0, "a place for a pool"); var p0: float = main.house.site.pz; var pc := sec.board.global_position + sec.board.at(sec.board.pool().get_center()); await drag(pc, pc + Vector2(0, 30), 8); await rest(3); say(main.house.site.pz > p0, "the pool can be dragged")
+	await press("VeryLarge"); await rest(3); say(main.house.site.size == "wide", "another size of section"); await press("Undo"); await rest(3); say(main.house.site.size != "wide", "undo puts it back")
+	await press("FaceTheView"); await rest(4); say(absf(main.house.site.turn) < 0.01 and absf(w.sun_dir("day").x - s0.x) < 0.001, "back to the view"); await press("Done"); await rest(3); say(main.hud.which == "design" and main.aside == 0.0, "back to decorating")
 func plan_part() -> void:
 	await press("BuildHouse"); await press("storeys_2"); await press("beds_3"); await press("ShowPlans"); await rest(3); await press("BuildThis"); await rest(3); await press("Furnished"); await until(func(): return main.mode == "design" and not main.busy, "the new house opens", 400)
 	await press("Rooms"); await rest(2); await press("ChangeThePlan"); await rest(4); say(main.hud.which == "architect", "the plan opens"); await pic("plan"); var arc: Architect = main.hud.architect

@@ -1,6 +1,7 @@
 shader_type spatial;
 global uniform float clock; // stands still while somebody is decorating, to save the battery
 render_mode unshaded, cull_disabled, fog_disabled;
+uniform float turn = 0.0; // how far the house was turned on its section
 uniform sampler2D env : filter_linear_mipmap, repeat_enable; // the whole view all round, as seen from the house
 uniform vec3 deep = vec3(0.012, 0.045, 0.062);
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
@@ -21,7 +22,7 @@ void fragment() {
 	for (int i = 0; i < 5; i++) { float k = 1.0 - smoothstep(0.2, 1.0, px / len[i]); vec2 q = wp.xz / len[i] + dirs[i] * t * (0.10 + 0.09 * float(i)); if (k > 0.0) g += gn(q).yz * amp[i] * k; left += amp[i] * amp[i] * (1.0 - k); }
 	float gust = smoothstep(-0.35, 0.45, gn(wp.xz / 900.0 + t * 0.004).x + 0.6 * gn(wp.xz / 260.0).x); g *= chop * mix(0.35, 1.2, gust); left = sqrt(left) * chop * mix(0.4, 1.3, gust);
 	vec3 n = normalize(vec3(-g.x, 1.0, -g.y)); vec3 r = reflect(-V, n); r.y = abs(r.y) + left * 1.1; r = normalize(r); float f = 0.02 + 0.98 * pow(1.0 - max(0.0, dot(n, V)), 5.0); f = min(f, 0.85 - left);
-	vec2 u = vec2(atan(r.x, -r.z) / TAU + 0.5, acos(clamp(r.y, -1.0, 1.0)) / PI); vec3 e = textureLod(env, u, clamp(left * 18.0, 0.0, 3.0)).rgb;
+	vec2 u = vec2((atan(r.x, -r.z) + turn) / TAU + 0.5, acos(clamp(r.y, -1.0, 1.0)) / PI); vec3 e = textureLod(env, u, clamp(left * 18.0, 0.0, 3.0)).rgb;
 	vec3 h = normalize(V + sun_dir); float a = 0.0006 + left * left * 2.0 + 0.0008; float nh = max(0.0, dot(n, h)), D = a / (3.14159 * pow(nh * nh * (a - 1.0) + 1.0, 2.0)); vec3 c = deep * (sky_col + sun_col * max(0.0, sun_dir.y)) * 1.6 * (1.0 - f) + e * f + sun_col * min(D * f * 0.5, 60.0) * step(0.02, sun_dir.y);
 	float hz = 1.0 - exp(-d / haze_far); ALBEDO = mix(c, haze, hz) * out_k;
 }

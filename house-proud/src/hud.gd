@@ -6,9 +6,9 @@ const T_WALLS := 5; const T_OPEN := 6; const T_STORE := 7
 const HOURS := {"morning": "sunrise", "day": "sun", "evening": "sunset", "night": "moon"}
 var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"; var unit := 0; var whole := true; var room_kind := "living"; var cams: PanelContainer; var plan_: PanelContainer; var b_rooms: Button; var b_cam: Button; var b_reset: Button; var meas: PanelContainer; var mixing := false
 
-var desk: Desk; var builder: Builder; var architect: Architect
+var desk: Desk; var builder: Builder; var architect: Architect; var section: Section
 func _ready() -> void:
-	desk = Desk.new(self); builder = Builder.new(self); architect = Architect.new(self)
+	desk = Desk.new(self); builder = Builder.new(self); architect = Architect.new(self); section = Section.new(self)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; theme = UI.theme(); shade = TextureRect.new(); shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT); shade.mouse_filter = MOUSE_FILTER_IGNORE; shade.stretch_mode = TextureRect.STRETCH_SCALE; shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shade.visible = false; add_child(shade)
 	ring = Control.new(); ring.set_anchors_and_offsets_preset(PRESET_FULL_RECT); ring.mouse_filter = MOUSE_FILTER_IGNORE; ring.draw.connect(_ring); add_child(ring); safe.set_anchors_and_offsets_preset(PRESET_FULL_RECT); safe.mouse_filter = MOUSE_FILTER_IGNORE; add_child(safe); page.mouse_filter = MOUSE_FILTER_IGNORE; safe.add_child(page); over.set_anchors_and_offsets_preset(PRESET_FULL_RECT); over.mouse_filter = MOUSE_FILTER_IGNORE; add_child(over); get_viewport().size_changed.connect(_edges); _edges()
 func _edges() -> void: # clear of the camera hole and the rounded corners
@@ -120,7 +120,7 @@ func _rooms() -> void:
 	close_pop(); close_cams(); if tab >= 0: open_tab(-1)
 	plan_ = UI.sheet(14, 22); plan_.name = "Rooms"; pin(plan_, 1, 0, 0, 70); page.add_child(plan_); var c := UI.col(10); plan_.add_child(c); var r: Rect2 = main.bounds(); var k := minf(520.0 / r.size.x, 300.0 / r.size.y); var m := Plan.new(); m.name = "Plan"; m.main = main; m.k = k; m.lo = r.position; m.floor_ = main.storey_of(main.stage.room.get("y", 0.0)); m.custom_minimum_size = r.size * k; m.size_flags_horizontal = SIZE_SHRINK_CENTER; c.add_child(m); var q := UI.row(8); c.add_child(q)
 	q.add_child(UI.pill("From outside", func(): close_rooms(); main.look_from("out"), main.view == "out", "house", 48)); var say := UI.label("Tap a room to go there", 15, UI.SOFT); say.size_flags_vertical = SIZE_SHRINK_CENTER; q.add_child(say); UI.lit(b_rooms, true)
-	if main.house.get("job", "") == "": var ch := UI.pill("Change the plan", func(): close_rooms(); architect.open(), false, "", 48); q.add_child(ch); say.visible = main.house.storeys.size() == 1
+	if main.house.get("job", "") == "": var ch := UI.pill("Change the plan", func(): close_rooms(); architect.open(), false, "", 48); q.add_child(ch); q.add_child(UI.pill("Section", func(): close_rooms(); section.open(), false, "", 48)); say.visible = false
 	if main.house.storeys.size() > 1:
 		var l := []
 		for i in 2: var b := UI.pill(["Ground floor", "Upstairs"][i], Callable(), m.floor_ == i, "", 48); l.append(b); q.add_child(b); b.pressed.connect(func(): m.floor_ = i; m.queue_redraw(); for n in 2: UI.chosen(l[n], n == i))
@@ -182,6 +182,7 @@ func _busy(on: bool) -> void: if busy_l and is_instance_valid(busy_l): busy_l.vi
 func _hours() -> void: for t in hours: UI.lit(hours[t], main.house.time == t); var s: StyleBoxFlat = hours[t].get_theme_stylebox("normal"); s.shadow_size = 0
 func quiet(on: bool) -> void: page.modulate.a = 0.25 if on else 1.0 # while a piece is being dragged
 func refresh() -> void:
+	if which == "section" and section.board and section.board.held == "": section.show.call_deferred(); return
 	if which == "architect" and architect.board and architect.board.held.is_empty(): architect.board.h = main.house; architect.show.call_deferred(); return
 	if which != "design" or not b_undo: return
 	b_undo.disabled = main.past.is_empty(); b_redo.disabled = main.future.is_empty(); b_undo.modulate.a = 0.45 if b_undo.disabled else 1.0; b_redo.modulate.a = 0.45 if b_redo.disabled else 1.0; _hours(); desk.tick()

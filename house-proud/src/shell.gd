@@ -12,7 +12,7 @@ func put(b: Buf, fin: Dictionary, key: String, dark := false, colour := Color(-1
 	return mi
 ## The part of a saved house that decides the shape of the building
 static func plan(house: Dictionary) -> Array:
-	var o := [house.exterior]
+	var o := [house.exterior, house.get("site", {})]
 	for st in house.storeys:
 		o.append([st.height, st.corners, st.walls, st.openings, st.get("stairs", [])])
 		for r in st.rooms: o.append([r.id, r.loop, r.finish.skirting, r.finish.cornice, r.finish.trim, r.finish.walls.keys().map(func(k): return [k, cut(r.finish.walls[k])])])
@@ -29,7 +29,7 @@ func wipe() -> void:
 	made.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); probes.clear(); shape.clear(); links.clear(); doors.clear(); steps.clear()
 	for c in solid.get_children(): c.queue_free()
 
-var planned := ""; var steps := [] # the stairs, for the feet
+var moved := false; var planned := ""; var steps := [] # the stairs, for the feet
 ## The part of a storey that nothing stands on: it needs a roof of its own
 static func bare(low: Dictionary, high: Dictionary) -> Array:
 	var l := []; for r in House.rings(low): l.append(House.outline(low, r, -1.0).poly)
@@ -42,7 +42,7 @@ static func holes_in(house: Dictionary, s: int) -> Array: # the holes that stair
 	if s <= 0 or s > house.storeys.size(): return []
 	var st: Dictionary = house.storeys[s - 1]; return st.get("stairs", []).map(func(a): return Stairs.hole(a, st.height))
 func build(house: Dictionary) -> void:
-	wipe(); h = house; planned = House.words(plan(house)); if not solid.is_inside_tree(): add_child(solid)
+	wipe(); h = house; moved = world.settle(h.get("site", {})) or moved; planned = House.words(plan(house)); if not solid.is_inside_tree(): add_child(solid)
 	var y := 0.0
 	for s in h.storeys.size():
 		var st: Dictionary = h.storeys[s]
@@ -230,7 +230,32 @@ func _ground() -> void:
 	for s in shape: lo = lo.min(s.lo); hi = hi.max(s.hi)
 	var d := Buf.new(); var dk: float = h.exterior.get("deckw", 3.0); d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - dk - 0.2), Vector3(hi.x + 0.3, -0.02, lo.y - 0.12), "xXYzZ", 0.22); d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - 0.12), Vector3(lo.x - 0.12, -0.02, hi.y + 0.2), "xYZ", 0.22); deck_at = [Rect2(lo.x - dk, lo.y - dk - 0.2, hi.x + 0.3 - lo.x + dk, dk + 0.25), Rect2(lo.x - dk, lo.y - dk - 0.2, dk + 0.1, hi.y + 0.4 - lo.y + dk)]; var m := put(d, h.exterior.deck, "deck"); m.set_meta("floor", true)
 	var pad := Rect2(lo.x - dk - 5.0, lo.y - dk - 5.0, hi.x - lo.x + dk + 10.0, hi.y - lo.y + dk + 10.0); world.level(pad)
-	var g := Buf.new(); g.sheet(Vector3(0, -0.3, 0), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(pad.position.x, pad.end.x, [lo.x - dk, hi.x + 0.3], 0.8, 0.1), Buf.lines(-pad.end.y, -pad.position.y, [-lo.y + dk, -hi.y], 0.8, 0.1)); var mg := put(g, {"f": "grass"}, "ground", true); mg.layers = 1; mg.material_override = world.ground if world.ground else mg.material_override; world.plant(lo, hi, dk)
+	var g := Buf.new(); g.sheet(Vector3(0, -0.3, 0), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(pad.position.x, pad.end.x, [lo.x - dk, hi.x + 0.3], 0.8, 0.1), Buf.lines(-pad.end.y, -pad.position.y, [-lo.y + dk, -hi.y], 0.8, 0.1)); var mg := put(g, {"f": "grass"}, "ground", true); mg.layers = 1; mg.material_override = world.ground if world.ground else mg.material_override; if world.garden: world.garden.clear.clear()
+	if h.get("site", {}): _drives()
+	world.plant(lo, hi, dk)
+## A drive from the garage to the street and a path from the front door, over the ground as it lies
+func _drives() -> void:
+	var t := deg_to_rad(float(h.site.get("turn", 0.0))); var off := Vector2(h.site.get("x", 0.0), h.site.get("z", 0.0)); var deep: float = Section.SIZES[h.site.get("size", "medium")][2] * 0.5; var st: Dictionary = h.storeys[0]; var done := false
+	for o in st.openings:
+		if o.type != "door" or House.sides(st, House.wall(st, o.wall)).size() != 1 or o.get("model", "") == "gap": continue
+		var big: bool = o.get("model", "") == "garage"; if not big and done: continue
+		var l := Section.way(st, o, t, off, deep); var w: float = float(o.w) + 0.5 if big else 1.3; if l.size() < 2: continue
+		if not big: done = true
+		_strip(l, w, {"f": "paving"} if not big else {"f": "concrete"}, "drive:" + o.id, 0.0)
+	var street := PackedVector2Array(); for i in 61: street.append((Vector2(i * 0.9 - 27.0, deep + 2.7) - off).rotated(-t)) # the street runs along the bottom of the section
+	_strip(street, 5.4, {"f": "concrete", "c": "#6d6c69"}, "street", 0.05)
+func _strip(l: PackedVector2Array, w: float, fin: Dictionary, key: String, more: float) -> void:
+	var b := Buf.new(); var left := PackedVector2Array(); var right := PackedVector2Array(); var far := 0.0; var n := 8; var gd: Garden = world.garden
+	for i in l.size():
+		var d := (l[mini(i + 1, l.size() - 1)] - l[maxi(i - 1, 0)]).normalized(); var s := Vector2(-d.y, d.x) * w * 0.5; left.append(l[i] + s); right.append(l[i] - s); if i: far += l[i].distance_to(l[i - 1])
+		for k in n + 1: # its two edges go down into the ground, so that no gap shows on a slope
+			var q: Vector2 = left[i].lerp(right[i], clampf((k - 0.9) / (n - 1.8), 0.0, 1.0) if k > 0 and k < n else float(k) / n); var y := -0.3; var up := Vector3.UP
+			if gd: y = maxf(gd.foot(q.x, q.y), maxf(maxf(gd.foot(q.x - 0.5, q.y), gd.foot(q.x + 0.5, q.y)), maxf(gd.foot(q.x, q.y - 0.5), gd.foot(q.x, q.y + 0.5)))) - (0.0 if k > 0 and k < n else 0.5) * clampf(gd.out(q.x, q.y), 0.0, 1.0) + 0.04 + (0.05 + more) * clampf(gd.out(q.x, q.y) + 1.0, 0.0, 1.0); up = Vector3(gd.foot(q.x - 1.0, q.y) - gd.foot(q.x + 1.0, q.y), 2.0, gd.foot(q.x, q.y - 1.0) - gd.foot(q.x, q.y + 1.0)).normalized()
+			b.point(Vector3(q.x, y, q.y), up, Vector2(far, w * k / n))
+		if i: for k in n: var a := (i - 1) * (n + 1) + k; b.quad(a, a + n + 1, a + n + 2, a + 1)
+	if gd: right.reverse(); gd.clear.append(left + right)
+	var m := put(b, fin, key)
+	if m: outs.append(m); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## Give a wall, floor or ceiling another finish, without building anything again. key: "wall:room:wall", "floor:room", "ceiling:room"
 func refinish(key: String, fin: Dictionary) -> void:

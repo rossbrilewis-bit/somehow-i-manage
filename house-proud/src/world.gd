@@ -21,7 +21,7 @@ func _init() -> void:
 func open(name: String) -> void:
 	if name == place: return
 	for c in get_children(): if c != sun: c.queue_free()
-	lands.clear(); water = null; place = name; info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/land/%s.json" % name)); face = deg_to_rad(info.face); var turn := Node3D.new(); turn.rotation.y = face; add_child(turn)
+	lands.clear(); water = null; place = name; info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/land/%s.json" % name)); face = deg_to_rad(info.face); stands = {}; var turn := Node3D.new(); turn.rotation.y = face; add_child(turn); land = turn
 	for r in info.rings.size():
 		var m: Dictionary = Cat.model("%s_%d" % [name, r], "land"); var mi := MeshInstance3D.new(); mi.mesh = m.mesh[0]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 2; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/land.gdshader"); var p := "res://assets/land/%s_%d" % [name, r]
 		q.set_shader_parameter("ta", Cat.pic(p + "_a.webp")); q.set_shader_parameter("tn", Cat.pic(p + "_n.webp")); q.set_shader_parameter("ts", Cat.pic(p + "_s.png")); q.set_shader_parameter("snow_line", info.snow); mi.material_override = q; lands.append(q); turn.add_child(mi)
@@ -30,6 +30,13 @@ func open(name: String) -> void:
 	if info.has("water"):
 		var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(90000, 90000); pm.subdivide_width = 40; pm.subdivide_depth = 40; w.mesh = pm; w.position.y = info.water; w.layers = 2; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; water = ShaderMaterial.new(); water.shader = load("res://src/fx/water.gdshader"); w.material_override = water; turn.add_child(w)
 
+## Puts the house somewhere else on its section, turned another way: the land goes round and past the house, which stays where it is.
+var land: Node3D; var stands := {}
+func settle(site: Dictionary) -> bool:
+	var s := {"x": float(site.get("x", 0.0)), "z": float(site.get("z", 0.0)), "turn": float(site.get("turn", 0.0))}
+	if not land or s == stands or stands.is_empty() and s == {"x": 0.0, "z": 0.0, "turn": 0.0}: return false
+	stands = s; var a := deg_to_rad(s.turn); face = deg_to_rad(info.face) + a; var by := -Vector2(s.x, s.z).rotated(-a); if garden: garden.turn = a; garden.by = by; garden.lift = 0.0; garden.lift = garden.raw(by.x, by.y) - garden.raw(0.0, 0.0)
+	land.rotation.y = face; land.position = Vector3(by.x, garden.lift if garden else 0.0, by.y); return true
 var garden: Garden; var town: Town; var near: ShaderMaterial; var ground: ShaderMaterial
 func reach(out: bool) -> void: # how far off things still throw a shadow
 	var d := 70.0 if out else 13.0
@@ -56,7 +63,7 @@ func at(t: String) -> void:
 	var c := Vector3(d.c.r, d.c.g, d.c.b) * float(d.sun); var sc := Vector3(h.sky[0], h.sky[1], h.sky[2]) * float(d.sky); var hz := Color(d.haze); var hl := hz.srgb_to_linear(); var hv := Vector3(hl.r, hl.g, hl.b); hv *= maxf(0.0001, hor.dot(Vector3(0.21, 0.72, 0.07))) / hv.dot(Vector3(0.21, 0.72, 0.07)) * 0.8
 	light_green(dir, c, sc)
 	for m in lands + (town.mats if town else []) + ([water] if water else []): m.set_shader_parameter("tod", d.reach); m.set_shader_parameter("sun_dir", dir); m.set_shader_parameter("sun_col", c); m.set_shader_parameter("sky_col", sc); m.set_shader_parameter("haze", hv); m.set_shader_parameter("haze_far", d.far)
-	if water: var e := "res://assets/land/%s_env_%s.hdr" % [place, t]; if ResourceLoader.exists(e): water.set_shader_parameter("env", load(e)); water.set_shader_parameter("turn", 0.0)
+	if water: var e := "res://assets/land/%s_env_%s.hdr" % [place, t]; if ResourceLoader.exists(e): water.set_shader_parameter("env", load(e)); water.set_shader_parameter("turn", deg_to_rad(float(stands.get("turn", 0.0))))
 	expose(lens, out_k)
 
 ## e: the camera's exposure. o: how the view outside is balanced against the room, as photographers do with a second picture.
