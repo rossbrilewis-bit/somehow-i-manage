@@ -143,6 +143,10 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Look at free models from every side before shipping them.** One of Overrun's cars had a real maker's grille, one had a face pasted across its mouth, and one had no wheel rims. None showed from behind, where the game's camera is.
 
+**In a shader, clamp before `pow`.** `pow(1.0 - dot(n, v), 5.0)` is "not a number" when rounding takes the dot a hair past 1, just where a surface faces the camera, and the glow spreads it into a black spot. White dots along the edges of a model come from edge smoothing: declare what the shader hands over as `centroid varying`.
+
+**To freeze a page in a test, keep it busy; do not pause it with the debugger.** The debugger stops it in the middle of a physics step and still lets messages in, which broke Rapier in a way no phone could.
+
 **A web page cannot find other phones by itself.** The app's WiFi link needs Android. In Chrome, Overrun's phones are introduced by a public meeting point on the internet (`overrun/src/net/rtc.ts`) and then talk directly.
 
 **All the browser games share one GitHub Pages site and one address,** so one game's offline copy can serve or delete another's. Each service worker must touch only its own caches and folder. Every publish replaces the whole site: add a new browser game to `.github/workflows/pages.yml`, never to a workflow of its own.
