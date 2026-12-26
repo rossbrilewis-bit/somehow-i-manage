@@ -5,7 +5,7 @@ its = []
 for e in catalog.items():
     f = f"{H}/assets/items/{e['key']}.hpm"
     if not os.path.exists(f): print("missing", e["key"]); continue
-    d = open(f, "rb"); d.read(4); h = json.loads(d.read(struct.unpack("<I", d.read(4))[0])); its.append(dict(key=e["key"], name=e["name"], kind=e["kind"], place=e["place"], styles=e["styles"], price=e["price"], lo=h["lo"], hi=h["hi"], recolour=bool(e["o"].get("r")), fabric=e["o"].get("f", ""), lum=float(e["o"].get("lum", 0)), special="sp" in e["o"], down="down" in e["o"], bulb="bulb" in e["o"], globe="globe" in e["o"]))
+    d = open(f, "rb"); d.read(4); h = json.loads(d.read(struct.unpack("<I", d.read(4))[0])); its.append(dict(key=e["key"], name=e["name"], kind=e["kind"], place=e["place"], styles=e["styles"], price=e["price"], lo=h["lo"], hi=h["hi"], recolour=bool(e["o"].get("r")), fabric=e["o"].get("f", ""), lum=float(e["o"].get("lum", 0)), special="sp" in e["o"], down="down" in e["o"] or e["key"] in ("pend_dome", "pend_copper"), bulb="bulb" in e["o"], globe="globe" in e["o"]))
 paint = [dict(name=p.rsplit(" ", 1)[0], c=p.rsplit(" ", 1)[1]) for p in finishes.PAINT.split("|")]
 json.dump(dict(items=its, finishes=finishes.rows(), paint=paint, sets=json.load(open(H + "/assets/surf/sets.json"))), open(H + "/assets/catalog.json", "w"), separators=(",", ":")); print(len(its), "items", len(finishes.rows()), "finishes")
 def imp(f, mode, hq=False, normal=False, mip=True, hdr=0, limit=0):
