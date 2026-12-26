@@ -27,8 +27,8 @@ static func _panel(it: Dictionary) -> Array:
 	var w: float = it.get("w", 1.6); var h: float = it.get("h", 2.2); var fin: Dictionary = it.get("fin", {"f": "ribbed", "c": "#d9c7a8"}); var b := Buf.new(); var d := 0.03
 	if it.key == "panel": b.box(Transform3D(Basis.IDENTITY, Vector3(-w * 0.5, 0, 0)), Vector3.ZERO, Vector3(w, h, d), "xXyYZ", 0.08)
 	else:
-		var R := w * 0.5; var ins := func(c: Vector2) -> bool: return true; var xs := Buf.lines(0, w, [], 0.03); var top := func(x: float) -> float: return h - R + sqrt(maxf(0.0, R * R - (x - R) * (x - R))); var rows := 28
-		for x in xs: for j in rows + 1: var y: float = top.call(x) * j / rows; b.p.append(Vector3(x - R, y, d)); b.n.append(Vector3.BACK); b.t.append_array([1.0, 0.0, 0.0, 1.0]); b.uv.append(Vector2(x, y))
+		var R := w * 0.5; var xs := Buf.lines(0, w, [], 0.03); var rows := 28
+		for x in xs: for j in rows + 1: var y: float = (h - R + sqrt(maxf(0.0, R * R - (x - R) * (x - R)))) * j / rows; b.p.append(Vector3(x - R, y, d)); b.n.append(Vector3.BACK); b.t.append_array([1.0, 0.0, 0.0, 1.0]); b.uv.append(Vector2(x, y))
 		for i in xs.size() - 1: for j in rows: var q := i * (rows + 1) + j; var e := q + rows + 1; b.i.append_array([q, e, e + 1, q, e + 1, q + 1])
 		var seg := 48; var last := Vector2(R, 0); var pts := [Vector2(R, 0)]
 		for k in seg + 1: var a := PI * k / seg; pts.append(Vector2(cos(a) * R, h - R + sin(a) * R))

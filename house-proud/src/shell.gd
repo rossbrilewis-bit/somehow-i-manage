@@ -17,7 +17,10 @@ func wipe() -> void:
 func build(house: Dictionary) -> void:
 	wipe(); h = house; if not solid.is_inside_tree(): add_child(solid)
 	var y := 0.0
-	for s in h.storeys.size(): var st: Dictionary = h.storeys[s]; for r in st.rooms: _room(st, r, y); _outside(st, y, s == h.storeys.size() - 1)
+	for s in h.storeys.size():
+		var st: Dictionary = h.storeys[s]
+		for r in st.rooms: _room(st, r, y)
+		_outside(st, y, s == h.storeys.size() - 1); y += float(st.height) + 0.3
 	_ground(); rig.g.set_portals(ports)
 
 static func at(p: Vector2, y := 0.0) -> Vector3: return Vector3(p.x, y, p.y)

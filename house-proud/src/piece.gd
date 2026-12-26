@@ -29,15 +29,20 @@ func paint() -> void:
 		n.set_instance_shader_parameter("tint", Color(c.r, c.g, c.b, 1.0 if on else 0.0)); n.set_instance_shader_parameter("lamp", glow)
 	if on and not Craft.KINDS.has(it.key): # light bouncing off it takes the new colour as well
 		var m: Dictionary = Cat.model(it.key); for k in insts.size(): var a: Array = m.head.surf[k].main; var r := c.srgb_to_linear(); stage.rig.g.look_inst(insts[k], Color(clampf(r.r / maxf(a[0], 0.05), 0, 3), clampf(r.g / maxf(a[1], 0.05), 0, 3), clampf(r.b / maxf(a[2], 0.05), 0, 3)) if info.get("recolour", false) else Color.WHITE, 0.0, visible, -1)
-func light_colour() -> Color: var l: Dictionary = it.get("lamp", {}); if l.has("c"): var c := Color(l.c).srgb_to_linear(); var y := maxf(0.08, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722); return Color(c.r / y, c.g / y, c.b / y) if y > 0.0 else c
-	else: return Cat.kelvin(float(l.get("k", 2700)))
+func light_colour() -> Color:
+	var l: Dictionary = it.get("lamp", {})
+	if l.has("c"): var c := Color(l.c).srgb_to_linear(); var y := maxf(0.08, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722); return Color(c.r / y, c.g / y, c.b / y)
+	return Cat.kelvin(float(l.get("k", 2700)))
 func shade_glow() -> float: return clampf(float(info.lum) * float(it.get("lamp", {}).get("p", 1.0)) / 900.0, 0.0, 2.5) * (0.45 if info.get("down", false) else 0.8)
 ## Adds this lamp's bulbs for the tracer
-func lamps(a: PackedFloat32Array) -> void:
-	var l: Dictionary = it.get("lamp", {}); if info.get("lum", 0.0) <= 0 or not l.get("on", true) or bulbs.is_empty(): return
+func lamps() -> PackedFloat32Array:
+	var a := PackedFloat32Array(); var l: Dictionary = it.get("lamp", {})
+	if info.get("lum", 0.0) <= 0 or not l.get("on", true) or bulbs.is_empty(): return a
 	var c := light_colour(); var k: float = float(info.lum) * float(l.get("p", 1.0)) / 4000.0 / bulbs.size(); var tot := 0.0
 	for b in bulbs: var p := transform * Vector3(b.p[0], b.p[1], b.p[2]); a.append_array([p.x, p.y, p.z, b.r, c.r * k, c.g * k, c.b * k, 0, -1, 0, -2.0])
-func pick(on: bool) -> void: for n in nodes: n.set_instance_shader_parameter("picked", 1.0 if on else 0.0)
+	return a
+func pick(on: bool) -> void:
+	for n in nodes: n.set_instance_shader_parameter("picked", 1.0 if on else 0.0)
 func gone() -> void:
 	for i in insts: stage.rig.remove(i)
 	for n in nodes: if n.has_meta("own"): stage.rig.g.free_mesh(n.get_meta("own"))

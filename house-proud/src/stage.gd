@@ -17,11 +17,13 @@ func _add(i: Dictionary) -> Piece: var p := Piece.new(); shell.add_child(p); p.m
 
 func time(t: String) -> void:
 	house.time = t; world.at(t); var e := "res://assets/land/%s_env_%s.hdr" % [house.location, t]
-	if not envs.has(e): var im: Image = load(e).get_image() if ResourceLoader.exists(e) else null; if im: im.decompress(); im.clear_mipmaps(); im.resize(256, 128, Image.INTERPOLATE_BILINEAR); im.convert(Image.FORMAT_RGBF); envs[e] = im.get_data().to_float32_array()
+	if not envs.has(e) and ResourceLoader.exists(e): var im: Image = load(e).get_image(); im.decompress(); im.clear_mipmaps(); im.resize(256, 128, Image.INTERPOLATE_BILINEAR); im.convert(Image.FORMAT_RGBF); envs[e] = im.get_data().to_float32_array()
 	if envs.has(e): rig.g.set_env(envs[e], 256, 128, 1.0)
 	else: rig.g.set_env(PackedFloat32Array([1, 1, 1]), 1, 1, World.TOD[t].sky)
 	var d: Dictionary = World.TOD[t]; rig.g.set_sun(world.sun_dir(t), d.c, float(d.sun) * PI, 0.0047); rig.lamp = LAMP[t]; RenderingServer.global_shader_parameter_set("lamp_glow", LAMP[t]); lamps(); rig.first = true; snap = true; rig.ask(false)
-func lamps() -> void: var a := PackedFloat32Array(); for p in pieces.values(): p.lamps(a)
+func lamps() -> void:
+	var a := PackedFloat32Array()
+	for p in pieces.values(): a.append_array(p.lamps())
 	rig.g.set_lamps(a)
 func relight(warm := true, soon := 0.12) -> void: lamps(); rig.ask(warm, soon)
 
