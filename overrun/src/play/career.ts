@@ -1,0 +1,56 @@
+// The career: five chapters, six events in each, and somebody to beat at the end of every one.
+import type { Sky } from '../gfx/light';
+import { MOODS } from '../gfx/light';
+import type { Career } from '../save';
+import { rivals, type Entry, type Setup } from '../sim/race';
+import { horses, spec, tuned, type Spec, type Tune } from '../sim/specs';
+import type { Track } from '../sim/track';
+import { MEDALS } from './medals';
+export type Kind = 'race' | 'duel' | 'time';
+export interface Ev { id: string; name: string; kind: Kind; course: string; rev?: boolean; laps: number; sky: Sky; /** how good the others are, 0 to 3 */ level: number; n: number; /** how much the others have spent on their cars, 0 to 3 */ fit: number; pay: number; /** for a race against the clock: this much slower than the best lap known */ over?: number; note: string }
+export interface Chapter { id: string; name: string; /** the car the others bring */ car: string; mix: string[]; rival: string; paint: number; open: string; close: string; ev: Ev[] }
+const e = (id: string, name: string, kind: Kind, c: string, laps: number, sky: Sky, level: number, n: number, fit: number, pay: number, note: string, o: Partial<Ev> = {}): Ev => ({ id, name, kind, course: c, laps, sky, level, n, fit, pay, note, ...o });
+export const CHAPTERS: Chapter[] = [
+  { id: 'keys', name: 'Borrowed keys', car: 'brannock', mix: ['brannock'], rival: 'Mara Vint', paint: 0x14161a, open: 'The Brannock was your uncle’s. It has not turned a wheel in nine years, and the garage owner, Ines, says it never will. You have an entry form, four thousand in the bank, and a full tank.', close: 'Mara Vint waits by your car afterwards. “That engine is held together with hope,” she says. “Bring something better next year. I will.”', ev: [
+    e('k1', 'First light', 'race', 'cedar', 1, 'mist', 0, 4, 0, 5000, 'One lap through the forest. Five cars, no prizes for style.'), e('k2', 'Open pit lane', 'time', 'halden', 1, 'noon', 0, 0, 0, 5000, 'An empty circuit and a clock.', { over: 1.14 }), e('k3', 'Harbour cup', 'race', 'quay', 1, 'dusk', 0, 5, 0, 7000, 'Concrete on both sides. Finishing is half of it.'),
+    e('k4', 'Canyon run', 'race', 'mesa', 1, 'noon', 0, 5, 0, 7000, 'Long climbs. Let the engine do the talking.'), e('k5', 'Downhill', 'race', 'cedar', 2, 'gold', 0, 5, 0, 9000, 'The same road as the first race, the other way round.', { rev: true }), e('k6', 'Mara Vint', 'duel', 'halden', 2, 'grey', 0, 1, 1, 40000, 'Just the two of you. Black car, no nerves.')] },
+  { id: 'cup', name: 'The touring cup', car: 'falke', mix: ['falke', 'brannock'], rival: 'Omar Quill', paint: 0xd6a016, open: 'Ines has taken down the “no credit” sign. Everyone in the cup drives a Falke or wishes they did. You do not have to, but look at the lap times before you decide.', close: 'Omar Quill has won this cup three times and shakes your hand as if he means it. Then he tells you what the people with real money are driving.', ev: [
+    e('c1', 'Round one', 'race', 'halden', 2, 'noon', 0, 6, 0, 13000, 'Wide enough to pass, long enough to need to.'), e('c2', 'Wet leaves', 'race', 'cedar', 2, 'rain', 0, 5, 0, 15000, 'Rain. Brake early, and then a bit earlier.'), e('c3', 'Night shift', 'race', 'quay', 2, 'night', 1, 6, 1, 16000, 'The lanterns are lit and the walls have not moved.'),
+    e('c4', 'Clean air', 'time', 'mesa', 1, 'gold', 1, 0, 0, 15000, 'One good lap of the canyon.', { over: 1.09 }), e('c5', 'Round four', 'race', 'halden', 3, 'grey', 1, 6, 1, 20000, 'Backwards round the ring. The hairpin comes up fast.', { rev: true }), e('c6', 'Omar Quill', 'duel', 'cedar', 2, 'dusk', 1, 1, 1, 98000, 'He knows this road. So do you now.')] },
+  { id: 'money', name: 'Other people’s money', car: 'goblin', mix: ['goblin', 'cumbre'], rival: 'Lena Frost', paint: 0xe0e2e0, open: 'A man you have never met has paid your entry for the summer. In return his name is on your car, and he would like you to stop hitting things with it.', close: 'Lena Frost watches the replay twice. “You braked later than I did,” she says. “I did not think there was a later.”', ev: [
+    e('m1', 'Red dust', 'race', 'mesa', 2, 'noon', 1, 6, 0, 30000, 'Sand on the outside of every corner.'), e('m2', 'The descent', 'time', 'cedar', 1, 'mist', 1, 0, 0, 30000, 'Downhill, in cloud, alone.', { over: 1.1, rev: true }), e('m3', 'Harbour lights', 'race', 'quay', 2, 'night', 1, 6, 0, 36000, 'Supercars in a street made for vans.', { rev: true }),
+    e('m4', 'Six wide', 'race', 'halden', 3, 'gold', 1, 7, 1, 42000, 'A full grid and low sun in the braking zones.'), e('m5', 'Storm warning', 'race', 'mesa', 2, 'rain', 1, 6, 1, 45000, 'It rains here twice a year. This is one of them.', { rev: true }), e('m6', 'Lena Frost', 'duel', 'quay', 2, 'dusk', 1, 1, 1, 180000, 'White car. She will not make a mistake for you.')] },
+  { id: 'long', name: 'The long ones', car: 'sorano', mix: ['sorano', 'cumbre'], rival: 'Iker Sund', paint: 0x8a1410, open: 'Endurance racing, says Ines, is mostly about not being stupid for a long time. She has cleared a whole bay for whatever you bring home.', close: 'Iker Sund climbs out and sits on the ground. “Four laps more,” he says, “and I had you.” You both know it was two.', ev: [
+    e('l1', 'Shakedown', 'race', 'halden', 3, 'noon', 1, 6, 0, 55000, 'Slick tyres. Trust them in the fast corners.'), e('l2', 'Through the pines', 'race', 'cedar', 3, 'dusk', 1, 6, 0, 60000, 'Race cars on a road with no run-off at all.'), e('l3', 'Qualifying', 'time', 'quay', 1, 'grey', 2, 0, 0, 55000, 'A lap of the harbour, inch by inch.', { over: 1.085 }),
+    e('l4', 'After dark', 'race', 'mesa', 3, 'night', 1, 7, 1, 70000, 'Headlights, cliffs and seven others.'), e('l5', 'Spray', 'race', 'halden', 4, 'rain', 2, 7, 1, 80000, 'Four laps in the wet. Stay out of the wheel tracks in front.', { rev: true }), e('l6', 'Iker Sund', 'duel', 'mesa', 3, 'gold', 2, 1, 1, 295000, 'Three laps, no traffic, no excuses.')] },
+  { id: 'over', name: 'Overrun', car: 'vela', mix: ['vela', 'sorano'], rival: 'Dax Orrin', paint: 0x24312b, open: 'Four people in the world race a Vela for a living. This morning a letter came asking whether you would like to be the fifth. It smells faintly of petrol.', close: 'The forest is quiet again. Ines has the Brannock out, washed, and the door open. “Go on,” she says. “One more lap.”', ev: [
+    e('o1', 'Invitation', 'race', 'mesa', 2, 'gold', 2, 6, 1, 90000, 'They want to see whether you belong.'), e('o2', 'Glass road', 'race', 'cedar', 2, 'rain', 2, 6, 1, 95000, 'A thousand horses and standing water.', { rev: true }), e('o3', 'The number', 'time', 'halden', 1, 'noon', 3, 0, 0, 90000, 'There is a lap time painted on the garage wall. Beat it.', { over: 1.07 }),
+    e('o4', 'Lantern night', 'race', 'quay', 3, 'night', 2, 7, 1, 110000, 'The whole city has come to watch.'), e('o5', 'Last but one', 'race', 'halden', 4, 'dusk', 2, 7, 2, 130000, 'Everyone you have beaten is on this grid.'), e('o6', 'Dax Orrin', 'duel', 'cedar', 3, 'mist', 2, 1, 1, 250000, 'First light, the forest, and the best there is.')] },
+];
+export const EVENTS = CHAPTERS.flatMap(c => c.ev);
+export const chapterOf = (ev: Ev) => CHAPTERS.find(c => c.ev.includes(ev))!;
+/** a third place or better, or the win where there is only one other */
+export const passed = (ev: Ev, place?: number) => place !== undefined && (ev.kind === 'race' ? place <= 3 : place === 1);
+export const openChapter = (c: Career, i: number) => i === 0 || passed(CHAPTERS[i - 1].ev[5], c.done[CHAPTERS[i - 1].ev[5].id]);
+export const NEED = 3;
+export const passes = (c: Career, ch: Chapter) => ch.ev.slice(0, 5).filter(v => passed(v, c.done[v.id])).length;
+export const openEvent = (c: Career, ch: Chapter, i: number) => openChapter(c, CHAPTERS.indexOf(ch)) && (i < 5 || passes(c, ch) >= NEED);
+/** how quick a car is, as one number */
+export const rating = (s: Spec) => Math.round((Math.sqrt(horses(s) / (s.mass / 1000)) * 13 + (s.grip - 0.9) * 420 + s.down * 28 + (s.drive === 'awd' ? 18 : 0)) * 1.0);
+export const PARTS: { id: keyof Tune; name: string; does: string; levels: [string, string, string] }[] = [
+  { id: 'engine', name: 'Engine', does: 'More power', levels: ['Clean and tune', 'Cams and exhaust', 'Full rebuild'] }, { id: 'tyres', name: 'Tyres', does: 'More grip', levels: ['Sport', 'Semi-slick', 'Soft slick'] }, { id: 'brakes', name: 'Brakes', does: 'Shorter stops', levels: ['Fresh pads', 'Bigger discs', 'Carbon'] }, { id: 'weight', name: 'Weight', does: 'Lighter everywhere', levels: ['Bare inside', 'Thin glass', 'Carbon panels'] }];
+export const partCost = (car: string, id: keyof Tune, to: number) => Math.round(Math.max(26000, spec(car).cost) * [0.07, 0.12, 0.19][to - 1] * (id === 'engine' || id === 'tyres' ? 1.15 : 0.8) / 100) * 100;
+/** what an event pays: less for lower places, and less for doing it again */
+export const pay = (ev: Ev, place: number, again: boolean) => Math.round(ev.pay * (ev.kind === 'race' ? [1, 0.7, 0.5, 0.3, 0.22, 0.16, 0.12, 0.1][Math.min(7, place - 1)] : place === 1 ? 1 : 0.15) * (again ? 0.5 : 1) / 100) * 100;
+/** relaxed, normal or hard */
+export type Hard = 0 | 1 | 2;
+export const HARD = ['Relaxed', 'Normal', 'Hard']; const GIVE = [0.04, 0, -0.02];
+/** the time to beat, for the car that belongs in the chapter */
+export const target = (ev: Ev, hard: Hard = 1) => { const m = MEDALS[`${ev.course}${ev.rev ? '-r' : ''}`][chapterOf(ev).car]; return Math.round(m * ((ev.over ?? 1.1) + GIVE[hard]) * 10) / 10; };
+export const medals = (c: string, rev: boolean, car: string): [number, number, number] => { const b = MEDALS[c + (rev ? '-r' : '')][car]; return [1.035, 1.085, 1.16].map(k => Math.round(b * k * 10) / 10) as [number, number, number]; };
+/** everybody on the grid. The others bring the chapter's cars whatever you drive, so buying something better helps */
+export function grid(ev: Ev, T: Track, you: Entry, lost = 0, hard: Hard = 1): Entry[] {
+  const ch = chapterOf(ev), wet = MOODS[ev.sky].wet; if (ev.kind === 'time') return [you]; const base = tuned(spec(ch.car), { engine: ev.fit, tyres: ev.fit, brakes: ev.fit, weight: ev.fit }), seed = [...ev.id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 9973, l = rivals(T, base, ev.level, ev.n, seed, wet, ch.mix, undefined, [0.045, 0.035, 0.032, 0.032, 0.03][CHAPTERS.indexOf(ch)] + /* a little easier after each try */ Math.min(5, lost) * 0.01 + GIVE[hard]);
+  if (ev.kind === 'duel') { Object.assign(l[0], { name: ch.rival, car: ch.car, paint: ch.paint, stripe: undefined }); return [l[0], you]; } if (!l.some(q => q.name === ch.rival)) l[0].name = ch.rival; const r = l.find(q => q.name === ch.rival)!; r.paint = ch.paint; r.stripe = undefined; if (ev.id === 'o5') CHAPTERS.forEach((c, i) => { if (l[i]) { const at = l.findIndex(q => q.name === c.rival); if (at >= 0 && at !== i) l[at].name = l[i].name; l[i].name = c.rival; l[i].paint = c.paint; } }); return [...l, you];
+}
+export const evSetup = (ev: Ev, T: Track, you: Entry, o: Pick<Setup, 'hurt' | 'help'>, lost = 0, hard: Hard = 1): Setup => ({ course: ev.course, rev: !!ev.rev, laps: ev.laps, mode: ev.kind === 'time' ? 'trial' : 'race', sky: ev.sky, wet: MOODS[ev.sky].wet, seed: Math.floor(Math.random() * 1e6), entries: grid(ev, T, you, lost, hard), close: 0.5, ...o });

@@ -90,3 +90,4 @@ for s in (1, -1):
 new += [box(-.25, .25, .272, .41, -2.034, -1.95, (.01, .01, .011), .5)]
 new += [box(x - .006, x + .006, .125, .25, -2.0, -1.5, (.012, .012, .013), .55) for x in (-.36, -.18, 0, .18, .36)] + [box(-.62, .62, .243, .252, -2.004, -1.7, (.012, .012, .013), .5)]
 put(f'{d}/vela.npz', new)
+f = f'{d}/brannock.npz'; z = dict(np.load(f)); P = z['trim_P'].reshape(-1, 3); c = z['trim_col'].reshape(-1, 3); c[(np.isin(np.abs(P[:, 0]).round(3), [.246, .142])) & (P[:, 1] > .53) & (P[:, 1] < .93) & (P[:, 2] < -2.3) & (c.mean(1) > .4)] = .012; z['trim_col'] = c.reshape(z['trim_col'].shape); np.savez_compressed(f, **z)  # a blank white number plate
