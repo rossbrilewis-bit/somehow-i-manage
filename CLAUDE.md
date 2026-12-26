@@ -132,6 +132,11 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Anything turned a little in every picture must be turned about an axis exactly 1 long.** In Last Ups it was 1.02, so the ball stretched with each picture: fine at first, a white blade across the field after a game. Look at pictures from the end of a game, not only the start, and check that round things are still round (`built` in `last-ups/test/play.cjs`).
 
+**Check who is playing, not only that the game can be won.** Last Ups went out with the computer batting and pitching for the owner in all 36 career events: the career never marked the player's side as theirs. Every check passed, because the pretend player moved the bat directly and the test on the screen counted the computer's win as its own.
+- In every mode, do nothing for a minute: nothing may be thrown or swung for you. Then play it to the end and count that every turn was yours (`yours` in `last-ups/test/run.ts`).
+- Play each kind of event with a finger on the glass, on the emulator as well (`yours` in `last-ups/test/play.cjs`).
+- Run a new test against the broken version first. It has to fail there.
+
 **Two messages in one place: the last one wins.** "Desk left" was wiped off at once by "You pitch to the computer". Say the important one last, and have a test wait for its words.
 
 **Cap an inning, a round or a turn that skill can stretch.** Two good players could bat all day in Last Ups. A test with players who never miss found it: 36 runs and still the first inning.
@@ -164,6 +169,11 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Look at the emulator's glass, not only at what the page says.** `small` in `overrun/test/android.mjs` photographs the screen, checks that the picture is lit, and writes a small copy into the log, because the picture files cannot be fetched from here. Every check had passed when the first photograph showed no speed, gear or lap time. They were drawn once, at the start, on a canvas kept by the graphics, and Android had lost it by the race. Use `willReadFrequently` for a sheet of letters and draw it again before each race.
 
+**Real grip is too little for a game, and the computer drivers will not tell you.** They got round Overrun's tracks every time while the owner and friends hit every wall. `test/turn.ts` drives like somebody new: too fast, a quarter of a second late, with a thumb. It hit 508 walls in 24 laps, and 21 after the fix. Copy the idea for any game with steering.
+- Check what the help does at full steering. Overrun's stability help took a third of the turn away, because it went by where the wheels pointed and those counter-steer by themselves.
+- Help that slows the car must look at the road ahead. The first try held a weaving player at 36 km/h on a straight.
+- After changing grip, set the computer drivers, the medals (`tools/medals.sh`) and the career (`dev/career.ts`) again, and raise `VER` in `src/net/room.ts`, or old and new phones race with different grip.
+
 **In a shader, clamp before `pow`.** `pow(1.0 - dot(n, v), 5.0)` is "not a number" when rounding takes the dot a hair past 1, just where a surface faces the camera, and the glow spreads it into a black spot. White dots along the edges of a model come from edge smoothing: declare what the shader hands over as `centroid varying`.
 
 **To freeze a page in a test, keep it busy; do not pause it with the debugger.** The debugger stops it in the middle of a physics step and still lets messages in, which broke Rapier in a way no phone could.
@@ -182,3 +192,4 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 - A game's workflow publishes its APK only from `main`.
 - Add the row to `games/README.md` after the first release exists. The games page fails if it links to a file that is not there.
+- The "Updated" times in `games/README.md` are written by `games-page.yml` after every build, as a commit on `main`: fetch and merge before you push. Add a new row without a time, and add the new game's workflow name to the `workflow_run` list there, or its time never changes. If a merge conflicts on a time, keep either one.
