@@ -19,7 +19,7 @@ func pick(o: Vector3, d: Vector3, skip: Piece = null, want := "") -> Dictionary:
 			h.key = node.get_meta("key"); var kind: String = h.key.get_slice(":", 0)
 			if kind == "wall" and stage.shell.walls.has(h.key): go = stage.shell.walls[h.key].n.dot(d) > 0
 			elif kind == "ceiling": go = d.y < 0
-			elif kind in ["roof", "outside", "ground", "deck", "trim", "door", "window", "mould", "dado", "handle"]: go = true
+			elif kind in ["roof", "fascia", "soffit", "outside", "ground", "deck", "trim", "door", "window", "mould", "dado", "handle"]: go = true
 			if not go and (want == "" or want == kind or want == "top" and kind == "floor"): return h
 			go = true
 		if go: o = h.pos + d * 0.004; far -= h.t

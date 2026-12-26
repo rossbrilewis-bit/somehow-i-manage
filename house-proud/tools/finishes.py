@@ -1,5 +1,5 @@
 """Floors, walls, trims and outside finishes. key | name | use | picture set | styles | NZ$ per square metre | pattern | options
-use: f floor, w wall, c worktop, x outside wall, o outside floor. Patterns are listed in src/fx/surface.gdshader."""
+use: f floor, w wall, c worktop, x outside wall, r roof, o outside floor. Patterns are listed in src/fx/surface.gdshader."""
 ROWS = """
 paint | Paint | w | paint | mi mo co ad ab sc mc in cs cl | 14 | 0 | rough=.85 bump=.35 own
 lime | Limewash | w | plaster | mi mo co cs | 38 | 0 | rough=1 bump=.7 own
@@ -82,6 +82,12 @@ metal | Metal | m | paint | mo | 0 | 0 | rough=.42 bump=0 metal=1 own
 weatherboard | Painted weatherboard | x | weatherboard | cs cl sc | 140 | 8 | piece=.18,3 gap=.005 bevel=.012 turn=90 vary=0 rough=.7 own joint=self
 cedar | Black-stained cedar | x | smoked | mo mi co in | 210 | 8 | piece=.14,3 gap=.006 bevel=.003 rough=1 tint=#4a4542 joint=#050505
 render | Smooth render | x | plaster | mo mi co cs ad | 120 | 0 | rough=1 bump=.8 own
+cedarnat | Oiled cedar | x | oak | mo co sc cs mc | 230 | 8 | piece=.135,3 gap=.006 bevel=.003 rough=1 tint=#b5764a joint=#1a0f08
+boardbatten | Board and batten | x | weatherboard | cs cl sc co | 150 | 8 | piece=.3,3 gap=.012 bevel=.02 vary=0 rough=.75 own joint=self
+steelroof | Corrugated steel | r | paint | mo co cs in sc mi | 95 | 7 | piece=.076,1 rough=.62 bump=.2 own
+seamroof | Standing seam steel | r | paint | mo mi in co | 140 | 8 | piece=.42,9 gap=.012 bevel=.012 vary=0 rough=.6 bump=.2 own joint=self
+tileroof | Concrete tiles | r | plaster | cl ad mc co | 110 | 5 | piece=.33,.32 gap=.012 bevel=.03 vary=.10 rough=1 own joint=self
+shingleroof | Cedar shingles | r | smoked | cs cl sc | 165 | 5 | piece=.14,.19 gap=.006 bevel=.01 vary=.28 rough=1 tint=#a8907a joint=#120d09
 deck | Timber deck | o | teakdeck | mi mo co sc cs mc cl in ab ad | 230 | 1 | piece=.14,3.6 gap=.006 bevel=.004 joint=#0c0a08 rough=1 vary=.13
 grass | Lawn | o | lawn | mi mo co ad ab sc mc in cs cl | 12 | 0 | rough=1
 paving | Large pavers | o | plaster | mo mi in co | 150 | 4 | piece=.9,.9 gap=.006 bevel=.002 joint=#5a5751 rough=1 tint=#b3aea4

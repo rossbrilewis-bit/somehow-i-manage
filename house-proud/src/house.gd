@@ -39,18 +39,105 @@ static func inset(p: PackedVector2Array, d: PackedFloat32Array) -> PackedVector2
 		o.append(p1 if absf(x) < 0.01 else p0 + u * ((p1 - p0).cross(v) / x))
 	return o
 
-## Everything needed to build one room: the inner outline and, for each wall, the holes in it
-static func outline(st: Dictionary, r: Dictionary) -> Dictionary:
-	var p := PackedVector2Array(); var d := PackedFloat32Array(); var ws := []; var n: int = r.loop.size()
-	for i in n: p.append(corner(st, r.loop[i])); var w := wall_between(st, r.loop[i], r.loop[(i + 1) % n]); ws.append(w); d.append(w.t * 0.5 if w else 0.0)
-	var q := inset(p, d); var edges := []
+## Everything needed to build one room: the inner outline and, for each side, the holes in it. A side can be several walls of the plan in one line,
+## where other rooms meet it from behind: to the player it is one wall, with the name of its first part.
+static func outline(st: Dictionary, r: Dictionary, way := 1.0) -> Dictionary:
+	var sides := []; var n: int = r.loop.size()
 	for i in n:
-		var a := q[i]; var b := q[(i + 1) % n]; var w: Dictionary = ws[i]; var holes := []
-		for o in st.openings:
-			if not w or o.wall != w.id: continue
-			var wa := corner(st, w.a); var c: Vector2 = wa + (corner(st, w.b) - wa).normalized() * float(o.at); var x: float = (c - a).dot((b - a).normalized()); holes.append({"o": o, "rect": Rect2(x - o.w * 0.5, o.sill, o.w, o.h)})
-		edges.append({"a": a, "b": b, "wall": w, "holes": holes, "len": a.distance_to(b)})
-	return {"poly": q, "edges": edges}
+		var a := corner(st, r.loop[i]); var b := corner(st, r.loop[(i + 1) % n]); var w := wall_between(st, r.loop[i], r.loop[(i + 1) % n]); var t: float = w.t * 0.5 if w else 0.0; var u := (b - a).normalized()
+		if sides and absf(sides[-1].u.cross(u)) < 0.01 and sides[-1].u.dot(u) > 0: sides[-1].b = b; sides[-1].ws.append(w); sides[-1].d = maxf(sides[-1].d, t)
+		else: sides.append({"a": a, "b": b, "u": u, "ws": [w], "d": t})
+	if sides.size() > 3 and absf(sides[-1].u.cross(sides[0].u)) < 0.01 and sides[-1].u.dot(sides[0].u) > 0: var l: Dictionary = sides.pop_back(); sides[0].a = l.a; sides[0].ws = l.ws + sides[0].ws; sides[0].d = maxf(l.d, sides[0].d)
+	var p := PackedVector2Array(); var d := PackedFloat32Array(); var edges := []
+	for q in sides: p.append(q.a); d.append(q.d * way)
+	var o := inset(p, d); n = sides.size()
+	for i in n:
+		var a := o[i]; var b := o[(i + 1) % n]; var holes := []; var ws: Array = sides[i].ws
+		for w in ws:
+			if not w: continue
+			for q in st.openings: if q.wall == w.id: var wa := corner(st, w.a); var c: Vector2 = wa + (corner(st, w.b) - wa).normalized() * float(q.at); var x: float = (c - a).dot((b - a).normalized()); holes.append({"o": q, "wall": w, "rect": Rect2(x - q.w * 0.5, q.sill, q.w, q.h)})
+		edges.append({"a": a, "b": b, "wall": ws[0], "walls": ws, "holes": holes, "len": a.distance_to(b), "d": sides[i].d})
+	return {"poly": o, "edges": edges}
+## The outside of a storey: one ring of corners for every separate building on the plot, going the same way round as the rooms
+static func rings(st: Dictionary) -> Array:
+	var next := {}; var o := []
+	for r in st.rooms: for i in r.loop.size(): var a: String = r.loop[i]; var b: String = r.loop[(i + 1) % r.loop.size()]; var w := wall_between(st, a, b); if w and outer(st, w): next[a] = b
+	while next:
+		var a: String = next.keys()[0]; var l := []
+		while next.has(a): l.append(a); var b: String = next[a]; next.erase(a); a = b
+		if l.size() > 2: o.append({"loop": l})
+	return o
+## The part of a side that is under a point of it (x metres from its start), and how far along that part the point is, as an opening's "at" is measured
+static func part(st: Dictionary, e: Dictionary, x: float) -> Array:
+	var q: Vector2 = e.a + (e.b - e.a as Vector2).normalized() * x; var best := []; var bd := 1e9
+	for w in e.walls:
+		if not w: continue
+		var a := corner(st, w.a); var b := corner(st, w.b); var L := a.distance_to(b); var at := (q - a).dot((b - a) / L); var off := maxf(0.0, maxf(-at, at - L))
+		if off < bd: bd = off; best = [w, clampf(at, 0.0, L)]
+	return best
+
+## A storey from a list of rooms, each [id, kind, name, [x, z, x, z, ...]] going clockwise from above. Where one room's corner touches another's side, that side is cut in two, so every wall lies between two corners.
+static func lay(rooms: Array, height := 2.7) -> Dictionary:
+	var st := {"height": height, "corners": {}, "walls": [], "rooms": [], "openings": [], "stairs": []}; var pts := []; var ids := {}; var seen := {}
+	var name := func(q: Vector2) -> String:
+		var k := "%d_%d" % [roundi(q.x * 100), roundi(q.y * 100)]
+		if not ids.has(k): ids[k] = k; st.corners[k] = [snappedf(q.x, 0.01), snappedf(q.y, 0.01)]; pts.append(Vector2(st.corners[k][0], st.corners[k][1]))
+		return ids[k]
+	for r in rooms: for i in r[3].size() / 2: name.call(Vector2(r[3][i * 2], r[3][i * 2 + 1]))
+	for r in rooms:
+		var loop := []; var m: int = r[3].size() / 2
+		for i in m:
+			var a := Vector2(r[3][i * 2], r[3][i * 2 + 1]); var b := Vector2(r[3][(i + 1) % m * 2], r[3][(i + 1) % m * 2 + 1]); var u := (b - a).normalized(); var L := a.distance_to(b); var on := []
+			for q: Vector2 in pts: var x := (q - a).dot(u); if x > 0.02 and x < L - 0.02 and absf((q - a).cross(u)) < 0.01: on.append([x, q])
+			on.sort_custom(func(p, q): return p[0] < q[0]); loop.append(name.call(a)); for q in on: loop.append(name.call(q[1]))
+		for i in loop.size():
+			var a: String = loop[i]; var b: String = loop[(i + 1) % loop.size()]; var back := b + ":" + a
+			if seen.has(back): seen[back].t = 0.12
+			else: var w := {"id": a + ":" + b, "a": a, "b": b, "t": 0.2}; st.walls.append(w); seen[w.id] = w
+		st.rooms.append({"id": r[0], "kind": r[1], "name": r[2], "loop": loop, "done": false, "finish": finish(r[1])})
+	return st
+static func finish(kind: String) -> Dictionary:
+	var wet := kind in ["bath", "ensuite", "laundry"]; return {"floor": {"f": "porcelain" if wet else "concrete" if kind == "garage" else "loop" if kind == "bedroom" else "oakwide"}, "ceiling": {"f": "paint", "c": "#f2f0ea"}, "trim": {"f": "satin", "c": "#f3ede0"}, "skirting": 0.09, "cornice": 0, "walls": {"all": {"f": "paint", "c": "#e4dccb"}}}
+## Puts a window or a door in the wall between two rooms, or between a room and outside ("": outdoors), at a place on the plan
+static func open_up(st: Dictionary, a: String, b: String, at: Vector2, o: Dictionary) -> void:
+	var best := {}; var bd := 1e9; var ra: Dictionary = {}; var rb: Dictionary = {}
+	for r in st.rooms: if r.id == a: ra = r
+	for r in st.rooms: if r.id == b: rb = r
+	var has := func(r: Dictionary, w: Dictionary) -> bool:
+		for i in r.loop.size(): var p: String = r.loop[i]; var q: String = r.loop[(i + 1) % r.loop.size()]; if p == w.a and q == w.b or p == w.b and q == w.a: return true
+		return false
+	for w in st.walls:
+		if not has.call(ra, w) or (b and not has.call(rb, w)) or (not b and not outer(st, w)): continue
+		var p := Geometry2D.get_closest_point_to_segment(at, corner(st, w.a), corner(st, w.b)); if p.distance_to(at) < bd: bd = p.distance_to(at); best = w; o["at"] = p.distance_to(corner(st, w.a))
+	if best.is_empty(): push_error("no wall between %s and %s" % [a, b]); return
+	o["wall"] = best.id; o["id"] = "n%d" % st.openings.size(); o.merge({"sill": 0.0, "frame": "#1f1f1f" if o.type != "door" else "#f2f0ea", "h": 2.05 if o.type == "door" else 2.2}); 
+	if o.type == "door": o.merge({"w": 0.82, "model": "flush", "swing": 1})
+	panes(o); if settle(st, o): st.openings.append(o)
+	else: push_error("no room for the opening between %s and %s" % [a, b])
+
+## A whole house on one floor, long side to the view, with the way in at the back
+static func whole() -> Dictionary:
+	var h := starter(); h.name = "Lakeside House"
+	var st := lay([
+		["living", "living", "Living room", [-3.7, -3.0, 3.7, -3.0, 3.7, 3.0, -3.7, 3.0]],
+		["kitchen", "kitchen", "Kitchen and dining", [3.7, -3.0, 10.1, -3.0, 10.1, 3.0, 3.7, 3.0]],
+		["master", "bedroom", "Main bedroom", [-8.7, -3.0, -3.7, -3.0, -3.7, 1.6, -8.7, 1.6]],
+		["ensuite", "ensuite", "Ensuite", [-8.7, 1.6, -5.1, 1.6, -5.1, 4.3, -8.7, 4.3]],
+		["hall", "hall", "Hall and entry", [-5.1, 1.6, -3.7, 1.6, -3.7, 3.0, 10.1, 3.0, 10.1, 4.3, 0.9, 4.3, 0.9, 8.1, -1.7, 8.1, -1.7, 4.3, -5.1, 4.3]],
+		["bed2", "bedroom", "Second bedroom", [-8.7, 4.3, -4.7, 4.3, -4.7, 8.1, -8.7, 8.1]],
+		["bath", "bath", "Bathroom", [-4.7, 4.3, -1.7, 4.3, -1.7, 8.1, -4.7, 8.1]],
+		["laundry", "laundry", "Laundry", [0.9, 4.3, 3.1, 4.3, 3.1, 8.1, 0.9, 8.1]],
+		["bed3", "bedroom", "Third bedroom", [3.1, 4.3, 7.0, 4.3, 7.0, 8.1, 3.1, 8.1]],
+		["study", "study", "Study", [7.0, 4.3, 10.1, 4.3, 10.1, 8.1, 7.0, 8.1]],
+		["garage", "garage", "Garage", [10.1, 1.9, 16.3, 1.9, 16.3, 8.1, 10.1, 8.1]]], 2.75)
+	h.storeys = [st]; h.exterior = {"wall": {"f": "cedarnat"}, "roof": "gable", "pitch": 24, "eave": 0.6, "roofc": {"f": "seamroof", "c": "#2b2d2e"}, "deck": {"f": "deck"}}
+	open_up(st, "living", "", Vector2(0, -3), {"type": "slider", "w": 5.4, "h": 2.4}); open_up(st, "kitchen", "", Vector2(6.4, -3), {"type": "slider", "w": 3.6, "h": 2.4}); open_up(st, "kitchen", "", Vector2(10.1, -0.6), {"type": "picture", "w": 2.0, "h": 1.25, "sill": 1.02})
+	open_up(st, "living", "kitchen", Vector2(3.7, 0.2), {"type": "door", "model": "gap", "w": 3.0, "h": 2.35}); open_up(st, "living", "hall", Vector2(-2.2, 3), {"type": "door", "model": "gap", "w": 1.4, "h": 2.2}); open_up(st, "kitchen", "hall", Vector2(5.2, 3), {"type": "door"})
+	open_up(st, "master", "", Vector2(-6.2, -3), {"type": "slider", "w": 3.4, "h": 2.4}); open_up(st, "master", "", Vector2(-8.7, -0.9), {"type": "casement", "w": 1.4, "h": 1.3, "sill": 0.95}); open_up(st, "master", "hall", Vector2(-4.4, 1.6), {"type": "door"}); open_up(st, "master", "ensuite", Vector2(-7.7, 1.6), {"type": "door", "w": 0.76})
+	open_up(st, "ensuite", "", Vector2(-8.7, 3.0), {"type": "awning", "w": 1.2, "h": 0.6, "sill": 1.6}); open_up(st, "bed2", "hall", Vector2(-5.0, 4.3), {"type": "door"}); open_up(st, "bed2", "", Vector2(-8.7, 6.2), {"type": "casement", "w": 1.8, "h": 1.4, "sill": 0.85}); open_up(st, "bath", "hall", Vector2(-2.6, 4.3), {"type": "door"}); open_up(st, "bath", "", Vector2(-3.2, 8.1), {"type": "awning", "w": 1.2, "h": 0.6, "sill": 1.6})
+	open_up(st, "hall", "", Vector2(-0.4, 8.1), {"type": "door", "model": "plank", "w": 1.05, "h": 2.2, "frame": "#6b4a2f"}); open_up(st, "laundry", "hall", Vector2(1.9, 4.3), {"type": "door"}); open_up(st, "laundry", "", Vector2(2.0, 8.1), {"type": "casement", "w": 1.0, "h": 1.0, "sill": 1.1}); open_up(st, "bed3", "hall", Vector2(6.3, 4.3), {"type": "door"}); open_up(st, "bed3", "", Vector2(5.0, 8.1), {"type": "casement", "w": 1.8, "h": 1.4, "sill": 0.85})
+	open_up(st, "study", "hall", Vector2(7.7, 4.3), {"type": "door", "model": "glazed"}); open_up(st, "study", "", Vector2(8.5, 8.1), {"type": "casement", "w": 1.4, "h": 1.4, "sill": 0.85}); open_up(st, "garage", "hall", Vector2(10.1, 3.6), {"type": "door"})
+	return h
 
 static func area(p: PackedVector2Array) -> float:
 	var s := 0.0

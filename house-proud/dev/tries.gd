@@ -2,6 +2,7 @@ class_name Tries
 ## Rooms that show one thing each, for checking by eye: every panelling, window, door, cupboard and light.
 static func _it(h: Dictionary, k: String, x: float, y: float, z: float, r: float, d := {}) -> void: var i := {"id": "t%d" % h.items.size(), "key": k, "room": "living", "pos": [x, y, z], "rot": deg_to_rad(r)}; i.merge(Craft.INFO[k].set.duplicate(true) if Craft.INFO.has(k) else {}); i.merge(d, true); h.items.append(i)
 static func room(what: String) -> Dictionary:
+	if what.begins_with("whole"): return whole(what)
 	var h := Demo.room(); var r: Dictionary = h.storeys[0].rooms[0]; var st: Dictionary = h.storeys[0]; h.items = h.items.filter(func(i): return i.key in ["sofa_curve"]); var w: Dictionary = r.finish.walls
 	match what:
 		"walls":
@@ -29,4 +30,9 @@ static func room(what: String) -> Dictionary:
 		"lights":
 			h.items = []; st.openings = st.openings.filter(func(o): return o.wall != "back"); _it(h, "downlight", 0, 2.75, 1.2, 0, {"w": 3.6, "d": 1.4}); _it(h, "track", -2.4, 2.75, 1.4, 0, {}); _it(h, "pend_linear", 0.0, 2.75, 1.0, 0, {}); _it(h, "pend_opal", 2.2, 2.75, 1.0, 0, {"w": 1.0}); _it(h, "flush", -1.2, 2.75, -0.4, 0, {})
 			_it(h, "wall_updown", -3.0, 1.6, 2.9, 180); _it(h, "wall_opal", 0.8, 1.6, 2.9, 180); _it(h, "wall_pic", -1.2, 2.0, 2.9, 180); _it(h, "pend_drum", 3.0, 2.75, -1.2, 0)
+	return h
+
+static func whole(name: String) -> Dictionary: # whole, whole_hip, whole_flat, whole_mono
+	var h := House.whole(); var k := name.get_slice("_", 1) if "_" in name else ""
+	if k in Roof.KINDS: h.exterior.roof = k; h.exterior.erase("pitch")
 	return h

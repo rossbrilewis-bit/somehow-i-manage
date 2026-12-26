@@ -5,7 +5,7 @@ const FINE := [0.10, 0.07, 0.055]
 
 func put(b: Buf, fin: Dictionary, key: String, dark := false, colour := Color(-1, 0, 0)) -> MeshInstance3D:
 	if b.empty(): return null
-	var mi := MeshInstance3D.new(); mi.mesh = b.mesh(); mi.material_override = Cat.surface(fin); add_child(mi); var m := rig.add_mesh(b.surf(Cat.average(fin) if colour.r < 0 else colour)); var i := rig.add(mi, m, Transform3D.IDENTITY); made.append([mi, m, i]); parts[i] = key; mi.set_meta("inst", i); mi.set_meta("key", key); mi.set_meta("avg", Cat.average(fin)); if key.get_slice(":", 0) in ["outside", "deck", "ground", "roof"]: mi.set_instance_shader_parameter("outside", 1.0)
+	var mi := MeshInstance3D.new(); mi.mesh = b.mesh(); mi.material_override = Cat.surface(fin); add_child(mi); var m := rig.add_mesh(b.surf(Cat.average(fin) if colour.r < 0 else colour)); var i := rig.add(mi, m, Transform3D.IDENTITY); made.append([mi, m, i]); parts[i] = key; mi.set_meta("inst", i); mi.set_meta("key", key); mi.set_meta("avg", Cat.average(fin)); if key.get_slice(":", 0) in ["outside", "deck", "ground", "roof", "fascia", "soffit"]: mi.set_instance_shader_parameter("outside", 1.0)
 	if dark: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
 ## The part of a saved house that decides the shape of the building
@@ -57,9 +57,9 @@ func _room(st: Dictionary, r: Dictionary, y: float) -> void:
 		gaps.sort_custom(func(p, q): return p[0] < q[0]); var x := 0.0
 		for g in gaps + [[e.len, e.len]]: if g[0] - x > 0.02 and sk > 0.01: trim.box(fr, Vector3(x, 0, 0), Vector3(g[0], sk, 0.014), "xXYZ", 0.2); x = maxf(x, g[1])
 		if f.cornice > 0.01: trim.box(fr, Vector3(0, H - f.cornice, 0), Vector3(e.len, H, 0.018), "yZ", 0.2); trim.box(fr, Vector3(0, H - 0.02, 0), Vector3(e.len, H, f.cornice), "yZ", 0.2)
-		var t: float = w.t if w else 0.1; var solidx := 0.0; var hs := rects.duplicate(); hs.sort_custom(func(p, q): return p.position.x < q.position.x)
+		var t: float = e.d * 2.0 if w else 0.1; var solidx := 0.0; var hs := rects.duplicate(); hs.sort_custom(func(p, q): return p.position.x < q.position.x)
 		for R: Rect2 in hs + [Rect2(e.len + t, 0, 0, 0)]: var walk: bool = R.position.y < 0.3 and R.size.x > 0; if walk or R.size.x == 0: _block(fr * Vector3((solidx - t + R.position.x) * 0.5 if solidx == 0.0 else (solidx + R.position.x) * 0.5, H * 0.5, -t * 0.5), Vector3(maxf(0.01, R.position.x - solidx + (t if solidx == 0.0 else 0.0)), H, t), -atan2(u.z, u.x)); solidx = maxf(solidx, R.end.x)
-		for q in e.holes: _opening(st, r, e, q, fr, t, trim, f)
+		for q in e.holes: _opening(st, r, q, fr, e.d + float(q.wall.t) * 0.5, trim, f)
 	put(trim, f.trim, "trim:" + r.id)
 	_block(Vector3((lo.x + hi.x) * 0.5, y - 0.1, (lo.y + hi.y) * 0.5), Vector3(hi.x - lo.x + 0.4, 0.2, hi.y - lo.y + 0.4))
 	var pr := ReflectionProbe.new(); pr.size = Vector3(hi.x - lo.x + 0.3, H + 0.3, hi.y - lo.y + 0.3); pr.position = Vector3((lo.x + hi.x) * 0.5, y + H * 0.5, (lo.y + hi.y) * 0.5); pr.origin_offset = Vector3(0, -H * 0.5 + 1.35, 0); pr.box_projection = true; pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.max_distance = 60000; pr.blend_distance = 0.0; pr.enable_shadows = true; pr.cull_mask = 0b10011; add_child(pr); probes.append(pr)
@@ -80,9 +80,9 @@ func _panelling(fin: Dictionary, cutat: float, fr: Transform3D, e: Dictionary, H
 			else: Joinery.strip(b, fr, r.position.x, cutat - 0.045, r.end.x, cutat - 0.022, 0.012); Joinery.strip(b, fr, r.position.x, cutat - 0.022, r.end.x, cutat + 0.012, 0.026); Joinery.strip(b, fr, r.position.x, cutat + 0.012, r.end.x, cutat + 0.030, 0.040)
 		var lw: Dictionary = fin.low; put(b, wood(lw, f.trim), key.replace("wall:", "dado:"))
 
-func _opening(st: Dictionary, r: Dictionary, e: Dictionary, q: Dictionary, fr: Transform3D, t: float, trim: Buf, f: Dictionary) -> void:
-	var R: Rect2 = q.rect; var o: Dictionary = q.o; var out := House.outer(st, e.wall); var first := true
-	if not out: first = House.outline(st, st.rooms.filter(func(x): return x.id == r.id)[0]).edges.size() > 0 and st.rooms.filter(func(x): return x.loop.any(func(c): return c == e.wall.a) and x.loop.any(func(c): return c == e.wall.b))[0].id == r.id
+func _opening(st: Dictionary, r: Dictionary, q: Dictionary, fr: Transform3D, t: float, trim: Buf, f: Dictionary) -> void:
+	var R: Rect2 = q.rect; var o: Dictionary = q.o; var wl: Dictionary = q.wall; var out := House.outer(st, wl); var first := true
+	if not out: first = st.rooms.filter(func(x): return x.loop.any(func(c): return c == wl.a) and x.loop.any(func(c): return c == wl.b))[0].id == r.id
 	var x0 := R.position.x; var x1 := R.end.x; var y0 := R.position.y; var y1 := R.end.y; var full := t
 	if first: # lining of the hole
 		var c := fr * Transform3D(Basis.IDENTITY, Vector3(0, 0, 0)); trim.sheet(c * Vector3(x0, y0, 0), -c.basis.z, Vector3.UP, Buf.lines(0, full, [], 0.05), Buf.lines(0, y1 - y0, [], 0.12)); trim.sheet(c * Vector3(x1, y0, -full), c.basis.z, Vector3.UP, Buf.lines(0, full, [], 0.05), Buf.lines(0, y1 - y0, [], 0.12))
@@ -92,6 +92,7 @@ func _opening(st: Dictionary, r: Dictionary, e: Dictionary, q: Dictionary, fr: T
 	if not first: return
 	if out and o.type != "door": var c := fr * Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, -t * 0.55); var hu: Vector3 = fr.basis.x * (x1 - x0) * 0.5; var hv: Vector3 = Vector3.UP * (y1 - y0) * 0.5; ports.append_array([c.x, c.y, c.z, hu.x, hu.y, hu.z, hv.x, hv.y, hv.z])
 	var fb := Buf.new(); var hb := Buf.new(); var col := {"f": "satin", "c": o.get("frame", "#1f1f1f")}; var W := x1 - x0; var turn := -atan2(fr.basis.x.z, fr.basis.x.x); var panes := []
+	if o.get("model", "") == "gap": return # an open way through
 	if o.type == "door":
 		panes = Joinery.door(fb, hb, fr, R, o); _block(fr * Vector3((x0 + x1) * 0.5, y1 * 0.5, -0.045), Vector3(W, y1, 0.05), turn)
 		if not panes: var sb := Buf.new(); sb.box(fr, Vector3(x0 - 0.02, y0 - 0.02, -0.083), Vector3(x1 + 0.02, y1 + 0.02, -0.066), "xXyYzZ", 0.5); var sm := rig.add_mesh(sb.surf(Color(0.5, 0.5, 0.5))); made.append([null, sm, rig.add(null, sm, Transform3D.IDENTITY)]) # not drawn: it keeps daylight from creeping round the edges
@@ -110,16 +111,17 @@ static func glass_mat() -> ShaderMaterial:
 	return _glass
 
 func _outside(st: Dictionary, y: float, top: bool) -> void:
-	var H: float = st.height; var x: Dictionary = h.exterior; var lo := Vector2(1e9, 1e9); var hi := -lo; var roof := 0.34 if top else 0.25
-	for w in st.walls:
-		if not House.outer(st, w): continue
-		var a := House.corner(st, w.a); var b := House.corner(st, w.b); lo = lo.min(a).min(b); hi = hi.max(a).max(b); var flip := true # find the way out
-		for r in st.rooms: for i in r.loop.size(): if r.loop[i] == w.a and r.loop[(i + 1) % r.loop.size()] == w.b: flip = false
-		var p := b if not flip else a; var q := a if not flip else b; var u2 := (q - p).normalized(); p -= u2 * w.t * 0.5; q += u2 * w.t * 0.5; var u := at(u2); var n := Vector3(-u.z, 0, u.x); var L := p.distance_to(q); var hx := []; var hy := []; var rects := []
-		for o in st.openings: if o.wall == w.id: var c: Vector2 = a + (b - a).normalized() * float(o.at); var X := (c - p).dot(u2); rects.append(Rect2(X - o.w * 0.5, o.sill, o.w, o.h)); hx.append_array([X - o.w * 0.5, X + o.w * 0.5]); hy.append_array([o.sill, o.sill + o.h])
-		var bf := Buf.new(); bf.sheet(at(p, y) + n * w.t * 0.5, u, Vector3.UP, Buf.lines(0, L, hx, 0.3, 0.06), Buf.lines(-0.3 if y == 0 else -0.25, H + 0.05, hy + [0.0], 0.3, 0.06), rects); var mi := put(bf, x.wall, "outside:" + w.id); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED; outs.append(mi)
-	if top:
-		var e: float = x.get("eave", 0.9); var bf := Buf.new(); bf.box(Transform3D.IDENTITY, Vector3(lo.x - 0.1 - e, y + H + 0.03, lo.y - 0.1 - e), Vector3(hi.x + 0.1 + e, y + H + roof, hi.y + 0.1 + e), "xXyYzZ", 0.3); var mi := put(bf, {"f": "render", "c": "#2b2b2c"} if not x.has("roofc") else x.roofc, "roof"); outs.append(mi)
+	var H: float = st.height; var x: Dictionary = h.exterior; var trim: Dictionary = x.get("trim", {"f": "satin", "c": "#2b2b2c"})
+	for ring in House.rings(st):
+		var o := House.outline(st, ring, -1.0)
+		for e in o.edges:
+			var p: Vector2 = e.b; var q: Vector2 = e.a; var u := at((q - p).normalized()); var hx := []; var hy := [0.0]; var rects := []
+			for z in e.holes: var R: Rect2 = z.rect; var X: float = e.len - R.end.x; rects.append(Rect2(X, R.position.y, R.size.x, R.size.y)); hx.append_array([X, X + R.size.x]); hy.append_array([R.position.y, R.end.y])
+			var bf := Buf.new(); bf.sheet(at(p, y), u, Vector3.UP, Buf.lines(0, e.len, hx, 0.3, 0.06), Buf.lines(-0.3 if y == 0 else -0.25, H + 0.05, hy, 0.3, 0.06), rects); var mi := put(bf, x.wall, "outside:" + e.wall.id); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED; outs.append(mi)
+		if not top: continue
+		var rt := Buf.new(); var re := Buf.new(); var ru := Buf.new(); var rw := Buf.new(); Roof.build(o.poly, y + H, x, rt, re, ru, rw)
+		for q in [[rt, x.get("roofc", {"f": "satin", "c": "#2b2b2c"}), "roof"], [re, trim, "fascia"], [ru, x.get("soffit", {"f": "satin", "c": "#e9e6df"} if x.get("roof", "flat") != "flat" else trim), "soffit"], [rw, x.wall, "outside:gable"]]:
+			var mi := put(q[0], q[1], q[2]); if mi: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED; outs.append(mi)
 
 func _ground() -> void:
 	var lo := Vector2(1e9, 1e9); var hi := -lo
