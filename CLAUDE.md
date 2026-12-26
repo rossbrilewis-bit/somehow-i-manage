@@ -132,6 +132,11 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Anything turned a little in every picture must be turned about an axis exactly 1 long.** In Last Ups it was 1.02, so the ball stretched with each picture: fine at first, a white blade across the field after a game. Look at pictures from the end of a game, not only the start, and check that round things are still round (`built` in `last-ups/test/play.cjs`).
 
+**Check who is playing, not only that the game can be won.** Last Ups went out with the computer batting and pitching for the owner in all 36 career events: the career never marked the player's side as theirs. Every check passed, because the pretend player moved the bat directly and the test on the screen counted the computer's win as its own.
+- In every mode, do nothing for a minute: nothing may be thrown or swung for you. Then play it to the end and count that every turn was yours (`yours` in `last-ups/test/run.ts`).
+- Play each kind of event with a finger on the glass, on the emulator as well (`yours` in `last-ups/test/play.cjs`).
+- Run a new test against the broken version first. It has to fail there.
+
 **Two messages in one place: the last one wins.** "Desk left" was wiped off at once by "You pitch to the computer". Say the important one last, and have a test wait for its words.
 
 **Cap an inning, a round or a turn that skill can stretch.** Two good players could bat all day in Last Ups. A test with players who never miss found it: 36 runs and still the first inning.
@@ -180,6 +185,12 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **A web page cannot find other phones by itself.** The app's WiFi link needs Android. In Chrome, Overrun's phones are introduced by a public meeting point on the internet (`overrun/src/net/rtc.ts`) and then talk directly.
 
 **All the browser games share one GitHub Pages site and one address,** so one game's offline copy can serve or delete another's. Each service worker must touch only its own caches and folder. Every publish replaces the whole site: add a new browser game to `.github/workflows/pages.yml`, never to a workflow of its own.
+
+**Metres above the water is not in the water.** Last Seen counted a car as sinking whenever the ground under it was river, so every river jump went straight up instead of across. Ask how high it is too. `last-seen/dev/jump.ts` drives over every ramp at four speeds and prints how it flew and landed; copy it.
+
+**An arrest needs something the player can see happen.** Being near an officer for a few seconds filled a hidden meter in Last Seen, so it said "arrested" to somebody running away. Now an officer has to knock you down first. `last-seen/dev/cops.ts` counts what the police do at each star, and `chase.ts lazy` still checks that somebody who stands still is caught.
+
+**Send a searcher past the place, not to the corner nearest it.** Police drove to the closest crossroads and then on at random, so somebody standing halfway down a street was never found (`trip` in `last-seen/src/sim/law.ts`).
 
 ## Releasing
 

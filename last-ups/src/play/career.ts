@@ -112,7 +112,7 @@ export function job(c: Career, e: Event, pace: PaceId, seed = 1 + Math.floor(Mat
     case 'hold': cfg.from = { inning: 9, half: 0, outs: g.outs, bases: g.bases, score: [3, 3 + g.lead] }; cfg.one = true; break;
     case 'ks': cfg.from = { inning: 1, half: 0, outs: 0, bases: N, score: [0, 0] }; cfg.batters = g.batters; cfg.innings = 99; break;
     case 'game': cfg.innings = g.innings; break;
-  } return { cfg, side: 1, event: e };
+  } /* every man on your side is on your thumb, at the plate and on the mound. Without this the computer plays the whole career by itself */ mine.phones = mine.men.map(() => 0); return { cfg, side: 1, event: e };
 }
 /** Counts towards what the event asks for. */
 export class Tally {

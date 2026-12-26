@@ -1,13 +1,13 @@
 // What stands on each block. Worked out once from a seed, the same on every phone.
-import { rnd, pick, rng } from './rnd'; import { V, H, VX, HZ, NODES, EDGES, runs, median, RIVER, LANE, type Road, type Edge, HUMP, crosses } from './ground';
+import { rnd, pick, rng } from './rnd'; import { V, H, VX, HZ, NODES, EDGES, runs, median, RIVER, LANE, type Road, type Edge, HUMP, crosses } from './ground'; import { HALLS, DRIVES, PADS, BERTHS, below, pitOf } from './under'; import { RAMPS, strip, DIR } from './ramps';
 export type Style = 'shops' | 'box' | 'house' | 'old' | 'deco' | 'tower' | 'flats' | 'ware' | 'garage' | 'gas' | 'diner' | 'motel';
 export type Zone = 'strip' | 'homes' | 'tower' | 'old' | 'deco' | 'flats' | 'port' | 'ware' | 'park' | 'bank' | 'plaza';
 /** `q`: the way the front looks, in quarter turns: 0 south (+z), 1 east (+x), 2 north, 3 west */
 export interface Build { id: number; x: number; z: number; w: number; d: number; q: number; h: number; floors: number; style: Style; seed: number; chunk: number; /** which sides touch a neighbour: left, right */ shut?: [boolean, boolean]; name?: string }
-export interface Pad { x0: number; z0: number; x1: number; z1: number; m: 'grass' | 'lot' | 'slab' | 'drive' | 'gravel' | 'court' | 'water' | 'sand' }
+export interface Pad { x0: number; z0: number; x1: number; z1: number; m: 'grass' | 'lot' | 'slab' | 'drive' | 'gravel' | 'court' | 'water' | 'sand' | 'pit' }
 export interface Prop { k: string; x: number; z: number; r: number; s: number; v: number; chunk: number; /** height above the ground */ y?: number }
 export interface Block { id: number; x0: number; z0: number; x1: number; z1: number; zone: Zone; chunk: number; pads: Pad[] }
-export interface Parked { x: number; z: number; r: number; v: number; chunk: number }
+export interface Parked { x: number; z: number; r: number; v: number; chunk: number; /** always this kind */ kind?: 'moto' | 'boat' | 'chopper'; /** height, when it is not on the street */ y?: number }
 export interface Wire { x0: number; z0: number; x1: number; z1: number; chunk: number }
 export interface Place { k: 'safe' | 'spray' | 'shop' | 'gas'; name: string; x: number; z: number; r: number }
 const ZONES: Zone[][] = [ // rows north to south, columns west to east
@@ -26,9 +26,19 @@ export function makeCity(): City {
     const B: Block = { id: c.blocks.length, zone: ZONES[j][i], chunk: chunkOf(i, j), x0: V[i].at + V[i].half + V[i].walk, x1: V[i1 + 1].at - V[i1 + 1].half - V[i1 + 1].walk, z0: H[j].at + H[j].half + H[j].walk, z1: H[j1 + 1].at - H[j1 + 1].half - H[j1 + 1].walk, pads: [] };
     c.blocks.push(B); fill(c, B, rnd(1000 + B.id * 77));
   }
-  street(c); c.builds.forEach((b, i) => { b.id = i; });
+  street(c); dig(c); c.builds.forEach((b, i) => { b.id = i; });
   /* three or four spray shops, well apart, and the police station */ const got: Build[] = []; for (const b of c.builds) if (b.style === 'shops' && b.floors === 1 && b.w > 13 && b.w < 26 && b.d > 11.5 && got.every(o => Math.hypot(o.x - b.x, o.z - b.z) > 235)) { b.style = 'garage'; b.name = 'spray'; b.h = 5.6; got.push(b); } const ps = c.builds.filter(b => b.style === 'box' && !b.name).sort((a, b) => Math.hypot(a.x - 60, a.z) - Math.hypot(b.x - 60, b.z))[0]; if (ps) ps.name = 'police'; for (const b of [...got, ps]) if (b) { const s = [[0, 1], [1, 0], [0, -1], [-1, 0]][b.q]; c.places.push({ k: b === ps ? 'shop' : 'spray', name: b === ps ? 'Police' : 'Quick Coat', x: b.x + s[0] * (b.d / 2 + 3), z: b.z + s[1] * (b.d / 2 + 3), r: b.q * Math.PI / 2 }); } return c;
 }
+/** makes room for the slopes down to the tunnels and for the helicopters, and puts out boats, motorbikes and cars to be found */
+const dig = (c: City) => {
+  const holes = HALLS.filter(h => h.up).map(pitOf), clear = [...holes.map(h => ({ x0: h.x0 - 1.2, z0: h.z0 - 1.2, x1: h.x1 + 1.2, z1: h.z1 + 1.2 })), ...DRIVES, ...PADS.map(p => ({ x0: p.x - 8, z0: p.z - 8, x1: p.x + 8, z1: p.z + 8 })), ...RAMPS.map(r => strip(r, r.run, r.land, r.w / 2 + 1.5))], hits = (x: number, z: number, a: number, b: number) => clear.some(h => x + a > h.x0 && x - a < h.x1 && z + b > h.z0 && z - b < h.z1);
+  c.builds = c.builds.filter(b => { const q = b.q % 2; return !hits(b.x, b.z, (q ? b.d : b.w) / 2, (q ? b.w : b.d) / 2); }); const big: Record<string, number> = { container: 3.2, crane: 10, tree: 0.6, palm: 0.5, fountain: 5, pool: 5, billboard: 3 }; c.props = c.props.filter(p => !hits(p.x, p.z, big[p.k] ?? 0.4, big[p.k] ?? 0.4)); c.parked = c.parked.filter(p => !hits(p.x, p.z, 2.6, 2.6)); c.wires = c.wires.filter(w => !hits((w.x0 + w.x1) / 2, (w.z0 + w.z1) / 2, Math.abs(w.x1 - w.x0) / 2, Math.abs(w.z1 - w.z0) / 2));
+  for (const B of c.blocks) { const inb = (h: { x0: number; z0: number; x1: number; z1: number }) => h.x0 < B.x1 && h.x1 > B.x0 && h.z0 < B.z1 && h.z1 > B.z0, clip = (h: { x0: number; z0: number; x1: number; z1: number }, m: Pad['m']) => B.pads.push({ x0: Math.max(B.x0, h.x0), z0: Math.max(B.z0, h.z0), x1: Math.min(B.x1, h.x1), z1: Math.min(B.z1, h.z1), m }); for (const d of DRIVES) if (inb(d)) clip(d, 'drive'); for (const p of PADS) { const d = { x0: p.x - 7, z0: p.z - 7, x1: p.x + 7, z1: p.z + 7 }; if (inb(d)) clip(d, 'slab'); } for (const h of holes) if (inb(h)) clip(h, 'pit'); }
+  /* three rows of containers left standing for the jump at the docks */ const J = RAMPS.find(r => r.id === 'boxes')!; for (let i = 0; i < 3; i++) for (let k = -2; k <= 2; k++) { const x = J.x + DIR[J.q][0] * (J.l + 6 + i * 3.4), z = J.z + k * 2.62; c.props.push({ k: 'container', x, z, r: Math.PI / 2, s: 1, v: (i * 0.37 + k * 0.19 + 1) % 1, chunk: chunkAt(x, z), y: 0 }); }
+  /* about one parked car in eleven is a motorbike */ for (const p of c.parked) if ((p.v * 131.7) % 1 < 0.09) p.kind = 'moto'; const put = (x: number, z: number, r: number, v: number, kind?: Parked['kind'], y?: number) => c.parked.push({ x, z, r, v, chunk: chunkAt(x, z), kind, y });
+  for (const b of BERTHS) put(b.x, b.z, b.r, ((b.x * 7.31 + b.z * 3.17) % 1 + 1) % 1, 'boat', -0.42); PADS.forEach((p, i) => put(p.x, p.z, p.r, 0.2 + i * 0.19, 'chopper'));
+  const r = rnd(4711); for (const h of HALLS) if (h.name) { const deep = (x: number, z: number) => below(x, z)!.y; for (const s of [0, 1]) for (let x = h.x0 + 3; x < h.x1 - 2; x += 3.1) { const z = s ? h.z1 - 3.2 : h.z0 + 3.2, v = r(); if (r() < 0.42 && !HALLS.some(q => !q.name && x > q.x0 - 2 && x < q.x1 + 2 && z > q.z0 - 3 && z < q.z1 + 3)) put(x, z, s ? Math.PI : 0, v, v > 0.8 ? 'moto' : undefined, deep(x, z)); } }
+};
 const fill = (c: City, B: Block, r: () => number) => {
   const W = B.x1 - B.x0, D = B.z1 - B.z0, pad = (x0: number, z0: number, x1: number, z1: number, m: Pad['m']) => { if (x1 > x0 && z1 > z0) B.pads.push({ x0: Math.max(B.x0, x0), z0: Math.max(B.z0, z0), x1: Math.min(B.x1, x1), z1: Math.min(B.z1, z1), m }); };
   const prop = (k: string, x: number, z: number, rot = 0, s = 1, y?: number) => c.props.push({ k, x, z, r: rot, s, v: r(), chunk: chunkAt(x, z), y });
