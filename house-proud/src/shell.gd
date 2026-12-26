@@ -162,6 +162,7 @@ func _look(cam: Camera3D, at_: String, view: Rect2, o: Dictionary, path: Array, 
 		if l.a != at_ and l.b != at_ or l.solid and not (doors.has(l.id) and doors[l.id].k > 0.01): continue
 		var to: String = l.b if l.a == at_ else l.a
 		if to in path: continue
+		if deep == 0 and ((l.c[0] as Vector3) + l.c[2]).distance_to(cam.global_position * 2.0) < (l.c[0] as Vector3).distance_to(l.c[2]) + 1.2: o[to] = true; _look(cam, to, view, o, path + [to], deep + 1); continue # standing in the doorway
 		var r := _on_glass(cam, l.c); r = r.intersection(view); if r.size.x <= 0.0 or r.size.y <= 0.0: continue
 		o[to] = true; _look(cam, to, r, o, path + [to], deep + 1)
 static func _on_glass(cam: Camera3D, c: Array) -> Rect2: # where four corners come on the picture, from -1 to 1

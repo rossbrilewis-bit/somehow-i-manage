@@ -6,7 +6,7 @@ var rig := Rig.new(); var world := World.new(); var shell := Shell.new(); var pi
 const LAMP := {"morning": 0.55, "day": 0.35, "evening": 1.0, "night": 1.0}
 
 func _ready() -> void:
-	add_child(rig); add_child(world); add_child(shell); shell.rig = rig; shell.world = world; we.environment = world.env; add_child(we); mir_env = world.env.duplicate(); mir_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; mir_env.glow_enabled = false; mir_env.adjustment_enabled = false; rig.settled.connect(_settled)
+	add_child(rig); add_child(world); add_child(shell); shell.rig = rig; shell.world = world; we.environment = world.env; add_child(we); mir_env = world.env.duplicate(); mir_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; mir_env.glow_enabled = false; mir_env.adjustment_enabled = false; rig.settled.connect(_settled); rig.meter = even; rig.lift_at = lift_at
 
 signal step(done: float, words: String)
 func open(h: Dictionary) -> void:
@@ -81,7 +81,43 @@ func time(t: String, now := true) -> void:
 func lamps() -> void:
 	var a := PackedFloat32Array()
 	for p in pieces.values(): a.append_array(p.lamps())
+	for s in shell.shape: # a room without any lamp of its own, and without a window or at night, would have no light at all
+		if pieces.values().any(func(p): return p.home == s.id and p.info.get("lum", 0.0) > 0) or house.time != "night" and shell.links.any(func(l): return s.id in [l.a, l.b] and "" in [l.a, l.b] and not l.solid): continue
+		var m := middle(s); a.append_array([m.x, s.y + s.h - 0.25, m.z, 0.09, 0.22, 0.19, 0.15, 0.0, -1.0, 0.0, -2.0, 0.0])
 	rig.g.set_lamps(a)
+## Somewhere in the open in a room, at the height of the eyes
+func middle(s: Dictionary) -> Vector3:
+	var m := Vector2((s.lo.x + s.hi.x) * 0.5, (s.lo.y + s.hi.y) * 0.5); if Geometry2D.is_point_in_polygon(m, s.poly): return Vector3(m.x, s.y + 1.5, m.y)
+	var best := 0.0
+	for t in range(0, 60): # an L-shaped room: the middle of its widest part
+		var q := Vector2(lerpf(s.lo.x, s.hi.x, fmod(t * 0.7549, 1.0)), lerpf(s.lo.y, s.hi.y, fmod(t * 0.5698, 1.0))); if not Geometry2D.is_point_in_polygon(q, s.poly): continue
+		var d := INF; for i in s.poly.size(): d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, s.poly[i], s.poly[(i + 1) % s.poly.size()])))
+		if d > best: best = d; m = q
+	return Vector3(m.x, s.y + 1.5, m.y)
+## Evens out the light between the rooms, as photographers do when they put several exposures together. A dim room gets more, so that none looks black from the doorway and the camera has next to nothing to adjust when you walk in.
+const EVEN := {"morning": 0.9, "day": 0.9, "evening": 0.78, "night": 0.75}
+var lift := {}
+func even() -> void:
+	if house.is_empty(): return
+	var l := {}; var top := 0.0
+	for s in shell.shape: var e: float = rig.g.meter(middle(s), rig.day, rig.lamp, 260, false); if e > 0.0: l[s.id] = e; top = maxf(top, e)
+	for id in l: var w: float = pow(top / maxf(l[id], top / 400.0), EVEN[house.time]); if absf(w / float(lift.get(id, 1.0)) - 1.0) > 0.12: lift[id] = w
+	for i in rig.things:
+		var n: Node = rig.things[i]; if not is_instance_valid(n): continue
+		var k := 0.0; var m := 0
+		if n.has_meta("rooms"):
+			for r in n.get_meta("rooms"): if r: k += log(lift.get(r, 1.0)); m += 1
+		elif n.get_parent() is Piece: k = log(lift.get((n.get_parent() as Piece).home, 1.0)); m = 1
+		rig.g.set_lift(i, exp(k / m) if m else 1.0)
+## The light the camera is set for. Walking, it goes mostly by the light all round, which changes little by little through a doorway, and less by where one happens to look.
+var walking := false
+func seen(eye: Transform3D, aspect: float) -> float:
+	var e: float = rig.g.view_light(eye, deg_to_rad(cam.fov), aspect, rig.day, rig.lamp, 220); if not walking or not room_at(eye.origin): return e
+	var a: float = rig.g.meter(eye.origin, rig.day, rig.lamp, 160, true); return a if e <= 0.0 else e if a <= 0.0 else pow(e, 0.35) * pow(a, 0.65)
+func room_at(at: Vector3) -> String:
+	for s in shell.shape: if at.y > s.y - 0.2 and at.y < s.y + s.h + 0.1 and Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), s.poly): return s.id
+	return ""
+func lift_at(at: Vector3) -> float: return lift.get(room_at(at), 1.0)
 func relight(warm := true, soon := 0.12) -> void: lamps(); rig.ask(warm, soon)
 
 func _settled() -> void:
@@ -95,11 +131,11 @@ func eye_for() -> Transform3D: return Transform3D(cam.global_basis, look_at + ca
 func _expose(dt: float) -> void:
 	check -= dt
 	if check <= 0 and cam and not pending and not rig.raw() and (rig.last_pass > 0 or not rig.working()): # never while new walls are still dark: the room would flash white
-		check = 0.25; var s := get_viewport().get_visible_rect().size; var eye := eye_for(); var e := rig.g.view_light(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 220); var d: Dictionary = World.TOD[house.time]
+		check = 0.25; var s := get_viewport().get_visible_rect().size; var eye := eye_for(); var e := seen(eye, s.x / s.y); var d: Dictionary = World.TOD[house.time]
 		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright * float({"evening": 0.80, "night": 0.78}.get(house.time, 1.0)); lens_want = minf(lens_want, 60.0 / d.sky); bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.045, 1.0)
 		var t := rig.g.view_tint(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 160); var w: float = {"morning": 0.62, "day": 0.82, "evening": 0.42, "night": 0.55}[house.time]; wb_want = Vector3(pow(t.r, -w), pow(t.g, -w), pow(maxf(t.b, 0.05), -w)); wb_want /= wb_want.dot(Vector3(0.2126, 0.7152, 0.0722))
-		if e <= 0: lens_want = 0.25 / d.sky * bright; bal_want = 1.0
-	var k := 1.0 if snap else 1.0 - exp(-dt * 3.0); var a := lerpf(log(lens), log(lens_want), k); var b := lerpf(log(bal), log(bal_want), k)
+		if e <= 0 and not room_at(eye.origin): lens_want = 0.25 / d.sky * bright; bal_want = 1.0 # out of doors. Indoors, no answer means: as it was
+	var k := 1.0 if snap else 1.0 - exp(-dt * (9.0 if lens_want > lens else 4.0)); var a := lerpf(log(lens), log(lens_want), k); var b := lerpf(log(bal), log(bal_want), k)
 	if absf(exp(a) / lens - 1.0) > 0.002 or absf(exp(b) / bal - 1.0) > 0.002 or snap: lens = exp(a); bal = exp(b); world.wb = world.wb.lerp(wb_want, k); world.expose(lens, bal); for p in shell.probes: p.intensity = clampf(lens / probe_lens, 0.05, 20.0)
 	if rig.last_pass > 0: snap = false
 func _process(dt: float) -> void:

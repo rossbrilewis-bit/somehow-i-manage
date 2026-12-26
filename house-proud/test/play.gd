@@ -242,8 +242,34 @@ func pinch(c: Vector2, r0: float, r1: float, a0: float, a1: float, steps := 10) 
 		await rest(1)
 	finger(last[0], false, 0); await rest(1); finger(last[1], false, 1); await rest(3)
 func foot(p: Piece) -> float: return (p.global_transform * p.box.position).y
+func grab_(name: String) -> float: # a picture of what is on the screen, and how bright it is in the middle
+	if "quick" in parts: return 1.0
+	await pic(name); var im := Image.load_from_file("%s/%s.png" % [out, name]); im = im.get_region(Rect2i(im.get_width() / 5, im.get_height() / 5, im.get_width() * 3 / 5, im.get_height() * 3 / 5)); im.convert(Image.FORMAT_RGBAF); im.resize(16, 8, Image.INTERPOLATE_BILINEAR); var v := 0.0
+	for y in 8: for x in 16: v += im.get_pixel(x, y).get_luminance() / 128.0
+	return v
+## Through every doorway, both ways, with the brightness of the room you leave: the next room must not look black, and close to a wall there must still be a reading.
+func doorways() -> void:
+	var st := main.stage; var see := func(at: Vector3, to: Vector3) -> float: st.walking = true; return st.seen(Transform3D(Basis.looking_at(to), at), 2.16)
+	var worst := 1.0; var where_ := ""; var n := 0; var all_ := []
+	for l in st.shell.links:
+		if l.a == "" or l.b == "" or absf(l.n.y) > 0.5: continue
+		var c: Vector3 = ((l.c[0] as Vector3) + l.c[2]) * 0.5; c.y = minf(l.c[0].y, l.c[2].y) + 1.6
+		for way in [1.0, -1.0]:
+			var d: Vector3 = l.n * way; var here := c - d * 0.9; var there := c + d * 0.9; if not st.room_at(here) or not st.room_at(there): continue
+			var e0: float = see.call(here, -d); var e1: float = see.call(there, d); if e0 <= 0.0 or e1 <= 0.0: worst = 0.0; where_ = "%s to %s: no reading" % [st.room_at(here), st.room_at(there)]; continue
+			n += 1; all_.append(roundi(100 * e1 / e0)); if e1 / e0 < worst: worst = e1 / e0; where_ = "%s to %s" % [st.room_at(here), st.room_at(there)]
+	say(n >= 8 and worst > 0.45, "no room is black from the doorway: the darkest step is to %d%% (%s), %d steps %s" % [roundi(worst * 100), where_, n, all_])
+	var blind := []; var dark := INF; var light_ := 0.0
+	for s in st.shell.shape:
+		var e: float = st.rig.g.meter(st.middle(s), st.rig.day, st.rig.lamp, 260, false) * float(st.lift.get(s.id, 1.0)); dark = minf(dark, e); light_ = maxf(light_, e)
+		for i in s.poly.size():
+			var a: Vector2 = s.poly[i]; var b: Vector2 = s.poly[(i + 1) % s.poly.size()]; var m := (a + b) * 0.5; var o := (b - a).orthogonal().normalized(); if not Geometry2D.is_point_in_polygon(m + o * 0.4, s.poly): o = -o
+			if see.call(Vector3(m.x + o.x * 0.4, s.y + 1.6, m.y + o.y * 0.4), Vector3(-o.x, 0, -o.y)) <= 0.0: blind.append(s.id)
+	say(blind.is_empty(), "close to every wall there is still a reading %s" % [blind]); say(dark > light_ * 0.2, "the dimmest room has %d%% of the light of the brightest" % roundi(100 * dark / light_))
 func pinch_part() -> void:
 	await press("Furniture"); await press("Armchairs"); await rest(3); await press("Add_chair_pod"); await rest(6); main.hud.open_tab(-1); await rest(3); var id: String = main.chosen.it.id; var p: Piece = main.stage.pieces[id]; var rot: float = p.it.rot; var pos := p.position; var h := p.box.size.y; var low := foot(p); var cam: Array = main.want.duplicate(); var c := where(p)
+	var d0: float = main.want[3]; await pinch(c, 60, 90, 0.3, 0.3); p = main.stage.pieces[id]; say(absf(p.it.get("s", 1.0) - 1.0) < 0.001 and absf(p.it.rot - rot) < 0.001 and absf(main.want[3] - d0) > 0.2, "two fingers on it only zoom, until Resize is switched on"); main.want = cam.duplicate(); main._camera(9.0); await rest(3); c = where(p)
+	await press("Resize"); await rest(2); await pic("resize"); say(main.sizing, "Resize is switched on")
 	await pinch(c, 60, 90, 0.3, 0.3); p = main.stage.pieces[id]; say(absf(p.it.get("s", 1.0) - 1.4) < 0.12 and absf(p.box.size.y / h - p.size) < 0.01, "fingers apart make it bigger: %d%%" % roundi(p.size * 100)); say(absf(foot(p) - low) < 0.002 and absf(p.it.rot - rot) < 0.001, "its feet stay on the floor and it does not turn by itself"); say(main.want == cam, "the camera stays still"); await pic("bigger")
 	await pinch(where(p), 80, 80, 0.0, 0.62); p = main.stage.pieces[id]; say(absf(wrapf(p.it.rot - rot, -PI, PI)) > 0.35 and absf(wrapf(p.it.rot - rot, -PI, PI)) < 0.6, "twisting turns it: %d degrees" % roundi(rad_to_deg(wrapf(p.it.rot - rot, -PI, PI)))); say(absf(float(p.it.get("s", 1.0)) - p.size) < 0.001 and absf(foot(p) - low) < 0.002, "and it stays the same size, on the floor")
 	await press("Undo"); await press("Undo"); p = main.stage.pieces[id]; say(absf(p.size - 1.0) < 0.001 and absf(p.box.size.y - h) < 0.001 and absf(p.it.rot - rot) < 0.001 and p.position.distance_to(pos) < 0.01, "undo gives the first size and angle back"); await pinch(where(p), 90, 10, 0.3, 0.3); p = main.stage.pieces[id]; say(p.size >= 0.349, "it cannot vanish: %d%%" % roundi(p.size * 100)); await press("Undo")
@@ -251,10 +277,10 @@ func pinch_part() -> void:
 	await press("SizeAndAngle"); await rest(2); await pic("size"); say(find("Size") != null and find("Angle") != null, "there are sliders for size and angle as well"); main.hud.close_pop(); await press("Remove")
 	for q: Piece in main.stage.pieces.values(): if q.info.get("kind", "") == "art": p = q; break
 	if p and is_instance_valid(p) and p.info.get("kind", "") == "art":
-		id = p.it.id; var n := p.transform.basis.z; var off := p.position.dot(n); main.want = [p.position, atan2(n.x, n.z), 0.0, 2.6]; main._camera(9.0); main.choose(p); await rest(4); await pinch(where(p), 60, 80, 0.4, 0.4); p = main.stage.pieces[id]; say(p.size > 1.15 and absf(p.position.dot(n) - off) < 0.02, "a picture grows and stays on its wall: %d%%, %.3f m off it" % [roundi(p.size * 100), p.position.dot(n) - off])
+		id = p.it.id; var n := p.transform.basis.z; var off := p.position.dot(n); main.want = [p.position, atan2(n.x, n.z), 0.0, 2.6]; main._camera(9.0); main.choose(p); await rest(4); say(not main.sizing, "a newly chosen piece is there to be moved"); await press("Resize"); await pinch(where(p), 60, 80, 0.4, 0.4); p = main.stage.pieces[id]; say(p.size > 1.15 and absf(p.position.dot(n) - off) < 0.02, "a picture grows and stays on its wall: %d%%, %.3f m off it" % [roundi(p.size * 100), p.position.dot(n) - off])
 		await pinch(where(p), 80, 80, 0.0, 0.5); p = main.stage.pieces[id]; say(absf(p.it.get("lean", 0.0)) > 0.2 and p.transform.basis.z.dot(n) > 0.999, "twisted, it hangs askew: %d degrees" % roundi(rad_to_deg(p.it.get("lean", 0.0)))); await pic("askew"); await press("Undo"); await press("Undo")
 	for q: Piece in main.stage.pieces.values(): if q.it.key in ["curtain", "sheer"]: p = q; break
-	if is_instance_valid(p) and p.it.key in ["curtain", "sheer"]: id = p.it.id; var w: float = p.it.w; var n := p.transform.basis.z; main.want = [p.position + Vector3.UP * 1.3, atan2(n.x, n.z), 0.0, 3.5]; main._camera(9.0); main.choose(p); await rest(4); await pinch(where(p), 60, 80, 0.4, 0.4); p = main.stage.pieces[id]; say(p.it.w > w * 1.1 and not p.it.has("s") and absf(foot(p)) < 0.02, "a curtain is made wider, not stretched: %.2f to %.2f m" % [w, p.it.w]); await press("Undo")
+	if is_instance_valid(p) and p.it.key in ["curtain", "sheer"]: id = p.it.id; var w: float = p.it.w; var n := p.transform.basis.z; main.want = [p.position + Vector3.UP * 1.3, atan2(n.x, n.z), 0.0, 3.5]; main._camera(9.0); main.choose(p); await rest(4); say(not main.sizing, "a newly chosen piece is there to be moved"); await press("Resize"); await pinch(where(p), 60, 80, 0.4, 0.4); p = main.stage.pieces[id]; say(p.it.w > w * 1.1 and not p.it.has("s") and absf(foot(p)) < 0.02, "a curtain is made wider, not stretched: %.2f to %.2f m" % [w, p.it.w]); await press("Undo")
 func views_part() -> void:
 	var was: Array = main.want.duplicate(); var s: Dictionary = main.stage.shell.shape[0]; await press("CameraAngle"); await rest(2); await press("View_corner"); await rest(40); say(main.view == "corner", "the camera goes up into a corner"); var seen := []; var n: int = main.corners().size(); say(n >= 4, "there are %d corners" % n)
 	for i in n:
@@ -317,6 +343,11 @@ func house_part() -> void:
 	await tap(plan.at("master")); await rest(4); say(st.room.id == "master" and find("Plan") == null, "a tap on the plan goes to the main bedroom (%s)" % st.room.id); await light(); await pic("master")
 	say(main._room_of(main.target + Vector3.UP * 0.3) == "master", "the camera looks into it")
 	for id in ["kitchen", "hall", "bath", "bed2", "study", "garage"]: await press("Rooms"); await rest(2); await tap(find("Plan").at(id)); await rest(3); say(st.room.id == id, "to the " + id); await light(); await pic("room_" + id)
+	var firsts := {}
+	for id in ["kitchen", "bath", "bed2", "study", "garage"]: await press("Rooms"); await rest(2); await tap(find("Plan").at(id)); await rest(3); await press("RoomTab"); await rest(3); firsts[id] = main.hud.kind; await pic("menu_" + id); await press("RoomTab"); await rest(1)
+	say(firsts == {"kitchen": "plan", "bath": "bath", "bed2": "bed", "study": "desk", "garage": "garage"}, "the first button on the right follows the room %s" % firsts)
+	await press("RoomTab"); await rest(2); await press("Rooms"); await rest(2); await tap(find("Plan").at("bed2")); await rest(4); await press("RoomTab"); await rest(3); say(main.hud.kind == "bed", "and changes with it"); await press("Decor"); await rest(2); await press("Furniture"); await rest(3); say(main.hud.kind == "bed", "the other lists begin with what belongs in the room too (%s)" % main.hud.kind); await press("Furniture"); await rest(2)
+	await press("Rooms"); await rest(2); await tap(find("Plan").at("garage")); await rest(3)
 	await press("CameraAngle"); await rest(2); await press("View_corner"); await rest(20); say(main.view == "corner" and Rect2(st.room.lo, st.room.hi - st.room.lo).grow(0.1).has_point(Vector2(main.eye.x, main.eye.z)), "the corner view is of this room")
 	await press("View_out"); await rest(6); say(main.view == "out" and st.shell.shown.begins_with("false"), "the house from outside"); await pic("outside"); var v := get_viewport().get_visible_rect().size
 	main.hud.close_cams(); var wall := Vector2.ZERO
@@ -326,6 +357,9 @@ func house_part() -> void:
 	for i in 3: await press("Undo"); await rest(3)
 	say(main.house.exterior.roof == "gable" and main.house.exterior.wall.f == "cedarnat", "undo puts it all back")
 	await press("Rooms"); await rest(2); await tap(find("Plan").at("living")); await rest(4); say(st.room.id == "living" and main.view == "free", "back indoors")
+	await until(func(): return not st.rig.rest and not st.rig.working(), "all rooms have their light", 400); doorways()
+	await press("WalkAround"); await rest(3); var gs: Dictionary = st.shell.shape.filter(func(q): return q.id == "garage")[0]; main.body.position = Vector3(gs.lo.x + 0.8, gs.y + 0.02, gs.hi.y - 0.8); main.head = Vector2(-PI * 0.25, -0.1); await rest(20); var im := await grab_("garage"); say(im > 0.12, "the garage is light when walking in it (%.2f)" % im)
+	main.head = Vector2(PI * 0.5, 0.0); await rest(20); im = await grab_("garage_wall"); say(im > 0.12, "and close to its wall (%.2f)" % im); await press("Decorate"); await rest(4); await press("Rooms"); await rest(2); await tap(find("Plan").at("living")); await rest(4)
 	await press("WalkAround"); await rest(4); main.body.position = Vector3(-2.2, 0.02, 2.0); await steer(180, 1.6, "hall"); say(at_plan("") == "hall", "walks through the open doorway into the hall (%s)" % at_plan("")); await pic("walk_hall")
 	main.body.position = Vector3(5.3, 0.02, 3.7); await rest(3); var d: Dictionary = st.shell.doors.values().filter(func(q): return q.at.distance_to(Vector3(5.2, 0, 3.0)) < 0.4)[0]; await until(func(): return d.k > 0.95, "the door opens by itself", 8); say(d.k > 0.95, "a door opens when you come to it"); await pic("walk_door"); main.body.position.x = d.at.x; await steer(0, 1.4, "kitchen"); say(at_plan("") == "kitchen", "and you walk through it (%s)" % at_plan(""))
 	main.body.position = Vector3(2.0, 0.02, -1.0); await steer(90, 1.0); await until(func(): return d.k < 0.05, "the door closes", 8); say(d.k < 0.05, "it closes behind you")
@@ -394,7 +428,7 @@ func duel_part(who: String) -> void:
 	elif who == "host":
 		await press("OpenRoom"); await rest(3); say(main.hud.which == "duel_room" and Link.from_code(find("RoomCode").text) == Link.addresses()[0] if Link.addresses().size() else true, "a room with a code"); await pic("room"); await until(func(): return du.link.up, "the friend is there", 90); say(du.link.pal.name == "Sam", "by name"); await press("Min_10"); await rest(2); await press("Min_5"); await rest(3); await pic("table"); await press("StartDuel")
 	else:
-		await until(func(): return find("Room_Ross") != null, "the friend's room appears by itself", 90); await press("Room_Ross"); await until(func(): return du.link.up and du.table.get("minutes", 0) == 5, "the choice of the host is shown", 60); await rest(3); await pic("table")
+		await until(func(): return find("Room_Kim") != null, "the friend's room appears by itself", 90); await press("Room_Ross"); await until(func(): return du.link.up and du.table.get("minutes", 0) == 5, "the choice of the host is shown", 60); await rest(3); await pic("table")
 	if who != "back":
 		await until(func(): return main.mode == "design" and not main.busy, "the home opens", 300); say(main.house.brief.scope.size() == 1 and main.house.has("duel"), "one room for five minutes"); var r: String = main.house.brief.scope[0]
 		await until(func(): return du.left() < 1e8 or du.mine_done(), "the clock starts", 200); await rest(5); await pic("work"); print("   end ", snappedf(float(du.cur.end), 0.1), " left ", snappedf(du.left(), 0.1))

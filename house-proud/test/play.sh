@@ -1,12 +1,13 @@
 #!/bin/bash
-# Plays the real app with made-up fingers, one process for each part with saved houses of its own, two at a time.  test/play.sh <folder for pictures> [rooms|house|homes|duel]
+# Plays the real app with made-up fingers, one process for each part with saved houses of its own, two at a time.  test/play.sh <folder for pictures> [rooms|house|homes|duel|stop|kill]
 cd "$(dirname "$0")/.."; O=$1; mkdir -p "$O"
 part() { local h; h=$(mktemp -d); XDG_DATA_HOME="$h" timeout 900 xvfb-run -a -s "-screen 0 2772x1280x24" godot --audio-driver Dummy --path . res://test/play.tscn --resolution 1386x640 -- "$O" $1 > "$O/$1.log" 2>&1; rm -rf "$h"; }
 export -f part; export O; case "$2" in
   rooms) L=(tools edit "time walk" save kitchen "pinch calm") ;;
   house) L=("views colour" shelves into idle house person) ;;
   homes) L=(hitch career build plan site) ;;
-  duel) godot --headless --path . res://dev/link.tscn | grep -E "^(ok|FAILED)|checks," | tee "$O/link.txt"; grep -q "checks, 0 failed" "$O/link.txt" || exit 1; for k in plain stop kill; do test/duel.sh "$O/$k" $k || exit 1; done; exit 0 ;;
+  duel) godot --headless --path . res://dev/link.tscn | grep -E "^(ok|FAILED)|checks," | tee "$O/link.txt"; grep -q "checks, 0 failed" "$O/link.txt" || exit 1; SECS=${SECS:-300} test/duel.sh "$O/plain" plain; exit $? ;;
+  stop|kill) SECS=${SECS:-300} test/duel.sh "$O/$2" "$2"; exit $? ;;
   *) L=(tools edit "time walk" save kitchen "pinch calm" "views colour" shelves into idle house person hitch career build plan site) ;;
 esac
 printf '%s\n' "${L[@]}" | xargs -P 2 -I{} bash -c 'part "{}"'

@@ -2,6 +2,30 @@ class_name Hud extends Control
 ## Every button and sheet. It only asks Main to do things; it never changes the house itself.
 const TABS := [["sofa", "Furniture", ["sofa", "armchair", "ottoman", "coffee table", "side table", "storage", "joinery", "shelf", "dining", "bed", "bedside", "dresser", "desk", "tech", "garage"]], ["lamp", "Lighting", ["lamp", "light"]], ["cooking-pot", "Kitchen, bathroom, laundry", ["plan", "kitchen", "stool", "cookware", "bath", "laundry"]], ["flower-2", "Decor", ["plant", "decor", "cushion", "mirror", "art"]], ["blinds", "Rugs and curtains", ["rug", "made"]], ["paint-roller", "Walls, floor and ceiling", []], ["door-open", "Windows and doors", []], ["archive", "Storage", []]]
 const NAMES := {"bed": "Beds", "bedside": "Bedside tables", "dresser": "Bedroom storage", "desk": "Desks", "garage": "Garage", "bath": "Bathroom", "laundry": "Laundry", "sofa": "Sofas", "armchair": "Armchairs", "ottoman": "Ottomans", "coffee table": "Coffee tables", "side table": "Side tables", "storage": "Cabinets", "shelf": "Shelves", "dining": "Dining", "tech": "Screens and games", "lamp": "Lamps", "light": "Ceiling and wall lights", "joinery": "Fitted cabinets", "plant": "Plants", "decor": "Objects", "plan": "Plan", "kitchen": "Units", "stool": "Stools", "cookware": "Pots and food", "cushion": "Cushions", "mirror": "Mirrors", "art": "Art", "rug": "Rugs", "made": "Curtains and panels"}
+## What each kind of room wants first. It is the first button on the right, in its own colour, and in the other lists these things come first too.
+const ROOMS := {"living": ["armchair", ["sofa", "armchair", "coffee table", "side table", "tech", "storage", "shelf", "joinery", "lamp", "light", "rug", "cushion", "art", "plant", "decor", "made"]],
+	"kitchen": ["cooking-pot", ["plan", "kitchen", "dining", "stool", "cookware", "light", "storage", "plant", "art", "made"]],
+	"bedroom": ["bed-double", ["bed", "bedside", "dresser", "joinery", "armchair", "lamp", "light", "rug", "made", "mirror", "cushion", "art", "plant"]],
+	"bath": ["bath", ["bath", "mirror", "light", "joinery", "plant", "decor", "rug", "made"]],
+	"laundry": ["washing-machine", ["laundry", "kitchen", "joinery", "shelf", "light", "decor"]],
+	"study": ["lamp-desk", ["desk", "shelf", "joinery", "armchair", "tech", "lamp", "light", "rug", "art", "plant", "made"]],
+	"hall": ["door-open", ["storage", "mirror", "rug", "light", "joinery", "art", "plant", "decor", "ottoman"]],
+	"garage": ["warehouse", ["garage", "shelf", "storage", "tech", "light", "joinery"]]}
+const T_ROOM := 8; var b_room: Button; var now_kind := ""
+func _room_kind() -> String:
+	var r: Dictionary = House.room(main.house, main.stage.room.get("id", "")); var k: String = {"ensuite": "bath", "wc": "bath", "bunk": "bedroom"}.get(r.get("kind", ""), r.get("kind", "")); return k if ROOMS.has(k) else "living"
+func _room_name() -> String: return str(House.room(main.house, main.stage.room.get("id", "")).get("name", "This room"))
+func _kinds(i: int) -> Array:
+	if i < 0: return []
+	var mine: Array = ROOMS[_room_kind()][1]; if i == T_ROOM: return mine
+	var all: Array = TABS[i][2]; return mine.filter(func(k): return k in all) + all.filter(func(k): return k not in mine)
+func _room_tab() -> void:
+	if not b_room or not is_instance_valid(b_room): return
+	var k := _room_kind(); var id := k + str(main.stage.room.get("id", "")); b_room.visible = main.view != "out"; b_room.tooltip_text = _room_name(); b_room.accessibility_name = _room_name(); b_room.set_meta("icon", ROOMS[k][0]); var on := tab == T_ROOM
+	UI.skin(b_room, UI.GREEN if on else UI.ROOM, 28, Color.WHITE if on else UI.GREEN, 0, UI.GREEN); b_room.icon = UI.icon(ROOMS[k][0], 26, Color.WHITE if on else UI.GREEN)
+	if now_kind and now_kind != id and tab >= 0 and tab < T_WALLS or now_kind and now_kind != id and on: # another room: the list that is open begins with what belongs there
+		if not swapping: kind = _kinds(tab)[0]; _fill.call_deferred()
+	now_kind = id
 const T_WALLS := 5; const T_OPEN := 6; const T_STORE := 7
 const HOURS := {"morning": "sunrise", "day": "sun", "evening": "sunset", "night": "moon"}
 var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"; var unit := 0; var whole := true; var room_kind := "living"; var cams: PanelContainer; var plan_: PanelContainer; var b_rooms: Button; var b_cam: Button; var b_reset: Button; var meas: PanelContainer; var mixing := false
@@ -105,7 +129,8 @@ func design() -> void:
 	r.add_child(b_reset); b_reset.visible = false; if main.stage.shell.shape.size() > 1: b_rooms = UI.round("map", "Rooms", _rooms); r.add_child(b_rooms)
 	b_cam = UI.round("video", "Camera angle", _cams); r.add_child(b_cam); r.add_child(UI.round("footprints", "Walk around", main.walk)); r.add_child(UI.round("camera", "Photo", main.photo)); r.add_child(UI.round("settings", "Settings", ask_settings))
 	var rail := UI.sheet(5, 34); pin(rail, 1, 1); rail.name = "Rail"; page.add_child(rail); var rv := UI.col(2); rail.add_child(rv)
-	for i in TABS.size(): var b := UI.round(TABS[i][0], TABS[i][1], func(): open_tab(-1 if tab == i else i), 56); b.name = "Kitchen" if i == 2 else b.name; rv.add_child(b); tabs.append(b)
+	b_room = UI.round("sofa", "This room", func(): open_tab(-1 if tab == T_ROOM else T_ROOM), 56); b_room.name = "RoomTab"; rv.add_child(b_room); now_kind = ""
+	for i in TABS.size(): var b := UI.round(TABS[i][0], TABS[i][1], func(): open_tab(-1 if tab == i else i), 52); b.name = "Kitchen" if i == 2 else b.name; rv.add_child(b); tabs.append(b)
 	refresh()
 	desk.start_work(); duel.page.work()
 ## The list of camera angles, under its button. It stays open, so that tapping "Corner view" again goes on to the next corner.
@@ -189,6 +214,7 @@ func refresh() -> void:
 	b_undo.disabled = main.past.is_empty(); b_redo.disabled = main.future.is_empty(); b_undo.modulate.a = 0.45 if b_undo.disabled else 1.0; b_redo.modulate.a = 0.45 if b_redo.disabled else 1.0; _hours(); desk.tick()
 	if main.view == "out" and tab >= 0 and tab not in [T_WALLS, T_OPEN]: open_tab(-1); return
 	for i in tabs.size(): tabs[i].visible = main.view != "out" or i in [T_WALLS, T_OPEN]; UI.lit(tabs[i], i == tab); for q in ["normal", "hover", "pressed"]: tabs[i].get_theme_stylebox(q).shadow_size = 0
+	_room_tab()
 	_tools()
 	if tab == T_STORE or tab >= 0 and kind == "plan": _fill()
 func _tools() -> void:
@@ -203,6 +229,12 @@ func _tools() -> void:
 	if not p: return
 	tools = UI.sheet(8, 40); tools.set_meta("for", id); tools.name = "Tools"; pin(tools, 0.0, 1.0); page.add_child(tools); var r := UI.row(4); tools.add_child(r); var pl := main.hand.place_of(p); var t := UI.col(0); t.alignment = BoxContainer.ALIGNMENT_CENTER; var name: String = p.info.get("name", p.it.key); var pad := MarginContainer.new(); pad.add_theme_constant_override("margin_left", 18); pad.add_theme_constant_override("margin_right", 10); pad.mouse_filter = MOUSE_FILTER_IGNORE; pad.add_child(t); r.add_child(pad); t.add_child(UI.label(name, 18, UI.INK, UI.bold)); var pl2 := UI.label(UI.money(Craft.price(p.it) if Craft.INFO.has(p.it.key) else p.info.price), 15, UI.SOFT); pl2.name = "Price"; t.add_child(pl2)
 	var put := func(ic: String, tip: String, does: Callable) -> void: var b := UI.round(ic, tip, does, 56); UI.skin(b, UI.MIST, 28); r.add_child(b)
+	var way := UI.row(0); way.name = "Way"; var ways := PanelContainer.new(); ways.add_theme_stylebox_override("panel", UI.box(UI.MIST, 28)); ways.add_child(way); r.add_child(ways)
+	var grab_b := UI.round("move", "Grab", Callable(), 56); var size_b := UI.round("proportions", "Resize", Callable(), 56); way.add_child(grab_b); way.add_child(size_b)
+	var show := func() -> void:
+		for q in [[grab_b, not main.sizing], [size_b, main.sizing]]: UI.lit(q[0], q[1]); for z in ["normal", "hover", "pressed"]: var x: StyleBoxFlat = q[0].get_theme_stylebox(z); x.shadow_size = 0; x.bg_color = UI.GREEN if q[1] else UI.MIST
+	grab_b.pressed.connect(func(): main.sizing = false; show.call())
+	size_b.pressed.connect(func(): main.sizing = true; show.call(); toast("Two fingers on it: apart and together for its size%s" % ("" if pl in ["wall", "drop"] and not Main.leans(p) else ", round to turn it"))); show.call()
 	if pl not in ["wall", "drop"]: put.call("rotate-ccw", "Turn left", func(): main.turn(PI / 8)); put.call("rotate-cw", "Turn right", func(): main.turn(-PI / 8))
 	var made: bool = Craft.INFO.has(p.it.key); var parts: Dictionary = p.info.get("set", {})
 	if p.it.has("units"): put.call("layout-grid", "Units", func(): unit = 0; _pop("units"))
@@ -254,7 +286,7 @@ func _pop(k: String) -> void:
 			if not p.info.has("lim"): _slider(c, "Size", 35, 300, float(p.it.get("s", 1.0)) * 100.0, func(v): _shape({"s": snappedf(v / 100.0, 0.01)}), "%")
 			if Main.leans(p): _slider(c, "Lean", -45, 45, rad_to_deg(float(p.it.get("lean", 0.0))), func(v): _shape({}, NAN, deg_to_rad(roundf(v))), "°")
 			elif p.info.place not in ["wall", "drop"]: _slider(c, "Angle", 0, 360, fposmod(rad_to_deg(p.it.rot), 360.0), func(v): _shape({}, deg_to_rad(roundf(v))), "°")
-			_say(c, "Or put two fingers on it: apart and together for the size%s." % ("" if p.info.place in ["wall", "drop"] and not Main.leans(p) else ", round for the angle"))
+			_say(c, "Or tap Resize in the bar below and put two fingers on it: apart and together for the size%s." % ("" if p.info.place in ["wall", "drop"] and not Main.leans(p) else ", round for the angle"))
 			if not p.info.has("lim"): return
 			var names := {"w": "Width", "h": "Drop" if p.info.place == "ceil" else "Height", "d": "Length" if p.it.key == "downlight" else "Size" if p.info.get("lum", 0) > 0 else "Depth"}
 			for q in p.info.lim: _slider(c, names[q], p.info.lim[q][0], p.info.lim[q][1], p.it.get(q, p.info.set[q]), func(v): _size(id, {q: 2.75 if q == "h" and p.info.place == "drop" and v > 2.6 and p.info.lim.h[1] > 2.7 else snappedf(v, 0.05 if p.info.lim[q][1] > 1 else 0.01)}), "m")
@@ -437,6 +469,7 @@ func _then(b: Button, does: Callable) -> void:
 # ---- something else in the same place
 func _swap(p: Piece) -> void:
 	var k: String = p.info.kind; swapping = p.it.id
+	if tab == T_ROOM and k in _kinds(T_ROOM): open_tab(T_ROOM, true); kind = k; _fill(); return
 	for i in TABS.size(): if k in TABS[i][2]: open_tab(i, true); kind = k; _fill(); return
 func _take(k: String) -> void: # a tap in the catalogue
 	var no := Desk.locked(main.house, k); if no: toast("The shops keep this for %s and up." % no); return
@@ -474,7 +507,7 @@ func open_tab(i: int, keep := false) -> void:
 	if not keep: swapping = ""
 	if drawer: page.remove_child(drawer); drawer.queue_free(); drawer = null
 	if i < 0: main.stage.shell.mark(""); refresh(); return
-	kind = TABS[i][2][0] if TABS[i][2] else ""; drawer = UI.sheet(14, 22); drawer.name = "Drawer"; drawer.anchor_left = 1; drawer.anchor_right = 1; drawer.anchor_bottom = 1; drawer.offset_left = -78 - 400; drawer.offset_right = -78; drawer.offset_top = 74; page.add_child(drawer); body = UI.col(8); drawer.add_child(body); _fill()
+	kind = _kinds(i)[0] if _kinds(i) else ""; drawer = UI.sheet(14, 22); drawer.name = "Drawer"; drawer.anchor_left = 1; drawer.anchor_right = 1; drawer.anchor_bottom = 1; drawer.offset_left = -78 - 400; drawer.offset_right = -78; drawer.offset_top = 74; page.add_child(drawer); body = UI.col(8); drawer.add_child(body); _fill()
 	if i != T_STORE: refresh.call_deferred()
 func _chips(list: Array, now: String, does: Callable) -> Control:
 	var s := UI.scroll(false); s.custom_minimum_size.y = 44; var r := UI.row(6); s.add_child(r)
@@ -487,13 +520,13 @@ func _chips(list: Array, now: String, does: Callable) -> Control:
 func _fill() -> void:
 	if not drawer or tab < 0: return
 	var old: ScrollContainer = body.find_child("Goods", true, false); var was := [tab, kind, group, sort, style]; var y: int = old.scroll_vertical if old and body.get_meta("was", []) == was else 0; body.set_meta("was", was)
-	UI.clear(body); body.add_child(UI.label("Swap for" if swapping else "Outside" if tab == T_WALLS and main.view == "out" else TABS[tab][1], 24, UI.INK, UI.serif))
+	UI.clear(body); body.add_child(UI.label("Swap for" if swapping else "Outside" if tab == T_WALLS and main.view == "out" else _room_name() if tab == T_ROOM else TABS[tab][1], 24, UI.INK, UI.serif))
 	if y: (func(): var g := body.find_child("Goods", true, false); if g: await get_tree().process_frame; if is_instance_valid(g): g.scroll_vertical = y).call_deferred()
 	if tab == T_WALLS: _surfaces(); return
 	if tab == T_OPEN: _openings(); return
 	if tab == T_STORE: _store(); return
 	var ks := []
-	for k in TABS[tab][2]: ks.append([k, NAMES[k]])
+	for k in _kinds(tab): ks.append([k, NAMES[k]])
 	body.add_child(_chips(ks, kind, func(k): kind = k; _fill()))
 	if kind == "plan": _plan(); return
 	var st := [["", "All styles"]]

@@ -92,8 +92,8 @@ func undo() -> void: _swap(past, future)
 func redo() -> void: _swap(future, past)
 func _swap(a: Array[String], b: Array[String]) -> void:
 	if a.is_empty() or busy: return
-	b.append(JSON.stringify(house)); var id: String = chosen.it.id if chosen else ""; drop(); house = Store.mend(JSON.parse_string(a.pop_back())); stage.sync(house); dirty = 0.8
-	if id and stage.pieces.has(id): choose(stage.pieces[id])
+	b.append(JSON.stringify(house)); var id: String = chosen.it.id if chosen else ""; var on := sizing; drop(); house = Store.mend(JSON.parse_string(a.pop_back())); stage.sync(house); dirty = 0.8
+	if id and stage.pieces.has(id): sized_id = id; sizing = on; choose(stage.pieces[id]) # Resize stays on through an undo
 	hud.refresh()
 func save_now() -> void:
 	if house.is_empty() or mode == "home" or house.has("visit"): return
@@ -104,8 +104,12 @@ func item(id: String) -> Dictionary:
 	return {}
 
 # ---- choosing and changing pieces
+var sizing := false ## two fingers change the chosen piece, instead of zooming. Switched on in the bar at the bottom
+var sized_id := ""
 func choose(p: Piece) -> void:
 	if chosen and is_instance_valid(chosen): chosen.pick(false)
+	if not p or p.it.id != sized_id: sizing = false # a newly chosen piece is always there to be moved
+	sized_id = p.it.id if p else ""
 	stage.shell.mark(""); surface = ""; opening = ""; chosen = p
 	if p: p.pick(true)
 	hud.refresh()
@@ -322,7 +326,7 @@ func _down(e: InputEventScreenTouch) -> void:
 	elif touches.size() == 2:
 		if drag in ["piece", "opening"] and moved: _let_go()
 		drag = "two"; moved = true; var a: Array = touches.values(); gap = a[0].distance_to(a[1]); mid = (a[0] + a[1]) * 0.5
-		if chosen and _held(a[0], a[1]): _take_hold(a[0], a[1])
+		if chosen and sizing and _held(a[0], a[1]): _take_hold(a[0], a[1])
 func _move(i: int, at: Vector2, by: Vector2) -> void:
 	if mode != "design":
 		if i == stick: stick_v = (at - stick_from).limit_length(70) / 70.0; hud.stick_show(stick_from, stick_v)
@@ -707,7 +711,7 @@ func _camera(dt: float) -> void:
 	if dt < 1.0: dt = minf(dt, 0.1)
 	var off: float = -aside * 0.5 * 2.0 * dist * tan(deg_to_rad(cam.fov) * 0.5) * get_viewport().get_visible_rect().size.aspect() if aside > 0.0 and mode == "design" else 0.0
 	if absf(cam.h_offset - off) > 0.0005: cam.h_offset = off # setting it again, even to the same, draws the whole picture again
-	hand.outdoors = view == "out" and mode == "design"
+	hand.outdoors = view == "out" and mode == "design"; stage.walking = mode == "walk" or mode == "photo" and back_mode == "walk"
 	if mode == "walk" or mode == "photo" and back_mode == "walk":
 		var e: Vector3
 		if seat and is_instance_valid(seat): e = seat.transform * Vector3(0, 0, 0.05); e.y = seat.position.y + SEAT[seat.info.kind]

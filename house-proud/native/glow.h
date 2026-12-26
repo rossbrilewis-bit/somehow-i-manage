@@ -16,7 +16,7 @@
 
 using namespace godot;
 
-struct Inst { int mesh = -1; Xf m, inv; V3 tint{1}; float glass = 0; int at = -1; bool on = false, shown = true, bake = true, lit = false, open = false; /* open: stands under the sky */ int mat = -1; Box box; };
+struct Inst { int mesh = -1; Xf m, inv; V3 tint{1}; float glass = 0; int at = -1; bool on = false, shown = true, bake = true, lit = false, open = false; /* open: stands under the sky */ int mat = -1; Box box; float lift = 1; /* dim rooms get more, see Stage.even */ };
 struct Lamp { V3 p; float r; V3 c; V3 dir; float cone; float clear = 0; /* its own bulb and frame stand this close and cast no shadow */ }; // cone: cosine of the half angle, below -1 for every way
 struct Portal { V3 c, u, v, n; float area; };
 struct Tex { int w = 0, h = 0; std::vector<uint8_t> d; };
@@ -59,7 +59,7 @@ public:
 	int add_tex(Ref<Image> im); void set_mat(int id, Dictionary d);
 	void set_open(int id) { inst[id].open = true; } void set_focus(Vector3 lo, Vector3 hi); void bake(int passes, int rays, bool warm); bool is_busy() const { return busy; } bool take(); int pass_count() const { return passNo; } float pass_ms() const { return msPass; }
 	PackedByteArray light_bytes(float day, float lamp); PackedByteArray dir_bytes(float day, float lamp); int rows() const { return (total + width - 1) / width; } int count() const { return total; }
-	Dictionary ray(Vector3 o, Vector3 d, float far, int skip); PackedFloat32Array probe(Vector3 p, float day, float lamp, int rays); float view_light(Transform3D cam, float fov, float aspect, float day, float lamp, int rays);
+	Dictionary ray(Vector3 o, Vector3 d, float far, int skip); PackedFloat32Array probe(Vector3 p, float day, float lamp, int rays); void set_lift(int id, float k) { inst[id].lift = k; } float meter(Vector3 p, float day, float lamp, int rays, bool lifted); float view_light(Transform3D cam, float fov, float aspect, float day, float lamp, int rays);
 	void photo(Transform3D cam, float fov, int w, int h, int spp, float day, float lamp); bool photo_busy() const { return pbusy; } float photo_done() const; Ref<Image> photo_image(float exposure, Ref<Image> outside); static Ref<Image> grab(Ref<Image> im); static Ref<Image> pack(Ref<Image> im, bool colour, int threads);
 	Color view_tint(Transform3D cam, float fov, float aspect, float day, float lamp, int rays); void set_threads(int n) { threads = std::max(1, n); } float pday = 1, plamp = 1;
 };

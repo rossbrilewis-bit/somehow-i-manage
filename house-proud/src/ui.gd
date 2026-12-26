@@ -1,6 +1,6 @@
 class_name UI
 ## The look of the screens: paper-white sheets, ink, and pounamu green for what is chosen.
-const INK := Color("#1b1f1d"); const PAPER := Color("#fafaf7"); const SOFT := Color("#5d6662"); const LINE := Color("#dfe1db"); const GREEN := Color("#1f6b55"); const MIST := Color("#e9efeb"); const RED := Color("#a63a2e")
+const INK := Color("#1b1f1d"); const PAPER := Color("#fafaf7"); const SOFT := Color("#5d6662"); const LINE := Color("#dfe1db"); const GREEN := Color("#1f6b55"); const ROOM := Color("#cbe4d8"); const MIST := Color("#e9efeb"); const RED := Color("#a63a2e")
 static var _icons := {}; static var _svg: Dictionary = {}; static var sans: FontVariation; static var bold: FontVariation; static var serif: FontVariation; static var _theme: Theme
 
 static func icon(name: String, size := 26, c := INK) -> Texture2D:

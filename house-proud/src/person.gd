@@ -44,7 +44,7 @@ func unseen(yes: bool) -> void: own = yes; body.layers = HIDDEN if yes else 1; s
 func feel(rig: Rig, dt: float) -> void:
 	since += dt
 	if since > 0.12 or sh.is_empty():
-		since = 0.0; var now := rig.g.probe(global_position + Vector3.UP * (1.15 if sat < 0.5 else 0.9), rig.day, rig.lamp, 72)
+		since = 0.0; var now := rig.probe(global_position + Vector3.UP * (1.15 if sat < 0.5 else 0.9), 72)
 		if now[0] + now[1] + now[2] > 0.0 or want.is_empty(): want = now # nothing at all means that the light is being worked out just now
 		if sh.is_empty() or dt >= 1.0: sh = want.duplicate()
 	var k := 1.0 - exp(-dt * 7.0); for i in 12: sh[i] = lerpf(sh[i], want[i], k)
