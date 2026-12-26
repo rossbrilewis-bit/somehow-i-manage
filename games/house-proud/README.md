@@ -1,8 +1,8 @@
 # House Proud
 
-Design a home that looks like a photograph. Start with a living room, a kitchen or a whole house above Lake Wakatipu in Queenstown, with the real mountains outside. Furnish it, plan the kitchen, paint, paper and panel the walls, move and change the windows and doors, build in cabinets, hang lights, and walk through it in the morning, by day, in the evening and at night.
+Design a home that looks like a photograph. Start with a living room, a kitchen or a whole house above Lake Wakatipu in Queenstown, with the real mountains outside. Or build a house of your own, work your way up as a designer, or play against a friend on the same WiFi. Furnish it, plan the kitchen, paint, paper and panel the walls, move and change the windows and doors, build in cabinets, hang lights, and walk through it in the morning, by day, in the evening and at night.
 
-## [Download for Android](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/house-proud/HouseProud.apk) (383 MB, use Wi-Fi)
+## [Download for Android](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/house-proud/HouseProud.apk) (417 MB, use Wi-Fi)
 
 1. Tap the link on your phone and wait for the download to finish.
 2. Open the downloaded file. Android may ask you to allow "install unknown apps": allow it, then go back.
@@ -24,7 +24,15 @@ The version number is on the [release page](https://github.com/rossbrilewis-bit/
 
 ## What's new
 
-**Version 0.1.17, the whole house, and you in it**
+**Version 0.1.20, career, your own house and the WiFi duel**
+- **Career:** start as an unknown designer. More than twenty clients to begin with, and new ones keep coming, each with a story, a style, wishes and a budget. They walk through your work and give stars for budget, style, wishes, how easy it is to live in, and how special it is. Stars make your name, and your name brings better homes
+- **Build a house:** choose the look, the size, one or two storeys, bedrooms, bathrooms and garage, then pick a floor plan. It opens empty, or furnished in any of the ten styles
+- **Change the plan:** drag walls, split, join and swap rooms, move doors, windows and stairs, with the real house beside the drawing. Furniture that no longer fits goes to storage
+- **The section:** choose how big it is, drag and turn the house on it, and see the sun, the drive, the street and room for a pool
+- **Design Duel:** two phones on the same WiFi, or one on the other's hotspot. The same client, the same money, the same clock: 5, 10, 15 or 30 minutes, or no limit. Then walk through both homes together, compare the same rooms side by side, and hear who wins
+- To play a duel, both phones need the same version of the game. No internet is needed
+
+**Version 0.1.19, the whole house, and you in it**
 - A furnished house with eleven rooms: living, kitchen, three bedrooms, two bathrooms, laundry, study, hall and garage. Or start with it empty
 - See yourself: four people who walk through the house and sit on the furniture, seen from behind or through their own eyes. Mirrors show you too
 - Tap a door to open or close it while you walk. You can go outside and round the house
