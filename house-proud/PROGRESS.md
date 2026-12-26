@@ -37,9 +37,18 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Installing** Same key, same app ID, version number from the build number. Publish from `main` only.
 - **Checking** Look at the pictures, not only at green ticks. A pass on the second try has failed once. Try a new test on the broken version first.
 
-## Where it stands (26 Dec 2026)
-- All pictures are imported. The land, water and sky run without errors (`gdx --path . res://dev/look.tscn --resolution 1280x592 -- queenstown day <out> 0 -4 70`, about 90 s with software Vulkan). `gdx` is xvfb-run + `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`.
-- First picture: lake, snowy ranges and sky are convincing. The house stood at the bottom of a 20 m gully, so it was dark with banks on both sides. `tools/terrain.py` now takes the floor level from the hillside around (70th percentile of 100 m). Look again after the rebuild; near ground may still need trees, and the lake looks flat and pale because it has no all-round view to reflect yet.
-- Still never run: `src/` rig, house, shell, piece, mirror, craft, stage and demo, and the light tracer.
-- Missing: `src/main.tscn`, `icon.png`.
-- Next: look at the land again at all four times of day, make the all-round views (`assets/land/queenstown_env_<time>.hdr`, u = atan2(x, -z) in the house's own directions), then the first picture of the living room with `dev/shot`, and compare it with real property photographs.
+## Where it stands (26 Dec 2026, 12:05 Swedish time)
+- **The first picture of the living room exists.** Everything in `src/` has now run: 145 pieces load, the room builds in 1 s, and the tracer lights 350,000 corners in about 30 s here (4 slow cores, quality 0). Time it on a phone's 8 cores before trusting it; one pass is 8 to 9 s here, so a dragged sofa needs a quicker first pass.
+- The land works too. The Queenstown site was at the bottom of a gully; `tools/terrain.py` now takes the floor level from the hillside around. The view over the lake is open and convincing.
+- `dev/check.sh` finds script mistakes in a second (ignore "Compile Error" and lines that only say `Cat` is unknown). `gdx` is xvfb-run + `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`, 1 to 2 minutes a picture. Write its output to a file and watch that; piped output is lost when it is stopped.
+- Commands: `gdx --path . res://dev/look.tscn --resolution 960x444 -- queenstown day <out> 0 -4 70` and `gdx --path . res://dev/shot.tscn --resolution 960x444 -- <out> day 0 "-2.9,1.45,-2.3,-140,-5,68"`.
+
+### Faults seen in the first picture, worst first
+1. Far too orange and too dark. Cream walls look tan. Suspects: no white balance (a photographer sets one; do it from the average colour of what the camera sees), bounce colour of the oak too strong, and sky light still a plain constant because the all-round views do not exist yet.
+2. The sofa and armchair show a tartan. The fabric picture is laid too large or shimmers when far away (`weave_w`, `FABRIC` in `src/cat.gd`, `item_body.gdshaderinc`).
+3. The ribs of the arched panel are stepped, and the panel is hard to see against the wall.
+4. The mirror is dark; not checked up close. The lamp shade is lit but casts no visible light by day.
+5. Furniture floats a little: contact shadows on the floor and rug are weak.
+
+### Next
+Make the all-round views (`assets/land/queenstown_env_<time>.hdr`, u = atan2(x, -z) in the house's own directions, used by the water, the tracer and reflections), fix the faults above, look at all four times of day beside real property photographs, then the decorating screens. Still missing: `src/main.tscn`, `icon.png`, saves, screens, walking, sound, tests, the APK workflow.
