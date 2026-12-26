@@ -449,5 +449,60 @@
 0.0933
 ],
 "grain": "x"
+},
+"calacatta": {
+"key": "calacatta",
+"w": 2.4,
+"g": false,
+"avg": [
+0.762,
+0.749,
+0.7179
+],
+"grain": "y"
+},
+"viola": {
+"key": "viola",
+"w": 2.0,
+"g": false,
+"avg": [
+0.6298,
+0.5365,
+0.4746
+],
+"grain": "y"
+},
+"soap": {
+"key": "soap",
+"w": 1.5,
+"g": false,
+"avg": [
+0.0511,
+0.0554,
+0.0531
+],
+"grain": "x"
+},
+"quartz": {
+"key": "quartz",
+"w": 1.8,
+"g": false,
+"avg": [
+0.9243,
+0.9124,
+0.8954
+],
+"grain": "x"
+},
+"granite": {
+"key": "granite",
+"w": 0.8,
+"g": false,
+"avg": [
+0.4981,
+0.4769,
+0.4515
+],
+"grain": "x"
 }
 }

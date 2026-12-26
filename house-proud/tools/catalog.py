@@ -75,7 +75,9 @@ lamp_facet | B07374SBFM | Concrete facet lamp | lamp | top | in ab mo | 180 | la
 lamp_link | B07B4YVX7P | Link table lamp | lamp | top | ad co | 260 | lamp=0.58-1 lum=700
 pend_drum | B08B8TV5PR | Linen drum pendant | light | ceil | co cs cl sc | 290 | lamp=0-0.17 lum=1400
 pend_cloud | B07376VCCS | Five-globe pendant | light | ceil | ad mc co | 780 | lamp=0-0.42 lum=2200 globe
-pend_wicker | B082JH9VVD | Woven sphere pendant | light | ceil | cs sc | 420 | lamp=0-0.27 lum=1300 bulb
+pend_wicker | B082JH9VVD | Woven sphere pendant | light | ceil | cs sc | 420 | lamp=0-0.47 lum=1300 bulb cap=30000 err=.0009 cord=0.36-0.88-0.9
+pend_twine | B082JH6PRL | Rattan globe pendant | light | ceil | cs sc co | 390 | lamp=0-0.47 lum=1300 bulb cap=30000 err=.0009 cord=0.36-0.88-0.9
+pend_basket | B082JHJKGM | Woven bell pendant | light | ceil | cs sc cl | 360 | lamp=0-0.47 lum=1300 bulb cap=30000 err=.0009 cord=0.36-0.88-0.9
 pend_dome | B082JH9VVL | Black dome pendant | light | ceil | in mo sc mi | 260 | lum=1500 bulb
 pend_copper | B0716WM8TJ | Copper bowl pendant | light | ceil | in co | 390 | lum=1500 bulb
 pend_brass | B07DTLWMPR | Brass globe chandelier | light | ceil | ad mc | 1250 | lamp=0-0.32 lum=2600 globe
@@ -149,6 +151,41 @@ plant_pot_b | potted_plant_02 | Potted bush | plant | top | sc cl cs | 65 |
 plant_pot_c | potted_plant_04 | Little succulent | plant | top | mi sc mo in | 35 |
 plant_calathea | calathea_orbifolia_01 | Calathea | plant | top | co ab ad | 90 | node=_01_a pot=B07QB8L1WK,0.2
 plant_anthurium | anthurium_botany_01 | Anthurium | plant | top | mc ad co | 85 | node=botany_01_c pot=B0842LHLXB,0.19
+stool_open | B07TYTP8SG | Open-back velvet stool | stool | floor | ad co mc | 420 | r f=velvet
+stool_channel | B085693MWK | Channelled leather stool | stool | floor | in mo mc | 460 | r f=leather
+stool_wishbone | B0857JM2Q3 | Black wishbone stool | stool | floor | sc mc mi | 540 |
+stool_wishbone_oak | B0857JWWWS | Wishbone stool | stool | floor | sc mc cs | 540 |
+stool_perch | B075YPTF1L | Oak and steel perch | stool | floor | in mi mo | 260 |
+stool_swoop | B07QBQF7SK | Swoop stool | stool | floor | mc sc mo | 280 |
+stool_spindle | B07QFRSCBV | Spindle-back stool | stool | floor | cl sc cs | 340 |
+stool_swivel | B075YQ8QKT | Swivel tub stool | stool | floor | mc co ab | 480 | r f=linen
+stool_saddle | B07B7B94GH | Saddle stool | stool | floor | cs cl | 190 |
+stool_nail | B075YQXR7T | Studded saddle stool | stool | floor | cl | 290 |
+stool_hairpin | B07B8445BB | Hairpin stool | stool | floor | in mc | 180 |
+ck_canister | B07MF1NJ7Q | Stoneware canister | cookware | top | cs cl sc | 45 |
+ck_canister_red | B07ML7J5D2 | Lidded crock | cookware | top | cl cs | 55 |
+ck_slate | B078JMXRGC | Slate serving board | cookware | top | mo in co | 85 |
+ck_tray | B07B8NV9TK | Gilt round tray | cookware | top | ad co | 120 |
+ck_board | wooden_cutting_board | Chopping board | cookware | top | sc co cs cl | 60 |
+ck_bowl | wooden_bowl_01 | Turned wooden bowl | cookware | top | sc cs co | 90 |
+ck_bowl_small | wooden_bowl_02 | Small wooden bowl | cookware | top | sc cs mi | 45 |
+ck_spoon | wooden_spoon | Wooden spoon | cookware | top | sc cl | 15 |
+ck_pan | brass_pan_01 | Copper pan | cookware | top | cl in | 180 |
+ck_pot | brass_pot_01 | Copper stockpot | cookware | top | cl in | 240 |
+ck_pot_low | brass_pot_02 | Copper casserole | cookware | top | cl in | 220 |
+ck_enamel | pot_enamel_01 | Enamel pot | cookware | top | cs cl | 110 |
+ck_jug | jug_01 | Pottery jug | cookware | top | cl cs | 70 |
+ck_wine | wine_bottles_01 | Wine bottles | cookware | top | co cl | 95 |
+ck_apple | food_apple_01 | Apple | cookware | top | co cl cs sc | 1 |
+ck_lemon | lemon | Lemon | cookware | top | co cl cs sc | 1 |
+ck_lime | food_lime_01 | Lime | cookware | top | co cs | 1 |
+ck_pear | food_pears_asian_01 | Nashi pears | cookware | top | co cl | 4 |
+ck_avocado | food_avocado_01 | Avocado | cookware | top | co cs | 2 |
+ck_pomegranate | food_pomegranate_01 | Pomegranate | cookware | top | co ab | 4 |
+ck_bananas | bananas | Bananas | cookware | top | co cs | 4 | keep=0.72-1.0 w=.21
+ck_croissant | croissant | Croissant | cookware | top | cl | 6 |
+ck_cake | carrot_cake | Carrot cake | cookware | top | cl cs | 38 |
+ck_basket | wicker_basket_01 | Wicker basket | cookware | floor | cs cl | 80 |
 tv | Television_01 | Old television | tech | floor | mc | 260 |
 """
 FABRIC = dict(boucle="wool_boucle", velvet="velour_velvet", linen="rough_linen", leather="fabric_leather_02")

@@ -22,12 +22,6 @@ func sync(h: Dictionary) -> void:
 	house = h; var want := {}
 	for i in h.items: want[i.id] = i
 	for id in pieces.keys(): if not want.has(id): pieces[id].gone(); pieces.erase(id)
-	for i in h.items:
-		var p: Piece = pieces.get(i.id)
-		if not p: _add(i); continue
-		var a: Dictionary = p.was; p.it = i
-		if a.key != i.key or Craft.INFO.has(i.key) and not Craft.same(a, i): p.gone(); _add(i); continue
-		p.place(); p.paint(); p.was = i.duplicate(true)
 	if shell.planned != JSON.stringify(shell.plan(h)): shell.build(h)
 	else:
 		for st in h.storeys: for r in st.rooms:
@@ -35,6 +29,12 @@ func sync(h: Dictionary) -> void:
 			for w in st.walls:
 				var fin: Dictionary = r.finish.walls.get(w.id, r.finish.walls.all); var k := "%s:%s" % [r.id, w.id]; shell.refinish("wall:" + k, fin); shell.refinish("mould:" + k, Shell.wood(fin, r.finish.trim))
 				if fin.has("low"): shell.refinish("wall:" + k + ":low", fin.low); shell.refinish("mould:" + k + ":low", Shell.wood(fin.low, r.finish.trim)); shell.refinish("dado:" + k, Shell.wood(fin.low, r.finish.trim))
+	for i in h.items:
+		var p: Piece = pieces.get(i.id)
+		if not p: _add(i); continue
+		var a: Dictionary = p.was; p.it = i
+		if a.key != i.key or Craft.INFO.has(i.key) and (not Craft.same(a, i) or p.cuts != Kitchen.holes(shell, i)): p.gone(); _add(i); continue
+		p.place(); p.paint(); p.was = i.duplicate(true)
 	shell.h = h
 	if world.tod != h.time and pending != h.time: time(h.time, false)
 	else: relight()

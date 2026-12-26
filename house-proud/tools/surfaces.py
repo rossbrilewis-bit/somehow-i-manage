@@ -9,7 +9,7 @@ OUT = os.path.join(os.path.dirname(__file__), "../assets/surf")
 SETS = """
 oak oak_veneer_01 1.83 | whiteoak white_oak_veneer 1.0 | walnut american_walnut_veneer 1.0 | ash ash_veneer 1.0 | smoked smoked_walnut_veneer 1.0 | greyoak washed_grey_oak_veneer 1.0 | blackoak black_oak_veneer 1.0 | maple white_maple_veneer 1.0
 paint Wallpaper001A 1.2 g | plaster clay_plaster 2.0 g | brick painted_brick 1.8 g | redbrick red_brick 1.6 | concrete brushed_concrete_2 2.0 | grass hessian_230 0.5 g
-marble Marble001 1.8 | noir Marble006 1.8 | verde Marble009 1.8 | cream Marble014 1.8 | travertine Travertine009 1.2 | silver Travertine004 1.2 | terrazzo Terrazzo013 1.0 | terranoir Terrazzo003 1.0 | terracolor Terrazzo009 1.0 | porcelain grey_cartago_01 0.9 | zellige Marble021 1.0 g
+marble Marble001 1.8 | noir Marble006 1.8 | verde Marble009 1.8 | cream Marble014 1.8 | travertine Travertine009 1.2 | silver Travertine004 1.2 | terrazzo Terrazzo013 1.0 | terranoir Terrazzo003 1.0 | terracolor Terrazzo009 1.0 | porcelain grey_cartago_01 0.9 | soap Marble016 1.5 | quartz Marble021 1.8 | granite Granite002A 0.8| zellige Marble021 1.0 g
 pile Carpet012 0.6 g | loop Carpet014 0.6 g | sisal Carpet016 1.7 | shag curly_teddy_natural 0.35 g | boucle wool_boucle 0.31 g | linen rough_linen 0.27 g | velvet velour_velvet 0.28 g | leather fabric_leather_02 0.5 g
 teakdeck teak_veneer 1.0 | paver concrete_pavers 2.0 | weatherboard white_planks_clean 2.0 g | gravel Gravel023 1.5 | lawn Grass004 1.4 | shingle roof_slates_02 2.0 | schist rock_wall_10 2.5
 """

@@ -50,7 +50,26 @@ func stand(p: Piece, q: Vector2, rot: float, turn: bool) -> Dictionary:
 			var u: Vector2 = (e.b - e.a).normalized(); var n := Vector2(-u.y, u.x); var need := half(p.box, rot, n) + (0.012 if not rug else 0.0); var d := (q - e.a as Vector2).dot(n)
 			if d < need or (d < need + 0.10 and not rug): q += n * (need - d)
 	return {"pos": Vector3(q.x, s.y + (0.002 if rug else 0.0), q.y), "rot": rot, "room": s.id}
+## Kitchen runs click together: end to end on one wall, up against the run round the corner, and in line above the worktop
+func _meet(p: Piece, w: Dictionary, x: float, y: float) -> Vector2:
+	var half_w := Kitchen.total(p.it.get("units", p.info.set.units)) * 0.5; var tall: float = p.box.size.y; var lo := 0.0; var hi: float = w.len; var best := 0.16; var to := x
+	if p.it.key == "k_wall" and absf(y - 1.45) < 0.14: y = 1.45
+	for q: Piece in stage.pieces.values():
+		if q == p or q.info.get("kind") != "kitchen" or q.it.key == "k_island" or absf(q.position.y - w.a.y) > 2.7: continue
+		var r: Vector3 = q.position - w.a; var qh := Kitchen.total(q.it.units) * 0.5; var level: bool = y < r.y + q.box.end.y - 0.35 and r.y < y + tall - 0.35; var along: float = r.dot(w.u); var off: float = r.dot(w.n)
+		if q.transform.basis.z.dot(w.n) > 0.9 and absf(off) < 0.2: # the same wall
+			for e in [along + qh + half_w, along - qh - half_w, along - qh + half_w, along + qh - half_w] if not level else [along + qh + half_w, along - qh - half_w]: if absf(e - x) < best: best = absf(e - x); to = e
+			if level and absf(along - x) < qh + half_w - 0.02 and best >= 0.16: to = along + (qh + half_w) * (1.0 if x > along else -1.0); best = 0.1
+			if p.it.key == "k_wall" and q.it.key == "k_wall" and absf(r.y - y) < 0.12: y = r.y
+		elif level and absf(q.transform.basis.z.dot(w.u)) > 0.9 and off - qh < 0.35 and off + qh > 0.0: # round a corner
+			var deep: float = float(q.it.d) + 0.022
+			if along < w.len * 0.5: lo = maxf(lo, along + deep)
+			else: hi = minf(hi, along - deep)
+	if absf(lo + half_w - to) < 0.16: to = lo + half_w
+	elif absf(hi - half_w - to) < 0.16: to = hi - half_w
+	return Vector2(clampf(to, lo + half_w, maxf(lo + half_w, hi - half_w)), y)
 ## On a wall: w is the entry in shell.walls, at the point under the finger
 func hang(p: Piece, w: Dictionary, at: Vector3, floor_up: bool) -> Dictionary:
 	var x: float = clampf((at - w.a).dot(w.u), -p.box.position.x + 0.01, maxf(-p.box.position.x + 0.01, w.len - p.box.end.x - 0.01)); var y: float = 0.0 if floor_up else clampf(at.y - w.a.y, -p.box.position.y + 0.12, w.h - p.box.end.y - 0.03)
+	if p.info.get("kind") == "kitchen": var g := _meet(p, w, x, y); x = g.x; y = g.y
 	return {"pos": w.a + w.u * x + Vector3.UP * y + w.n * (0.001 - p.box.position.z if not floor_up else 0.001), "rot": atan2(w.n.x, w.n.z)}

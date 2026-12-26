@@ -62,7 +62,7 @@ func _room(st: Dictionary, r: Dictionary, y: float) -> void:
 		for q in e.holes: _opening(st, r, e, q, fr, t, trim, f)
 	put(trim, f.trim, "trim:" + r.id)
 	_block(Vector3((lo.x + hi.x) * 0.5, y - 0.1, (lo.y + hi.y) * 0.5), Vector3(hi.x - lo.x + 0.4, 0.2, hi.y - lo.y + 0.4))
-	var pr := ReflectionProbe.new(); pr.size = Vector3(hi.x - lo.x + 0.3, H + 0.3, hi.y - lo.y + 0.3); pr.position = Vector3((lo.x + hi.x) * 0.5, y + H * 0.5, (lo.y + hi.y) * 0.5); pr.origin_offset = Vector3(0, -H * 0.5 + 1.35, 0); pr.box_projection = true; pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.max_distance = 60000; pr.blend_distance = 0.0; pr.enable_shadows = false; pr.cull_mask = 0b10011; add_child(pr); probes.append(pr)
+	var pr := ReflectionProbe.new(); pr.size = Vector3(hi.x - lo.x + 0.3, H + 0.3, hi.y - lo.y + 0.3); pr.position = Vector3((lo.x + hi.x) * 0.5, y + H * 0.5, (lo.y + hi.y) * 0.5); pr.origin_offset = Vector3(0, -H * 0.5 + 1.35, 0); pr.box_projection = true; pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.max_distance = 60000; pr.blend_distance = 0.0; pr.enable_shadows = true; pr.cull_mask = 0b10011; add_child(pr); probes.append(pr)
 
 ## Panelling, and the rail between two finishes
 func _panelling(fin: Dictionary, cutat: float, fr: Transform3D, e: Dictionary, H: float, sk: float, f: Dictionary, key: String) -> void:

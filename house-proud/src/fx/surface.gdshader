@@ -48,5 +48,5 @@ void fragment() {
 	nm.x += rib; mat2 back = mat2(vec2(ct, st), vec2(-st, ct)); nm.xy = back * nm.xy; nm.z = sqrt(max(0.05, 1.0 - min(0.95, dot(nm.xy, nm.xy))));
 	vec3 n = normalize(TANGENT * nm.x + BINORMAL * nm.y + normalize(NORMAL) * nm.z); NORMAL = n; mat3 iv = mat3(INV_VIEW_MATRIX); vec3 wn = iv * n, V = iv * VIEW;
 	float ob = mix(1.0, bal, outside); ALBEDO = al * ob; ROUGHNESS = ro; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.25; SPECULAR = mix(0.5, 0.24, smoothstep(0.25, 0.6, ro)); /* the sky's blue must not lie over pale matt paint */ vec3 li = bake_light(normalize(wn0), wn); IRRADIANCE = vec4(li * expo, 1.0);
-	EMISSION = bake_shine(wn, V, ro, mix(vec3(0.04), al, metal)) * ao * expo * ob + vec3(0.95, 0.72, 0.35) * picked * 0.04;
+	EMISSION = bake_shine(wn, V, ro, mix(vec3(0.04), al, metal)) * mix(1.0, 0.3, max(metal, 1.0 - smoothstep(0.12, 0.2, ro))) /* glossy things mirror the room itself */ * ao * expo * ob + vec3(0.95, 0.72, 0.35) * picked * 0.04;
 }

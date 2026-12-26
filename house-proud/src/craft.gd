@@ -19,19 +19,25 @@ const INFO := {
 	"flush": {"name": "Flush disc", "kind": "light", "place": "ceil", "icon": "lamp-ceiling", "price": 190, "lum": 1700.0, "set": {"d": 0.4, "metal": "#b08d57"}, "lim": {"d": [0.2, 0.9]}},
 	"wall_updown": {"name": "Up and down wall light", "kind": "light", "place": "wall", "icon": "lamp", "price": 140, "lum": 380.0, "down": true, "set": {"metal": "#2a2826"}},
 	"wall_opal": {"name": "Opal wall light", "kind": "light", "place": "wall", "icon": "lamp", "price": 160, "lum": 550.0, "set": {"d": 0.16, "metal": "#b08d57"}, "lim": {"d": [0.1, 0.3]}},
-	"wall_pic": {"name": "Picture light", "kind": "light", "place": "wall", "icon": "lamp", "price": 120, "lum": 130.0, "down": true, "set": {"w": 0.4, "metal": "#b08d57"}, "lim": {"w": [0.2, 1.0]}}}
+	"wall_pic": {"name": "Picture light", "kind": "light", "place": "wall", "icon": "lamp", "price": 120, "lum": 130.0, "down": true, "set": {"w": 0.4, "metal": "#b08d57"}, "lim": {"w": [0.2, 1.0]}},
+	"k_base": {"name": "Cupboards and worktop", "kind": "kitchen", "place": "drop", "icon": "cooking-pot", "price": 1, "set": {"w": 2.4, "h": 0.9, "d": 0.6, "units": [{"k": "doors", "w": 0.6}, {"k": "sink", "w": 0.6}, {"k": "dish_in", "w": 0.6}, {"k": "drawers", "w": 0.6}], "front": "shaker", "knob": "bar", "metal": "#b08d57", "fin": {"f": "satin", "c": "#ebe6db"}, "top": {"f": "top_calacatta"}, "th": 0.03, "splash": {"f": "top_calacatta"}, "sh": 0.55, "tap": "#b08d57", "tapk": "arc", "app": "steel"}, "lim": {"w": [0.3, 6.5], "h": [0.8, 1.0], "d": [0.35, 0.8], "th": [0.012, 0.1], "sh": [0.0, 1.8]}},
+	"k_island": {"name": "Island", "kind": "kitchen", "place": "floor", "icon": "cooking-pot", "price": 1, "set": {"w": 2.4, "h": 0.9, "d": 0.6, "over": 0.3, "falls": true, "units": [{"k": "drawers", "w": 0.8}, {"k": "doors", "w": 0.8}, {"k": "drawers", "w": 0.8}], "front": "shaker", "knob": "bar", "metal": "#b08d57", "fin": {"f": "satin", "c": "#ebe6db"}, "top": {"f": "top_calacatta"}, "th": 0.04, "tap": "#b08d57", "tapk": "arc", "app": "steel"}, "lim": {"w": [0.8, 4.0], "h": [0.8, 1.05], "d": [0.45, 1.1], "over": [0.02, 0.5], "th": [0.012, 0.1]}},
+	"k_tall": {"name": "Tall units", "kind": "kitchen", "place": "drop", "icon": "refrigerator", "price": 1, "set": {"w": 1.54, "h": 2.35, "d": 0.6, "units": [{"k": "fridge", "w": 0.94}, {"k": "tower", "w": 0.6}], "front": "shaker", "knob": "bar", "metal": "#b08d57", "fin": {"f": "satin", "c": "#ebe6db"}, "app": "steel"}, "lim": {"w": [0.6, 5.0], "h": [1.95, 2.75], "d": [0.5, 0.75]}},
+	"k_wall": {"name": "Wall units", "kind": "kitchen", "place": "wall", "icon": "panels-top-left", "price": 1, "lum": 150.0, "down": true, "set": {"w": 2.4, "h": 0.9, "d": 0.34, "units": [{"k": "doors", "w": 0.8}, {"k": "hood", "w": 0.8}, {"k": "doors", "w": 0.8}], "led": true, "front": "shaker", "knob": "bar", "metal": "#b08d57", "fin": {"f": "satin", "c": "#ebe6db"}, "app": "steel"}, "lim": {"w": [0.3, 6.5], "h": [0.3, 1.3], "d": [0.25, 0.45]}}}
 const FRONTS := {"flat": "Plain", "shaker": "Shaker", "groove": "Grooved", "slat": "Slatted"}
 const LAYS := {"doors": "Doors", "drawers": "Drawers", "mixed": "Both", "open": "Open"}
 const KNOBS := {"none": "None", "bar": "Bars", "knob": "Knobs", "lip": "Edge pulls"}
 static func price(it: Dictionary) -> float: # what one costs at its size, in New Zealand dollars
 	var i: Dictionary = INFO[it.key]; var s: Dictionary = i.set
+	if i.kind == "kitchen": return Kitchen.price(it.merged(s))
 	if i.has("lum"): return i.price * maxi(1, bulbs(it).size()) if it.key in ["downlight", "pend_opal"] else i.price * lerpf(0.5, 1.0, minf(3.0, it.get("w", 1.0) / s.get("w", 1.0)))
 	return i.price * maxf(0.3, float(it.get("w", 1.0))) * (0.4 + 0.6 * float(it.get("h", 1.0)) / float(s.get("h", 1.0)))
 static func same(a: Dictionary, b: Dictionary) -> bool: # nothing that needs building again
 	for k in INFO[b.key].set.keys() + ["key", "rod"]: if JSON.stringify(a.get(k)) != JSON.stringify(b.get(k)): return false
 	return true
-static func make(it: Dictionary) -> Array:
+static func make(it: Dictionary, holes := []) -> Array:
 	it = it.merged(INFO[it.key].set)
+	if INFO[it.key].kind == "kitchen": return Kitchen.make(it, holes)
 	if INFO[it.key].has("lum"): return _fitting(it)
 	match it.key:
 		"curtain", "sheer": return _curtain(it)
@@ -145,6 +151,7 @@ static func _spread(w: float, every: float, least := 1) -> Array: # places along
 static func bulbs(it: Dictionary) -> Array:
 	if not INFO[it.key].has("lum"): return []
 	it = it.merged(INFO[it.key].set); var o := []
+	if it.key == "k_wall": return Kitchen.bulbs(it)
 	match it.key:
 		"downlight": for x in _spread(it.w, 1.15): for z in _spread(it.d, 1.15): o.append({"p": [x, -0.014, z], "r": 0.03, "cone": 0.42, "clear": 0.0})
 		"track": for x in _spread(it.w - 0.2, 0.42, 2): o.append({"p": [x, -0.155, 0.068], "r": 0.022, "dir": [0, -0.86, 0.51], "cone": 0.72, "clear": 0.0})

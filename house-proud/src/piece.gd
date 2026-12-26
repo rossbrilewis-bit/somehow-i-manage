@@ -1,12 +1,16 @@
 class_name Piece extends Node3D
 ## One piece of furniture in the room: its pictures, its place in the light tracer, its lamp.
-var stage: Node; var it: Dictionary; var was: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var mirror: Mirror; var solid: StaticBody3D; static var traced := {}
+var stage: Node; var it: Dictionary; var was: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var mirror: Mirror; var solid: StaticBody3D; var cuts := []; static var traced := {}
 const TEMPS := {"warm": 2700.0, "soft": 3000.0, "neutral": 4000.0, "cool": 5500.0}
 
 func make(s: Node, item: Dictionary) -> void:
 	stage = s; it = item; was = item.duplicate(true); info = Cat.items.get(it.key, Craft.INFO.get(it.key, {})); var rig: Rig = stage.rig
 	if Craft.INFO.has(it.key): # made to measure: curtains, panels
-		for q in Craft.make(it): var mi := MeshInstance3D.new(); mi.mesh = q.mesh; mi.material_override = q.mat; add_child(mi); nodes.append(mi); q.id = rig.add_mesh(q.surf); insts.append(rig.add(mi, q.id, Transform3D.IDENTITY)); mi.set_meta("own", q.id); box = box.merge(mi.mesh.get_aabb()) if nodes.size() > 1 else mi.mesh.get_aabb()
+		cuts = Kitchen.holes(stage.shell, it)
+		for q in Craft.make(it, cuts):
+			var mi := MeshInstance3D.new(); mi.mesh = q.mesh; mi.material_override = q.mat; add_child(mi)
+			if q.has("see"): mi.layers = 4; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; continue # glass: light goes through it
+			nodes.append(mi); q.id = rig.add_mesh(q.surf); insts.append(rig.add(mi, q.id, Transform3D.IDENTITY)); mi.set_meta("own", q.id); box = box.merge(mi.mesh.get_aabb()) if nodes.size() > 1 else mi.mesh.get_aabb()
 		bulbs = Craft.bulbs(it)
 	else:
 		var m: Dictionary = Cat.model(it.key); var lo: Array = m.head.lo; var hi: Array = m.head.hi; box = AABB(Vector3(lo[0], lo[1], lo[2]), Vector3(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])); bulbs = m.head.bulbs
@@ -17,7 +21,7 @@ func make(s: Node, item: Dictionary) -> void:
 			insts.append(rig.add(mi, traced[id], Transform3D.IDENTITY))
 	if info.get("kind", "") == "mirror": mirror = Mirror.new(); add_child(mirror); mirror.make(self)
 	place(); paint(); solid = StaticBody3D.new(); add_child(solid)
-	if (info.get("place", "") == "floor" or info.get("kind", "") == "joinery" and info.place == "drop") and info.get("kind", "") not in ["rug"]: var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = box.size * Vector3(0.92, 1, 0.92); c.shape = b; c.position = box.get_center(); solid.add_child(c)
+	if (info.get("place", "") == "floor" or info.get("kind", "") in ["joinery", "kitchen"] and info.place == "drop") and info.get("kind", "") not in ["rug"]: var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = box.size * Vector3(0.92, 1, 0.92); c.shape = b; c.position = box.get_center(); solid.add_child(c)
 	for n in nodes: n.set_meta("piece", self)
 
 func place() -> void:

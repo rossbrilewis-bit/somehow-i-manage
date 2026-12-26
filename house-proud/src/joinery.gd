@@ -68,7 +68,7 @@ static func leaf(b: Buf, fr: Transform3D, r: Rect2, z0: float, z1: float, cells:
 	for c: Rect2 in cells:
 		var w := PackedFloat32Array([0, c.size.x]); var h := PackedFloat32Array([0, c.size.y]); var k := PackedFloat32Array([0, d]); var a := c.position; var e := c.end
 		b.sheet(P.call(a.x, a.y, z1), -Z, Y, k, h); b.sheet(P.call(e.x, a.y, z1 - d), Z, Y, k, h); b.sheet(P.call(a.x, a.y, z1), X, -Z, w, k); b.sheet(P.call(a.x, e.y, z1 - d), X, Z, w, k)
-		if not through: b.sheet(P.call(a.x, a.y, z1 - d), X, Y, Buf.lines(0, c.size.x, [], most), Buf.lines(0, c.size.y, [], most))
+		if not through: b.sheet(P.call(a.x, a.y, z1 - d), X, Y, Buf.lines(0, c.size.x, [], most, 0.008), Buf.lines(0, c.size.y, [], most, 0.008))
 static func cells(r: Rect2, side: float, top: float, bottom: float, nx: int, ny: int, mid: float) -> Array:
 	var o := []; var i0 := Rect2(r.position + Vector2(side, bottom), r.size - Vector2(side * 2, top + bottom)); var w := (i0.size.x - mid * (nx - 1)) / nx; var h := (i0.size.y - mid * (ny - 1)) / ny
 	if w < 0.02 or h < 0.02: return o

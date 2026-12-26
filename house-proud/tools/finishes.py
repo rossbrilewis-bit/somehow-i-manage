@@ -63,6 +63,21 @@ v_walnut | Walnut | j | walnut | mc ad cl mo | 340 | 0 | rough=.9 veneer tint=#f
 v_ash | Ash | j | ash | sc mi | 240 | 0 | rough=1 veneer
 v_smoked | Smoked oak | j | smoked | mo ad in cl | 300 | 0 | rough=1 veneer
 v_black | Black oak | j | blackoak | mo ad in ab | 310 | 0 | rough=1 veneer
+top_calacatta | Calacatta marble | c | calacatta | ad co mo cl | 980 | 0 | rough=.32
+top_viola | Viola marble | c | viola | ad ab co | 1150 | 0 | rough=.32
+top_marble | Soft white marble | c | marble | co cl cs | 760 | 0 | rough=.35
+top_cream | Cream marble | c | cream | cl cs | 690 | 0 | rough=.35
+top_noir | Black marble | c | noir | ad mo | 880 | 0 | rough=.28
+top_verde | Forest green marble | c | verde | ad ab co | 960 | 0 | rough=.28
+top_soap | Soapstone | c | soap | in cl mo | 720 | 0 | rough=.75
+top_quartz | White quartz | c | quartz | mi mo sc co | 540 | 0 | rough=.4
+top_granite | Speckled granite | c | granite | cl cs | 480 | 0 | rough=.35
+top_travertine | Honed travertine | c | travertine | co mi cs | 640 | 0 | rough=.75
+top_engineered | Engineered stone, any colour | c | paint | mi mo sc co | 430 | 0 | rough=.42 bump=.05 own
+top_oak | Oak butcher block | c | oak | sc cs cl co | 390 | 1 | piece=.042,.7 gap=.0004 bevel=.0004 vary=.13 joint=#5b3d22 rough=.8 turn=90
+top_walnut | Walnut butcher block | c | walnut | mc cl ad | 460 | 1 | piece=.042,.7 gap=.0004 bevel=.0004 vary=.13 joint=#2b1a10 rough=.75 tint=#fcc488 turn=90
+top_steel | Stainless steel | c | paint | in mo | 620 | 0 | rough=.42 bump=.12 metal=1 tint=#76767a
+glaze | Gloss | m | paint | mo | 0 | 0 | rough=.09 bump=0 own
 metal | Metal | m | paint | mo | 0 | 0 | rough=.42 bump=0 metal=1 own
 weatherboard | Painted weatherboard | x | weatherboard | cs cl sc | 140 | 8 | piece=.18,3 gap=.005 bevel=.012 turn=90 vary=0 rough=.7 own joint=self
 cedar | Black-stained cedar | x | smoked | mo mi co in | 210 | 8 | piece=.14,3 gap=.006 bevel=.003 rough=1 tint=#4a4542 joint=#050505

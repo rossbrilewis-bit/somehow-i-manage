@@ -15,6 +15,11 @@ static func starter(style := "co") -> Dictionary:
 	h.exterior = {"wall": {"f": "cedar"}, "roof": "flat", "eave": 0.9, "deck": {"f": "deck"}}
 	return h
 
+## A kitchen and dining room: a window for the sink to look out of, and a slider to the deck
+static func kitchen() -> Dictionary:
+	var h := starter(); var st: Dictionary = h.storeys[0]; var r: Dictionary = st.rooms[0]; h.name = "Fernhill Kitchen"; r.id = "kitchen"; r.kind = "kitchen"; r.name = "Kitchen and dining"; r.finish.walls.all = {"f": "paint", "c": "#ece6d8"}; r.finish.floor = {"f": "ashboard"}
+	st.openings = [{"id": "w1", "wall": "front", "at": 2.45, "w": 3.6, "h": 2.4, "sill": 0.0, "type": "slider", "bars": 3, "frame": "#1f1f1f"}, {"id": "w3", "wall": "front", "at": 5.9, "w": 1.4, "h": 1.25, "sill": 1.02, "type": "picture", "bars": 1, "gx": 1, "gy": 1, "frame": "#1f1f1f"}, {"id": "w2", "wall": "left", "at": 3.6, "w": 2.6, "h": 2.4, "sill": 0.0, "type": "slider", "bars": 2, "frame": "#1f1f1f"}, {"id": "d1", "wall": "back", "at": 5.5, "w": 0.86, "h": 2.05, "sill": 0.0, "type": "door", "model": "shaker", "swing": 1, "frame": "#f2f0ea"}]
+	h.camera = {"x": 1.3, "y": 0.95, "z": -0.6, "yaw": deg_to_rad(-50), "pitch": deg_to_rad(-8), "dist": 4.3}; return h
 static func corner(st: Dictionary, id: String) -> Vector2: var c: Array = st.corners[id]; return Vector2(c[0], c[1])
 static func wall(st: Dictionary, id: String) -> Dictionary:
 	for w in st.walls: if w.id == id: return w

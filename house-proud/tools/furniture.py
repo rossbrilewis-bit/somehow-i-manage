@@ -118,20 +118,26 @@ def make(e):
         S = [(s[0], s[1], s[2] + [-cx, h * .86 - foot[:, 1].min() - .01, -cz], *s[3:]) for s in S] + [(pg, s[0], (s[1] - [mid[0], a[1], mid[2]]) * f, *s[2:]) for s in Q]
         t = np.linspace(0, 2 * np.pi, 25)[:-1]; r = float(w) * .44; P = np.concatenate([[[0, h * .87, 0]], np.stack([np.cos(t) * r, np.full(24, h * .86), np.sin(t) * r], 1)]); S.append((None, 0, P, np.tile([0., 1, 0], (25, 1)), (P[:, [0, 2]] * 4).astype(np.float32), np.array([[0, (i + 1) % 24 + 1, i + 1] for i in range(24)])))
     S = [(s[0], s[1], *s[2:]) for s in S]
+    if "keep" in o: # only the part between two places across its width
+        q = np.concatenate([s[2] for s in S]); a_, b_ = q[:, 0].min(), np.ptp(q[:, 0]); x0_, x1_ = map(float, o["keep"].split("-")); S = [(*s[:5], s[5][((s[2][s[5]][:, :, 0].mean(1) - a_) / b_ >= x0_) & ((s[2][s[5]][:, :, 0].mean(1) - a_) / b_ <= x1_)], *s[6:]) for s in S]
+        S = [(*s[:2], *[v[np.unique(s[5])] for v in s[2:5]], np.searchsorted(np.unique(s[5]), s[5]), *s[6:]) for s in S if len(s[5])]
+    if "cord" in o: # a shorter cord. cord=bottom-top-metres: the bare part of the cord, as shares of the height, and how much to take out of it
+        q = np.concatenate([s[2] for s in S]); a_, b_ = q[:, 1].min(), np.ptp(q[:, 1]); x0_, x1_, cut_ = map(float, o["cord"].split("-")); k_ = .01 if b_ > 20 else 1.
+        for s in S: t_ = np.clip(((s[2][:, 1] - a_) / b_ - x0_) / (x1_ - x0_), 0, 1); s[2][:, 1] -= t_ * cut_ / k_
     os.makedirs(OUT, exist_ok=True); allp = np.concatenate([s[2] for s in S])
     ang = np.radians(float(o.get("turn", 0))); R = np.array([[np.cos(ang), 0, np.sin(ang)], [0, 1, 0], [-np.sin(ang), 0, np.cos(ang)]]); allp = allp @ R.T; lo, hi = allp.min(0), allp.max(0); k = 1.0
     if hi.max() - lo.min() > 20: k = .01
     if "h" in o: k = float(o["h"]) / (hi[1] - lo[1])
     if "w" in o: k = float(o["w"]) / (hi[0] - lo[0])
     c = (lo + hi) / 2; off = {"ceil": [c[0], hi[1], c[2]], "wall": [c[0], c[1], lo[2]]}.get(e["place"], [c[0], lo[1], c[2]]); big = e["place"] in ("floor", "rug") and (hi - lo).max() * k > .9
-    tot = sum(len(s[5]) for s in S); foliage = e["kind"] == "plant"; cap = 26000 if foliage else 22000 if big else 9000; surf = []; blob = b""; raw = {}
+    tot = sum(len(s[5]) for s in S); foliage = e["kind"] == "plant"; cap = 26000 if foliage else 22000 if big else int(o.get("cap", 9000)); surf = []; blob = b""; raw = {}
     def put(a):
         nonlocal blob; blob += b'\0' * (-len(blob) % 8); at = len(blob); blob += a.tobytes(); return at
     size = (hi - lo) * k; H = size[1]
     for n, (g, m, P, N, U, I) in enumerate(S):
         P = (P @ R.T - off) * k; N = N @ R.T; mat = g.j["materials"][m] if g and g.j.get("materials") else {} if g else dict(pbrMetallicRoughness=dict(baseColorFactor=[.035, .022, .014, 1], roughnessFactor=1, metallicFactor=0)); pb = mat.get("pbrMetallicRoughness", {}); cut = mat.get("alphaMode") in ("MASK", "BLEND")
         P, N, U, I = weld(P, N, U, I); want = max(200, cap * len(I) / tot)
-        if len(I) > want: I = simplify(P, I, want, .02 if foliage else .004)
+        if len(I) > want: I = simplify(P, I, want, .02 if foliage else float(o.get("err", .004)))
         used = np.unique(I); mp = np.full(len(P), -1); mp[used] = np.arange(len(used)); P, N, U, I = P[used], N[used], U[used], mp[I]
         area = .5 * np.linalg.norm(np.cross(P[I[:, 1]] - P[I[:, 0]], P[I[:, 2]] - P[I[:, 0]]), axis=1).sum(); L = .3 if foliage else max(.045 if not big else .07, np.sqrt(area / (9000 if e["kind"] == "sofa" else 4500))); P, N, U, I = split(P, N, U, I, L)
         # pictures
@@ -167,7 +173,7 @@ def make(e):
         if foliage and al is not None: trans[:] = .45; 
         elif foliage and col[:, 1].mean() > col[:, 0].mean() * 1.05: trans[:] = 0
         lods = []; full = I; cnt = len(I)
-        for q, er in ((.35, .015), (.1, .05)):
+        for q, er in ((.35, .015), (.1, .05)) if "err" not in o else ((.6, .0016),):
             if cnt * q > 150:
                 s = simplify(P, full, cnt * q, er)
                 if len(s) < cnt * .8: lods.append((float(er * size.max() * .5), s))
