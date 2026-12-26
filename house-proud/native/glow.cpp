@@ -155,7 +155,7 @@ void Glow::_bind_methods() {
 #define B(n, ...) ClassDB::bind_method(D_METHOD(#n, ##__VA_ARGS__), &Glow::n)
 	B(read_model, "b", "surf", "start"); B(stop); B(clear); B(add_mesh, "p", "n", "uv", "idx", "col"); B(set_mesh, "id", "p", "n", "uv", "idx", "col"); B(free_mesh, "id"); B(add_inst, "mesh", "xf", "bake"); B(free_inst, "id"); B(move_inst, "id", "xf"); B(look_inst, "id", "tint", "glass", "shown", "mat"); B(inst_at, "id");
 	B(set_env, "rgb", "w", "h", "k"); B(set_sun, "dir", "c", "k", "r"); B(set_lamps, "a"); B(set_portals, "a"); B(add_tex, "im"); B(set_mat, "id", "d"); B(bake, "passes", "rays", "warm"); B(is_busy); B(take); B(pass_count); B(pass_ms); B(light_bytes, "day", "lamp"); B(dir_bytes, "day", "lamp"); B(rows); B(count);
-	B(ray, "o", "d", "far", "skip"); B(probe, "p", "day", "lamp", "rays"); B(view_light, "cam", "fov", "aspect", "day", "lamp", "rays"); B(photo, "cam", "fov", "w", "h", "spp", "day", "lamp"); B(view_tint, "cam", "fov", "aspect", "day", "lamp", "rays"); B(photo_busy); B(photo_done); B(photo_image, "exposure", "outside"); B(set_threads, "n");
+	B(ray, "o", "d", "far", "skip"); B(probe, "p", "day", "lamp", "rays"); B(view_light, "cam", "fov", "aspect", "day", "lamp", "rays"); B(photo, "cam", "fov", "w", "h", "spp", "day", "lamp"); B(view_tint, "cam", "fov", "aspect", "day", "lamp", "rays"); B(photo_busy); B(photo_done); B(photo_image, "exposure", "outside"); B(set_threads, "n"); ClassDB::bind_static_method("Glow", D_METHOD("grab", "im"), &Glow::grab);
 }
 
 // Unpacks a furniture file made by tools/furniture.py: [positions, normals, tangents, uvs, colours for bounced light, extras, triangles] for each surface.

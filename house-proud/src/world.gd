@@ -13,9 +13,9 @@ var place := ""; var info := {}; var tod := "day"; var face := 0.0; var env := E
 func _init() -> void:
 	sky_mat.shader = load("res://src/fx/sky.gdshader"); var s := Sky.new(); s.sky_material = sky_mat; s.radiance_size = Sky.RADIANCE_SIZE_256; s.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_agx_white = 12.0; env.tonemap_agx_contrast = 1.18; env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_strength = 1.0; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.6; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	env.adjustment_enabled = true; env.adjustment_saturation = 1.08
-	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_split_1 = 0.36; sun.directional_shadow_blend_splits = true; sun.directional_shadow_max_distance = 13.0; sun.shadow_blur = 1.3; sun.shadow_bias = 0.02; sun.shadow_normal_bias = 0.6; sun.light_angular_distance = 0.0; sun.directional_shadow_fade_start = 0.95; sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(sun)
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_agx_white = 12.0; env.tonemap_agx_contrast = 1.8; env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_strength = 1.0; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.6; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
+	env.adjustment_enabled = true; env.adjustment_saturation = 1.02
+	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_split_1 = 0.36; sun.directional_shadow_blend_splits = true; sun.directional_shadow_max_distance = 13.0; sun.shadow_blur = 1.3; sun.shadow_bias = 0.02; sun.shadow_normal_bias = 1.5; sun.light_angular_distance = 0.0; sun.directional_shadow_fade_start = 0.95; sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(sun)
 
 func open(name: String) -> void:
 	if name == place: return
@@ -24,8 +24,19 @@ func open(name: String) -> void:
 	for r in info.rings.size():
 		var m: Dictionary = Cat.model("%s_%d" % [name, r], "land"); var mi := MeshInstance3D.new(); mi.mesh = m.mesh[0]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 2; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/land.gdshader"); var p := "res://assets/land/%s_%d" % [name, r]
 		q.set_shader_parameter("ta", Cat.pic(p + "_a.webp")); q.set_shader_parameter("tn", Cat.pic(p + "_n.webp")); q.set_shader_parameter("ts", Cat.pic(p + "_s.png")); q.set_shader_parameter("snow_line", info.snow); mi.material_override = q; lands.append(q); turn.add_child(mi)
+		if r == 0: q.set_shader_parameter("near_k", 1.0); q.set_shader_parameter("turf", Cat.pic("res://assets/surf/grass_a.webp")); q.set_shader_parameter("lawn", Cat.pic("res://assets/surf/lawn_a.webp")); garden = Garden.new(); garden.survey(mi.mesh, face); add_child(garden)
 	if info.has("water"):
 		var w := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(90000, 90000); pm.subdivide_width = 40; pm.subdivide_depth = 40; w.mesh = pm; w.position.y = info.water; w.layers = 2; w.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; water = ShaderMaterial.new(); water.shader = load("res://src/fx/water.gdshader"); w.material_override = water; turn.add_child(w)
+
+var garden: Garden
+var green := []
+func light_green(dir: Vector3, c: Vector3, sc: Vector3) -> void:
+	green = [dir, c, sc]
+	if garden: for m in garden.mats: m.set_shader_parameter("sun_dir", dir); m.set_shader_parameter("sun_col", c); m.set_shader_parameter("sky_col", sc)
+func plant(lo: Vector2, hi: Vector2, deck: float) -> void:
+	if not garden: return
+	garden.plant(lo, hi, deck); expose(lens, out_k)
+	if green: light_green(green[0], green[1], green[2])
 
 func sun_dir(t: String) -> Vector3: # towards the sun, in the house's own directions
 	var a: Array = info.sun[t]; var az := deg_to_rad(a[0]) - face; var el := deg_to_rad(a[1]); return Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
@@ -35,6 +46,7 @@ func at(t: String) -> void:
 	sky_mat.set_shader_parameter("pic", pic); sky_mat.set_shader_parameter("sun_az", deg_to_rad(info.sun[t][0]) - face); sky_mat.set_shader_parameter("low", hor / d.sky * 0.6)
 	sun.look_at_from_position(dir * 10.0, Vector3.ZERO, Vector3.UP); sun_c = d.c
 	var c := Vector3(d.c.r, d.c.g, d.c.b) * float(d.sun); var sc := Vector3(h.sky[0], h.sky[1], h.sky[2]) * float(d.sky); var hz := Color(d.haze); var hl := hz.srgb_to_linear(); var hv := Vector3(hl.r, hl.g, hl.b); hv *= maxf(0.0001, hor.dot(Vector3(0.21, 0.72, 0.07))) / hv.dot(Vector3(0.21, 0.72, 0.07)) * 0.8
+	light_green(dir, c, sc)
 	for m in lands + ([water] if water else []): m.set_shader_parameter("tod", d.reach); m.set_shader_parameter("sun_dir", dir); m.set_shader_parameter("sun_col", c); m.set_shader_parameter("sky_col", sc); m.set_shader_parameter("haze", hv); m.set_shader_parameter("haze_far", d.far)
 	if water: var e := "res://assets/land/%s_env_%s.hdr" % [place, t]; if ResourceLoader.exists(e): water.set_shader_parameter("env", load(e)); water.set_shader_parameter("turn", 0.0)
 	expose(lens, out_k)

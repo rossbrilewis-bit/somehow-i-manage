@@ -7,5 +7,5 @@ func _ready() -> void:
 		w.at(t); w.expose({"morning": 0.8, "day": 0.45, "evening": 0.9, "night": 30.0}[t], 1.0)
 		for y in a[3].split(","):
 			c.rotation_degrees = Vector3(float(a[4]), float(y), 0); c.fov = float(a[5]); for i in 6: await get_tree().process_frame
-			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("%s_%s_%s.png" % [a[2], t, y])
+			await RenderingServer.frame_post_draw; Glow.grab(get_viewport().get_texture().get_image()).save_png("%s_%s_%s.png" % [a[2], t, y])
 	get_tree().quit()

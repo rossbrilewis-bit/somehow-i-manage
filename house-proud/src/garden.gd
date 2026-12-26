@@ -1,0 +1,115 @@
+class_name Garden extends Node3D
+## What grows round the house: harakeke, red tussock, cabbage trees, beeches and long grass, all made here from bent strips.
+## None of it stands in the way of the view, which is towards -z.
+const N := 72; var ground := PackedFloat32Array(); var mats: Array[ShaderMaterial] = []; var rng := RandomNumberGenerator.new()
+
+## The height of the land on a grid one metre apart, from its own triangles
+func survey(mesh: Mesh, face: float) -> void:
+	ground.resize((N * 2 + 1) * (N * 2 + 1)); ground.fill(-1e4); var a := mesh.surface_get_arrays(0); var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var b := Basis(Vector3.UP, face); var far := float(N * 2)
+	for t in range(0, ix.size(), 3):
+		var q := p[ix[t]]
+		if absf(q.x) > far or absf(q.z) > far: continue
+		var A := b * q; var B := b * p[ix[t + 1]]; var C := b * p[ix[t + 2]]; var x0 := maxi(-N, ceili(minf(A.x, minf(B.x, C.x)))); var x1 := mini(N, floori(maxf(A.x, maxf(B.x, C.x)))); var z0 := maxi(-N, ceili(minf(A.z, minf(B.z, C.z)))); var z1 := mini(N, floori(maxf(A.z, maxf(B.z, C.z)))); var d := (B.z - C.z) * (A.x - C.x) + (C.x - B.x) * (A.z - C.z)
+		if absf(d) < 1e-6: continue
+		for z in range(z0, z1 + 1):
+			for x in range(x0, x1 + 1):
+				var u := ((B.z - C.z) * (x - C.x) + (C.x - B.x) * (z - C.z)) / d; var v := ((C.z - A.z) * (x - C.x) + (A.x - C.x) * (z - C.z)) / d
+				if u >= -0.001 and v >= -0.001 and u + v <= 1.001: ground[(z + N) * (N * 2 + 1) + x + N] = u * A.y + v * B.y + (1.0 - u - v) * C.y
+func up(x: float, z: float) -> float:
+	var i := clampi(floori(x), -N, N - 1); var k := clampi(floori(z), -N, N - 1); var u := x - i; var v := z - k; var w := N * 2 + 1; var at := (k + N) * w + i + N
+	return lerpf(lerpf(ground[at], ground[at + 1], u), lerpf(ground[at + w], ground[at + w + 1], u), v)
+
+class Strips: # collects bent leaves into one mesh
+	var P := PackedVector3Array(); var M := PackedVector3Array(); var C := PackedColorArray(); var U := PackedVector2Array(); var I := PackedInt32Array()
+	func leaf(at: Vector3, dir: Vector3, long: float, wide: float, droop: float, segs: int, col: Color, tip: Color, dark := 0.35, fold := 0.0) -> void:
+		var d := dir.normalized(); var side := d.cross(Vector3.UP); side = side.normalized() if side.length() > 0.05 else Vector3.RIGHT.rotated(Vector3.UP, at.x * 91.7); var p := at; var b := P.size()
+		for i in segs + 1:
+			var k := float(i) / segs; var w := wide * 0.5 * (1.0 - pow(k, 3.0)) * (0.55 + 0.45 * minf(1.0, k * 4.0)); var n := side.cross(d).normalized(); var c := col.lerp(tip, k * k); c.a = lerpf(dark, 1.0, minf(1.0, k * 1.6))
+			P.append(p - side * w); P.append(p + side * w); M.append((n - side * fold).normalized()); M.append((n + side * fold).normalized()); C.append(c); C.append(c); U.append(Vector2(0, k)); U.append(Vector2(1, k))
+			if i < segs: I.append_array([b, b + 1, b + 2, b + 1, b + 3, b + 2]); b += 2
+			p += d * long / segs; d = (d + Vector3.DOWN * droop * (0.4 + 1.6 * k) / segs).normalized()
+	func tube(a: Vector3, b: Vector3, r0: float, r1: float, col: Color, dark := 0.8) -> void:
+		var d := (b - a).normalized(); var x := d.cross(Vector3.RIGHT if absf(d.x) < 0.8 else Vector3.UP).normalized(); var z := x.cross(d); var o := P.size()
+		for i in 8: var g := TAU * i / 7.0; var n := x * cos(g) + z * sin(g); P.append(a + n * r0); P.append(b + n * r1); M.append(n); M.append(n); var c := col; c.a = dark; C.append(c); C.append(c); U.append(Vector2(-1, 0)); U.append(Vector2(-1, 1))
+		for i in 7: var q := o + i * 2; I.append_array([q, q + 1, q + 2, q + 1, q + 3, q + 2])
+	func card(at: Vector3, n: Vector3, r: float, soft: Vector3, col: Color, spin: float) -> void: # a square with a twig of leaves drawn on it
+		var x := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized().rotated(n, spin); var y := n.cross(x); var o := P.size()
+		for q in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]: P.append(at + (x * q.x + y * q.y) * r); M.append(soft); C.append(col); U.append(Vector2(2.0 + (q.x + 1) * 0.5, (q.y + 1) * 0.5))
+		I.append_array([o, o + 1, o + 2, o + 1, o + 3, o + 2])
+	func mesh() -> ArrayMesh: var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = P; a[Mesh.ARRAY_NORMAL] = M; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
+
+func _r(a: float, b: float) -> float: return rng.randf_range(a, b)
+func flax() -> ArrayMesh:
+	var s := Strips.new()
+	for i in 64:
+		var g := _r(0, TAU); var lean := pow(rng.randf(), 0.8) * 0.75; var d := Vector3(cos(g) * lean, 1.0, sin(g) * lean); var c := Color(0.13, 0.17, 0.07).lerp(Color(0.22, 0.25, 0.10), rng.randf())
+		if rng.randf() < 0.12: c = Color(0.36, 0.29, 0.15)
+		s.leaf(Vector3(cos(g), 0, sin(g)) * _r(0.02, 0.22), d, _r(1.1, 1.9), _r(0.055, 0.085), _r(0.5, 2.0) * (0.4 + lean), 6, c, c.lerp(Color(0.42, 0.33, 0.16), 0.3), 0.18, 0.5)
+	for i in 2:
+		var g := _r(0, TAU); var top := Vector3(cos(g) * 0.35, _r(2.1, 2.6), sin(g) * 0.35); s.tube(Vector3.ZERO, top, 0.014, 0.008, Color(0.10, 0.06, 0.04))
+		for k in 7: s.leaf(top - top.normalized() * k * 0.12, Vector3(_r(-1, 1), 0.7, _r(-1, 1)), 0.12, 0.035, 0.0, 2, Color(0.20, 0.07, 0.04), Color(0.30, 0.10, 0.05), 0.8)
+	return s.mesh()
+func tussock() -> ArrayMesh:
+	var s := Strips.new()
+	for i in 150: var g := _r(0, TAU); var lean := pow(rng.randf(), 0.6) * 1.0; var c := Color(0.36, 0.23, 0.10).lerp(Color(0.52, 0.40, 0.20), rng.randf()); s.leaf(Vector3(cos(g), 0, sin(g)) * _r(0, 0.10), Vector3(cos(g) * lean, 1.0, sin(g) * lean), _r(0.45, 0.85), 0.011, _r(1.2, 2.6), 4, c.darkened(0.25), c.lightened(0.15), 0.15)
+	return s.mesh()
+func tuft() -> ArrayMesh:
+	var s := Strips.new()
+	for i in 34: var g := _r(0, TAU); var q := Vector3(_r(-0.32, 0.32), 0, _r(-0.32, 0.32)); var c := Color(0.17, 0.24, 0.07).lerp(Color(0.38, 0.36, 0.15), pow(rng.randf(), 1.5)); s.leaf(q, Vector3(cos(g) * 0.45, 1.0, sin(g) * 0.45), _r(0.10, 0.30), 0.010, _r(0.6, 1.8), 2, c, c.lightened(0.12), 0.35)
+	return s.mesh()
+func cabbage(tall: float) -> ArrayMesh: # ti kouka
+	var s := Strips.new(); var bark := Color(0.23, 0.19, 0.15); var fork := Vector3(0.05, tall * 0.62, 0.03); s.tube(Vector3.DOWN * 0.3, fork, 0.13, 0.10, bark, 0.8); var heads := []
+	for i in 5: var g := TAU * i / 5.0 + _r(-0.3, 0.3); var e := fork + Vector3(cos(g) * _r(0.35, 0.8), tall * _r(0.24, 0.42), sin(g) * _r(0.35, 0.8)); s.tube(fork, e, 0.075, 0.055, bark, 0.7); heads.append(e)
+	for e in heads:
+		for i in 110:
+			var g := _r(0, TAU); var h := _r(-0.75, 1.0); var d := Vector3(cos(g) * sqrt(1.0 - h * h * 0.98), h, sin(g) * sqrt(1.0 - h * h * 0.98)); var c := Color(0.15, 0.20, 0.07).lerp(Color(0.27, 0.31, 0.12), rng.randf())
+			if h < -0.4: c = Color(0.40, 0.31, 0.19)
+			s.leaf(e, d, _r(0.55, 0.85), 0.042, 0.7, 4, c, c.lightened(0.1), 0.25 if h < 0.2 else 0.45, 0.35)
+	return s.mesh()
+func beech(tall: float) -> ArrayMesh:
+	var s := Strips.new(); s.tube(Vector3.DOWN * 0.5, Vector3(0.1, tall * 0.8, 0), 0.02 * tall, 0.006 * tall, Color(0.15, 0.13, 0.12), 0.7); var blobs := []
+	for i in 13: var h := _r(0.24, 0.92); var g := i * 2.4; var out := tall * 0.27 * sqrt(maxf(0.05, 1.0 - pow(absf(h - 0.45) / 0.56, 2.0))); var e := Vector3(cos(g) * out * _r(0.5, 1.0), tall * h, sin(g) * out * _r(0.5, 1.0)); blobs.append([e, tall * _r(0.11, 0.17)]); s.tube(Vector3(0.05, tall * h * 0.8, 0), e, 0.006 * tall, 0.002 * tall, Color(0.15, 0.13, 0.12), 0.5)
+	for q in blobs:
+		for i in 46:
+			var d := Vector3(rng.randfn(), rng.randfn() * 0.62, rng.randfn()).normalized() * pow(rng.randf(), 0.4); var p: Vector3 = q[0] + d * q[1] * Vector3(1.25, 0.7, 1.25); var soft := (d + (p - Vector3(0, tall * 0.5, 0)).normalized() * 0.8 + Vector3.UP * 0.35).normalized(); var c := Color(0.12, 0.17, 0.06).lerp(Color(0.24, 0.29, 0.10), rng.randf()); c.a = clampf(0.30 + 0.5 * d.length() * (0.6 + 0.4 * d.y) + 0.25 * d.y, 0.15, 1.0); s.card(p, Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), tall * _r(0.028, 0.05), soft, c, _r(0, TAU))
+	return s.mesh()
+
+static var twig: Texture2D
+static func _twig() -> Texture2D: # small leaves on a sprig, drawn once
+	if twig: return twig
+	var im := Image.create(128, 128, false, Image.FORMAT_RGBA8); im.fill(Color(0.7, 0.7, 0.7, 0)); var r := RandomNumberGenerator.new(); r.seed = 5
+	for i in 58:
+		var c := Vector2(r.randf_range(14, 114), r.randf_range(14, 114))
+		if c.distance_to(Vector2(64, 64)) > 56: continue
+		var g := r.randf() * TAU; var x := Vector2(cos(g), sin(g)); var L := r.randf_range(8, 12.5); var W := L * 0.5; var l := r.randf_range(0.62, 1.0)
+		for v in range(maxi(0, int(c.y - L)), mini(127, int(c.y + L) + 1)):
+			for u in range(maxi(0, int(c.x - L)), mini(127, int(c.x + L) + 1)):
+				var q := Vector2(u, v) - c; var a := q.dot(x) / L; var b := q.dot(Vector2(-x.y, x.x)) / W
+				if a * a + b * b < 1.0: im.set_pixel(u, v, Color(l * (1.0 - 0.22 * absf(b) + (0.12 if absf(b) < 0.12 else 0.0)), 0, 0, 1))
+	im.generate_mipmaps(); twig = ImageTexture.create_from_image(im); return twig
+
+func many(m: Mesh, spots: Array, wind: float, shine: float) -> void: # spots: [x, z, size, turn]
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; mm.instance_count = spots.size()
+	for i in spots.size(): var q: Array = spots[i]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[2]), Vector3(q[0], up(q[0], q[1]) - 0.02, q[1]))); mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0, 0))
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.layers = 2; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/strap.gdshader"); q.set_shader_parameter("sway", wind); q.set_shader_parameter("shine", shine); q.set_shader_parameter("twig", _twig()); n.material_override = q; mats.append(q); add_child(n)
+
+## lo, hi: the house on the plan; deck: how far the deck reaches past it, in front and on the left
+func plant(lo: Vector2, hi: Vector2, deck: float) -> void:
+	for c in get_children(): c.queue_free()
+	mats.clear(); rng.seed = 11; var x0 := lo.x - deck; var z0 := lo.y - deck - 0.2; var a := []
+	for i in 46: a.append([_r(x0 - 1.0, hi.x + 1.0), z0 - _r(0.5, 2.6), _r(0.7, 1.1), _r(0, TAU)])
+	for i in 22: a.append([x0 - _r(0.5, 2.4), _r(z0, hi.y + 1.0), _r(0.7, 1.15), _r(0, TAU)])
+	for i in 24: a.append([hi.x + _r(1.0, 7.0), _r(z0 - 2.0, hi.y), _r(0.7, 1.15), _r(0, TAU)])
+	many(tussock(), a, 0.10, 0.12)
+	many(flax(), [[x0 - 1.7, z0 - 1.3, 0.85, 0.3], [x0 - 2.9, z0 + 0.6, 1.0, 2.0], [x0 - 1.9, z0 + 3.4, 0.9, 4.1], [hi.x + 1.6, z0 - 0.9, 0.9, 1.1], [hi.x + 3.0, z0 + 0.7, 1.05, 5.0], [hi.x + 2.0, lo.y + 0.6, 0.8, 2.7], [x0 - 4.8, hi.y - 0.5, 1.1, 0.9], [hi.x + 5.2, z0 - 1.4, 1.0, 3.3]], 0.03, 0.5)
+	many(cabbage(4.2), [[x0 - 4.6, z0 - 2.0, 1.0, 0.4], [hi.x + 5.6, z0 + 0.2, 0.86, 2.2], [x0 - 6.4, z0 + 1.6, 0.75, 4.0]], 0.02, 0.35); a = []
+	for i in 40:
+		var g := _r(-0.15, PI + 0.45); var r := _r(15, 34); var q := Vector2(cos(g) * r, sin(g) * r) # all round the back and the sides
+		if a.any(func(e): return Vector2(e[0], e[1]).distance_to(q) < 3.6): continue
+		a.append([q.x, q.y, _r(0.65, 1.15), _r(0, TAU)])
+	many(beech(7.5), a, 0.012, 0.1); a = []
+	for i in 1500:
+		var g := _r(0, TAU); var r := 2.0 + pow(rng.randf(), 0.7) * 13.0; var q := Vector2((x0 + hi.x) * 0.5, (z0 + hi.y) * 0.5) + Vector2(cos(g) * (r + 4.0), sin(g) * (r + 3.0))
+		if q.x > x0 - 0.35 and q.x < hi.x + 0.4 and q.y > z0 - 0.35 and q.y < hi.y + 0.4: continue
+		a.append([q.x, q.y, _r(0.7, 1.3), _r(0, TAU)])
+	many(tuft(), a, 0.12, 0.05)

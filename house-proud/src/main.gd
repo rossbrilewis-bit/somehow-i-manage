@@ -1,0 +1,262 @@
+class_name Main extends Node3D
+## The app: which screen is showing, the camera, the fingers, and every change to the house.
+const SEAT := {"sofa": 1.12, "armchair": 1.1, "dining": 1.18}
+var stage := Stage.new(); var cam := Camera3D.new(); var hand: Hand; var hud: Hud; var house := {}; var mode := "home"; var chosen: Piece; var surface := ""
+var past: Array[String] = []; var future: Array[String] = []; var dirty := 0.0; var touches := {}; var t0 := 0; var from := Vector2.ZERO; var drag := ""; var moved := false; var grab := {}; var gap := 0.0; var mid := Vector2.ZERO
+var target := Vector3(0.6, 0.95, 0.9); var yaw := 0.0; var pitch := -0.1; var dist := 4.7; var want := [Vector3(0.6, 0.95, 0.9), 0.0, -0.1, 4.7]; var fov := 62.0
+var body := CharacterBody3D.new(); var head := Vector2.ZERO; var stick := -1; var stick_from := Vector2.ZERO; var stick_v := Vector2.ZERO; var look_id := -1; var seat: Piece; var back_mode := "design"
+var slow := 0.0; var quick := 0.0; var level := 3; var frames := 0; var busy := false; var tests := false
+
+func _ready() -> void:
+	get_tree().auto_accept_quit = false; get_tree().quit_on_go_back = false; Engine.max_fps = 60; add_child(stage); add_child(cam); cam.near = 0.05; cam.far = 90000; cam.cull_mask = 0xfffff; stage.cam = cam; hand = Hand.new(stage); var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.24; s.height = 1.5; c.shape = s; c.position.y = 0.95; body.add_child(c); add_child(body); body.position = Vector3(0, -50, 0)
+	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.main = self; layer.add_child(hud); stage.step.connect(hud.loading); stage.turning.connect(hud.fade_over); level = int(Store.prefs.quality) if int(Store.prefs.quality) >= 0 else 3; _level(); home()
+func home() -> void:
+	mode = "home"; drop(); get_viewport().disable_3d = true; hud.home()
+
+func enter(h: Dictionary) -> void:
+	if busy: return
+	busy = true; house = h; past.clear(); future.clear(); mode = "loading"; hud.show_loading(h.name); await get_tree().process_frame; _start_view(); await stage.open(h)
+	while stage.rig.last_pass < 1: await get_tree().process_frame; hud.loading(0.68 + 0.27 * stage.rig.g.pass_count() / 5.0, "Working out the light")
+	get_viewport().disable_3d = false; hud.loading(0.97, "Opening the curtains")
+	for i in 5: await get_tree().process_frame # the first pictures are drawn behind the loading screen
+	mode = "design"; busy = false; hud.design(); save_now()
+func _start_view() -> void:
+	var c: Dictionary = house.camera; want = [Vector3(c.x, c.y, c.z), c.yaw, c.pitch, c.dist] if c.has("dist") else [Vector3(0.35, 0.95, 0.75), deg_to_rad(-133), deg_to_rad(-6), 4.4]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; _camera(1.0)
+
+# ---- changes, undo and saving
+func edit(does: Callable) -> void:
+	var was := JSON.stringify(house); does.call()
+	if JSON.stringify(house) == was: return
+	past.append(was); future.clear(); if past.size() > 80: past.pop_front()
+	stage.sync(house); dirty = 0.8; hud.refresh()
+func undo() -> void: _swap(past, future)
+func redo() -> void: _swap(future, past)
+func _swap(a: Array[String], b: Array[String]) -> void:
+	if a.is_empty() or busy: return
+	b.append(JSON.stringify(house)); var id: String = chosen.it.id if chosen else ""; drop(); house = Store.mend(JSON.parse_string(a.pop_back())); stage.sync(house); dirty = 0.8
+	if id and stage.pieces.has(id): choose(stage.pieces[id])
+	hud.refresh()
+func save_now() -> void:
+	if house.is_empty() or mode == "home": return
+	dirty = 0.0; house.camera = {"x": want[0].x, "y": want[0].y, "z": want[0].z, "yaw": want[1], "pitch": want[2], "dist": want[3]}
+	if not Store.save(house): hud.toast("Could not save. Is the phone full?")
+func item(id: String) -> Dictionary:
+	for i in house.items: if i.id == id: return i
+	return {}
+
+# ---- choosing and changing pieces
+func choose(p: Piece) -> void:
+	if chosen and is_instance_valid(chosen): chosen.pick(false)
+	stage.shell.mark(""); surface = ""; chosen = p
+	if p: p.pick(true)
+	hud.refresh()
+func drop() -> void: choose(null)
+func choose_surface(key: String) -> void: choose(null); surface = key; stage.shell.mark(key); hud.surface(key)
+func add(key: String) -> void:
+	var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "key": key, "room": "", "pos": [0, 0, 0], "rot": 0.0}
+	if key in ["curtain", "sheer"]: it.merge({"w": 0.9, "h": 2.6, "tint": "#efe9dd"})
+	elif Craft.KINDS.has(key): it.merge({"w": 1.6, "h": 2.2, "fin": {"f": "ribbed", "c": "#d6c4a6"}})
+	var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
+func patch(p: Piece, d: Dictionary) -> void:
+	var it := p.it; edit(func(): it.merge(d, true)); if stage.pieces.has(it.id) and (not is_instance_valid(p) or chosen != stage.pieces[it.id]): choose(stage.pieces[it.id])
+func turn(by: float) -> void:
+	if not chosen: return
+	var p := chosen; var pl := hand.place_of(p)
+	if pl in ["wall", "drop"]: return
+	var old := p.transform; var r := wrapf(float(p.it.rot) + by, -PI, PI); var g := {"pos": p.position, "rot": r}
+	if pl in ["floor", "rug"]: g = hand.stand(p, Vector2(p.position.x, p.position.z), r, false)
+	edit(func(): _set_place(p, g, old))
+func _set_place(p: Piece, g: Dictionary, old: Transform3D) -> void: # and everything standing on it
+	var new := Transform3D(Basis(Vector3.UP, g.rot), g.pos); p.it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.it.rot = g.rot
+	if g.has("on"): p.it["on"] = g.on
+	if g.has("room"): p.it.room = g.room
+	for i in house.items: if i.get("on", "") == p.it.id and i.id != p.it.id: var t := new * old.affine_inverse() * Transform3D(Basis(Vector3.UP, i.rot), Vector3(i.pos[0], i.pos[1], i.pos[2])); i.pos = [t.origin.x, t.origin.y, t.origin.z]; i.rot = t.basis.get_euler().y
+func copy() -> void:
+	if not chosen: return
+	var it := chosen.it.duplicate(true); it.id = "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000]; var side := chosen.transform.basis.x * (chosen.box.size.x + 0.08); var pl := hand.place_of(chosen); var q := chosen.position + side; edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; var g := {"pos": q, "rot": it.rot}
+	if pl in ["floor", "rug"]: g = hand.stand(p, Vector2(q.x, q.z), it.rot, false)
+	elif pl in ["wall", "drop"]:
+		for w in stage.shell.walls.values(): if w.n.dot(chosen.transform.basis.z) > 0.9 and absf((q - w.a).dot(w.n)) < 0.2: g = hand.hang(p, w, q, pl == "drop")
+	it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
+func remove(keep: bool) -> void:
+	if not chosen: return
+	var it := chosen.it; drop(); edit(func():
+		house.items.erase(it)
+		if keep: it.erase("on"); house.storage.append(it))
+	hud.toast("Put in storage" if keep else "Removed. Undo brings it back.")
+func unstore(n: int) -> void: var it: Dictionary = house.storage[n]; edit(func(): house.storage.remove_at(n); house.items.append(it)); choose(stage.pieces.get(it.id))
+func finish(key: String, fin: Dictionary, all := false) -> void:
+	var a := key.split(":"); var r := House.room(house, a[1]); if r.is_empty(): return
+	edit(func():
+		if a[0] == "wall":
+			if all: r.finish.walls = {"all": fin}
+			else: r.finish.walls[a[2]] = fin
+		else: r.finish[a[0]] = fin)
+	surface = key; stage.shell.mark("")
+func time(t: String) -> void: if t != house.time: edit(func(): house.time = t)
+
+## Where a piece would go for a finger at this place on the glass
+func put(p: Piece, at: Vector2, g: Dictionary) -> Dictionary:
+	var o := cam.project_ray_origin(at); var d := cam.project_ray_normal(at); var pl := hand.place_of(p); var rot: float = p.it.rot
+	match pl:
+		"floor", "rug":
+			var y: float = g.get("y", 0.0); if absf(d.y) < 0.02: return {"pos": p.position, "rot": rot}
+			var t := (y - o.y) / d.y; if t < 0: return {"pos": p.position, "rot": rot}
+			var q: Vector3 = o + d * minf(t, 30.0) + g.get("off", Vector3.ZERO); return hand.stand(p, Vector2(q.x, q.z), rot, g.get("turn", true))
+		"wall", "drop":
+			var h := hand.pick(o, d, p, "wall"); var w: Dictionary = {}
+			if h: w = stage.shell.walls[h.key]
+			else:
+				for q in stage.shell.walls.values(): if q.n.dot(d) < -0.05 and (w.is_empty() or q.n.dot(d) < w.n.dot(d)): w = q
+			if w.is_empty(): return {"pos": p.position, "rot": rot}
+			var t: float = (w.a - o).dot(w.n) / d.dot(w.n); var place := hand.hang(p, w, o + d * t + g.get("off", Vector3.ZERO), pl == "drop"); return place
+		"ceil":
+			var s := hand.room_at(Vector2(target.x, target.z)); var y: float = g.get("y", s.y + 1.7); var t := (y - o.y) / (d.y if absf(d.y) > 0.02 else 0.02); if t < 0 or t > 25: t = 3.0
+			var q: Vector3 = o + d * t + g.get("off", Vector3.ZERO); return {"pos": Vector3(clampf(q.x, s.lo.x + 0.15, s.hi.x - 0.15), s.y + s.h, clampf(q.z, s.lo.y + 0.15, s.hi.y - 0.15)), "rot": rot, "room": s.id}
+		_:
+			var h := hand.pick(o, d, p, "top"); if h.is_empty(): return {"pos": p.position, "rot": rot}
+			return {"pos": h.pos, "rot": rot, "on": h.piece.it.id if h.has("piece") else ""}
+
+# ---- fingers
+func _unhandled_input(e: InputEvent) -> void:
+	if busy or mode not in ["design", "walk", "photo"]: return
+	if e is InputEventScreenTouch:
+		if e.pressed: touches[e.index] = e.position; _down(e)
+		elif touches.has(e.index): _move(e.index, e.position, e.position - touches[e.index]); _up(e); touches.erase(e.index)
+	elif e is InputEventScreenDrag and touches.has(e.index): var by: Vector2 = e.position - touches[e.index]; touches[e.index] = e.position; _move(e.index, e.position, by)
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: want[3] = clampf(want[3] * (0.9 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.1), 0.4, 16.0)
+func _down(e: InputEventScreenTouch) -> void:
+	if mode != "design":
+		if e.position.x < get_viewport().get_visible_rect().size.x * 0.42 and stick < 0 and not seat and mode == "walk": stick = e.index; stick_from = e.position; stick_v = Vector2.ZERO
+		elif look_id < 0: look_id = e.index; from = e.position; t0 = Time.get_ticks_msec(); moved = false
+		return
+	if touches.size() == 1:
+		from = e.position; t0 = Time.get_ticks_msec(); moved = false; drag = "look"
+		if chosen:
+			var h := hand.pick(cam.project_ray_origin(from), cam.project_ray_normal(from))
+			if h.get("piece") == chosen: drag = "piece"; var pl := hand.place_of(chosen); grab = {"y": h.pos.y, "off": chosen.position - h.pos, "old": chosen.transform, "turn": false}; if pl in ["wall"]: grab.off = chosen.position - h.pos
+			if drag == "piece" and hand.place_of(chosen) == "top": grab.off = Vector3.ZERO
+	elif touches.size() == 2:
+		if drag == "piece" and moved: _let_go()
+		drag = "two"; moved = true; var a: Array = touches.values(); gap = a[0].distance_to(a[1]); mid = (a[0] + a[1]) * 0.5
+func _move(i: int, at: Vector2, by: Vector2) -> void:
+	if mode != "design":
+		if i == stick: stick_v = (at - stick_from).limit_length(70) / 70.0; hud.stick_show(stick_from, stick_v)
+		elif i == look_id: if at.distance_to(from) > 12: moved = true
+		if i == look_id and moved: head.x -= by.x * 0.0042; head.y = clampf(head.y - by.y * 0.0036, -1.3, 1.3)
+		return
+	if drag == "two" and touches.size() >= 2:
+		var a: Array = touches.values(); var g: float = a[0].distance_to(a[1]); var m: Vector2 = (a[0] + a[1]) * 0.5
+		if gap > 10: want[3] = clampf(want[3] * gap / maxf(g, 10), 0.4, 16.0)
+		var k: float = 2.0 * want[3] * tan(deg_to_rad(fov) * 0.5) / get_viewport().get_visible_rect().size.y; var r := Vector3(cos(yaw), 0, -sin(yaw)); var f := Vector3(-sin(yaw), 0, -cos(yaw)); var s: Vector3 = want[0] - r * (m.x - mid.x) * k + f * (m.y - mid.y) * k; want[0] = Vector3(clampf(s.x, -9, 9), clampf(s.y, 0.2, 2.4), clampf(s.z, -9, 9)); gap = g; mid = m; return
+	if not moved and at.distance_to(from) < 14: return
+	if not moved:
+		moved = true
+		if drag == "piece": hud.quiet(true)
+	if drag == "piece" and chosen:
+		if not grab.get("turn"): grab.turn = at.distance_to(from) > 60
+		var g := put(chosen, at, grab); chosen.transform = Transform3D(Basis(Vector3.UP, g.rot), g.pos); chosen.it.rot = g.rot; grab.last = g
+		for q in house.items: if q.get("on", "") == chosen.it.id: var c: Piece = stage.pieces[q.id]; c.transform = chosen.transform * grab.old.affine_inverse() * Transform3D(Basis(Vector3.UP, q.rot), Vector3(q.pos[0], q.pos[1], q.pos[2]))
+	elif drag == "look": want[1] -= by.x * 0.0052; want[2] = clampf(want[2] - by.y * 0.0044, -1.45, 0.35)
+func _let_go() -> void:
+	hud.quiet(false)
+	if not chosen or not grab.has("last"): return
+	var p := chosen; var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}
+func _up(e: InputEventScreenTouch) -> void:
+	if mode != "design":
+		if e.index == stick: stick = -1; stick_v = Vector2.ZERO; hud.stick_show(Vector2.ZERO, Vector2.ZERO)
+		elif e.index == look_id:
+			look_id = -1
+			if not moved and mode == "walk" and Time.get_ticks_msec() - t0 < 400: _tap_walk(e.position)
+		return
+	if drag == "piece" and moved: _let_go()
+	elif not moved and drag != "two" and Time.get_ticks_msec() - t0 < 450: tap(e.position)
+	if touches.size() <= 1: drag = ""
+	elif drag == "two": drag = "rest"
+func tap(at: Vector2) -> void:
+	var h := hand.pick(cam.project_ray_origin(at), cam.project_ray_normal(at))
+	if h.has("piece"): choose(h.piece)
+	elif h.has("key") and not chosen: choose_surface(h.key)
+	else: drop()
+
+# ---- walking about
+func walk() -> void:
+	drop(); mode = "walk"; back_mode = "walk"; var s := hand.room_at(Vector2(cam.position.x, cam.position.z)); var q := Vector2(cam.position.x, cam.position.z).clamp(s.lo + Vector2(0.5, 0.5), s.hi - Vector2(0.5, 0.5)); body.position = Vector3(q.x, s.y + 0.02, q.y); head = Vector2(yaw, clampf(pitch, -0.2, 0.1)); seat = null; stage.peeking = false; stage.shell.peek(false); hud.walk(); _free_spot()
+func _free_spot() -> void: # not inside a sofa
+	var s := hand.room_at(Vector2(body.position.x, body.position.z)); var start := body.position
+	for r in 40:
+		if not body.test_move(body.transform.translated(Vector3.UP * 0.05), Vector3(0.001, 0, 0)): return
+		var a := r * 2.4; var q := Vector2(start.x, start.z) + Vector2(cos(a), sin(a)) * 0.12 * r; q = q.clamp(s.lo + Vector2(0.4, 0.4), s.hi - Vector2(0.4, 0.4)); body.position = Vector3(q.x, start.y, q.y)
+func _tap_walk(at: Vector2) -> void:
+	var h := hand.pick(cam.project_ray_origin(at), cam.project_ray_normal(at)); var p: Piece = h.get("piece")
+	if p and p.info.get("kind", "") == "lamp" or p and p.info.get("kind", "") == "light": var l: Dictionary = p.it.get("lamp", {}).duplicate(); l["on"] = not l.get("on", true); var it := p.it; edit(func(): it["lamp"] = l)
+	elif p and can_sit(p): sit(p)
+func can_sit(p: Piece) -> bool: return SEAT.has(p.info.get("kind", "")) and not p.it.key.begins_with("dine")
+func sit(p: Piece) -> void: seat = p; head = Vector2(p.rotation.y + PI, -0.05); hud.walk()
+func stand_up() -> void:
+	if seat: var q := seat.transform * Vector3(0, 0, seat.box.end.z + 0.4); body.position = Vector3(q.x, 0.02, q.z)
+	seat = null; _free_spot(); hud.walk()
+func design() -> void:
+	if mode == "walk" or mode == "photo" and back_mode == "walk": want = [cam.position - cam.global_basis.z * 2.0, head.x, clampf(head.y, -0.6, 0.2), 2.0]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = 2.0
+	body.position.y = -50; seat = null; stick = -1; look_id = -1; mode = "design"; back_mode = "design"; hud.design()
+func photo() -> void:
+	drop(); back_mode = mode
+	if mode == "design": head = Vector2(yaw, pitch)
+	mode = "photo"; hud.photo()
+func shoot() -> void:
+	hud.visible = false
+	for i in 3: await get_tree().process_frame
+	await RenderingServer.frame_post_draw; var im := Glow.grab(get_viewport().get_texture().get_image()); hud.visible = true; hud.flash(); var name := "HouseProud_%s.jpg" % Time.get_datetime_string_from_system().replace(":", "").replace("T", "_"); var dir := OS.get_system_dir(OS.SYSTEM_DIR_PICTURES) + "/House Proud"
+	if DirAccess.make_dir_recursive_absolute(dir) != OK or im.save_jpg(dir + "/" + name, 0.95) != OK: DirAccess.make_dir_recursive_absolute("user://photos"); im.save_jpg("user://photos/" + name, 0.95); hud.toast("Photo kept inside the game: the gallery refused it.")
+	else: hud.toast("Photo saved to your gallery")
+func snapshot() -> void: # the little picture on the first screen
+	var im := Glow.grab(get_viewport().get_texture().get_image())
+	if not im: return
+	var s := im.get_size(); var w := mini(s.x, int(s.y * 1.6)); im = im.get_region(Rect2i((s.x - w) / 2, 0, w, s.y)); im.resize(480, 300, Image.INTERPOLATE_BILINEAR); im.save_jpg("%s/%s.jpg" % [Store.DIR, house.id], 0.85)
+func leave() -> void:
+	if busy: return
+	drop(); hud.visible = false; await get_tree().process_frame; await get_tree().process_frame; await RenderingServer.frame_post_draw; snapshot(); hud.visible = true; save_now(); home()
+func back() -> void: # the phone's own Back button
+	if busy: return
+	if hud.close_top(): return
+	match mode:
+		"photo":
+			if back_mode == "walk": mode = "walk"; hud.walk()
+			else: design()
+		"walk":
+			if seat: stand_up()
+			else: design()
+		"design":
+			if chosen: drop()
+			else: leave()
+		"home": get_tree().quit()
+func _notification(n: int) -> void:
+	if n == NOTIFICATION_WM_GO_BACK_REQUEST: back()
+	elif n in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_OUT] and is_inside_tree() and mode in ["design", "walk", "photo"]: save_now(); touches.clear(); drag = ""; stick = -1; look_id = -1; stick_v = Vector2.ZERO
+	elif n == NOTIFICATION_WM_CLOSE_REQUEST: save_now(); get_tree().quit()
+
+# ---- every picture
+func _process(dt: float) -> void:
+	if mode in ["design", "photo", "walk"] and not busy:
+		if dirty > 0: dirty -= dt; if dirty <= 0: save_now()
+		_camera(dt); _pace(dt); hud.tick(dt)
+func _camera(dt: float) -> void:
+	if mode == "walk" or mode == "photo" and back_mode == "walk":
+		var e: Vector3
+		if seat and is_instance_valid(seat): e = seat.transform * Vector3(0, 0, 0.05); e.y = seat.position.y + SEAT[seat.info.kind]
+		else:
+			var v := Basis(Vector3.UP, head.x) * Vector3(stick_v.x, 0, stick_v.y) * 1.9; body.velocity = body.velocity.lerp(v, 1.0 - exp(-dt * 9.0)); body.velocity.y = 0; body.move_and_slide(); e = body.position + Vector3.UP * 1.62
+		cam.position = cam.position.lerp(e, 1.0 - exp(-dt * 14.0)); cam.basis = Basis.from_euler(Vector3(head.y, head.x, 0)); cam.fov = fov + 4; stage.peeking = false; return
+	if mode == "photo": want[1] = head.x; want[2] = head.y
+	var k := 1.0 - exp(-dt * 16.0) if dt < 1.0 else 1.0; target = target.lerp(want[0], k); yaw = lerpf(yaw, want[1], k); pitch = lerpf(pitch, want[2], k); dist = lerpf(dist, want[3], k); var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var p := target + b.z * dist; p.y = maxf(p.y, 0.12); cam.transform = Transform3D(b, p); cam.fov = fov; stage.look_at = Vector3(target.x, 1.3, target.z); var out := true
+	for s in stage.shell.shape: if p.y < s.y + s.h - 0.03 and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), s.poly): out = false
+	if out != stage.peeking: stage.peeking = out; stage.shell.peek(out)
+## Sharpness follows what the phone can do: down soon when it struggles, up again when it has had room to spare for a while.
+func _pace(dt: float) -> void:
+	frames += 1; if frames < 30 or stage.rig.working() or int(Store.prefs.quality) >= 0 or tests: return
+	if dt > 1.0 / 50.0: slow += dt; quick = 0.0
+	else: slow = maxf(0.0, slow - dt * 0.7); quick += dt
+	if slow > 1.2 and level > 0: level -= 1; _level(); slow = 0.0; quick = -6.0
+	elif quick > 14.0 and level < 3: level += 1; _level(); quick = -20.0
+func _level() -> void:
+	var v := get_viewport(); v.scaling_3d_scale = [0.55, 0.7, 0.85, 1.0][level]; v.msaa_3d = Viewport.MSAA_2X if level < 2 else Viewport.MSAA_4X; Mirror.best = [320, 480, 700, 900][level]; stage.rig.quality = 0 if level < 2 else 1; RenderingServer.directional_shadow_atlas_set_size([2048, 3072, 4096, 4096][level], false)

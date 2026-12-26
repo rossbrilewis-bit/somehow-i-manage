@@ -1,10 +1,10 @@
 class_name Piece extends Node3D
 ## One piece of furniture in the room: its pictures, its place in the light tracer, its lamp.
-var stage: Node; var it: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var mirror: Mirror; var solid: StaticBody3D; static var traced := {}
+var stage: Node; var it: Dictionary; var was: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var mirror: Mirror; var solid: StaticBody3D; static var traced := {}
 const TEMPS := {"warm": 2700.0, "soft": 3000.0, "neutral": 4000.0, "cool": 5500.0}
 
 func make(s: Node, item: Dictionary) -> void:
-	stage = s; it = item; info = Cat.items.get(it.key, {}); var rig: Rig = stage.rig
+	stage = s; it = item; was = item.duplicate(true); info = Cat.items.get(it.key, {}); var rig: Rig = stage.rig
 	if Craft.KINDS.has(it.key): # made to measure: curtains, panels
 		for q in Craft.make(it): var mi := MeshInstance3D.new(); mi.mesh = q.mesh; mi.material_override = q.mat; add_child(mi); nodes.append(mi); q.id = rig.add_mesh(q.surf); insts.append(rig.add(mi, q.id, Transform3D.IDENTITY)); mi.set_meta("own", q.id); box = box.merge(mi.mesh.get_aabb()) if nodes.size() > 1 else mi.mesh.get_aabb()
 	else:

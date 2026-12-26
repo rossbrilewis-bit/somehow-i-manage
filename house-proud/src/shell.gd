@@ -5,9 +5,16 @@ const FINE := [0.10, 0.07, 0.055]
 
 func put(b: Buf, fin: Dictionary, key: String, dark := false, colour := Color(-1, 0, 0)) -> MeshInstance3D:
 	if b.empty(): return null
-	var mi := MeshInstance3D.new(); mi.mesh = b.mesh(); mi.material_override = Cat.surface(fin); add_child(mi); var m := rig.add_mesh(b.surf(Cat.average(fin) if colour.r < 0 else colour)); var i := rig.add(mi, m, Transform3D.IDENTITY); made.append([mi, m, i]); parts[i] = key; mi.set_meta("inst", i); mi.set_meta("key", key); if key.get_slice(":", 0) in ["outside", "deck", "ground", "roof"]: mi.set_instance_shader_parameter("outside", 1.0)
+	var mi := MeshInstance3D.new(); mi.mesh = b.mesh(); mi.material_override = Cat.surface(fin); add_child(mi); var m := rig.add_mesh(b.surf(Cat.average(fin) if colour.r < 0 else colour)); var i := rig.add(mi, m, Transform3D.IDENTITY); made.append([mi, m, i]); parts[i] = key; mi.set_meta("inst", i); mi.set_meta("key", key); mi.set_meta("avg", Cat.average(fin)); if key.get_slice(":", 0) in ["outside", "deck", "ground", "roof"]: mi.set_instance_shader_parameter("outside", 1.0)
 	if dark: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return mi
+## The part of a saved house that decides the shape of the building
+static func plan(house: Dictionary) -> Array:
+	var o := [house.exterior]
+	for st in house.storeys:
+		o.append([st.height, st.corners, st.walls, st.openings])
+		for r in st.rooms: o.append([r.id, r.loop, r.finish.skirting, r.finish.cornice, r.finish.trim])
+	return o
 func wipe() -> void:
 	for m in made: rig.remove(m[2]); rig.g.free_mesh(m[1]); m[0].queue_free()
 	for g in glass: g.queue_free()
@@ -15,8 +22,9 @@ func wipe() -> void:
 	made.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); probes.clear(); shape.clear()
 	for c in solid.get_children(): c.queue_free()
 
+var planned := ""
 func build(house: Dictionary) -> void:
-	wipe(); h = house; if not solid.is_inside_tree(): add_child(solid)
+	wipe(); h = house; planned = JSON.stringify(plan(house)); if not solid.is_inside_tree(): add_child(solid)
 	var y := 0.0
 	for s in h.storeys.size():
 		var st: Dictionary = h.storeys[s]
@@ -32,7 +40,7 @@ func _room(st: Dictionary, r: Dictionary, y: float) -> void:
 	for p in poly: lo = lo.min(p); hi = hi.max(p); xs.append(p.x); zs.append(-p.y)
 	shape.append({"id": r.id, "poly": poly, "y": y, "h": H, "edges": o.edges, "lo": lo, "hi": hi})
 	var inside := func(c: Vector2) -> bool: return Geometry2D.is_point_in_polygon(Vector2(c.x, -c.y), poly)
-	var fl := Buf.new(); fl.sheet(Vector3(0, y, 0), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(lo.x, hi.x, xs, fine * 1.1, 0.03), Buf.lines(-hi.y, -lo.y, zs, fine * 1.1, 0.03), [], inside); var mf := put(fl, f.floor, "floor:" + r.id); mf.set_meta("floor", true)
+	var fl := Buf.new(); fl.sheet(Vector3(0, y, 0), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(lo.x, hi.x, xs, minf(fine, 0.05), 0.03), Buf.lines(-hi.y, -lo.y, zs, minf(fine, 0.05), 0.03), [], inside); var mf := put(fl, f.floor, "floor:" + r.id); mf.set_meta("floor", true)
 	var ce := Buf.new(); ce.sheet(Vector3(0, y + H, 0), Vector3.RIGHT, Vector3.BACK, Buf.lines(lo.x, hi.x, xs, fine * 1.8, 0.05), Buf.lines(lo.y, hi.y, zs.map(func(a): return -a), fine * 1.8, 0.05), [], func(c: Vector2) -> bool: return Geometry2D.is_point_in_polygon(c, poly)); ceils.append(put(ce, f.ceiling, "ceiling:" + r.id))
 	var trim := Buf.new(); var sk: float = f.skirting
 	for e in o.edges:
@@ -101,8 +109,16 @@ func _ground() -> void:
 	for s in shape: lo = lo.min(s.lo); hi = hi.max(s.hi)
 	var d := Buf.new(); var dk: float = h.exterior.get("deckw", 3.0); d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - dk - 0.2), Vector3(hi.x + 0.3, -0.02, lo.y - 0.12), "xXYzZ", 0.22); d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - 0.12), Vector3(lo.x - 0.12, -0.02, hi.y + 0.2), "xYZ", 0.22); var m := put(d, h.exterior.deck, "deck"); m.set_meta("floor", true)
 	_block(Vector3((lo.x + hi.x) * 0.5, -0.12, (lo.y + hi.y) * 0.5), Vector3(hi.x - lo.x + 14, 0.2, hi.y - lo.y + 14))
-	var g := Buf.new(); g.sheet(Vector3(0, -0.3, 0), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(-15, 15, [lo.x - dk, hi.x + 0.3], 0.8, 0.1), Buf.lines(-12, 12, [-lo.y + dk, -hi.y], 0.8, 0.1)); var mg := put(g, {"f": "grass"}, "ground", true); mg.layers = 1
+	var g := Buf.new(); g.sheet(Vector3(0, -0.3, 0), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(-15, 15, [lo.x - dk, hi.x + 0.3], 0.8, 0.1), Buf.lines(-12, 12, [-lo.y + dk, -hi.y], 0.8, 0.1)); var mg := put(g, {"f": "grass"}, "ground", true); mg.layers = 1; world.plant(lo, hi, dk)
 
 ## Hide what stands between an outside camera and the room
+## Give a wall, floor or ceiling another finish, without building anything again. key: "wall:room:wall", "floor:room", "ceiling:room"
+func refinish(key: String, fin: Dictionary) -> void:
+	for m in made:
+		if m[0].get_meta("key") != key: continue
+		if not m[0].has_meta("avg0"): m[0].set_meta("avg0", m[0].get_meta("avg"))
+		var a: Color = m[0].get_meta("avg0"); var b := Cat.average(fin); m[0].material_override = Cat.surface(fin); m[0].set_meta("avg", b); rig.g.look_inst(m[2], Color(b.r / maxf(a.r, 0.01), b.g / maxf(a.g, 0.01), b.b / maxf(a.b, 0.01)), 0.0, true, -1)
+func mark(key: String) -> void: # a light touch of colour on the chosen surface
+	for m in made: m[0].set_instance_shader_parameter("picked", 1.0 if m[0].get_meta("key") == key else 0.0)
 func peek(on: bool) -> void:
 	for m in outs + ceils: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED

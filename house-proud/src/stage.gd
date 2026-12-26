@@ -8,19 +8,48 @@ const LAMP := {"morning": 0.55, "day": 0.35, "evening": 1.0, "night": 1.0}
 func _ready() -> void:
 	add_child(rig); add_child(world); add_child(shell); shell.rig = rig; shell.world = world; we.environment = world.env; add_child(we); mir_env = world.env.duplicate(); mir_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; mir_env.glow_enabled = false; mir_env.adjustment_enabled = false; rig.settled.connect(_settled)
 
+signal step(done: float, words: String)
 func open(h: Dictionary) -> void:
 	for p in pieces.values(): p.gone()
-	pieces.clear(); house = h; world.open(h.location); shell.build(h); rig.first = true; snap = true
-	for i in h.items: _add(i)
-	time(h.time)
+	pieces.clear(); house = {}; step.emit(0.03, "Opening the view"); await _rest(); world.open(h.location); step.emit(0.18, "Building the walls"); await _rest(); shell.build(h); house = h; rig.first = true; snap = true; var n := 0; var last := Time.get_ticks_msec()
+	for i in h.items:
+		_add(i); n += 1
+		if Time.get_ticks_msec() - last > 60: step.emit(0.25 + 0.4 * n / h.items.size(), "Bringing in the furniture"); await _rest(); last = Time.get_ticks_msec()
+	step.emit(0.66, "Working out the light"); await _rest(); time(h.time)
+func _rest() -> void: await get_tree().process_frame
+## Makes the room match the saved house again, touching only what differs. Used by every edit, and by undo.
+func sync(h: Dictionary) -> void:
+	house = h; var want := {}
+	for i in h.items: want[i.id] = i
+	for id in pieces.keys(): if not want.has(id): pieces[id].gone(); pieces.erase(id)
+	for i in h.items:
+		var p: Piece = pieces.get(i.id)
+		if not p: _add(i); continue
+		var a: Dictionary = p.was; p.it = i
+		if a.key != i.key or a.get("w") != i.get("w") or a.get("h") != i.get("h") or JSON.stringify(a.get("fin")) != JSON.stringify(i.get("fin")) or Craft.KINDS.has(i.key) and a.get("tint") != i.get("tint"): p.gone(); _add(i); continue
+		p.place(); p.paint(); p.was = i.duplicate(true)
+	if shell.planned != JSON.stringify(shell.plan(h)): shell.build(h)
+	else:
+		for st in h.storeys: for r in st.rooms:
+			shell.refinish("floor:" + r.id, r.finish.floor); shell.refinish("ceiling:" + r.id, r.finish.ceiling)
+			for w in st.walls: shell.refinish("wall:%s:%s" % [r.id, w.id], r.finish.walls.get(w.id, r.finish.walls.all))
+	shell.h = h
+	if world.tod != h.time and pending != h.time: time(h.time, false)
+	else: relight()
 func _add(i: Dictionary) -> Piece: var p := Piece.new(); shell.add_child(p); p.make(self, i); pieces[i.id] = p; return p
 
-func time(t: String) -> void:
-	house.time = t; world.at(t); var e := "res://assets/land/%s_env_%s.hdr" % [house.location, t]
+## now: change the view at once (behind the loading screen). Otherwise the view changes in the same moment as the light in the room, when that is ready.
+var pending := ""
+signal turning
+func time(t: String, now := true) -> void:
+	house.time = t; pending = "" if now else t
+	if now: world.at(t)
+	var e := "res://assets/land/%s_env_%s.hdr" % [house.location, t]
 	if not envs.has(e) and ResourceLoader.exists(e): var im: Image = load(e).get_image(); im.decompress(); im.clear_mipmaps(); im.resize(256, 128, Image.INTERPOLATE_BILINEAR); im.convert(Image.FORMAT_RGBF); envs[e] = im.get_data().to_float32_array()
 	if envs.has(e): rig.g.set_env(envs[e], 256, 128, 1.0)
 	else: rig.g.set_env(PackedFloat32Array([1, 1, 1]), 1, 1, World.TOD[t].sky)
-	var d: Dictionary = World.TOD[t]; rig.g.set_sun(world.sun_dir(t), d.c, float(d.sun) * PI, 0.0047); rig.lamp = LAMP[t]; RenderingServer.global_shader_parameter_set("lamp_glow", LAMP[t]); lamps(); rig.first = true; snap = true; rig.ask(false)
+	var d: Dictionary = World.TOD[t]; rig.g.set_sun(world.sun_dir(t), d.c, float(d.sun) * PI, 0.0047); rig.lamp = LAMP[t]; lamps(); rig.first = true; rig.ask(false)
+	if now: RenderingServer.global_shader_parameter_set("lamp_glow", LAMP[t]); snap = true
 func lamps() -> void:
 	var a := PackedFloat32Array()
 	for p in pieces.values(): a.append_array(p.lamps())
@@ -29,15 +58,19 @@ func relight(warm := true, soon := 0.12) -> void: lamps(); rig.ask(warm, soon)
 
 func _settled() -> void:
 	check = 0.0; probe_at = 0.25
+	if pending: turning.emit(); world.at(pending); RenderingServer.global_shader_parameter_set("lamp_glow", LAMP[pending]); pending = ""; snap = true
 	if rig.last_pass == 1 and snap: ready_to_see.emit()
+## From outside looking in, judge the light from where the camera is pointing, inside the room
+var look_at := Vector3(0, 1.2, 0)
+func eye_for() -> Transform3D: return Transform3D(cam.global_basis, look_at + cam.global_basis.z * 1.2) if peeking else cam.global_transform
 ## Sets the camera's exposure for what it looks at, and calms the bright view outside like a second exposure would.
 func _expose(dt: float) -> void:
 	check -= dt
-	if check <= 0 and cam:
-		check = 0.25; var s := get_viewport().get_visible_rect().size; var e := rig.g.view_light(cam.global_transform, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 220); var d: Dictionary = World.TOD[house.time]
-		if e > 0: lens_want = 0.72 / pow(e, 0.94) * bright; bal_want = clampf(pow(0.62 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.08, 1.0)
-		var t := rig.g.view_tint(cam.global_transform, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 160); var w: float = {"morning": 0.62, "day": 0.82, "evening": 0.55, "night": 0.6}[house.time]; wb_want = Vector3(pow(t.r, -w), pow(t.g, -w), pow(maxf(t.b, 0.05), -w)); wb_want /= wb_want.dot(Vector3(0.2126, 0.7152, 0.0722))
-		if e <= 0: lens_want = 0.42 / d.sky * bright; bal_want = 1.0
+	if check <= 0 and cam and not pending:
+		check = 0.25; var s := get_viewport().get_visible_rect().size; var eye := eye_for(); var e := rig.g.view_light(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 220); var d: Dictionary = World.TOD[house.time]
+		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright; bal_want = clampf(pow(0.37 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.08, 1.0)
+		var t := rig.g.view_tint(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 160); var w: float = {"morning": 0.62, "day": 0.82, "evening": 0.55, "night": 0.6}[house.time]; wb_want = Vector3(pow(t.r, -w), pow(t.g, -w), pow(maxf(t.b, 0.05), -w)); wb_want /= wb_want.dot(Vector3(0.2126, 0.7152, 0.0722))
+		if e <= 0: lens_want = 0.25 / d.sky * bright; bal_want = 1.0
 	var k := 1.0 if snap else 1.0 - exp(-dt * 3.0); var a := lerpf(log(lens), log(lens_want), k); var b := lerpf(log(bal), log(bal_want), k)
 	if absf(exp(a) / lens - 1.0) > 0.002 or absf(exp(b) / bal - 1.0) > 0.002 or snap: lens = exp(a); bal = exp(b); world.wb = world.wb.lerp(wb_want, k); world.expose(lens, bal); for p in shell.probes: p.intensity = clampf(lens / probe_lens, 0.05, 20.0)
 	if rig.last_pass > 0: snap = false
