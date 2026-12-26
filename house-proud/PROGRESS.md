@@ -44,7 +44,11 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Rooms**: `Demo.whole()` furnishes all eleven. Bathroom and laundry pieces are in `src/bath.gd`. 44 new pieces for bedrooms, study and garage.
 - **Beds** get real cloth from `tools/bedding.py` (parts duvet, sheet, throw, pillow; saved as `duvet`, `sheet`, `throw`, `made`).
 - **Dark smudges** on furniture came from hidden corners being mixed into the light. Fixed in `native/glow.cpp` (`bur`, `hid`), which also skips tracing them. `tools/furniture.py` leaves out the insides of drawers.
-- **Order for the rest**: check the pictures of every room, the person you can see (MakeHuman 1.1.1 data from the Ubuntu archive, CC0), stairs, then release. The owner's weekly allowance is limited: publish what works rather than wait for everything.
+- **Kitchen release**: run 14 failed on two things (a tap lost in a stutter; the emulator test could not read a long log line). Both are fixed; run 15 on `main` should become 0.1.15.
+- **Dark rooms** are fixed (the lens opens up to 60 times), shelves in a furnished home fill themselves when it opens, doors close against a rebate (`shuts` in `src/shell.gd`), and in `Joinery.leaf` surfaces that meet share their corners.
+- **Checked**: `idle` 6 of 6, `views` 19 of 19, `house` 25 of 26 (the walk into the hall overshot; the test now stops there, not yet run again). The other parts have not been run since stage 3 began.
+- **Still to do**: thumbnails for the bath, laundry, new finishes and doors; tap a door to open it; speed of the first light in the whole house (11 seconds here for the first room); the MakeHuman CC0 pack is at files2.makehumancommunity.org, which is closed to these sessions, so the owner has to allow it (the Ubuntu package says AGPL: do not use it).
+- **Order for the rest**: check the pictures of every room, the person you can see (MakeHuman CC0 pack, see above), stairs, then release. The owner's weekly allowance is limited: publish what works rather than wait for everything.
 
 ### Faults known
 1. Speed on the real phone is unknown. The game lowers its own sharpness if it is slow.
