@@ -16,10 +16,14 @@ F="-std=c++20 -O3 -fPIC -fvisibility=hidden -DNDEBUG"; Q="-DASTCENC_SVE=0 -DASTC
 case $T in
   linux) CC=g++; X="-march=x86-64-v3"; Q="$Q $N -DASTCENC_AVX=2 -DASTCENC_F16C=1"; L="-pthread"; OUT=linux.x86_64;;
   android-*) A=${T#android-}; CC=$(ls "$ANDROID_NDK_ROOT"/toolchains/llvm/prebuilt/*/bin/clang++ | head -1); L="-static-libstdc++ -llog -Wl,-z,max-page-size=16384 -s"; OUT=android.$A
-    if [ $A = arm64 ]; then X="--target=aarch64-linux-android29 -march=armv8.2-a"; Q="$Q -DASTCENC_NEON=1 -DASTCENC_SSE=0 -DASTCENC_AVX=0 -DASTCENC_POPCNT=0 -DASTCENC_F16C=0"; else X="--target=x86_64-linux-android29 -msse4.2 -mpopcnt"; Q="$Q $N -DASTCENC_AVX=0 -DASTCENC_F16C=0"; fi;;
+    if [ $A = arm64 ]; then X="--target=aarch64-linux-android29 -march=armv8.2-a -femulated-tls"; Q="$Q -DASTCENC_NEON=1 -DASTCENC_SSE=0 -DASTCENC_AVX=0 -DASTCENC_POPCNT=0 -DASTCENC_F16C=0"; else X="--target=x86_64-linux-android29 -msse4.2 -mpopcnt -femulated-tls"; Q="$Q $N -DASTCENC_AVX=0 -DASTCENC_F16C=0"; fi;;
 esac
 # the picture packer needs exact arithmetic, the light does not
 for c in astcenc/*.cpp; do o=$O/$(basename "$c" .cpp).o; [ "$o" -nt "$c" ] || echo "$c $o"; done | xargs -r -P "$(nproc)" -n 2 sh -c "\"$CC\" $F $X $Q -ffp-contract=off -c \$0 -o \$1"
 for c in *.cpp; do echo "$c $O/$(basename "$c" .cpp).o"; done | xargs -r -P "$(nproc)" -n 2 sh -c "\"$CC\" $F -ffast-math -fno-finite-math-only $X $INC -c \$0 -o \$1"
+# godot-cpp is built for Android 7, where each thread's own memory works another way than on 10. Mixed, Godot closes the game when it makes the first Glow.
+if [[ $T == android* ]]; then NM=$(dirname "$CC")/llvm-nm; V=_get_construct_infoEvE4info
+  [ "$("$NM" "$O/register.o" 2>/dev/null | awk "/$V/{print \$NF}" | sort -u)" = "$("$NM" "$LIB" 2>/dev/null | awk "/$V/{print \$NF}" | sort -u)" ] || { echo "error: the two libraries keep their threads' memory differently"; exit 1; }
+fi
 "$CC" -shared $X "$O"/*.o "$LIB" $L -o ../bin/libglow.$OUT.so
 ls -la ../bin
