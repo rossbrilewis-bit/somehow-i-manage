@@ -5,7 +5,7 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D ta : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tn : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D tr : hint_default_white, filter_linear_mipmap, repeat_enable;
-uniform int pattern = 0;        // 0 none 1 boards 2 herringbone 3 chevron 4 grid 5 half bond 6 hexagon 7 ribs 8 grooved boards 9 chequer
+uniform int pattern = 0;        // 0 none 1 boards 2 herringbone 3 chevron 4 grid 5 half bond 6 hexagon 7 ribs 8 grooved boards 9 chequer 10 wallpaper
 uniform vec2 piece = vec2(0.18, 2.0); // width and length of one piece
 uniform float gap = 0.0015;
 uniform float bevel = 0.002;
@@ -42,8 +42,9 @@ void fragment() {
 	vec3 al = textureGrad(ta, u * s, gx * s, gy * s).rgb; vec3 nm = textureGrad(tn, u * s, gx * s, gy * s).xyz * 2.0 - 1.0; vec3 r = textureGrad(tr, u * s, gx * s, gy * s).rgb;
 	nm.xy = grain_x ? vec2(-nm.y, nm.x) : vec2(nm.x, -nm.y); if (rot > 0.5) nm.xy = nm.yx; nm.xy *= bump; // from the picture's axes to the floor's
 	float hv = h1(id + 5.5); vec3 tn_ = tint; if (pattern == 9 && mod(id.x + id.y, 2.0) > 0.5) tn_ = tint2;
-	al *= tn_ * (pattern == 0 || pattern == 7 ? 1.0 : 1.0 + (hv - 0.5) * 2.0 * vary); float ro = clamp(r.g * rough_k + rough_add, 0.05, 1.0), ao = r.r * rao;
-	if (pattern != 0 && pattern != 7) { float aa = fwidth(p.x) + fwidth(p.y); float g = gap * 0.5, j = 1.0 - smoothstep(g - aa * 0.4, g + aa * 0.6, edge); j *= clamp(gap / max(gap, aa * 0.7), 0.0, 1.0); al = mix(al, joint, j); ro = mix(ro, 0.85, j); ao *= 1.0 - 0.45 * j; float b = (1.0 - smoothstep(g, g + bevel, edge)) * clamp(bevel / max(1e-4, aa), 0.0, 1.0); nm.xy += en * b * 0.35 * (1.0 - j); }
+	al *= tn_ * (pattern == 0 || pattern == 7 || pattern == 10 ? 1.0 : 1.0 + (hv - 0.5) * 2.0 * vary); float ro = clamp(r.g * rough_k + rough_add, 0.05, 1.0), ao = r.r * rao;
+	if (pattern != 0 && pattern != 7 && pattern != 10) { float aa = fwidth(p.x) + fwidth(p.y); float g = gap * 0.5, j = 1.0 - smoothstep(g - aa * 0.4, g + aa * 0.6, edge); j *= clamp(gap / max(gap, aa * 0.7), 0.0, 1.0); al = mix(al, joint, j); ro = mix(ro, 0.85, j); ao *= 1.0 - 0.45 * j; float b = (1.0 - smoothstep(g, g + bevel, edge)) * clamp(bevel / max(1e-4, aa), 0.0, 1.0); nm.xy += en * b * 0.35 * (1.0 - j); }
+	if (pattern == 10) { vec3 k = texture(ta, vec2(UV.x, -UV.y) * s).rgb; k = pow(k, vec3(1.0 / 2.2)); al = mix(mix(tint, tint2, k.r), joint, k.g); ro = clamp(rough_k, 0.05, 1.0) - k.g * 0.12; ao = 1.0; float w1 = fract(UV.x / 0.53); float sm = 1.0 - smoothstep(0.0, 0.0012 + fwidth(UV.x) * 0.7, min(w1, 1.0 - w1) * 0.53); al *= 1.0 - 0.05 * sm; nm = vec3((h1(floor(UV * 1400.0)) - 0.5) * 0.05, 0.0, 1.0); } /* printed paper, with the joins between the rolls just showing */
 	nm.x += rib; mat2 back = mat2(vec2(ct, st), vec2(-st, ct)); nm.xy = back * nm.xy; nm.z = sqrt(max(0.05, 1.0 - min(0.95, dot(nm.xy, nm.xy))));
 	vec3 n = normalize(TANGENT * nm.x + BINORMAL * nm.y + normalize(NORMAL) * nm.z); NORMAL = n; mat3 iv = mat3(INV_VIEW_MATRIX); vec3 wn = iv * n, V = iv * VIEW;
 	float ob = mix(1.0, bal, outside); ALBEDO = al * ob; ROUGHNESS = ro; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.25; SPECULAR = mix(0.5, 0.24, smoothstep(0.25, 0.6, ro)); /* the sky's blue must not lie over pale matt paint */ vec3 li = bake_light(normalize(wn0), wn); IRRADIANCE = vec4(li * expo, 1.0);

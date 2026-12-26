@@ -42,7 +42,7 @@ static func mend(h: Dictionary) -> Dictionary:
 	for k in b: if not h.has(k) or typeof(h[k]) != typeof(b[k]) and not (h[k] is float and b[k] is int): h[k] = b[k]
 	if not h.id is String or h.id == "" or h.storeys.is_empty(): return {}
 	var ok := []; var seen := {}
-	for i in h.items: if i is Dictionary and i.has("key") and i.has("pos") and i.has("id") and not seen.has(i.id) and (Cat.items.has(i.key) or Craft.KINDS.has(i.key)): seen[i.id] = true; ok.append(i)
+	for i in h.items: if i is Dictionary and i.has("key") and i.has("pos") and i.has("id") and not seen.has(i.id) and (Cat.items.has(i.key) or Craft.INFO.has(i.key)): seen[i.id] = true; ok.append(i)
 	h.items = ok; h.v = House.V
 	if not World.TOD.has(h.time): h.time = "day"
 	return h

@@ -26,13 +26,15 @@ func sync(h: Dictionary) -> void:
 		var p: Piece = pieces.get(i.id)
 		if not p: _add(i); continue
 		var a: Dictionary = p.was; p.it = i
-		if a.key != i.key or a.get("w") != i.get("w") or a.get("h") != i.get("h") or JSON.stringify(a.get("fin")) != JSON.stringify(i.get("fin")) or Craft.KINDS.has(i.key) and a.get("tint") != i.get("tint"): p.gone(); _add(i); continue
+		if a.key != i.key or Craft.INFO.has(i.key) and not Craft.same(a, i): p.gone(); _add(i); continue
 		p.place(); p.paint(); p.was = i.duplicate(true)
 	if shell.planned != JSON.stringify(shell.plan(h)): shell.build(h)
 	else:
 		for st in h.storeys: for r in st.rooms:
 			shell.refinish("floor:" + r.id, r.finish.floor); shell.refinish("ceiling:" + r.id, r.finish.ceiling)
-			for w in st.walls: shell.refinish("wall:%s:%s" % [r.id, w.id], r.finish.walls.get(w.id, r.finish.walls.all))
+			for w in st.walls:
+				var fin: Dictionary = r.finish.walls.get(w.id, r.finish.walls.all); var k := "%s:%s" % [r.id, w.id]; shell.refinish("wall:" + k, fin); shell.refinish("mould:" + k, Shell.wood(fin, r.finish.trim))
+				if fin.has("low"): shell.refinish("wall:" + k + ":low", fin.low); shell.refinish("mould:" + k + ":low", Shell.wood(fin.low, r.finish.trim)); shell.refinish("dado:" + k, Shell.wood(fin.low, r.finish.trim))
 	shell.h = h
 	if world.tod != h.time and pending != h.time: time(h.time, false)
 	else: relight()

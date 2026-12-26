@@ -29,6 +29,9 @@ func find(name: String) -> Control: return main.hud.find_child(name, true, false
 func press(name: String) -> bool:
 	var b := find(name)
 	if not b or not b.is_visible_in_tree(): say(false, "no button called " + name); return false
+	var up := b.get_parent()
+	while up and not up is ScrollContainer: up = up.get_parent()
+	if up: up.ensure_control_visible(b); await rest(2) # a thumb would scroll to it
 	var r := b.get_global_rect(); var s := get_viewport().get_visible_rect()
 	if not s.encloses(r.grow(-2)): say(false, "%s is off the screen at %s" % [name, r]); return false
 	await tap(r.get_center()); return true

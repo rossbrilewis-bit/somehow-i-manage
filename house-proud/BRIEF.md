@@ -114,6 +114,7 @@ Two players on their own phones, on the same WiFi or hotspot, get the same clien
 
 BUILD ORDER
 Make each stage excellent before moving on:
+(The owner asked for the stages again on 26 December 2026. PLAN.md splits stage 3 into house and landscaping, so there are nine; each is a download.)
 1. One living room with full decorating, all times of day, one location's view and a walkthrough, in an APK that installs on my phone.
 2. A functional kitchen.
 3. A full house with exterior and garden.

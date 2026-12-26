@@ -79,12 +79,13 @@ func surface(fin: Dictionary) -> ShaderMaterial:
 	var id := JSON.stringify(fin)
 	if _surf.has(id): return _surf[id]
 	var f: Dictionary = finishes.get(fin.f, finishes.paint); var o: Dictionary = f.o; var s: Dictionary = sets[f.set]; var m := ShaderMaterial.new(); m.shader = load("res://src/fx/surface.gdshader"); var p := "res://assets/surf/%s" % f.set
-	m.set_shader_parameter("ta", pic(p + "_a.webp")); m.set_shader_parameter("tn", pic(p + "_n.webp")); m.set_shader_parameter("tr", pic(p + "_r.webp")); m.set_shader_parameter("tex_w", s.w); m.set_shader_parameter("tex_h", s.w); m.set_shader_parameter("grain_x", s.grain == "x" and int(f.pattern) in [1, 2, 3, 8]); m.set_shader_parameter("pattern", int(f.pattern))
+	m.set_shader_parameter("ta", pic(p + "_a.webp")); m.set_shader_parameter("tn", pic(p + "_n.webp")); m.set_shader_parameter("tr", pic(p + "_r.webp")); m.set_shader_parameter("tex_w", s.w); m.set_shader_parameter("tex_h", s.w); m.set_shader_parameter("grain_x", s.grain == "x" and (int(f.pattern) in [1, 2, 3, 8] or o.has("veneer"))); m.set_shader_parameter("pattern", int(f.pattern))
 	if o.has("piece"): var q: PackedStringArray = str(o.piece).split(","); m.set_shader_parameter("piece", Vector2(q[0].to_float(), q[1].to_float()))
-	for k in ["gap", "bevel", "vary", "bump"]: if o.has(k): m.set_shader_parameter(k, str(o[k]).to_float())
+	for k in ["gap", "bevel", "vary", "bump", "metal"]: if o.has(k): m.set_shader_parameter(k, str(o[k]).to_float())
 	if o.has("turn"): m.set_shader_parameter("turn", deg_to_rad(str(o.turn).to_float()))
 	if o.has("rough"): m.set_shader_parameter("rough_k", str(o.rough).to_float())
 	var c := base_colour(fin); m.set_shader_parameter("tint", c); m.set_shader_parameter("tint2", Color(o.get("tint2", "#1c1c1d")))
+	if int(f.pattern) == 10: var q := inks(fin); m.set_shader_parameter("tint", q[0]); m.set_shader_parameter("tint2", q[1]); m.set_shader_parameter("joint", q[2])
 	if o.has("joint"): m.set_shader_parameter("joint", (c * 0.55 if s.g and o.has("own") else c).darkened(0.35) if o.joint == "self" else Color(o.joint))
 	_surf[id] = m; return m
 
@@ -95,9 +96,15 @@ func base_colour(fin: Dictionary) -> Color:
 	elif f.o.has("tint"): c = Color(f.o.tint)
 	if sets[f.set].g: var l := c.srgb_to_linear() * 2.0; l.a = 1; c = l.linear_to_srgb()
 	return c
+## A wallpaper's three colours: the paper and its two inks
+func ways(key: String) -> Array: return str(finishes[key].o.get("ways", "")).split(",", false)
+func inks(fin: Dictionary) -> Array[Color]:
+	var w: PackedStringArray = str(ways(fin.f)[0]).split("/"); return [Color(fin.get("c", w[0])), Color(fin.get("c2", w[1])), Color(fin.get("c3", w[2]))]
 ## The colour light picks up when it bounces off, linear.
 func average(fin: Dictionary) -> Color:
-	var f: Dictionary = finishes.get(fin.f, finishes.paint); var a: Array = sets[f.set].avg; var c := base_colour(fin).srgb_to_linear(); var r := Color(a[0] * c.r, a[1] * c.g, a[2] * c.b)
+	var f: Dictionary = finishes.get(fin.f, finishes.paint); var a: Array = sets[f.set].avg
+	if int(f.pattern) == 10: var q := inks(fin); return q[0].srgb_to_linear().lerp(q[1].srgb_to_linear(), a[0]).lerp(q[2].srgb_to_linear(), a[1])
+	var c := base_colour(fin).srgb_to_linear(); var r := Color(a[0] * c.r, a[1] * c.g, a[2] * c.b)
 	if int(f.pattern) == 9: var d := Color(f.o.tint2).srgb_to_linear(); r = r.lerp(Color(d.r * a[0], d.g * a[1], d.b * a[2]), 0.5)
 	return Color(minf(r.r, 0.92), minf(r.g, 0.92), minf(r.b, 0.92))
 

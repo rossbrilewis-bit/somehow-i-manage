@@ -17,7 +17,7 @@
 using namespace godot;
 
 struct Inst { int mesh = -1; Xf m, inv; V3 tint{1}; float glass = 0; int at = -1; bool on = false, shown = true, bake = true; int mat = -1; Box box; };
-struct Lamp { V3 p; float r; V3 c; V3 dir; float cone; }; // cone: cosine of the half angle, below -1 for every way
+struct Lamp { V3 p; float r; V3 c; V3 dir; float cone; float clear = 0; /* its own bulb and frame stand this close and cast no shadow */ }; // cone: cosine of the half angle, below -1 for every way
 struct Portal { V3 c, u, v, n; float area; };
 struct Tex { int w = 0, h = 0; std::vector<uint8_t> d; };
 struct Mat { int a = -1, n = -1, r = -1; float scale = 1, rough = .6f, metal = 0, nk = 1; V3 col{1}; int kind = 0; V3 recol{-1}; float mask = 0; V3 glow{0}; int world = 0; };

@@ -45,6 +45,22 @@ func box(f: Transform3D, lo: Vector3, hi: Vector3, faces := "xXyYzZ", most := 0.
 			"Y": sheet(c.call(lo.x, hi.y, hi.z), X, -Z, lx, lz, [], Callable(), Vector2(lo.x, -hi.z))
 			"y": sheet(c.call(lo.x, lo.y, lo.z), X, Z, lx, lz, [], Callable(), Vector2(lo.x, lo.z))
 
+## A turned shape round the y axis of f. prof: Vector2(radius, height), from the bottom up along the outside. smooth: rounds it off
+func lathe(f: Transform3D, prof: Array, seg := 24, smooth := false) -> void:
+	var ns := []
+	for k in prof.size() - 1: var d: Vector2 = prof[k + 1] - prof[k]; ns.append(Vector2(d.y, -d.x).normalized())
+	for k in prof.size() - 1:
+		var base := p.size()
+		for e in 2:
+			var q: Vector2 = prof[k + e]; var m: Vector2 = ns[k]
+			if smooth: m = (ns[maxi(0, k + e - 1)] + ns[mini(ns.size() - 1, k + e)]).normalized()
+			for s in seg + 1: var a := TAU * s / seg; p.append(f * Vector3(cos(a) * q.x, q.y, -sin(a) * q.x)); n.append((f.basis * Vector3(cos(a) * m.x, m.y, -sin(a) * m.x)).normalized()); var g := f.basis * Vector3(-sin(a), 0, -cos(a)); t.append_array([g.x, g.y, g.z, 1.0]); uv.append(Vector2(a * maxf(q.x, 0.01), q.y))
+		for s in seg: var A := base + s; var B := A + 1; var C := B + seg + 1; var D := A + seg + 1; i.append_array([A, B, C, A, C, D])
+func ball(c: Vector3, r: float, seg := 24) -> void:
+	var o := []
+	for k in 13: var a := PI * k / 12 - PI / 2; o.append(Vector2(maxf(0.0001, cos(a)) * r, sin(a) * r))
+	lathe(Transform3D(Basis.IDENTITY, c), o, seg, true)
+
 func surf(c: Color, through := 0.0) -> Array:
 	var col := PackedByteArray(); col.resize(4); col[0] = int(clampf(c.r, 0, 1) * 255); col[1] = int(clampf(c.g, 0, 1) * 255); col[2] = int(clampf(c.b, 0, 1) * 255); col[3] = int(through * 255); var all := PackedByteArray()
 	while all.size() < p.size() * 4 and all.size() < 1024: all.append_array(col)

@@ -10,7 +10,7 @@ static func starter(style := "co") -> Dictionary:
 	var h := blank(); h.id = "h%d_%d" % [int(Time.get_unix_time_from_system()), randi() % 10000]; h.name = "Fernhill House"; h.created = int(Time.get_unix_time_from_system()); h.style = style
 	h.storeys = [{"height": 2.75, "corners": {"a": [-3.7, -3.0], "b": [3.7, -3.0], "c": [3.7, 3.0], "d": [-3.7, 3.0]},
 		"walls": [{"id": "front", "a": "a", "b": "b", "t": 0.2}, {"id": "right", "a": "b", "b": "c", "t": 0.2}, {"id": "back", "a": "c", "b": "d", "t": 0.2}, {"id": "left", "a": "d", "b": "a", "t": 0.2}],
-		"rooms": [{"id": "living", "kind": "living", "name": "Living room", "loop": ["a", "b", "c", "d"], "done": false, "finish": {"floor": {"f": "oakwide"}, "ceiling": {"f": "paint", "c": "#f2f0ea"}, "trim": {"f": "satin", "c": "#f2f0ea"}, "skirting": 0.11, "cornice": 0, "walls": {"all": {"f": "paint", "c": "#e4dccb"}}}}],
+		"rooms": [{"id": "living", "kind": "living", "name": "Living room", "loop": ["a", "b", "c", "d"], "done": false, "finish": {"floor": {"f": "oakwide"}, "ceiling": {"f": "paint", "c": "#f2f0ea"}, "trim": {"f": "satin", "c": "#f3ede0"}, "skirting": 0.11, "cornice": 0, "walls": {"all": {"f": "paint", "c": "#e4dccb"}}}}],
 		"openings": [{"id": "w1", "wall": "front", "at": 3.35, "w": 4.6, "h": 2.4, "sill": 0.0, "type": "slider", "bars": 3, "frame": "#1f1f1f"}, {"id": "w2", "wall": "left", "at": 3.6, "w": 2.6, "h": 2.4, "sill": 0.0, "type": "slider", "bars": 2, "frame": "#1f1f1f"}, {"id": "d1", "wall": "back", "at": 0.95, "w": 0.82, "h": 2.05, "sill": 0.0, "type": "door", "model": "flush", "swing": 1, "frame": "#f2f0ea"}], "stairs": []}]
 	h.exterior = {"wall": {"f": "cedar"}, "roof": "flat", "eave": 0.9, "deck": {"f": "deck"}}
 	return h

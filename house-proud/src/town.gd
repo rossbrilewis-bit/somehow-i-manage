@@ -7,12 +7,16 @@ func _many(m: Mesh, q: ShaderMaterial, n: int, far: float) -> MultiMesh:
 	var i := MultiMeshInstance3D.new(); i.multimesh = mm; i.layers = 2; i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; i.material_override = q; i.extra_cull_margin = far; add_child(i); mats.append(q); return mm
 func make(name: String) -> void:
 	var rng := RandomNumberGenerator.new(); rng.seed = 3
-	var a := FileAccess.get_file_as_bytes("res://assets/land/%s_trees.bin" % name).to_float32_array(); var q := ShaderMaterial.new(); q.shader = load("res://src/fx/fir.gdshader"); q.set_shader_parameter("card", _cards()); var mm := _many(_cross(), q, a.size() / 8, 10.0)
+	var a := FileAccess.get_file_as_bytes("res://assets/land/%s_trees.bin" % name).to_float32_array(); var huts := FileAccess.get_file_as_bytes("res://assets/land/%s_huts.bin" % name).to_float32_array(); var b := PackedFloat32Array()
+	for k in range(0, huts.size(), 14): # a simple house looks like clay from close by: trees stand there instead
+		if Vector2(huts[k], huts[k + 2]).length() > 135.0: b.append_array(huts.slice(k, k + 14)); continue
+		for t in 5: var u := rng.randf() * TAU; var r := huts[k + 3] * rng.randf_range(0.1, 0.6); a.append_array([huts[k] + cos(u) * r, huts[k + 1] - 0.5, huts[k + 2] + sin(u) * r, rng.randf_range(6.0, 12.0), huts[k + 10], huts[k + 11], huts[k + 12], huts[k + 13]])
+	huts = b; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/fir.gdshader"); q.set_shader_parameter("card", _cards()); var mm := _many(_cross(), q, a.size() / 8, 10.0)
 	for i in a.size() / 8:
 		var h := a[i * 8 + 3]; var w := h * rng.randf_range(0.36, 0.5); mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, rng.randf() * TAU) * Basis.from_scale(Vector3(w, h, w)), Vector3(a[i * 8], a[i * 8 + 1] - 0.3, a[i * 8 + 2]))); mm.set_instance_color(i, Color(a[i * 8 + 4], a[i * 8 + 5], a[i * 8 + 6], a[i * 8 + 7])); mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0, 0))
-	a = FileAccess.get_file_as_bytes("res://assets/land/%s_huts.bin" % name).to_float32_array(); q = ShaderMaterial.new(); q.shader = load("res://src/fx/hut.gdshader"); mm = _many(_hut(), q, a.size() / 14, 10.0)
+	a = huts; q = ShaderMaterial.new(); q.shader = load("res://src/fx/hut.gdshader"); mm = _many(_hut(), q, a.size() / 14, 10.0)
 	for i in a.size() / 14:
-		var k := i * 14; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, a[k + 5]) * Basis.from_scale(Vector3(a[k + 3], a[k + 6], a[k + 4])), Vector3(a[k], a[k + 1], a[k + 2]))); mm.set_instance_color(i, Color(a[k + 10], a[k + 11], a[k + 12], a[k + 13])); mm.set_instance_custom_data(i, Color(a[k + 7], a[k + 8], a[k + 9], rng.randf()))
+		var k := i * 14; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, a[k + 5]) * Basis.from_scale(Vector3(minf(a[k + 3], 19.0), a[k + 6], minf(a[k + 4], 13.0))), Vector3(a[k], a[k + 1], a[k + 2]))); mm.set_instance_color(i, Color(a[k + 10], a[k + 11], a[k + 12], a[k + 13])); mm.set_instance_custom_data(i, Color(a[k + 7], a[k + 8], a[k + 9], rng.randf()))
 
 func _cross() -> ArrayMesh:
 	var P := PackedVector3Array(); var U := PackedVector2Array(); var I := PackedInt32Array()

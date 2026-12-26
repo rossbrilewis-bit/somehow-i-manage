@@ -3,11 +3,26 @@ use: f floor, w wall, c worktop, x outside wall, o outside floor. Patterns are l
 ROWS = """
 paint | Paint | w | paint | mi mo co ad ab sc mc in cs cl | 14 | 0 | rough=.85 bump=.35 own
 lime | Limewash | w | plaster | mi mo co cs | 38 | 0 | rough=1 bump=.7 own
-satin | Satin paint | w | paint | cl ad co | 18 | 0 | rough=.45 bump=.25 own
+satin | Satin paint | w | paint | cl ad co | 18 | 0 | rough=.62 bump=.25 own
 grasscloth | Grasscloth | w | grass | co cs mc | 72 | 0 | rough=1 own
 ribbed | Ribbed panelling | w | paint | co mo mi ad | 145 | 7 | piece=.032,1 rough=.7 bump=.2 own
 beadboard | Tongue and groove | w | paint | cs cl sc | 95 | 8 | piece=.1,3 gap=.003 bevel=.006 rough=.55 bump=.2 vary=0 own joint=self
 shiplap | Shiplap | w | paint | cs sc cl | 90 | 8 | piece=.14,3 gap=.004 bevel=.002 rough=.6 bump=.2 vary=0 turn=90 own joint=self
+p_fans | Deco fans | w | p_fans | ad co | 118 | 10 | rough=.8 own ways=#17363a/#c9a55c/#e6cf98,#f3ead9/#2f5d50/#c08f3e,#f0d9cf/#9a4d42/#c9a55c,#1c1c1e/#d9b978/#8a7a58,#e9e6df/#8f9490/#4a5250 tile=1.0
+p_arches | Little arches | w | p_arches | mc mo ab | 92 | 10 | rough=.85 own ways=#f0e8da/#b0603f/#dca14a,#e9e3d6/#5f7a66/#c9b98f,#2e3f4a/#d9c7a2/#b0603f,#f3efe8/#c9beb0/#9b8f80 tile=.75
+p_botanic | Trailing leaves | w | p_botanic | co cs cl sc | 105 | 10 | rough=.88 own ways=#efe8dc/#8b9a7c/#c2a87c,#26352e/#8ea07f/#c8a96a,#f4efe6/#a9b3b8/#6f8088,#e8d8c8/#a86b4e/#5c4a3e tile=1.05
+p_fern | Silver fern | w | p_fern | co sc mo cs | 112 | 10 | rough=.88 own ways=#1e2b28/#b9c4ba/#b9c4ba,#eef0ea/#6f8a72/#6f8a72,#e8e0d0/#b9a988/#b9a988,#243447/#a9b8c4/#a9b8c4 tile=1.0
+p_atomic | Starburst | w | p_atomic | mc ad | 88 | 10 | rough=.85 own ways=#ece4d2/#2f5a62/#c96f3b,#1f3540/#d9c48f/#e08a4a,#d8a24a/#3a2c22/#f3ead6,#7fa39a/#f3ead6/#c65f3c tile=.8
+p_ogee | Seventies ogee | w | p_ogee | mc ab | 96 | 10 | rough=.85 own ways=#efe4cd/#b8703c/#d9a24c,#e9e2d3/#4e6e62/#a9bba4,#2b2a33/#7c5a70/#c98f7c,#f2eee6/#c4b8a6/#9d907e tile=.8
+p_sprig | Sprigs | w | p_sprig | sc cl cs | 84 | 10 | rough=.88 own ways=#f5f2ea/#5d6e62/#c98a6a,#dfe5df/#3f5a50/#f7f4ee,#f1ddd3/#8c5a50/#fbf6ef,#2d3b4a/#c3cdd3/#e6c78e tile=.6
+p_stripe | Awning stripe | w | p_stripe | cs cl ad | 80 | 10 | rough=.85 own ways=#f6f3ec/#a9bcc8/#6f8fa3,#f6f3ec/#d8cbb4/#b8a47e,#f4efe6/#3d5a4e/#3d5a4e,#efe6da/#c98f7f/#8c4f42 tile=.62
+p_damask | Damask | w | p_damask | cl ad | 135 | 10 | rough=.6 own ways=#d9d2c3/#efe9dd/#c2ab7a,#2c3b36/#4a5f56/#c2a35f,#6a2f33/#8d4a4a/#cfa75f,#c9d3d6/#e6ecec/#9fb0b6 tile=.72
+p_brush | Brush marks | w | p_brush | ab co mo | 110 | 10 | rough=.88 own ways=#f2eee6/#3f4a4f/#c08a5c,#e6ddd0/#8d9b88/#d0a98a,#23262b/#c9c2b4/#b0603f,#f4f0ea/#c5b9aa/#8f8578 tile=1.2
+p_lines | Drawn lines | w | p_lines | mi mo sc | 78 | 10 | rough=.88 own ways=#f1ece2/#b9ae9d/#7c7468,#3a3f3e/#6f7673/#a9b0ab,#e5dccb/#a08f74/#5f5342,#f5f4f0/#c9cbc8/#8d918e tile=.9
+p_grid | Windowpane | w | p_grid | mi in mo sc | 76 | 10 | rough=.88 own ways=#f3f0e8/#3b3f3e/#b9b6ad,#2a3436/#9aa39e/#5b6664,#e9e2d2/#8b7a5e/#c9bda3,#dfe6e4/#5f7f7a/#a9bdb8 tile=.8
+p_facets | Facets | w | p_facets | ab mo | 104 | 10 | rough=.7 own ways=#ece6dc/#c4b8a8/#8f8578,#dfe6e6/#7f9ca3/#33505a,#f1e0d2/#d08f6c/#7a3e33,#2b2f36/#4d5663/#c2a35f tile=1.3
+p_flax | Harakeke | w | p_flax | co cs sc | 112 | 10 | rough=.88 own ways=#eeeadd/#6f8262/#a9713f,#22302b/#6a8069/#b58a4e,#e6e9e4/#9fb0a6/#6d837b,#f1e7d6/#c2a477/#8a6a45 tile=1.2
+p_kowhai | Kowhai | w | p_kowhai | cl cs co | 122 | 10 | rough=.88 own ways=#eef0ea/#6d7f63/#dba92f,#24333c/#7d9080/#e3b53d,#f6f1e4/#8a8468/#d99c2b,#dfe5df/#4f6b5c/#f0d070 tile=.95
 brickwhite | Painted brick | w | brick | in sc co | 110 | 0 | rough=1 own
 brickred | Red brick | wx | redbrick | in cl | 120 | 0 | rough=1
 concrete | Bare concrete | wfc | concrete | in mo mi | 98 | 0 | rough=.9
@@ -42,6 +57,13 @@ wool | Wool carpet | f | pile | co cl cs mi mo | 88 | 0 | rough=1 bump=1.2 own
 loop | Loop pile carpet | f | loop | sc cs mi | 76 | 0 | rough=1 own
 shag | Deep pile carpet | f | shag | mc co ab | 120 | 0 | rough=1 bump=1.3 own
 sisal | Sisal | f | sisal | cs cl sc | 92 | 0 | rough=1
+v_oak | Oak | j | oak | co sc mi mc cs | 260 | 0 | rough=1 veneer
+v_pale | Pale oak | j | whiteoak | sc mi co cs | 270 | 0 | rough=1 veneer
+v_walnut | Walnut | j | walnut | mc ad cl mo | 340 | 0 | rough=.9 veneer tint=#fcc488
+v_ash | Ash | j | ash | sc mi | 240 | 0 | rough=1 veneer
+v_smoked | Smoked oak | j | smoked | mo ad in cl | 300 | 0 | rough=1 veneer
+v_black | Black oak | j | blackoak | mo ad in ab | 310 | 0 | rough=1 veneer
+metal | Metal | m | paint | mo | 0 | 0 | rough=.42 bump=0 metal=1 own
 weatherboard | Painted weatherboard | x | weatherboard | cs cl sc | 140 | 8 | piece=.18,3 gap=.005 bevel=.012 turn=90 vary=0 rough=.7 own joint=self
 cedar | Black-stained cedar | x | smoked | mo mi co in | 210 | 8 | piece=.14,3 gap=.006 bevel=.003 rough=1 tint=#4a4542 joint=#050505
 render | Smooth render | x | plaster | mo mi co cs ad | 120 | 0 | rough=1 bump=.8 own

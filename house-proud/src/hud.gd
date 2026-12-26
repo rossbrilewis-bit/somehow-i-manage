@@ -108,12 +108,12 @@ func _tools() -> void:
 	if tools and is_instance_valid(tools): tools.queue_free(); page.remove_child(tools)
 	tools = null; close_pop()
 	if not p: return
-	tools = UI.sheet(8, 40); tools.set_meta("for", id); tools.name = "Tools"; pin(tools, 0.0, 1.0); page.add_child(tools); var r := UI.row(4); tools.add_child(r); var pl := main.hand.place_of(p); var t := UI.col(0); t.alignment = BoxContainer.ALIGNMENT_CENTER; var name: String = p.info.get("name", Craft.KINDS.get(p.it.key, "")); var pad := MarginContainer.new(); pad.add_theme_constant_override("margin_left", 18); pad.add_theme_constant_override("margin_right", 10); pad.mouse_filter = MOUSE_FILTER_IGNORE; pad.add_child(t); r.add_child(pad); t.add_child(UI.label(name, 18, UI.INK, UI.bold)); t.add_child(UI.label(UI.money(p.info.price) if p.info.has("price") else "Made to measure", 15, UI.SOFT))
+	tools = UI.sheet(8, 40); tools.set_meta("for", id); tools.name = "Tools"; pin(tools, 0.0, 1.0); page.add_child(tools); var r := UI.row(4); tools.add_child(r); var pl := main.hand.place_of(p); var t := UI.col(0); t.alignment = BoxContainer.ALIGNMENT_CENTER; var name: String = p.info.get("name", p.it.key); var pad := MarginContainer.new(); pad.add_theme_constant_override("margin_left", 18); pad.add_theme_constant_override("margin_right", 10); pad.mouse_filter = MOUSE_FILTER_IGNORE; pad.add_child(t); r.add_child(pad); t.add_child(UI.label(name, 18, UI.INK, UI.bold)); t.add_child(UI.label(UI.money(p.info.price) if p.info.has("price") else "Made to measure", 15, UI.SOFT))
 	var put := func(ic: String, tip: String, does: Callable) -> void: var b := UI.round(ic, tip, does, 56); UI.skin(b, UI.MIST, 28); r.add_child(b)
 	if pl not in ["wall", "drop"]: put.call("rotate-ccw", "Turn left", func(): main.turn(PI / 8)); put.call("rotate-cw", "Turn right", func(): main.turn(-PI / 8))
-	if p.info.get("recolour", false) or Craft.KINDS.has(p.it.key): put.call("palette", "Colour", func(): _pop("colour"))
+	if p.info.get("recolour", false) or Craft.INFO.has(p.it.key): put.call("palette", "Colour", func(): _pop("colour"))
 	if p.info.get("lum", 0) > 0: put.call("lightbulb", "Light", func(): _pop("lamp"))
-	if Craft.KINDS.has(p.it.key): put.call("maximize", "Size", func(): _pop("size"))
+	if Craft.INFO.has(p.it.key): put.call("maximize", "Size", func(): _pop("size"))
 	put.call("copy", "Copy", main.copy); put.call("package", "Put in storage", func(): main.remove(true)); put.call("trash-2", "Remove", func(): main.remove(false))
 func close_pop() -> bool:
 	if pop and is_instance_valid(pop): page.remove_child(pop); pop.queue_free(); pop = null; pop_kind = ""; return true
@@ -125,7 +125,7 @@ func _pop(k: String) -> void:
 	match k:
 		"colour":
 			var ribbed := p.it.has("fin"); var g := _swatches(func(col): _recolour(id, col, ribbed)); c.add_child(g)
-			if not Craft.KINDS.has(p.it.key): c.add_child(UI.pill("Original colour", func(): _recolour(id, "", false)))
+			if not Craft.INFO.has(p.it.key): c.add_child(UI.pill("Original colour", func(): _recolour(id, "", false)))
 		"lamp":
 			var l: Dictionary = p.it.get("lamp", {}); var on := UI.row(); c.add_child(on); on.add_child(UI.pill("On", func(): _lamp(id, {"on": true}), l.get("on", true))); on.add_child(UI.pill("Off", func(): _lamp(id, {"on": false}), not l.get("on", true))); _slider(c, "Brightness", 0.1, 2.0, l.get("p", 1.0), func(v): _lamp(id, {"p": v})); _slider(c, "Warm to cool", 2200, 6500, l.get("k", 2700), func(v): _lamp(id, {"k": v, "c": null})); var r := UI.row(6); c.add_child(r)
 			for col in ["#ff7a5c", "#ffb04a", "#ff8fb8", "#b48cff", "#6fa8ff", "#66e0c8", "#8fe06a"]: r.add_child(_dot(col, func(): _lamp(id, {"c": col}), 46))
@@ -178,7 +178,7 @@ func _fill() -> void:
 	if kind != "made": body.add_child(_chips(st, style, func(s): style = s; _fill()))
 	var s := UI.scroll(); s.size_flags_vertical = SIZE_EXPAND_FILL; s.name = "Goods"; body.add_child(s); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); g.mouse_filter = MOUSE_FILTER_PASS; s.add_child(g); var n := 0
 	if kind == "made":
-		for k in Craft.KINDS: g.add_child(_ware(k, Craft.KINDS[k], "Any size", null, {"curtain": "blinds", "sheer": "blinds", "panel": "grid-2x2", "arch": "shapes"}[k]))
+		pass
 	else:
 		for k in Cat.order:
 			var it: Dictionary = Cat.items[k]
@@ -192,7 +192,7 @@ func _store() -> void:
 	if main.house.storage.is_empty(): _say(body, "Pieces you put away wait here, with their colours."); return
 	var s := UI.scroll(); s.size_flags_vertical = SIZE_EXPAND_FILL; body.add_child(s); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); g.mouse_filter = MOUSE_FILTER_PASS; s.add_child(g)
 	for i in main.house.storage.size():
-		var k: String = main.house.storage[i].key; var b := _ware(k, Cat.items[k].name if Cat.items.has(k) else Craft.KINDS.get(k, ""), "Bring back", Cat.pic("res://assets/thumbs/%s.jpg" % k), "blinds")
+		var k: String = main.house.storage[i].key; var b := _ware(k, Cat.items[k].name if Cat.items.has(k) else Craft.INFO[k].name, "Bring back", Cat.pic("res://assets/thumbs/%s.jpg" % k), "blinds")
 		for c in b.pressed.get_connections(): b.pressed.disconnect(c.callable)
 		b.pressed.connect(func(): main.unstore(i)); g.add_child(b)
 func surface(key: String) -> void: # a wall, the floor or the ceiling was tapped
@@ -201,7 +201,7 @@ func surface(key: String) -> void: # a wall, the floor or the ceiling was tapped
 	else: _fill()
 func _target() -> String:
 	var k := main.surface; var r: String = main.stage.shell.shape[0].id; var w: Array = main.stage.shell.walls.keys()
-	if group == "walls": return k if k.begins_with("wall") else "wall:" + w[0]
+	if group == "walls": return k if k.begins_with("wall") else w[0]
 	return ("floor:" if group == "floor" else "ceiling:") + r
 func _now() -> Dictionary:
 	var a := _target().split(":"); var f: Dictionary = House.room(main.house, a[1]).finish; return f.walls.get(a[2], f.walls.all) if a[0] == "wall" else f[a[0]]

@@ -58,8 +58,7 @@ func drop() -> void: choose(null)
 func choose_surface(key: String) -> void: choose(null); surface = key; stage.shell.mark(key); hud.surface(key)
 func add(key: String) -> void:
 	var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "key": key, "room": "", "pos": [0, 0, 0], "rot": 0.0}
-	if key in ["curtain", "sheer"]: it.merge({"w": 0.9, "h": 2.6, "tint": "#efe9dd"})
-	elif Craft.KINDS.has(key): it.merge({"w": 1.6, "h": 2.2, "fin": {"f": "ribbed", "c": "#d6c4a6"}})
+	if Craft.INFO.has(key): it.merge(Craft.INFO[key].set.duplicate(true))
 	var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
 func patch(p: Piece, d: Dictionary) -> void:
 	var it := p.it; edit(func(): it.merge(d, true)); if stage.pieces.has(it.id) and (not is_instance_valid(p) or chosen != stage.pieces[it.id]): choose(stage.pieces[it.id])
@@ -99,6 +98,7 @@ func finish(key: String, fin: Dictionary, all := false) -> void:
 	surface = key; stage.shell.mark("")
 func time(t: String) -> void: if t != house.time: edit(func(): house.time = t)
 
+func _within(x: float, a: float, b: float) -> float: return clampf(x, a + 0.05, b - 0.05) if a + 0.05 < b - 0.05 else (a + b) * 0.5
 ## Where a piece would go for a finger at this place on the glass
 func put(p: Piece, at: Vector2, g: Dictionary) -> Dictionary:
 	var o := cam.project_ray_origin(at); var d := cam.project_ray_normal(at); var pl := hand.place_of(p); var rot: float = p.it.rot
@@ -116,7 +116,7 @@ func put(p: Piece, at: Vector2, g: Dictionary) -> Dictionary:
 			var t: float = (w.a - o).dot(w.n) / d.dot(w.n); var place := hand.hang(p, w, o + d * t + g.get("off", Vector3.ZERO), pl == "drop"); return place
 		"ceil":
 			var s := hand.room_at(Vector2(target.x, target.z)); var y: float = g.get("y", s.y + 1.7); var t := (y - o.y) / (d.y if absf(d.y) > 0.02 else 0.02); if t < 0 or t > 25: t = 3.0
-			var q: Vector3 = o + d * t + g.get("off", Vector3.ZERO); return {"pos": Vector3(clampf(q.x, s.lo.x + 0.15, s.hi.x - 0.15), s.y + s.h, clampf(q.z, s.lo.y + 0.15, s.hi.y - 0.15)), "rot": rot, "room": s.id}
+			var q: Vector3 = o + d * t + g.get("off", Vector3.ZERO); return {"pos": Vector3(_within(q.x, s.lo.x + Hand.half(p.box, rot, Vector2(1, 0)), s.hi.x - Hand.half(p.box, rot, Vector2(-1, 0))), s.y + s.h, _within(q.z, s.lo.y + Hand.half(p.box, rot, Vector2(0, 1)), s.hi.y - Hand.half(p.box, rot, Vector2(0, -1)))), "rot": rot, "room": s.id}
 		_:
 			var h := hand.pick(o, d, p, "top"); if h.is_empty(): return {"pos": p.position, "rot": rot}
 			return {"pos": h.pos, "rot": rot, "on": h.piece.it.id if h.has("piece") else ""}

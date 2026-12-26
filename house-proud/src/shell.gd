@@ -13,8 +13,12 @@ static func plan(house: Dictionary) -> Array:
 	var o := [house.exterior]
 	for st in house.storeys:
 		o.append([st.height, st.corners, st.walls, st.openings])
-		for r in st.rooms: o.append([r.id, r.loop, r.finish.skirting, r.finish.cornice, r.finish.trim])
+		for r in st.rooms: o.append([r.id, r.loop, r.finish.skirting, r.finish.cornice, r.finish.trim, r.finish.walls.keys().map(func(k): return [k, cut(r.finish.walls[k])])])
 	return o
+static func cut(w: Dictionary) -> Array: # the part of a wall's finish that needs building again when it changes
+	return [w.get("m", ""), w.low.get("m", "") if w.has("low") else null, w.get("at", 1.0) if w.has("low") else 0, w.get("rail", "flat") if w.has("low") else ""]
+## Panelling takes the paint of its wall, or the colour of the trim where the wall is papered or tiled
+static func wood(fin: Dictionary, trim: Dictionary) -> Dictionary: return {"f": "satin", "c": fin.get("c", "#ece5d8")} if fin.f in ["paint", "satin", "lime"] else trim
 func wipe() -> void:
 	for m in made: rig.remove(m[2]); rig.g.free_mesh(m[1]); m[0].queue_free()
 	for g in glass: g.queue_free()
@@ -46,8 +50,9 @@ func _room(st: Dictionary, r: Dictionary, y: float) -> void:
 	for e in o.edges:
 		var a: Vector2 = e.a; var b: Vector2 = e.b; var u2 := (b - a).normalized(); var u := at(u2); var n := Vector3(-u.z, 0, u.x); var w: Dictionary = e.wall; var hx := []; var hy := [sk]; var rects := []
 		for q in e.holes: var R: Rect2 = q.rect; hx.append_array([R.position.x, R.end.x]); hy.append_array([R.position.y, R.end.y]); rects.append(R)
-		var fin: Dictionary = f.walls.get(w.id, f.walls.all) if w else f.walls.all; var wb := Buf.new(); wb.sheet(at(a, y), u, Vector3.UP, Buf.lines(0, e.len, hx, fine * 1.4, 0.04), Buf.lines(0, H, hy, fine * 1.4, 0.04), rects); var mw := put(wb, fin, "wall:%s:%s" % [r.id, w.id if w else ""]); walls["%s:%s" % [r.id, w.id if w else ""]] = {"node": mw, "a": at(a, y), "u": u, "n": n, "len": e.len, "h": H, "rects": rects}
-		var fr := Transform3D(Basis(u, Vector3.UP, n), at(a, y)); var gaps := [] # skirting, broken at doors and tall windows
+		var fin: Dictionary = f.walls.get(w.id, f.walls.all) if w else f.walls.all; var key := "wall:%s:%s" % [r.id, w.id if w else ""]; var cutat: float = clampf(float(fin.get("at", 1.0)), 0.3, H - 0.3) if fin.has("low") else 0.0; var wb := Buf.new(); wb.sheet(at(a, y), u, Vector3.UP, Buf.lines(0, e.len, hx, fine * 1.4, 0.04), Buf.lines(cutat, H, hy, fine * 1.4, 0.04), rects); var mw := put(wb, fin, key); walls[key] = {"key": key, "node": mw, "a": at(a, y), "u": u, "n": n, "len": e.len, "h": H, "rects": rects, "wall": w.id if w else "", "holes": e.holes}
+		if cutat > 0: var lb := Buf.new(); lb.sheet(at(a, y), u, Vector3.UP, Buf.lines(0, e.len, hx, fine * 1.4, 0.04), Buf.lines(0, cutat, hy, fine * 1.4, 0.04), rects); put(lb, fin.low, key + ":low"); walls[key + ":low"] = walls[key]
+		var fr := Transform3D(Basis(u, Vector3.UP, n), at(a, y)); var gaps := []; _panelling(fin, cutat, fr, e, H, sk, f, key) # skirting, broken at doors and tall windows
 		for q in e.holes: if q.rect.position.y < sk: var pad := 0.06 if q.o.type == "door" else 0.0; gaps.append([q.rect.position.x - pad, q.rect.end.x + pad])
 		gaps.sort_custom(func(p, q): return p[0] < q[0]); var x := 0.0
 		for g in gaps + [[e.len, e.len]]: if g[0] - x > 0.02 and sk > 0.01: trim.box(fr, Vector3(x, 0, 0), Vector3(g[0], sk, 0.014), "xXYZ", 0.2); x = maxf(x, g[1])
@@ -59,6 +64,22 @@ func _room(st: Dictionary, r: Dictionary, y: float) -> void:
 	_block(Vector3((lo.x + hi.x) * 0.5, y - 0.1, (lo.y + hi.y) * 0.5), Vector3(hi.x - lo.x + 0.4, 0.2, hi.y - lo.y + 0.4))
 	var pr := ReflectionProbe.new(); pr.size = Vector3(hi.x - lo.x + 0.3, H + 0.3, hi.y - lo.y + 0.3); pr.position = Vector3((lo.x + hi.x) * 0.5, y + H * 0.5, (lo.y + hi.y) * 0.5); pr.origin_offset = Vector3(0, -H * 0.5 + 1.35, 0); pr.box_projection = true; pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.max_distance = 60000; pr.blend_distance = 0.0; pr.enable_shadows = false; pr.cull_mask = 0b10011; add_child(pr); probes.append(pr)
 
+## Panelling, and the rail between two finishes
+func _panelling(fin: Dictionary, cutat: float, fr: Transform3D, e: Dictionary, H: float, sk: float, f: Dictionary, key: String) -> void:
+	var holes := []
+	for q in e.holes: holes.append(q.rect.grow_individual(0.065, 0.0, 0.065, 0.065) if q.o.type == "door" else q.rect.grow_individual(0.0, 0.03 if q.rect.position.y > 0.3 else 0.0, 0.0, 0.0))
+	for part in [[fin, cutat, H, key.replace("wall:", "mould:")]] + ([[fin.low, 0.0, cutat, key.replace("wall:", "mould:") + ":low"]] if cutat > 0 else []):
+		if part[0].get("m", "") == "": continue
+		var b := Buf.new()
+		for r: Rect2 in Joinery.spare(holes, 0.0, e.len, maxf(part[1], sk), part[2] - (float(f.cornice) if part[2] == H else 0.0)): if r.size.x > 0.10 and r.size.y > 0.10: Joinery.mould(b, fr, part[0].m, r)
+		put(b, wood(part[0], f.trim), part[3])
+	if cutat > 0 and fin.get("rail", "flat") != "none":
+		var b := Buf.new()
+		for r: Rect2 in Joinery.spare(holes, 0.0, e.len, cutat - 0.045, cutat + 0.03):
+			if fin.get("rail", "flat") == "flat": Joinery.strip(b, fr, r.position.x, cutat - 0.045, r.end.x, cutat + 0.012, 0.018); Joinery.strip(b, fr, r.position.x, cutat + 0.012, r.end.x, cutat + 0.030, 0.034)
+			else: Joinery.strip(b, fr, r.position.x, cutat - 0.045, r.end.x, cutat - 0.022, 0.012); Joinery.strip(b, fr, r.position.x, cutat - 0.022, r.end.x, cutat + 0.012, 0.026); Joinery.strip(b, fr, r.position.x, cutat + 0.012, r.end.x, cutat + 0.030, 0.040)
+		var lw: Dictionary = fin.low; put(b, wood(lw, f.trim), key.replace("wall:", "dado:"))
+
 func _opening(st: Dictionary, r: Dictionary, e: Dictionary, q: Dictionary, fr: Transform3D, t: float, trim: Buf, f: Dictionary) -> void:
 	var R: Rect2 = q.rect; var o: Dictionary = q.o; var out := House.outer(st, e.wall); var first := true
 	if not out: first = House.outline(st, st.rooms.filter(func(x): return x.id == r.id)[0]).edges.size() > 0 and st.rooms.filter(func(x): return x.loop.any(func(c): return c == e.wall.a) and x.loop.any(func(c): return c == e.wall.b))[0].id == r.id
@@ -69,21 +90,16 @@ func _opening(st: Dictionary, r: Dictionary, e: Dictionary, q: Dictionary, fr: T
 	var arch := 0.06 # architrave
 	if o.type == "door" and f.get("arch", 1): trim.box(fr, Vector3(x0 - arch, 0, 0), Vector3(x0, y1 + arch, 0.016), "xXYZ", 0.15); trim.box(fr, Vector3(x1, 0, 0), Vector3(x1 + arch, y1 + arch, 0.016), "xXYZ", 0.15); trim.box(fr, Vector3(x0, y1, 0), Vector3(x1, y1 + arch, 0.016), "yYZ", 0.15)
 	if not first: return
-	if out and o.type != "door": var c := fr * Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, -t * 0.55); var hu := fr.basis.x * (x1 - x0) * 0.5; var hv := Vector3.UP * (y1 - y0) * 0.5; ports.append_array([c.x, c.y, c.z, hu.x, hu.y, hu.z, hv.x, hv.y, hv.z])
-	var fb := Buf.new(); var col := {"f": "satin", "c": o.get("frame", "#1f1f1f")}
+	if out and o.type != "door": var c := fr * Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, -t * 0.55); var hu: Vector3 = fr.basis.x * (x1 - x0) * 0.5; var hv: Vector3 = Vector3.UP * (y1 - y0) * 0.5; ports.append_array([c.x, c.y, c.z, hu.x, hu.y, hu.z, hv.x, hv.y, hv.z])
+	var fb := Buf.new(); var hb := Buf.new(); var col := {"f": "satin", "c": o.get("frame", "#1f1f1f")}; var W := x1 - x0; var turn := -atan2(fr.basis.x.z, fr.basis.x.x); var panes := []
 	if o.type == "door":
-		var dz := -0.045; fb.box(fr, Vector3(x0 + 0.004, 0.006, dz - 0.04), Vector3(x1 - 0.004, y1 - 0.004, dz), "xXYzZ", 0.10); put(fb, col, "door:" + o.id); _block(fr * Vector3((x0 + x1) * 0.5, y1 * 0.5, dz), Vector3(x1 - x0, y1, 0.05), -atan2(fr.basis.x.z, fr.basis.x.x))
-		var hb := Buf.new(); hb.box(fr, Vector3(x1 - 0.09, 0.98, dz), Vector3(x1 - 0.05, 1.05, dz + 0.012), "xXyYZ", 0.1); hb.box(fr, Vector3(x1 - 0.17, 1.005, dz + 0.035), Vector3(x1 - 0.055, 1.025, dz + 0.052), "xXyYzZ", 0.1); hb.box(fr, Vector3(x1 - 0.08, 1.005, dz + 0.012), Vector3(x1 - 0.06, 1.025, dz + 0.035), "xXyY", 0.1); put(hb, {"f": "satin", "c": "#3a3632"}, "door:" + o.id); return
-	var n: int = maxi(1, int(o.get("bars", 1))); var sash: float = 0.05 if o.type == "slider" else 0.045; var z0 := -t * 0.5 - 0.045; var W := x1 - x0
-	var bar := func(ax: float, ay: float, bx: float, by: float, za: float, zb: float) -> void: fb.box(fr, Vector3(ax, ay, za), Vector3(bx, by, zb), "xXyYzZ", 0.16)
-	bar.call(x0, y0, x0 + 0.035, y1, z0 - 0.02, z0 + 0.11); bar.call(x1 - 0.035, y0, x1, y1, z0 - 0.02, z0 + 0.11); bar.call(x0, y1 - 0.035, x1, y1, z0 - 0.02, z0 + 0.11); bar.call(x0, y0, x1, y0 + 0.025, z0 - 0.02, z0 + 0.11)
-	for i in n: # each leaf sits in its own track
-		var a := x0 + 0.03 + (W - 0.06) * i / n; var b := x0 + 0.03 + (W - 0.06) * (i + 1) / n; var za := z0 + (0.045 if i % 2 else 0.0); if i > 0: a -= sash * 0.5
-		if i < n - 1: b += sash * 0.5
-		bar.call(a, y0 + 0.02, a + sash, y1 - 0.03, za, za + 0.04); bar.call(b - sash, y0 + 0.02, b, y1 - 0.03, za, za + 0.04); bar.call(a + sash, y0 + 0.02, b - sash, y0 + 0.02 + sash * 1.3, za, za + 0.04); bar.call(a + sash, y1 - 0.03 - sash, b - sash, y1 - 0.03, za, za + 0.04)
-		_pane(fr, a + sash, y0 + 0.02 + sash * 1.3, b - sash, y1 - 0.03 - sash, za + 0.02)
-	put(fb, col, "window:" + o.id); if y0 > 0.3: pass
-	else: _block(fr * Vector3((x0 + x1) * 0.5, y1 * 0.5, -t * 0.5), Vector3(W, y1, 0.08), -atan2(fr.basis.x.z, fr.basis.x.x))
+		panes = Joinery.door(fb, hb, fr, R, o); _block(fr * Vector3((x0 + x1) * 0.5, y1 * 0.5, -0.045), Vector3(W, y1, 0.05), turn)
+		if out and panes: var p: Array = panes[0]; var l: Array = panes[-1]; var c := fr * Vector3((p[0] + l[2]) * 0.5, (p[1] + p[3]) * 0.5, -t * 0.55); var hu: Vector3 = fr.basis.x * (l[2] - p[0]) * 0.5; var hv: Vector3 = Vector3.UP * (p[3] - p[1]) * 0.5; ports.append_array([c.x, c.y, c.z, hu.x, hu.y, hu.z, hv.x, hv.y, hv.z])
+	else:
+		panes = Joinery.window(fb, hb, fr, R, o, t)
+		if y0 <= 0.3: _block(fr * Vector3((x0 + x1) * 0.5, y1 * 0.5, -t * 0.5), Vector3(W, y1, 0.08), turn)
+	put(fb, col, ("door:" if o.type == "door" else "window:") + o.id); put(hb, {"f": "satin", "c": o.get("metal", "#2a2826")}, "handle:" + o.id)
+	for p in panes: _pane(fr, p[0], p[1], p[2], p[3], p[4])
 
 func _pane(fr: Transform3D, x0: float, y0: float, x1: float, y1: float, z: float) -> void:
 	var mi := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(x1 - x0, y1 - y0); mi.mesh = q; mi.transform = fr * Transform3D(Basis.IDENTITY, Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, z)); mi.material_override = glass_mat(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 4; add_child(mi); glass.append(mi)
@@ -119,6 +135,6 @@ func refinish(key: String, fin: Dictionary) -> void:
 		if not m[0].has_meta("avg0"): m[0].set_meta("avg0", m[0].get_meta("avg"))
 		var a: Color = m[0].get_meta("avg0"); var b := Cat.average(fin); m[0].material_override = Cat.surface(fin); m[0].set_meta("avg", b); rig.g.look_inst(m[2], Color(b.r / maxf(a.r, 0.01), b.g / maxf(a.g, 0.01), b.b / maxf(a.b, 0.01)), 0.0, true, -1)
 func mark(key: String) -> void: # a light touch of colour on the chosen surface
-	for m in made: m[0].set_instance_shader_parameter("picked", 1.0 if m[0].get_meta("key") == key else 0.0)
+	for m in made: var k: String = m[0].get_meta("key"); m[0].set_instance_shader_parameter("picked", 1.0 if k == key or key and k == key.replace("wall:", "mould:") else 0.0)
 func peek(on: bool) -> void:
 	for m in outs + ceils: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if on else GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
