@@ -2,7 +2,7 @@ class_name Main extends Node3D
 ## The app: which screen is showing, the camera, the fingers, and every change to the house.
 const SEAT := {"sofa": 1.12, "armchair": 1.1, "dining": 1.18, "stool": 1.36}
 var stage := Stage.new(); var cam := Camera3D.new(); var hand: Hand; var hud: Hud; var house := {}; var mode := "home"; var chosen: Piece; var surface := ""; var opening := ""
-var past: Array[String] = []; var future: Array[String] = []; var dirty := 0.0; var touches := {}; var t0 := 0; var from := Vector2.ZERO; var drag := ""; var moved := false; var grab := {}; var gap := 0.0; var mid := Vector2.ZERO
+var past: Array[String] = []; var future: Array[String] = []; var dirty := 0.0; var touches := {}; var held := 0.0; var from := Vector2.ZERO; var drag := ""; var moved := false; var grab := {}; var gap := 0.0; var mid := Vector2.ZERO
 var target := Vector3(0.6, 0.95, 0.9); var yaw := 0.0; var pitch := -0.1; var dist := 4.7; var want := [Vector3(0.6, 0.95, 0.9), 0.0, -0.1, 4.7]; var fov := 62.0
 var body := CharacterBody3D.new(); var head := Vector2.ZERO; var stick := -1; var stick_from := Vector2.ZERO; var stick_v := Vector2.ZERO; var look_id := -1; var seat: Piece; var back_mode := "design"
 var ring := MeshInstance3D.new(); var slow := 0.0; var quick := 0.0; var level := 3; var frames := 0; var busy := false; var tests := false; var air := Air.new()
@@ -301,10 +301,10 @@ func _wheel(by: float) -> void:
 func _down(e: InputEventScreenTouch) -> void:
 	if mode != "design":
 		if e.position.x < get_viewport().get_visible_rect().size.x * 0.42 and stick < 0 and not seat and mode == "walk": stick = e.index; stick_from = e.position; stick_v = Vector2.ZERO
-		elif look_id < 0: look_id = e.index; from = e.position; t0 = Time.get_ticks_msec(); moved = false
+		elif look_id < 0: look_id = e.index; from = e.position; held = 0.0; moved = false
 		return
 	if touches.size() == 1:
-		from = e.position; t0 = Time.get_ticks_msec(); moved = false; drag = "look"
+		from = e.position; held = 0.0; moved = false; drag = "look"
 		if chosen:
 			var h := hand.pick(cam.project_ray_origin(from), cam.project_ray_normal(from))
 			if h.get("piece") == chosen: drag = "piece"; var pl := hand.place_of(chosen); grab = {"y": h.pos.y, "off": chosen.position - h.pos, "old": chosen.transform, "turn": false}; if pl in ["wall"]: grab.off = chosen.position - h.pos
@@ -363,11 +363,11 @@ func _up(e: InputEventScreenTouch) -> void:
 		if e.index == stick: stick = -1; stick_v = Vector2.ZERO; hud.stick_show(Vector2.ZERO, Vector2.ZERO)
 		elif e.index == look_id:
 			look_id = -1
-			if not moved and mode == "walk" and Time.get_ticks_msec() - t0 < 400: _tap_walk(e.position)
+			if not moved and mode == "walk" and held < 0.4: _tap_walk(e.position)
 		return
 	if drag == "pinch": _unhand()
 	elif drag in ["piece", "opening"] and moved: _let_go()
-	elif not moved and drag != "two" and Time.get_ticks_msec() - t0 < 450: tap(e.position)
+	elif not moved and drag != "two" and held < 0.45: tap(e.position)
 	if touches.size() <= 1: drag = ""
 	elif drag in ["two", "pinch"]: drag = "rest"
 # ---- two fingers on a piece: apart and together for its size, round for its angle
@@ -606,6 +606,7 @@ func _notification(n: int) -> void:
 var clock := 0.0; var drawn := 0
 func wake() -> void: RenderingServer.global_shader_parameter_set("clock", clock)
 func _process(dt: float) -> void:
+	held += minf(dt, 0.08) # how long the finger has been down; a stutter does not make a quick tap a long one
 	if mode == "walk" or mode == "photo" and back_mode == "walk": clock += minf(dt, 0.1); wake()
 	if mode in ["design", "photo", "walk"] and not busy:
 		if dirty > 0: dirty -= dt; if dirty <= 0: save_now()

@@ -231,6 +231,8 @@ func views_part() -> void:
 	for q in s.poly: all = all and v.has_point(main.cam.unproject_position(Vector3(q.x, s.y, q.y)))
 	say(main.view == "top" and all and (-main.cam.global_basis.z).dot(Vector3.DOWN) > 0.99, "from above the whole room is on the screen"); main.hud.close_cams(); await rest(2)
 	for p: Piece in main.stage.pieces.values(): if p.info.get("kind", "") in ["armchair", "ottoman"]: var a := where(p); var from := p.position; var id: String = p.it.id; await tap(a); await rest(3); say(main.chosen != null and main.chosen.it.id == id, "a tap from above chooses the chair"); await drag(a, a + Vector2(-40, 25), 8); p = main.stage.pieces[id]; say(p.position.distance_to(from) > 0.1, "a chair can be moved from above: %.2f m" % p.position.distance_to(from)); await press("Undo"); break
+	main.drop(); await rest(2)
+	for p: Piece in main.stage.pieces.values(): if p.info.get("kind", "") in ["armchair", "ottoman"]: var a := where(p); finger(a, true); await rest(2); OS.delay_msec(700); await rest(2); finger(a, false); await rest(3); say(main.chosen == p, "a tap counts when the phone stutters under it"); break
 	main.drop(); await press("CameraAngle"); await rest(2); await press("View_free"); await rest(60); say(main.view == "free" and main.want[0].distance_to(was[0]) < 0.01 and absf(main.want[3] - was[3]) < 0.01, "free view is where it was before"); main.hud.close_cams()
 func kids(id: String) -> Array: return main.house.items.filter(func(i): return i.get("on", "") == id)
 func neat(id: String) -> String: # everything on the shelves is inside them and touches nothing else
