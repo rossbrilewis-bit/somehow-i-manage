@@ -113,10 +113,10 @@ func close_cams() -> bool:
 func views() -> void:
 	if b_cam and is_instance_valid(b_cam): UI.lit(b_cam, main.view != "free" or cams != null)
 	if not cams or not is_instance_valid(cams): return
-	UI.clear(cams); var c := UI.col(6); c.custom_minimum_size.x = 250; cams.add_child(c); var n: int = main.corners().size()
+	UI.clear(cams); var c := UI.col(6); c.custom_minimum_size.x = 264; cams.add_child(c); var n: int = main.corners().size()
 	for q in [["corner", "cuboid", "Corner %d of %d" % [main.spot + 1, n] if main.view == "corner" else "Corner view"], ["top", "scan", "Top down"], ["free", "move", "Free view"]]:
 		var b := UI.pill(q[2], func(): main.look_from(q[0]), main.view == q[0], q[1], 54); b.name = "View_" + q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(b)
-	c.add_child(UI.label("Tap the corner again for the next one" if main.view == "corner" else "Pinch to zoom, drag to look around", 14, UI.SOFT))
+	var say := UI.label("Tap the corner again for the next one" if main.view == "corner" else "Pinch to zoom, drag to look around", 14, UI.SOFT); say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; say.custom_minimum_size.y = 26; c.add_child(say)
 ## Size and angle beside the fingers while a piece is being pinched
 func measure(s: String, at: Vector2) -> void:
 	if s == "":
@@ -140,7 +140,7 @@ func _tools() -> void:
 		if pr and p and Craft.INFO.has(p.it.key): pr.text = UI.money(Craft.price(p.it))
 		return
 	if tools and is_instance_valid(tools): tools.queue_free(); page.remove_child(tools)
-	tools = null; close_pop()
+	tools = null; close_pop(); mixing = false
 	if not p and main.opening: _open_tools(); return
 	if not p: return
 	tools = UI.sheet(8, 40); tools.set_meta("for", id); tools.name = "Tools"; pin(tools, 0.0, 1.0); page.add_child(tools); var r := UI.row(4); tools.add_child(r); var pl := main.hand.place_of(p); var t := UI.col(0); t.alignment = BoxContainer.ALIGNMENT_CENTER; var name: String = p.info.get("name", p.it.key); var pad := MarginContainer.new(); pad.add_theme_constant_override("margin_left", 18); pad.add_theme_constant_override("margin_right", 10); pad.mouse_filter = MOUSE_FILTER_IGNORE; pad.add_child(t); r.add_child(pad); t.add_child(UI.label(name, 18, UI.INK, UI.bold)); var pl2 := UI.label(UI.money(Craft.price(p.it) if Craft.INFO.has(p.it.key) else p.info.price), 15, UI.SOFT); pl2.name = "Price"; t.add_child(pl2)
@@ -222,13 +222,13 @@ func _light(c: Control, p: Piece) -> void:
 	for col in ["#ff5a4a", "#ff7a5c", "#ffb04a", "#ffd97a", "#8fe06a", "#66e0c8", "#6fa8ff", "#7d7bff", "#b48cff", "#ff8fb8"]: r.add_child(_dot(col, func(): _lamp(id, {"c": col}), 46))
 	_mixer(c, l.get("c", "#ffb04a"), func(col): _lamp(id, {"c": col}))
 ## Any colour at all: three sliders and a dot that shows the result
+func _mix_on(on: bool) -> void:
+	mixing = on; var k := pop_kind; pop_kind = ""
+	if k: _pop(k)
+	else: _fill()
 func _mixer(c: Control, now: String, does: Callable) -> void:
 	if not mixing:
-		var open := func() -> void:
-			mixing = true; var k := pop_kind; pop_kind = ""
-			if k: _pop(k)
-			else: _fill()
-		var b := UI.pill("Mix my own", open, false, "pipette", 44); b.name = "Mix"; c.add_child(b); return
+		var b := UI.pill("Mix my own", func(): _mix_on(true), false, "pipette", 44); b.name = "Mix"; c.add_child(b); return
 	var q := Color(now if now else "#c9a27a"); var v := [q.h, q.s, q.v]; var r := UI.row(12); c.add_child(r); var d := Panel.new(); d.custom_minimum_size = Vector2(64, 64); d.size_flags_vertical = SIZE_SHRINK_CENTER; d.name = "Mixed"; r.add_child(d); var show := func(): d.add_theme_stylebox_override("panel", UI.box(Color.from_hsv(v[0], v[1], v[2]), 32, 0, UI.LINE))
 	show.call(); var a := UI.col(0); r.add_child(a)
 	for i in 3:
@@ -399,11 +399,12 @@ func _dot(col: String, does: Callable, size := 48) -> Button: var b := Button.ne
 func _swatches(does: Callable, wide := 10, now := "") -> Control:
 	var all := UI.col(10); all.mouse_filter = MOUSE_FILTER_PASS; var g := GridContainer.new(); g.columns = wide; g.mouse_filter = MOUSE_FILTER_PASS; g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6)
 	for q in Cat.paint: var b := _dot(q.c, func(): does.call(q.c)); b.tooltip_text = q.name; g.add_child(b)
+	if mixing: g.free(); _mixer(all, now, does); all.add_child(UI.pill("Ready-made colours", func(): _mix_on(false), false, "palette", 44)); return all # the sliders take the place of the dots: both would not fit
 	all.add_child(g); _mixer(all, now, does); return all
 
 # ---- the catalogue
 func open_tab(i: int, keep := false) -> void:
-	tab = i; close_pop(); close_cams()
+	tab = i; close_pop(); close_cams(); mixing = false
 	if not keep: swapping = ""
 	if drawer: page.remove_child(drawer); drawer.queue_free(); drawer = null
 	if i < 0: main.stage.shell.mark(""); refresh(); return

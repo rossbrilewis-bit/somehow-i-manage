@@ -198,6 +198,13 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Godot on the emulator.** Frame pacing (Swappy) froze House Proud after its first picture on every emulator, so it is off (`enable_frame_pacing=false`). Of the emulator's kinds of graphics only `-gpu lavapipe` could draw the room; the others got stuck on one picture for minutes. When an app hangs, print what each thread is doing (`why` in `house-proud/test/android.mjs`), and try several kinds side by side in one run.
 
+**A black dot with a white halo is an impossible number, spread by the glow.** The owner saw them all over House Proud's plants and wire frames; no picture made here showed one. Godot works out sunlight on phones with half-size numbers that stop at 65,504, and an edge that turns away from the camera goes past that.
+- Copy that sum with half-size rounding into the shader, paint magenta where it breaks, and count the pixels. That found it when looking could not.
+- `house-proud/src/fx/sunlight.gdshaderinc` replaces the sum with full-size numbers. Every shader that takes sunlight must use it; `dev/check.sh` says which do not.
+- A light direction mixed from several corners can come out longer than 1. Shorten it before using it, or the shine divides by nothing.
+
+**To find shelves or gaps by feeling with rays, feel along them too.** A board thinner than the step between two rays fell between them, so two halves of a bookcase counted as one and nothing could be put in it. Test each such piece in the state the button first shows it.
+
 **Android does not let Godot write into Pictures.** Ask Android itself (`house-proud/src/album.gd`), and test that the gallery knows the photo.
 
 ## Releasing

@@ -13,7 +13,7 @@ func pick(o: Vector3, d: Vector3, skip: Piece = null, want := "") -> Dictionary:
 		if not node: go = true
 		elif node.has_meta("piece"):
 			var p: Piece = node.get_meta("piece")
-			if p != skip and want == "" or p != skip and want == "top" and h.normal.y > 0.7: h.piece = p; return h
+			if p.visible and p != skip and want == "" or p.visible and p != skip and want == "top" and h.normal.y > 0.7: h.piece = p; return h
 			go = true
 		else:
 			h.key = node.get_meta("key"); var kind: String = h.key.get_slice(":", 0)

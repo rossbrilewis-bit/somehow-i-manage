@@ -246,9 +246,26 @@ func _into(p: Piece, o: Vector3, d: Vector3) -> Dictionary:
 	var b: Dictionary = Shelf.places(u)[i]; var s := u.size; var q := u.transform.affine_inverse() * (h.pos as Vector3) / s; var g := {"on": u.it.id, "bay": i, "rot": p.it.rot if p.it.get("on", "") == u.it.id else u.it.rot, "room": u.it.get("room", "")}; var w: float; var z: float = (b.z0 + b.z1) * 0.5
 	if p.it.key == "books": w = minf(p.box.size.x, (b.x1 - b.x0) * s); z = maxf(z, b.z1 - (0.03 + p.box.size.z * 0.5) / s)
 	else:
-		var full: Vector3 = p.raw.size; var k := minf(float(p.it.get("s", 1.0)), minf((b.h * s - 0.012) / full.y, minf((b.x1 - b.x0) * s / full.x, ((b.z1 - b.z0) * s + 0.03) / full.z))); if k < 0.3: return {}
-		w = full.x * k; g.s = k if k < float(p.it.get("s", 1.0)) else float(p.it.get("s", 1.0))
+		var turn := Transform3D(Basis(Vector3.UP, g.rot - u.it.rot)); var lie: AABB = turn * p.raw; var own := float(p.it.get("s", 1.0)); var k := minf(own, minf((b.h * s - 0.012) / lie.size.y, minf((b.x1 - b.x0) * s / lie.size.x, ((b.z1 - b.z0) * s + 0.03) / lie.size.z))); if k < 0.3: return {}
+		w = lie.size.x * k; g.s = k; var c := lie.get_center() * k / s; var x2 := _gap(u, i, p, q.x, w * 0.5 / s); g.pos = u.transform * (Vector3(x2 - c.x, b.y + 0.0005, z - c.z) * s); return g
 	var x := clampf(q.x, b.x0 + w * 0.5 / s, maxf(b.x0 + w * 0.5 / s, b.x1 - w * 0.5 / s)); g.pos = u.transform * (Vector3(x, b.y + 0.0005, z) * s); return g
+## The nearest spot to x on a board where something this wide (half: h) touches nothing the player put there. Things that came with a quick fill make way.
+func _gap(u: Piece, bay: int, p: Piece, x: float, h: float) -> float:
+	var b: Dictionary = Shelf.places(u)[bay]; var lo: float = b.x0 + h; var hi: float = maxf(lo, b.x1 - h); var ins := u.transform.affine_inverse(); var no := []; var tries := [clampf(x, lo, hi)]
+	for o: Piece in stage.pieces.values():
+		if o == p or o.it.get("on", "") != u.it.id or o.it.has("fill") or Shelf.at(u, o.position + Vector3.UP * 0.02) != bay: continue
+		var r: AABB = ins * o.transform * o.box; no.append([r.position.x / u.size - h - 0.004, r.end.x / u.size + h + 0.004])
+	for r in no: tries.append_array([r[0], r[1]])
+	var best := INF; var at: float = tries[0]
+	for t: float in tries: if t >= lo - 0.001 and t <= hi + 0.001 and absf(t - x) < best and not no.any(func(r): return t > r[0] + 0.0005 and t < r[1] - 0.0005): best = absf(t - x); at = t
+	return at
+## What a quick fill put where the player now stands something of their own goes away
+func _make_way(p: Piece, u: Piece) -> void:
+	var ins := u.transform.affine_inverse(); var mine: AABB = ins * p.transform * p.box; var gone := []
+	for o: Piece in stage.pieces.values(): if o != p and o.it.has("fill") and o.it.get("on", "") == u.it.id and (ins * o.transform * o.box as AABB).grow(-0.002).intersects(mine): gone.append(o.it.id)
+	if gone.is_empty(): return
+	var n := past.size(); edit(func(): house.items = house.items.filter(func(i): return i.id not in gone)); while past.size() > n: past.pop_back()
+
 ## Fills the shelves of a unit. Compartments with something of the player's own in them are left as they are.
 func fill(u: Piece, how: Dictionary, only := []) -> void:
 	var id: String = u.it.id; var it := u.it; var free := range(Shelf.places(u).size()) if only.is_empty() else only
@@ -327,7 +344,8 @@ func _let_go() -> void:
 		if f: var wl := House.wall(f[0], f[1].wall); var a := House.corner(f[0], wl.a); var u := (House.corner(f[0], wl.b) - a).normalized(); var way := 1.0 if Vector2(g.from.wall.u.x, g.from.wall.u.z).dot(u) > 0 else -1.0; refit(opening, {"at": f[1].at + g.x * way, "sill": maxf(0.1, snappedf(f[1].sill + g.y, 0.05)) if f[1].sill > 0.05 else 0.0})
 		return
 	if not chosen or not grab.has("last"): return
-	var p := chosen; var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}; air.play("place"); if g.has("bay") and p.it.key in ["books", "books_set"]: _shelved(p, g)
+	var p := chosen; var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}; air.play("place"); var in_ := g.has("bay"); var id: String = p.it.id; if in_ and stage.pieces.has(id) and p.it.key in ["books", "books_set"]: _shelved(stage.pieces[id], g)
+	elif in_ and stage.pieces.has(id) and stage.pieces.has(g.on): _make_way(stage.pieces[id], stage.pieces[g.on])
 ## Books were put on a shelf: they fill it. When the rest of the unit is empty they fill that as well.
 func _shelved(p: Piece, g: Dictionary) -> void:
 	var u: Piece = stage.pieces.get(g.on); if not u: return
@@ -533,7 +551,13 @@ func _notification(n: int) -> void:
 func _process(dt: float) -> void:
 	if mode in ["design", "photo", "walk"] and not busy:
 		if dirty > 0: dirty -= dt; if dirty <= 0: save_now()
-		_camera(dt); _mark(); _pace(dt); hud.tick(dt)
+		_camera(dt); _in_the_way(); _mark(); _pace(dt); hud.tick(dt)
+## From a corner under the ceiling, a tall plant or curtain beside the camera would fill the picture: it is not drawn from there
+func _in_the_way() -> void:
+	for p: Piece in stage.pieces.values():
+		var show_ := true
+		if view == "corner" and mode == "design" and p != chosen: var b: AABB = p.transform * p.box; show_ = eye.distance_to(eye.clamp(b.position, b.end)) > 0.95
+		if p.visible != show_: p.visible = show_
 ## Puts the marker round the chosen piece, on the floor, the ceiling or the wall
 func _mark() -> void:
 	var on := chosen != null and is_instance_valid(chosen) and mode == "design"; ring.visible = on

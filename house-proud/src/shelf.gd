@@ -87,6 +87,14 @@ static func places(p: Piece) -> Array:
 			var on := false
 			for b in o: if b.last == i - 1 and absf(b.y - c[0]) < 0.004 and absf(b.h - c[1]) < 0.03: b.last = i; b.x1 = lo.x + w * (i + 1); b.h = minf(b.h, c[1]); on = true; break
 			if not on: o.append({"last": i, "x0": lo.x + w * i, "x1": lo.x + w * (i + 1), "y": c[0], "h": c[1]})
+	var cut := [] # an upright thinner than a step can stand between two of them, unseen: feel along every board
+	for b in o:
+		var x: float = b.x0 + w * 0.5; var y: float = b.y + 0.05; var left: float = b.x0
+		while x < b.x1 - w * 0.4:
+			var e: Vector3 = hit.call(Vector3(x, y, mid), Vector3(b.x1 - w * 0.5, y, mid)); if e.x > b.x1 - w * 0.5 - 0.001: break
+			cut.append({"last": 0, "x0": left, "x1": e.x, "y": b.y, "h": b.h}); left = e.x; x = lo.x + w * (floorf((e.x - lo.x) / w - 0.5) + 1.5)
+		cut.append({"last": 0, "x0": left, "x1": b.x1, "y": b.y, "h": b.h})
+	o = cut
 	o.sort_custom(func(a, b): return a.y < b.y - 0.004 or absf(a.y - b.y) <= 0.004 and a.x0 < b.x0); var j := 0
 	while j < o.size() - 1: # one board under several heights is one place, unless something stands in between
 		var a: Dictionary = o[j]; var b: Dictionary = o[j + 1]; var y: float = a.y + 0.05; var e: Vector3 = hit.call(Vector3(a.x0 + 0.03, y, mid), Vector3(b.x1 - 0.03, y, mid)) if absf(a.y - b.y) < 0.004 and b.x0 < a.x1 + 0.03 else Vector3(-1e6, 0, 0)

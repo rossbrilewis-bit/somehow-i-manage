@@ -29,12 +29,14 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Checking** Look at the pictures, not only at green ticks. A pass on the second try has failed once. Try a new test on the broken version first.
 
 ## Where it stands (26 Dec 2026, evening, Swedish time)
-- Stage 1 is built: decorating, wall finishes and panelling, windows and doors, made-to-measure cabinets, light fittings, four times of day, walking, photos, saves, backups, sound, thumbnails, title picture. `test/play.gd` plays all of it with a made-up finger (parts: `tools edit time walk save kitchen`; add `quick` to skip the pictures).
+- Stage 1 is built: decorating, wall finishes and panelling, windows and doors, made-to-measure cabinets, light fittings, four times of day, walking, photos, saves, backups, sound, thumbnails, title picture. `test/play.gd` plays all of it with a made-up finger (parts: `tools edit time walk save kitchen pinch views colour shelves into`; add `quick` to skip the pictures).
 - The app passes `test/android.mjs` on the emulator (15 checks: opening, decorating, evening, walking, photo to the gallery, installing over the old one, saves). Version 0.1 is published from `main`.
 - `dev/check.sh` finds script mistakes in a second. `gdx` is xvfb-run + `VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json`. `dev/build.tscn` times each kind of change, `dev/parts.tscn` and `dev/swatch.tscn` make the thumbnails.
 - To release: merge to `main` and wait about 35 minutes.
 - **Kitchens** (`src/kitchen.gd`): a run is one item (`k_base`, `k_tall`, `k_wall`, `k_island`) holding a list of `units`; its width is always their sum. `Hand._meet` clicks runs together, `Hand.room_for` says how much wall is free, `Main.units` changes a run and keeps it in place, `Main.dress` changes the look of one run or all of them. `src/planner.gd` makes the ready-made layouts and does the "Does it work?" check. `src/form.gd` has soft-edged boxes, bent tubes and basins.
 - Everything shiny used to mirror a room without shadows and looked too pale. The room pictures it mirrors now have shadows (`src/shell.gd`, `pr.enable_shadows`).
+- **The owner's fixes after stage 1** are in: pinch and twist on the chosen piece (`Main._pinch`, saved as `s` and `lean`), camera angles (`Main.look_from`, `view` is free, corner or top), shelves that fill themselves (`src/shelf.gd`; things a quick fill made carry `fill` and make way for the owner's own), a colour for everything (`Cat.parts`, saved as `tint`, `tint2`, `tint3`), and no more sparkles (`src/fx/sunlight.gdshaderinc`; the owner still has to confirm on the phone).
+- The owner asked why it uses so much battery and wants options only. Do not change the drawing until they choose.
 - Four copies of the app at once run this machine out of memory (each takes up to 3.8 GB without a graphics chip). Two are fine.
 
 ### Faults known
