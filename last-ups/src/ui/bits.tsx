@@ -1,0 +1,17 @@
+// Small shared pieces of the menus.
+import type { ComponentChildren } from 'preact';
+import { sfx, wake } from '../app/audio';
+import { PARKS } from '../sim/parks';
+export const tap = (f?: () => void) => (e?: Event) => { e?.stopPropagation?.(); wake(); sfx.tap(); f?.(); };
+export function Btn(p: { on: () => void; children: ComponentChildren; kind?: string; dis?: boolean; label?: string }) { return <button class={'btn ' + (p.kind ?? '')} disabled={p.dis} aria-label={p.label} onClick={tap(p.on)}>{p.children}</button>; }
+export function Seg<T extends string | number>(p: { label: string; of: [T, string][]; v: T; set: (v: T) => void; note?: string }) { return <div class="row"><label>{p.label}{p.note && <small>{p.note}</small>}</label><div class="seg" role="radiogroup" aria-label={p.label}>{p.of.map(([v, t]) => <button key={v} role="radio" aria-checked={v === p.v} class={v === p.v ? 'on' : ''} onClick={tap(() => p.set(v))}>{t}</button>)}</div></div>; }
+export function Switch(p: { label: string; v: boolean; set: (v: boolean) => void; note?: string }) { return <div class="row"><label>{p.label}{p.note && <small>{p.note}</small>}</label><button role="switch" aria-checked={p.v} aria-label={p.label} class={'sw' + (p.v ? ' on' : '')} onClick={tap(() => p.set(!p.v))}><i /></button></div>; }
+export function Slide(p: { label: string; v: number; min?: number; max?: number; set: (v: number) => void }) { return <div class="row"><label>{p.label}</label><input type="range" aria-label={p.label} min={p.min ?? 0} max={p.max ?? 1} step={0.05} value={p.v} onInput={e => p.set(+(e.target as HTMLInputElement).value)} /></div>; }
+export function Head(p: { title: string; back: () => void; children?: ComponentChildren }) { return <header><button class="back" aria-label="Back" onClick={tap(p.back)}><i /></button><h1>{p.title}</h1>{p.children}</header>; }
+export const Stars = (p: { n: number; of?: number }) => <span class="stars" aria-label={`${p.n} of 3 stars`}>{[0, 1, 2].slice(0, p.of ?? 3).map(i => <i key={i} class={i < p.n ? 'on' : ''} />)}</span>;
+export const money = (n: number) => '$' + n.toLocaleString('en-GB');
+export const Purse = (p: { money: number; points?: number }) => <span class="purse"><b>{money(p.money)}</b>{p.points !== undefined && <b class="pt">{p.points} {p.points === 1 ? 'point' : 'points'}</b>}</span>;
+/** the shape of a ballpark from above */
+export const Plan = (p: { id: string }) => { const P = PARKS.find(q => q.id === p.id)!, k = 88 / 125, pt = (a: number, r: number) => `${(50 + Math.sin((a * Math.PI) / 180) * r * k).toFixed(1)} ${(96 - Math.cos((a * Math.PI) / 180) * r * k).toFixed(1)}`, b = P.base; return <svg class="plan" viewBox="0 0 100 100" aria-hidden="true"><path class="g" d={`M50 96L${P.fence.map(f => pt(f[0], f[1])).join('L')}Z`} /><path class="c" d={`M50 96L${pt(45, b)}L${pt(0, b * Math.SQRT2)}L${pt(-45, b)}Z`} /></svg>; };
+export const Parks = (p: { v: string; set: (v: string) => void; top?: number }) => <div class="row col"><label>Ballpark</label><div class="parks" role="radiogroup" aria-label="Ballpark">{PARKS.map(c => <button key={c.id} role="radio" aria-checked={c.id === p.v} class={c.id === p.v ? 'on' : ''} onClick={tap(() => p.set(c.id))}><Plan id={c.id} /><b>{c.name}</b><small>{Math.round(Math.max(...c.fence.map(f => f[1])))} m to the fence</small></button>)}</div></div>;
+export const Pips = (p: { v: number; of?: number }) => <span class="pips" aria-hidden="true">{Array.from({ length: p.of ?? 10 }, (_, i) => <i key={i} class={i < p.v ? 'on' : ''} />)}</span>;
