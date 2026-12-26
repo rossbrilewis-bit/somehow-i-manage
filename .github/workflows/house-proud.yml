@@ -25,7 +25,10 @@ jobs:
   # Plays the real app with made-up fingers and software graphics.
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { part: [rooms, house, homes, duel] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -35,10 +38,10 @@ jobs:
       - run: godot --headless --path . --import > import.log 2>&1 || true
       - run: dev/check.sh | sort -u | tee found.txt && [ ! -s found.txt ]
       - run: godot --headless --path . -s test/pack.gd
-      - run: test/play.sh "$PWD/shots"
+      - run: test/play.sh "$PWD/shots" ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: house-proud-shots, path: house-proud/shots, if-no-files-found: ignore }
+        with: { name: "house-proud-shots-${{ matrix.part }}", path: house-proud/shots, if-no-files-found: ignore }
 
   android:
     runs-on: ubuntu-latest
@@ -92,6 +95,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: house-proud-test-build, path: house-proud }
       - run: sudo apt-get install -y imagemagick > /dev/null || true
+      - run: ../.github/house-proud-setup.sh linux # Godot itself, for the second player of the duel
       - name: Allow hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

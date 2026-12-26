@@ -30,7 +30,7 @@ func list() -> Array:
 		var id := f.get_slice(".", 0)
 		if seen.has(id) or f.get_extension() not in ["json", "bak"]: continue
 		seen[id] = true; var h := load_house(id)
-		if h: o.append({"id": id, "name": h.name, "edited": h.edited, "location": h.location, "items": h.items.size(), "style": h.style, "job": h.has("brief") and Career.d.open.values().has(h.id)})
+		if h: o.append({"id": id, "name": h.name, "edited": h.edited, "location": h.location, "items": h.items.size(), "style": h.style, "job": h.has("duel") or h.has("brief") and Career.d.open.values().has(h.id)})
 	o.sort_custom(func(a, b): return a.edited > b.edited); return o
 func forget(id: String) -> void: # kept as .gone for a slip of the finger
 	for e in [".json", ".json.bak"]: if FileAccess.file_exists("%s/%s%s" % [DIR, id, e]): DirAccess.rename_absolute("%s/%s%s" % [DIR, id, e], "%s/%s.gone" % [DIR, id])

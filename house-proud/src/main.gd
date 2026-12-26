@@ -15,7 +15,8 @@ func _ready() -> void:
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.main = self; layer.add_child(hud); stage.step.connect(hud.loading); stage.turning.connect(hud.fade_over); level = int(Store.prefs.quality) if int(Store.prefs.quality) >= 0 else 3; _level(); home()
 func home() -> void:
 	mode = "home"; drop(); hud.desk.leave(); get_viewport().disable_3d = true
-	if house.has("brief") and hud.which in ["design", "result", "show", "walk"]: hud.desk.board()
+	if house.has("duel"): hud.duel.page.front()
+	elif house.has("brief") and hud.which in ["design", "result", "show", "walk"]: hud.desk.board()
 	else: hud.home()
 
 func enter(h: Dictionary) -> void:
@@ -26,7 +27,9 @@ func enter(h: Dictionary) -> void:
 		await get_tree().process_frame; hud.loading(0.62 + 0.24 * (1.0 - float(Cat.left()) / all) + 0.1 * minf(1.0, stage.rig.g.pass_count() / 4.0), "Preparing the materials. This is only slow the first time." if Cat.packed - was_packed > 3 and Cat.left() > 0 else "Working out the light")
 	get_viewport().disable_3d = tests; hud.loading(0.97, "Opening the curtains")
 	await _measure(); await _rehearse() # the first pictures are drawn behind the loading screen
-	mode = "design"; busy = false; hud.design(); save_now()
+	mode = "design"; busy = false
+	if h.has("visit"): walk(); return
+	hud.design(); save_now()
 func _start_view() -> void:
 	var c: Dictionary = house.camera; want = [Vector3(c.x, c.y, c.z), c.yaw, c.pitch, c.dist] if c.has("dist") else [Vector3(0.35, 0.95, 0.75), deg_to_rad(-133), deg_to_rad(-6), 4.4]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; view = "free"; home_view = want.duplicate(); free_view = []; _camera(1.0)
 
@@ -93,7 +96,7 @@ func _swap(a: Array[String], b: Array[String]) -> void:
 	if id and stage.pieces.has(id): choose(stage.pieces[id])
 	hud.refresh()
 func save_now() -> void:
-	if house.is_empty() or mode == "home": return
+	if house.is_empty() or mode == "home" or house.has("visit"): return
 	dirty = 0.0; var w: Array = want if view == "free" or free_view.is_empty() else free_view; house.camera = {"x": w[0].x, "y": w[0].y, "z": w[0].z, "yaw": w[1], "pitch": w[2], "dist": w[3]}
 	if not Store.save(house): hud.toast("Could not save. Is the phone full?")
 func item(id: String) -> Dictionary:
@@ -611,7 +614,9 @@ func design() -> void:
 	if mode == "walk" or mode == "photo" and back_mode == "walk": view = "free"; want = [cam.position - cam.global_basis.z * 2.0, head.x, clampf(head.y, -0.6, 0.2), 2.0]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = 2.0
 	body.position.y = -50; seat = null; mode = "design"
 	if me: me.visible = false; me.shade.visible = false
-	_doors(1.0); stick = -1; look_id = -1; mode = "design"; back_mode = "design"; hand.on = -1.0; hud.desk.leave(); hud.design()
+	_doors(1.0); stick = -1; look_id = -1; mode = "design"; back_mode = "design"; hand.on = -1.0; hud.desk.leave()
+	if house.has("visit"): hud.duel.out()
+	else: hud.design()
 ## The camera at once where it is going
 func settle() -> void: eye_now = eye; wide_now = wide; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; stage.snap = true; _camera(1.0); wake()
 func photo() -> void:
@@ -633,6 +638,7 @@ func leave() -> void:
 func back() -> void: # the phone's own Back button
 	if busy: return
 	if hud.close_top(): return
+	if hud.which.begins_with("duel"): hud.duel.page.back(); return
 	match hud.which:
 		"show": hud.desk.skip = true; return
 		"result": design(); return

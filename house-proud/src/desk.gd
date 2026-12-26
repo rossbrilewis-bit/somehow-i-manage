@@ -91,7 +91,7 @@ func _wish(s: String, got: bool) -> Control:
 # ---- while you work
 func job() -> Dictionary: return main.house.get("brief", {})
 static func locked(house: Dictionary, k: String) -> String: # why the shops will not sell this yet
-	return Jobs.LEVELS[UNLOCK[k]][0] if house.has("brief") and UNLOCK.has(k) and Career.level() < UNLOCK[k] and not house.brief.needs.any(func(w): return w[2] is Array and k in w[2]) else ""
+	return Jobs.LEVELS[UNLOCK[k]][0] if house.has("brief") and UNLOCK.has(k) and (Career.level() if not house.has("duel") else maxi(1, int(house.brief.level))) < UNLOCK[k] and not house.brief.needs.any(func(w): return w[2] is Array and k in w[2]) else ""
 func start_work() -> void: # called whenever the decorating screen is put up
 	panel = null; chip = null
 	if job().is_empty(): return
@@ -123,7 +123,7 @@ func _fill() -> void:
 		else: t.add_child(UI.label(UI.money(sp), 15, UI.INK))
 		if f.lacks: b.add_child(words("Still to do: %s" % ", ".join(f.lacks), 14, UI.SOFT))
 	if cut: c.add_child(words("%s not given to any room. Up to 10%% over the whole budget is allowed, but it costs stars." % UI.money(free), 14, UI.SOFT))
-	var e := UI.pill("Show it to %s" % str(j.client).get_slice(" ", 0) if not str(j.client).begins_with("The ") else "Show it to them", ask_hand, true, "", 54); e.name = "HandOver"; v.add_child(e)
+	var e := UI.pill("Show it to %s" % str(j.client).get_slice(" ", 0) if not str(j.client).begins_with("The ") else "Show it to them", ask_hand, true, "", 54); e.name = "HandOver"; e.text = "Hand it in" if h.has("duel") else e.text; v.add_child(e)
 	if y: (func(): await hud.get_tree().process_frame; if is_instance_valid(s): s.scroll_vertical = y).call()
 func _move(r: String, by: float) -> void:
 	var cut: Dictionary = main.house.split; var free := float(job().budget); for q in cut: free -= float(cut[q])
@@ -136,6 +136,7 @@ func _move(r: String, by: float) -> void:
 		cut[from] = float(cut[from]) - (by - maxf(0.0, free))
 	cut[r] = maxf(0.0, float(cut[r]) + by); main.dirty = 0.8; tick()
 func ask_hand() -> void:
+	if main.house.has("duel"): hud.duel.ask(); return
 	var j := job(); var part := 0.0; for r in j.scope: part += Score.finished(main.house, r).part / j.scope.size()
 	if part >= 0.85: hand_over(); return
 	var c := hud._ask("Not quite finished"); hud._say(c, "Some rooms still lack things. %s will notice. You can show it anyway and come back to it later." % j.client); var r := UI.row(); c.add_child(r); r.add_child(UI.pill("Show it anyway", func(): hud.close_ask(); hand_over())); r.add_child(UI.pill("Keep working", hud.close_ask, true))
@@ -170,7 +171,7 @@ func meet(at: Vector3, to: Vector3) -> void: # the client, standing there and lo
 	if not guest.visible: return
 	guest.sat = 0.0; guest.position = at; guest.floor_y = at.y; guest.rotation.y = atan2(to.x - at.x, to.z - at.z); guest.act(4.0, 0.0); guest.feel(main.stage.rig, 1.0)
 func at_home() -> void: # the client lives there now: sitting down if there is anywhere to sit
-	var j := job(); if j.is_empty() or not Career.d.done.has(j.id): return
+	var j := job(); if j.is_empty() or main.house.has("duel") or not Career.d.done.has(j.id): return
 	var best: Piece; for p: Piece in main.stage.pieces.values(): if p.info.kind in ["sofa", "armchair"] and (not best or p.info.kind == "sofa" and best.info.kind != "sofa"): best = p
 	if not best: main.stage.enter(j.scope[0]); meet(free_spot(j.scope[0], main.cam.position), main.cam.position); return
 	var y: float = main.stage.floor_at(Vector2(best.position.x, best.position.z), best.position.y); var z := maxf(best.box.end.z - 0.42, 0.0); var p := best.transform * Vector3(0, 0, z); p.y = y; var top := main.stage.rig.g.ray(best.transform * Vector3(0, 0, z + 0.08) + Vector3.UP * 0.95, Vector3.DOWN, 1.2, -1); meet(p, p + best.transform.basis.z)

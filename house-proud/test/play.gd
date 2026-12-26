@@ -46,12 +46,13 @@ func run() -> void:
 	if "build" in parts: await build_part(); return done()
 	if "plan" in parts: await plan_part(); return done()
 	if "hitch" in parts: await hitch_part(); return done()
+	for r in ["host", "guest", "back"]: if r in parts: await duel_part(r); return done()
 	if "site" in parts: await site_part(); return done()
 	await press("New"); await rest(1); await pic("new")
 	if "house" in parts: await press("WholeHouse"); await rest(3)
 	if not await press("Furnished"): return done()
 	await rest(3); await pic("loading")
-	if not await until(func(): return main.mode == "design", "the room opens", 100): return done()
+	if not await until(func(): return main.mode == "design", "the room opens", 220): return done()
 	say(true, "the room opens"); get_viewport().disable_3d = true; await rest(4); await light(); await rest(10); await pic("design"); main._pace(0.0)
 	if want("edit"): await edit_part()
 	if want("tools"): await tools_part()
@@ -370,6 +371,37 @@ func site_part() -> void:
 	await press("FamilyPool"); await rest(3); say(main.house.site.pool == "family" and sec.board.pool().get_area() > 30.0, "a place for a pool"); var p0: float = main.house.site.pz; var pc := sec.board.global_position + sec.board.at(sec.board.pool().get_center()); await drag(pc, pc + Vector2(0, 30), 8); await rest(3); say(main.house.site.pz > p0, "the pool can be dragged")
 	await press("VeryLarge"); await rest(3); say(main.house.site.size == "wide", "another size of section"); await press("Undo"); await rest(3); say(main.house.site.size != "wide", "undo puts it back")
 	await press("FaceTheView"); await rest(4); say(absf(main.house.site.turn) < 0.01 and absf(w.sun_dir("day").x - s0.x) < 0.001, "back to the view"); await press("Done"); await rest(3); say(main.hud.which == "design" and main.aside == 0.0, "back to decorating")
+func _varied(im: Image) -> bool: # is there anything on this picture?
+	im = im.duplicate(); im.resize(16, 8, Image.INTERPOLATE_LANCZOS); var lo := 9.0; var hi := 0.0
+	for y in 8: for x in 16: var v := im.get_pixel(x, y).v; lo = minf(lo, v); hi = maxf(hi, v)
+	return hi - lo > 0.12
+## Design Duel, one process for each phone (test/duel.sh starts them). The host furnishes well and hands in early; the guest does little and runs out of time. "back": the guest's game was closed in the middle and is opened again.
+func duel_part(who: String) -> void:
+	var du: Duel = main.hud.duel; await press("Duel"); await rest(3); say(main.hud.which == "duel", "the duel's first page"); await pic("front")
+	if who == "back":
+		var id: String = du.d.duels.keys()[0]; var had: int = Store.load_house("w" + id).items.size(); await press("Duel_" + id); await until(func(): return main.mode == "design" and not main.busy, "the home opens again", 300); say(main.house.items.size() == had and main.house.duel == id, "with everything in it (%d things)" % had)
+	elif who == "host":
+		await press("OpenRoom"); await rest(3); say(main.hud.which == "duel_room" and Link.from_code(find("RoomCode").text) == Link.addresses()[0] if Link.addresses().size() else true, "a room with a code"); await pic("room"); await until(func(): return du.link.up, "the friend is there", 90); say(du.link.pal.name == "Sam", "by name"); await press("Min_10"); await rest(2); await press("Min_5"); await rest(3); await pic("table"); await press("StartDuel")
+	else:
+		await until(func(): return find("Room_Ross") != null, "the friend's room appears by itself", 90); await press("Room_Ross"); await until(func(): return du.link.up and du.table.get("minutes", 0) == 5, "the choice of the host is shown", 60); await rest(3); await pic("table")
+	if who != "back":
+		await until(func(): return main.mode == "design" and not main.busy, "the home opens", 300); say(main.house.brief.scope.size() == 1 and main.house.has("duel"), "one room for five minutes"); var r: String = main.house.brief.scope[0]
+		await until(func(): return du.left() < 1e8 or du.mine_done(), "the clock starts", 200); await rest(5); await pic("work"); print("   end ", snappedf(float(du.cur.end), 0.1), " left ", snappedf(du.left(), 0.1))
+		if who == "host": main.edit(func(): Auto.new(main.house, r, main.house.brief.style, float(main.house.brief.lux), 3).furnish())
+		else: await press("Furniture"); await rest(2); main.add("chair_dansk"); await rest(4); main.save_now()
+	print("   items ", main.house.items.size()); FileAccess.open(out + "_going", FileAccess.WRITE).store_string("x")
+	if who == "host":
+		await until(func(): return du.pal.has("of"), "news of how far the friend is", 60); if "stop" in parts: await until(func(): return "out of reach" in main.hud.duel.page.chip.text, "a sleeping phone is noticed", 90); await pic("away"); await until(func(): return not "out of reach" in main.hud.duel.page.chip.text, "and noticed when it is back", 300)
+		await rest(5); await press("Tracker"); await rest(3); await press("HandOver"); await rest(3); await press("HandItIn"); await until(func(): return du.mine_done(), "handed in, with pictures", 300); await rest(4); await pic("wait"); say(main.hud.which in ["duel_wait", "duel_end"], "waiting for the friend"); say(du.cur.mine.pics.size() == 3, "three pictures of the room (%d)" % du.cur.mine.pics.size())
+	else: await until(func(): return du.mine_done(), "time runs out and the home is handed in by itself", 500)
+	await until(func(): return du.theirs_done() and du.cur.theirs.pics.size() == 3, "the friend's home and pictures have come", 500); await rest(5); say(main.hud.which == "duel_end", "both homes are finished"); await pic("end")
+	await press("SideBySide"); await rest(4); await pic("pics"); say(find("Pictures").find_children("*", "TextureRect", true, false).all(func(t): return t.texture != null and _varied(t.texture.get_image())), "side by side, both pictures there and not empty"); await press("Shot_2"); await rest(4); await pic("evening"); await press("Back"); await rest(3)
+	await press("VisitMine" if who == "host" else "VisitTheirs"); await until(func(): return main.mode == "walk" and not main.busy, "walking through the host's home", 300); await until(func(): return du.other != null and du.other.visible, "the friend is there too", 300); await rest(10); main.head.x = atan2(-(du.other.position - main.cam.position).x, -(du.other.position - main.cam.position).z); await rest(5); await pic("both")
+	var saved: Dictionary = Store.load_house("visit"); say(saved.is_empty(), "a visit is not saved as a house"); await rest(20); await press("Back"); await rest(4); say(main.hud.which == "duel_end", "back to the choice")
+	await press("TheMarks"); await rest(3); for i in 6: if find("NextMark"): await press("NextMark"); await rest(4)
+	await pic("marks"); var w := du.winner(); print("   winner ", w, " stars ", du.cur.mine.res.stars, " ", du.cur.theirs.res.stars); say(w == (1 if who == "host" else -1), "the better home wins"); say(du.d.record.values()[0].won == (1 if who == "host" else 0) and du.d.record.values()[0].lost == (0 if who == "host" else 1), "and it is counted once")
+	var n0: int = Store.list().size(); await press("Save_theirs"); await rest(3); say(Store.list().size() == n0 + 1, "the friend's design can be kept")
+	await rest(10); await press("PlayAgain"); await until(func(): return main.hud.which == "duel_room" and du.table.get("job", "") != "", "another round", 200); await rest(4); await pic("again"); await rest(60)
 func plan_part() -> void:
 	await press("BuildHouse"); await press("storeys_2"); await press("beds_3"); await press("ShowPlans"); await rest(3); await press("BuildThis"); await rest(3); await press("Furnished"); await until(func(): return main.mode == "design" and not main.busy, "the new house opens", 400)
 	await press("Rooms"); await rest(2); await press("ChangeThePlan"); await rest(4); say(main.hud.which == "architect", "the plan opens"); await pic("plan"); var arc: Architect = main.hud.architect

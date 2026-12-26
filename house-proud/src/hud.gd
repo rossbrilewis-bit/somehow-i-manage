@@ -6,9 +6,9 @@ const T_WALLS := 5; const T_OPEN := 6; const T_STORE := 7
 const HOURS := {"morning": "sunrise", "day": "sun", "evening": "sunset", "night": "moon"}
 var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"; var unit := 0; var whole := true; var room_kind := "living"; var cams: PanelContainer; var plan_: PanelContainer; var b_rooms: Button; var b_cam: Button; var b_reset: Button; var meas: PanelContainer; var mixing := false
 
-var desk: Desk; var builder: Builder; var architect: Architect; var section: Section
+var desk: Desk; var builder: Builder; var architect: Architect; var section: Section; var duel: Duel
 func _ready() -> void:
-	desk = Desk.new(self); builder = Builder.new(self); architect = Architect.new(self); section = Section.new(self)
+	desk = Desk.new(self); builder = Builder.new(self); architect = Architect.new(self); section = Section.new(self); duel = Duel.new(self); add_child(duel)
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; theme = UI.theme(); shade = TextureRect.new(); shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT); shade.mouse_filter = MOUSE_FILTER_IGNORE; shade.stretch_mode = TextureRect.STRETCH_SCALE; shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shade.visible = false; add_child(shade)
 	ring = Control.new(); ring.set_anchors_and_offsets_preset(PRESET_FULL_RECT); ring.mouse_filter = MOUSE_FILTER_IGNORE; ring.draw.connect(_ring); add_child(ring); safe.set_anchors_and_offsets_preset(PRESET_FULL_RECT); safe.mouse_filter = MOUSE_FILTER_IGNORE; add_child(safe); page.mouse_filter = MOUSE_FILTER_IGNORE; safe.add_child(page); over.set_anchors_and_offsets_preset(PRESET_FULL_RECT); over.mouse_filter = MOUSE_FILTER_IGNORE; add_child(over); get_viewport().size_changed.connect(_edges); _edges()
 func _edges() -> void: # clear of the camera hole and the rounded corners
@@ -27,7 +27,8 @@ func home() -> void:
 	var left := UI.sheet(30, 24); left.name = "Welcome"; left.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE); left.custom_minimum_size.x = 440; page.add_child(left); var c := UI.col(6); left.add_child(c); c.add_child(UI.label("House Proud", 58, UI.INK, UI.serif)); var sub := UI.label("Fernhill, Queenstown", 19, UI.SOFT); c.add_child(sub); var gap := Control.new(); gap.size_flags_vertical = SIZE_EXPAND_FILL; gap.mouse_filter = MOUSE_FILTER_IGNORE; c.add_child(gap)
 	var l: Array = Store.list(); var b1: Button
 	if l: b1 = UI.pill("Carry on with " + str(l[0].name).left(22), func(): main.enter(Store.load_house(l[0].id)), true, "", 60); b1.name = "CarryOn"; c.add_child(b1)
-	var b0 := UI.pill("Career", desk.board, false, "star", 60); b0.name = "Career"; c.add_child(b0)
+	var b0 := UI.pill("Career", desk.board, false, "star", 60); b0.name = "Career"; var bd := UI.pill("Design Duel", duel.page.front, false, "wifi", 60); bd.name = "Duel"; for b in [b0, bd]: b.size_flags_horizontal = SIZE_EXPAND_FILL
+	var two := UI.row(8); two.add_child(b0); two.add_child(bd); c.add_child(two)
 	l = l.filter(func(q): return not q.job)
 	var b3 := UI.pill("Build a house", builder.ask, false, "house", 60); b3.name = "BuildHouse"; c.add_child(b3)
 	var b2 := UI.pill("Decorate a new room", func(): ask_new(), l.is_empty(), "", 60); b2.name = "New"; c.add_child(b2); var r := UI.row(8); c.add_child(r); r.add_child(UI.pill("Backup", ask_backup, false, "save")); r.add_child(UI.pill("Settings", ask_settings, false, "settings"))
@@ -106,7 +107,7 @@ func design() -> void:
 	var rail := UI.sheet(5, 34); pin(rail, 1, 1); rail.name = "Rail"; page.add_child(rail); var rv := UI.col(2); rail.add_child(rv)
 	for i in TABS.size(): var b := UI.round(TABS[i][0], TABS[i][1], func(): open_tab(-1 if tab == i else i), 56); b.name = "Kitchen" if i == 2 else b.name; rv.add_child(b); tabs.append(b)
 	refresh()
-	desk.start_work()
+	desk.start_work(); duel.page.work()
 ## The list of camera angles, under its button. It stays open, so that tapping "Corner view" again goes on to the next corner.
 func _cams() -> void:
 	desk.close()
@@ -610,7 +611,7 @@ func _finish(fin: Dictionary) -> void:
 
 # ---- walking and photographs
 func walk() -> void:
-	desk.at_home(); _wipe("walk"); var l := UI.row(); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("armchair", "Decorate", main.design)); var r := UI.row(); pin(r, 1, 0); page.add_child(r); r.add_child(UI.round("camera", "Photo", main.photo))
+	desk.at_home(); _wipe("walk"); var l := UI.row(); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("chevron-left", "Back", main.design) if main.house.has("visit") else UI.round("armchair", "Decorate", main.design)); var r := UI.row(); pin(r, 1, 0); page.add_child(r); r.add_child(UI.round("camera", "Photo", main.photo))
 	if main.third: r.add_child(UI.round("user-round", "Change person", main.someone_else))
 	r.add_child(UI.round("eye" if main.third else "person-standing", "Through your eyes" if main.third else "See yourself", main.outside_me)); var hint := "Drag on the left to walk, on the right to look. Tap a seat to sit down, or a lamp to switch it."
 	if main.seat: var b := UI.pill("Stand up", main.stand_up, true, "person-standing", 56); pin(b, 0.5, 1); page.add_child(b)
