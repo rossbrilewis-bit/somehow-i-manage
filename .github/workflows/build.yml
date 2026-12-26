@@ -1,4 +1,4 @@
-# Builds every version of Somehow I Manage on each push to main:
+# Builds every version of Somehow I Manage on each push to main that changes it:
 #   - web:     the single offline HTML file (pages.yml puts it on GitHub Pages, if Pages is enabled)
 #   - android: an APK you can sideload on your phone
 #   - mac:     an Apple Silicon (M1/M2/M3) app
@@ -8,6 +8,8 @@ name: Build
 on:
   push:
     branches: [main]
+    # only this game's own files: a rebuild for another game would make this one look freshly updated on My Games
+    paths: ['src/**', 'public/**', 'assets/**', 'electron/**', scripts/android-patch.mjs, index.html, package.json, package-lock.json, capacitor.config.json, tsconfig.json, vite.config.ts, .github/workflows/build.yml]
   workflow_dispatch:
 
 permissions:
