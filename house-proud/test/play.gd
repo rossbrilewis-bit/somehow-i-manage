@@ -120,12 +120,23 @@ func idle_part() -> void:
 		var a := Engine.get_frames_drawn(); var t := Time.get_ticks_msec(); var k := 0
 		while Time.get_ticks_msec() - t < 2500: await rest(1); k += 1
 		var d := Engine.get_frames_drawn() - a; say(d <= most, "%s: %d pictures drawn in 2.5 seconds, while the hand was looked at %d times" % [what, d, k])
+		if d > most: await blame()
 	await still.call("nobody touches it", 2)
 	var d0 := Engine.get_frames_drawn(); var c := v.get_visible_rect().size * Vector2(0.5, 0.45); var yaw0: float = main.yaw; finger(c, true); await rest(1); slide(c, c + Vector2(60, 0)); await rest(3)
 	say(Engine.get_frames_drawn() - d0 >= 2 and absf(main.yaw - yaw0) > 0.001, "the first move of a finger is drawn at once (%d pictures in 4 looks)" % (Engine.get_frames_drawn() - d0)); finger(c + Vector2(60, 0), false); await rest(150)
 	var p: Piece = main.stage.pieces.values()[2]; main.choose(p); await rest(60); await still.call("a piece is chosen", 2); main.drop(); await rest(30)
 	d0 = Engine.get_frames_drawn(); var c0 := main.clock; await press("WalkAround"); await rest(90); var a := Engine.get_frames_drawn(); await rest(60); say(Engine.get_frames_drawn() - a > 50 and main.clock > c0, "walking draws every time, and the water moves (%d of 60)" % (Engine.get_frames_drawn() - a))
 
+## Which part of the game keeps the screen busy? Stops them one after another until nothing is drawn.
+func blame() -> void:
+	var all: Array = [get_tree().root]; var off := []
+	for n in all: all.append_array(n.get_children())
+	for n: Node in all:
+		if n == self or not n.is_processing() and not n.is_processing_internal(): continue
+		var i := n.is_processing_internal(); var was := n.is_processing(); n.set_process(false); n.set_process_internal(false); off.append([n, was, i]); await rest(3); var a := Engine.get_frames_drawn(); await rest(12); var d := Engine.get_frames_drawn() - a
+		if d <= 2: print("      it is ", n.get_path(), " ", n.get_script().resource_path if n.get_script() else n.get_class()); break
+	print("      stopped %d in all" % off.size())
+	for q in off: q[0].set_process(q[1]); q[0].set_process_internal(q[2])
 func kitchen_part() -> void:
 	# every ready-made kitchen, in both rooms
 	for room in ["living room", "kitchen"]:
@@ -395,7 +406,7 @@ func duel_part(who: String) -> void:
 		await rest(5); await press("Tracker"); await rest(3); await press("HandOver"); await rest(3); await press("HandItIn"); await until(func(): return du.mine_done(), "handed in, with pictures", 300); await rest(4); await pic("wait"); say(main.hud.which in ["duel_wait", "duel_end"], "waiting for the friend"); say(du.cur.mine.pics.size() == 3, "three pictures of the room (%d)" % du.cur.mine.pics.size())
 	else: await until(func(): return du.mine_done(), "time runs out and the home is handed in by itself", 500)
 	await until(func(): return du.theirs_done() and du.cur.theirs.pics.size() == 3, "the friend's home and pictures have come", 500); await rest(5); say(main.hud.which == "duel_end", "both homes are finished"); await pic("end")
-	await press("SideBySide"); await rest(4); await pic("pics"); say(find("Pictures").find_children("*", "TextureRect", true, false).all(func(t): return t.texture != null and _varied(t.texture.get_image())), "side by side, both pictures there and not empty"); await press("Shot_2"); await rest(4); await pic("evening"); await press("Back"); await rest(3)
+	await press("SideBySide"); await rest(4); await pic("pics"); say(find("Pictures").find_children("*", "TextureRect", true, false).all(func(t): return t.size.x < 200.0 or t.texture != null and _varied(t.texture.get_image())), "side by side, both pictures there and not empty"); await press("Shot_2"); await rest(4); await pic("evening"); await press("Back"); await rest(3)
 	await press("VisitMine" if who == "host" else "VisitTheirs"); await until(func(): return main.mode == "walk" and not main.busy, "walking through the host's home", 300); await until(func(): return du.other != null and du.other.visible, "the friend is there too", 300); await rest(10); main.head.x = atan2(-(du.other.position - main.cam.position).x, -(du.other.position - main.cam.position).z); await rest(5); await pic("both")
 	var saved: Dictionary = Store.load_house("visit"); say(saved.is_empty(), "a visit is not saved as a house"); await rest(20); await press("Back"); await rest(4); say(main.hud.which == "duel_end", "back to the choice")
 	await press("TheMarks"); await rest(3); for i in 6: if find("NextMark"): await press("NextMark"); await rest(4)

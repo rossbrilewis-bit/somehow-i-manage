@@ -213,6 +213,12 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Test buttons are found by their names, so renaming a button breaks tests far away.** After changing the words on one, run every part that presses it.
 
+**Load whatever a button needs before the button can be pressed.** Pressing Walk in House Proud fetched the person and built 24 shaders, which froze the emulator for 40 seconds, and the swipe that followed was lost. Now the person is drawn once behind the loading screen (`_rehearse` in `src/main.gd`), after the sharpness has been chosen, because changing it builds everything again. `hitch` in `test/play.gd` counts what is built at the first press.
+
+**A handshake must work whichever phone is first.** In House Proud's duel the clock started only if the guest's home opened after the host's. Work the answer out from what both have said, each time either says anything, and repeat it until it is settled (`_go` in `house-proud/src/duel.gd`). Two copies of the game on one computer find this (`test/duel.sh`); one of them is also stopped or closed in the middle.
+
+**The WiFi code needs no Java in Godot.** `house-proud/src/link.gd` is the whole of it: finding, codes, rejoining. Closing a line right after the last word can throw that word away, so close it a few seconds later.
+
 **Android does not let Godot write into Pictures.** Ask Android itself (`house-proud/src/album.gd`), and test that the gallery knows the photo.
 
 ## Releasing

@@ -4,7 +4,7 @@ Hyper-realistic home design game for Android, played in landscape. The owner's f
 
 ## Stages
 
-See `PLAN.md`: nine stages, each a real download. Stage 1 (the living room) and stage 2 (the kitchen) are out. Stage 3 (the whole house and its outside, walking through it with a person you can see) is next.
+See `PLAN.md`: nine stages, each a real download. Stages 1 to 3 are out (0.1.19 is the whole house and the person). Stages 6, 5 and 9 are built and come out together.
 
 ## Key decisions
 
@@ -38,6 +38,13 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **The owner's fixes after stage 1** are in: pinch and twist on the chosen piece (`Main._pinch`, saved as `s` and `lean`), camera angles (`Main.look_from`, `view` is free, corner or top), shelves that fill themselves (`src/shelf.gd`; things a quick fill made carry `fill` and make way for the owner's own), a colour for everything (`Cat.parts`, saved as `tint`, `tint2`, `tint3`), and no more sparkles (`src/fx/sunlight.gdshaderinc`; the owner still has to confirm on the phone).
 - Four copies of the app at once run this machine out of memory (each takes up to 3.8 GB without a graphics chip). Two are fine.
 
+
+## Stages 6, 5 and 9 (26 Dec 2026, night)
+- **Career**: `src/jobs.gd` (clients), `career.gd` (reputation, new clients), `score.gd` (stars), `desk.gd` (screens). To do after stage 4: jobs with gardens; also jobs in drawn houses.
+- **Build a house**: `src/plans.gd` makes the plans, `builder.gd` shows them, `draft.gd` and `architect.gd` change them, `section.gd` puts the house on its land (`house.site`; the land moves round the house, `World.settle`). Not built: sloping ceilings.
+- **Design Duel**: `src/link.gd` (WiFi, ports 48020 and 48021), `duel.gd` (what happens, saved in `user://duel.json`), `duelpage.gd` (screens). No QR code, which would need the camera: the short code does it. Both phones need the same version. Raising the version is enough; there is no other number to raise.
+- **Tests**: `dev/link.tscn`, `test/duel.sh <folder> plain|stop|kill` (two copies on one computer), `test/bot` (a second player for the emulator). In CI the app parts run as four jobs (`test/play.sh <folder> rooms|house|homes|duel`).
+- **Not tried**: two real phones on real WiFi.
 
 ## Stage 3 so far
 - **Battery, options 1 and 2 (the owner chose both)** are built: a picture is drawn only when something changed (`low_processor_usage_mode`, so nothing may be set again every frame), and water and leaves follow the global shader value `clock`, which runs only while walking. Test: `idle` in `test/play.gd` (0 pictures in 2.5 seconds untouched). Real saving still to be measured on the owner's phone.

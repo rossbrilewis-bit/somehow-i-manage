@@ -705,7 +705,8 @@ func _mark() -> void:
 	else: ring.global_transform = chosen.global_transform * Transform3D(Basis.IDENTITY, Vector3(c.x, b.end.y - 0.02 if pl == "ceil" else b.end.y + 0.02 if pl == "rug" else b.position.y + 0.03, c.z))
 func _camera(dt: float) -> void:
 	if dt < 1.0: dt = minf(dt, 0.1)
-	cam.h_offset = -aside * 0.5 * 2.0 * dist * tan(deg_to_rad(cam.fov) * 0.5) * get_viewport().get_visible_rect().size.aspect() if aside > 0.0 and mode == "design" else 0.0
+	var off: float = -aside * 0.5 * 2.0 * dist * tan(deg_to_rad(cam.fov) * 0.5) * get_viewport().get_visible_rect().size.aspect() if aside > 0.0 and mode == "design" else 0.0
+	if absf(cam.h_offset - off) > 0.0005: cam.h_offset = off # setting it again, even to the same, draws the whole picture again
 	hand.outdoors = view == "out" and mode == "design"
 	if mode == "walk" or mode == "photo" and back_mode == "walk":
 		var e: Vector3
