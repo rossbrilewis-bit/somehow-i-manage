@@ -45,6 +45,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **The emulator's `swiftshader_indirect` graphics can crash** (`RenderThread segfault` in `sudo dmesg`). Crux and Rubber Match use `-gpu swangle_indirect` instead. Redline still uses the old one.
 
+**Android cuts a log line off after about 1,000 letters.** House Proud's list of buttons for the emulator test grew past that, could not be read, and eleven checks failed with nothing wrong in the game. Send long lists in numbered pieces (`src/probe.gd`, `whole` in `test/android.mjs`).
+
 **A stutter must not turn a quick tap into a long press.** House Proud counted a tap only if the finger lifted within 0.45 seconds by the clock, so on a slow picture the tap was lost. Add up the time picture by picture and count at most 0.08 seconds for each (`held` in `house-proud/src/main.gd`, tested by `views` in `test/play.gd`).
 
 **Buy when the finger lifts, not when it lands.** Otherwise a scroll that starts on a button spends money. In First Fire the buttons are down the right side, where a thumb scrolls.
