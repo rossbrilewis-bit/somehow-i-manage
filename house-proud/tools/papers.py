@@ -51,12 +51,16 @@ def arches():
     s.save("arches")
 def botanic():
     s = Sheet(4)
-    for x0, y0, a0, flip in ((.10, 1.02, -1.35, 1), (.60, 1.52, -1.75, -1), (.36, .62, -1.2, 1), (.86, 1.12, -1.95, -1), (.98, .72, -1.3, 1), (.48, 1.18, -1.8, -1), (.24, .20, -1.25, 1), (.74, .66, -1.5, -1)):
-        x, y, a = x0, y0, a0; pts = [(x, y)]
-        for i in range(26): a += .035 * flip * math.sin(i * .35); x += math.cos(a) * .024; y += math.sin(a) * .024; pts.append((x, y))
-        s.line(pts, .006, 0, 200, .002)
-        for i in range(3, 26, 2): px, py = pts[i]; side = 1 if (i // 2) % 2 else -1; L = .125 * (1 - .4 * i / 26) * random.uniform(.9, 1.1); s.leaf(px, py, a0 + side * random.uniform(.75, 1.05), L, L * .40, 0 if random.random() < .72 else 1, random.randint(170, 255), side * -.25)
-        s.leaf(*pts[-1], a, .08, .03, 0, 230)
+    for c in range(4): # vines that climb without an end, each a little out of step with the next
+        ph = c * 1.9; wave = lambda t: c / 4 + .11 + .055 * math.sin(2 * math.pi * t + ph) + .018 * math.sin(4 * math.pi * t + ph * 2.3)
+        s.line([(wave(t), -t) for t in np.linspace(0, 1, 120)], .0042, 0, 190); n = 15
+        for i in range(n):
+            t = (i + .5 + random.uniform(-.18, .18)) / n; x, y = wave(t), -t; up = math.atan2(-.01, wave(t + .01) - wave(t)); side = 1 if i % 2 else -1
+            if i % 5 == 2: # a small side shoot
+                a = up + side * .8; q = [(x + math.cos(a - side * .5 * u) * .13 * u, y + math.sin(a - side * .5 * u) * .13 * u) for u in np.linspace(0, 1, 10)]; s.line(q, .0028, 0, 190, .001)
+                for k in range(2, 10): an = a - side * .05 * k; s.leaf(*q[k], an + (.75 if k % 2 else -.75), .046 - .002 * k, .019, 1, random.randint(180, 250), 0)
+                s.leaf(*q[-1], a - side * .5, .045, .017, 1, 230)
+            else: L = random.uniform(.095, .145); s.leaf(x, y, up + side * random.uniform(.55, 1.0), L, L * random.uniform(.36, .44), 0, random.randint(165, 255), side * -.35)
     s.save("botanic", 0, .25)
 def fern():
     s = Sheet(7)
@@ -140,7 +144,7 @@ def flax():
     s.save("flax", 0, .2)
 def kowhai():
     s = Sheet(17)
-    for x0, y0, a0, f in ((.05, .30, .35, 1), (.55, .80, .25, -1), (.52, .22, -.1, 1), (.02, .78, -.05, -1)):
+    for x0, y0, a0, f in ((.05, .16, .35, 1), (.55, .66, .25, -1), (.52, .08, -.1, 1), (.02, .62, -.05, -1), (.30, .42, .2, -1), (.80, .92, .1, 1), (.80, .40, .3, 1), (.28, .90, .0, -1)):
         x, y, a = x0, y0, a0; pts = [(x, y)]
         for i in range(20): a += .03 * f; x += math.cos(a) * .023; y += math.sin(a) * .023; pts.append((x, y))
         s.line(pts, .0055, 0, 230, .002)
