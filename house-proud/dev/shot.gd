@@ -14,6 +14,12 @@ func _ready() -> void:
 		while s.rig.working() or Cat.left() > 0: await get_tree().process_frame
 		print("  the first room took ", Time.get_ticks_msec() - t0, " ms"); while s.rig.working() or s.rig.rest: await get_tree().process_frame
 		await get_tree().process_frame; print(t, " baked in ", Time.get_ticks_msec() - t0, " ms, last pass ", s.rig.g.pass_ms(), " ms"); get_viewport().disable_3d = false
+		for one in OS.get_environment("PEOPLE").split(";", false): # PEOPLE=name,x,y,z,yaw,walk|stand|sit,moment;...
+			var e := one.split(","); var h := Person.new(); s.add_child(h); h.be(e[0]); h.position = Vector3(float(e[1]), float(e[2]), float(e[3])); h.rotation_degrees.y = float(e[4]); h.floor_y = h.position.y; h.visible = true
+			if e[5] == "sit": h.sat = 1.0; h.seat_y = float(e[6]); h.act(1.0, 0.0)
+			else: h.act(10.0, 0.0 if e[5] == "stand" else 1.4); h.stride = float(e[6]); h.act(0.0, 0.0 if e[5] == "stand" else 1.4)
+			h.feel(s.rig, 1.0)
+		while Cat.left() > 0: await get_tree().process_frame
 		for v in q.size():
 			f = q[v].split(","); c.position = Vector3(float(f[0]), float(f[1]), float(f[2])); c.rotation_degrees = Vector3(float(f[4]), float(f[3]), 0); c.fov = float(f[5]); s.check = 0; s.snap = true; await get_tree().process_frame; s.snap = true; s._probes(); for i in 2: await get_tree().process_frame
 			for lk in looks.size(): # a[4]: brightness,contrast,white,saturation;... to compare several settings in one go
