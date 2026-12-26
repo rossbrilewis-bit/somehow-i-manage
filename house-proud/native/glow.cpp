@@ -1,0 +1,152 @@
+#include "glow.h"
+#include <chrono>
+#include <godot_cpp/core/class_db.hpp>
+#if defined(__linux__)
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
+static const float PI = 3.14159265f;
+static inline V3 g(Vector3 v) { return {(float)v.x, (float)v.y, (float)v.z}; }
+static Xf g(const Transform3D &t) { Xf r; r.x = g(t.basis.get_column(0)); r.y = g(t.basis.get_column(1)); r.z = g(t.basis.get_column(2)); r.o = g(t.origin); return r; }
+static uint32_t hash3(V3 p) { auto q = [](float f) { return (uint32_t)(int)std::lround(f * 500); }; uint32_t h = q(p.x) * 73856093u ^ q(p.y) * 19349663u ^ q(p.z) * 83492791u; h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; return h ^ (h >> 16); }
+static inline void frame(V3 n, V3 &t, V3 &b) { float s = n.z >= 0 ? 1 : -1, a = -1 / (s + n.z), c = n.x * n.y * a; t = V3(1 + s * n.x * n.x * a, s * c, -s * n.x); b = V3(c, s + n.y * n.y * a, -n.y); }
+static void nice_down() {
+#if defined(__linux__)
+	setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 6); // the picture and the finger come first
+#endif
+}
+
+Glow::Glow() { int c = (int)std::thread::hardware_concurrency(); threads = c > 5 ? c - 2 : std::max(1, c); }
+Glow::~Glow() { stop(); }
+void Glow::stop() { halt = true; if (boss.joinable()) boss.join(); halt = false; busy = false; pbusy = false; }
+void Glow::clear() { stop(); meshes.clear(); inst.clear(); lamps.clear(); portals.clear(); tex.clear(); mats.clear(); total = 0; holes.clear(); for (int i = 0; i < 2; i++) { cache[i].clear(); acc[i].clear(); out[i].clear(); direct[i].clear(); pub[i].clear(); } dirty = true; }
+
+template <class F> void Glow::each(int n, int grain, F f) {
+	std::atomic<int> next{0}; auto run = [&]() { nice_down(); for (;;) { int a = next.fetch_add(grain); if (a >= n || halt) return; f(a, std::min(n, a + grain)); } };
+	std::vector<std::thread> t; for (int i = 1; i < threads; i++) t.emplace_back(run); run(); for (auto &x : t) x.join();
+}
+
+static void fill(Mesh &m, const PackedVector3Array &p, const PackedVector3Array &n, const PackedVector2Array &uv, const PackedInt32Array &idx, const PackedByteArray &col) {
+	int c = (int)p.size(); m.p.resize(c); m.n.resize(c); m.uv.assign(c * 2, 0); for (int i = 0; i < c; i++) { m.p[i] = g(p[i]); m.n[i] = g(n[i]); if (i < uv.size()) { m.uv[i * 2] = uv[i].x; m.uv[i * 2 + 1] = uv[i].y; } }
+	m.idx.resize(idx.size()); for (int i = 0; i < idx.size(); i++) m.idx[i] = (uint32_t)idx[i]; m.col.assign(c * 4, 0); if (col.size() == c * 4) memcpy(m.col.data(), col.ptr(), c * 4); else for (int i = 0; i < c * 4; i++) m.col[i] = i % 4 == 3 ? 0 : 160; m.finish();
+}
+int Glow::add_mesh(PackedVector3Array p, PackedVector3Array n, PackedVector2Array uv, PackedInt32Array idx, PackedByteArray col) { auto m = std::make_shared<Mesh>(); fill(*m, p, n, uv, idx, col); stop(); for (size_t i = 0; i < meshes.size(); i++) if (!meshes[i]) { meshes[i] = m; return (int)i; } meshes.push_back(m); return (int)meshes.size() - 1; }
+void Glow::free_mesh(int id) { stop(); if (id >= 0 && id < (int)meshes.size()) meshes[id].reset(); }
+int Glow::alloc(int n) {
+	for (size_t i = 0; i < holes.size(); i++) if (holes[i].second >= n) { int a = holes[i].first; holes[i].first += n; holes[i].second -= n; if (!holes[i].second) holes.erase(holes.begin() + i); return a; }
+	int a = total; total += n; for (int k = 0; k < 2; k++) { cache[k].resize(total); acc[k].resize(total); out[k].resize(total); direct[k].resize(total); } return a;
+}
+static void give(std::vector<std::pair<int, int>> &h, int a, int n) { h.push_back({a, n}); std::sort(h.begin(), h.end()); std::vector<std::pair<int, int>> o; for (auto &e : h) if (!o.empty() && o.back().first + o.back().second == e.first) o.back().second += e.second; else o.push_back(e); h.swap(o); }
+int Glow::add_inst(int mesh, Transform3D xf, bool bake) {
+	stop(); Inst n; n.mesh = mesh; n.on = true; n.bake = bake; n.m = g(xf); n.inv = n.m.inverse(); if (bake) { int c = (int)meshes[mesh]->p.size(); n.at = alloc(c); V3 s[2] = {0, 0}; for (int k = 0; k < 2; k++) for (int i = 0; i < c; i++) { cache[k][n.at + i] = s[k]; out[k][n.at + i] = Smp{s[k], V3(0, 1, 0)}; } }
+	dirty = true; for (size_t i = 0; i < inst.size(); i++) if (!inst[i].on) { inst[i] = n; return (int)i; } inst.push_back(n); return (int)inst.size() - 1;
+}
+void Glow::free_inst(int id) { if (id < 0 || id >= (int)inst.size() || !inst[id].on) return; stop(); Inst &i = inst[id]; if (i.at >= 0) give(holes, i.at, (int)meshes[i.mesh]->p.size()); i = Inst(); dirty = true; }
+void Glow::set_mesh(int id, PackedVector3Array p, PackedVector3Array n, PackedVector2Array uv, PackedInt32Array idx, PackedByteArray col) { stop(); auto m = std::make_shared<Mesh>(); fill(*m, p, n, uv, idx, col); size_t old = meshes[id] ? meshes[id]->p.size() : 0; for (auto &i : inst) if (i.on && i.mesh == id && i.bake) { give(holes, i.at, (int)old); i.at = alloc((int)m->p.size()); } meshes[id] = m; dirty = true; }
+void Glow::move_inst(int id, Transform3D xf) { stop(); inst[id].m = g(xf); inst[id].inv = inst[id].m.inverse(); dirty = true; }
+void Glow::look_inst(int id, Color t, float glass, bool shown, int mat) { stop(); Inst &i = inst[id]; i.tint = V3(t.r, t.g, t.b); i.glass = glass; if (i.shown != shown) dirty = true; i.shown = shown; i.mat = mat; }
+
+void Glow::top_build() {
+	if (!dirty) return; dirty = false; topOf.clear(); std::vector<Box> bx;
+	for (size_t k = 0; k < inst.size(); k++) { Inst &i = inst[k]; if (!i.on || !i.shown || i.mesh < 0 || !meshes[i.mesh] || meshes[i.mesh]->idx.empty()) continue; const Box &a = meshes[i.mesh]->bvh.all; Box b; for (int c = 0; c < 8; c++) b.add(i.m.pt(V3(c & 1 ? a.b.x : a.a.x, c & 2 ? a.b.y : a.a.y, c & 4 ? a.b.z : a.a.z))); i.box = b; bx.push_back(b); topOf.push_back((int)k); }
+	top.build(bx, 1);
+}
+bool Glow::closest(V3 o, V3 d, Hit &h) const {
+	bool any = false; top.walk(o, d, h.t, [&](int a, int n) { for (int k = a; k < a + n; k++) { int id = topOf[top.prim[k]]; const Inst &i = inst[id]; if (meshes[i.mesh]->ray(i.inv.pt(o), i.inv.dir(d), h)) { h.inst = id; any = true; } } return false; }); return any;
+}
+static inline float through(const Mesh &m, const Inst &i, const Hit &h, V3 &c) { const uint32_t *t = &m.idx[h.tri * 3]; float w = 1 - h.u - h.v; const uint8_t *q = m.col.data(); float a = (q[t[0] * 4 + 3] * w + q[t[1] * 4 + 3] * h.u + q[t[2] * 4 + 3] * h.v) / 255.f; if (i.glass > 0) a = std::max(a, i.glass); if (a > 0) c = V3(q[t[0] * 4], q[t[0] * 4 + 1], q[t[0] * 4 + 2]) * (1 / 255.f); return a; }
+// How much light gets from o along d over distance t: nothing, everything, or what a lampshade, curtain or leaves let by.
+V3 Glow::vis(V3 o, V3 d, float t, bool sun) const {
+	V3 k(1); for (int step = 0; step < 8; step++) { Hit h; h.t = t; if (!closest(o, d, h)) return k; const Inst &i = inst[h.inst]; const Mesh &m = *meshes[i.mesh]; if (!m.see && i.glass <= 0) return 0; V3 c; float a = through(m, i, h, c); if (a <= .004f) return 0; k *= (i.glass > .8f ? V3(a) : c * i.tint * a); o = o + d * (h.t + 1e-3f); t -= h.t + 1e-3f; if (t <= 0 || lum(k) < .004f) break; } return k;
+}
+V3 Glow::sky(V3 d) const {
+	if (!ew) return 0; float u = std::atan2(d.x, -d.z) / (2 * PI) + .5f, v = std::acos(std::max(-1.f, std::min(1.f, d.y))) / PI; float x = u * ew - .5f, y = v * eh - .5f; int x0 = (int)std::floor(x), y0 = (int)std::floor(y); float fx = x - x0, fy = y - y0;
+	auto at = [&](int a, int b) { a = (a % ew + ew) % ew; b = std::max(0, std::min(eh - 1, b)); return env[b * ew + a]; }; return (at(x0, y0) * ((1 - fx) * (1 - fy)) + at(x0 + 1, y0) * (fx * (1 - fy)) + at(x0, y0 + 1) * ((1 - fx) * fy) + at(x0 + 1, y0 + 1) * (fx * fy)) * envK;
+}
+void Glow::set_env(PackedFloat32Array a, int w, int h, float k) { stop(); ew = w; eh = h; envK = k; env.resize(w * h); for (int i = 0; i < w * h; i++) env[i] = V3(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]); }
+void Glow::set_sun(Vector3 d, Color c, float k, float r) { stop(); sunDir = norm(g(d)); sunCol = V3(c.r, c.g, c.b) * k; sunR = r; }
+void Glow::set_lamps(PackedFloat32Array a) { stop(); lamps.clear(); for (int i = 0; i + 10 < a.size(); i += 11) { Lamp l; l.p = V3(a[i], a[i + 1], a[i + 2]); l.r = a[i + 3]; l.c = V3(a[i + 4], a[i + 5], a[i + 6]); l.dir = V3(a[i + 7], a[i + 8], a[i + 9]); l.cone = a[i + 10]; lamps.push_back(l); } }
+void Glow::set_portals(PackedFloat32Array a) { stop(); portals.clear(); for (int i = 0; i + 8 < a.size(); i += 9) { Portal p; p.c = V3(a[i], a[i + 1], a[i + 2]); p.u = V3(a[i + 3], a[i + 4], a[i + 5]); p.v = V3(a[i + 6], a[i + 7], a[i + 8]); V3 c = cross(p.u, p.v); p.n = norm(c); p.area = 4 * len(c); portals.push_back(p); } }
+
+static inline float port_w(const Portal &q, V3 p) { V3 d = q.c - p; float l = std::sqrt(dot(d, d)) + .3f; return q.area * (std::fabs(dot(d, q.n)) / l + .15f) / (l * l); }
+float Glow::portal_pdf(V3 p, V3 d) const {
+	float tot = 0, s = 0; for (auto &q : portals) { float w = port_w(q, p); tot += w; float dn = dot(d, q.n); if (std::fabs(dn) < 1e-4f) continue; float t = dot(q.c - p, q.n) / dn; if (t <= 1e-3f) continue; V3 h = p + d * t - q.c; float a = dot(h, q.u) / dot(q.u, q.u), b = dot(h, q.v) / dot(q.v, q.v); if (std::fabs(a) > 1 || std::fabs(b) > 1) continue; s += w * t * t / (std::fabs(dn) * q.area); } return tot > 0 ? s / tot : 0;
+}
+void Glow::surface(const Hit &h, V3 d, V3 &n, V3 &alb, int base[3], float w[3]) const {
+	const Inst &i = inst[h.inst]; const Mesh &m = *meshes[i.mesh]; const uint32_t *t = &m.idx[h.tri * 3]; w[0] = 1 - h.u - h.v; w[1] = h.u; w[2] = h.v; V3 a; n = 0; for (int k = 0; k < 3; k++) { a += V3(m.col[t[k] * 4], m.col[t[k] * 4 + 1], m.col[t[k] * 4 + 2]) * w[k]; n += m.n[t[k]] * w[k]; base[k] = i.at < 0 ? -1 : i.at + (int)t[k]; }
+	n = i.m.nrm(n); if (dot(n, d) > 0) n = -n; alb = a * (1 / 255.f) * i.tint;
+}
+// What a ray sees: 0 daylight, 1 lamps. Uses what is already known about the light where it lands.
+V3 Glow::look(V3 o, V3 d, int kind, Rng &r) const {
+	V3 k(1); for (int s = 0; s < 6; s++) { Hit h; if (!closest(o, d, h)) return kind ? V3(0) : k * sky(d); const Inst &i = inst[h.inst]; const Mesh &m = *meshes[i.mesh]; V3 c; float a = m.see || i.glass > 0 ? through(m, i, h, c) : 0; if (a > 0 && r.f() < a) { if (i.glass < .8f) k *= c * i.tint; o = o + d * (h.t + 1e-3f); continue; }
+		if (i.at < 0) return 0; V3 n, alb; int b[3]; float w[3]; surface(h, d, n, alb, b, w); V3 e; for (int q = 0; q < 3; q++) e += cache[kind][b[q]] * w[q]; return k * alb * e; }
+	return 0;
+}
+void Glow::gather() { pts.clear(); pts.reserve(total); for (size_t k = 0; k < inst.size(); k++) { const Inst &i = inst[k]; if (!i.on || !i.bake || !i.shown || i.mesh < 0) continue; const Mesh &m = *meshes[i.mesh]; for (size_t v = 0; v < m.p.size(); v++) { Pt p; p.n = i.m.nrm(m.n[v]); p.p = i.m.pt(m.p[v]) + p.n * .004f; p.inst = (int)k; p.v = i.at + (int)v; pts.push_back(p); } } }
+
+// Light is kept as "how bright a perfectly white surface would look here", so nothing needs dividing by pi later.
+void Glow::pass(int no, int rays, bool first) {
+	const int nh = rays, np = portals.empty() ? 0 : std::max(8, rays / 2);
+	each((int)pts.size(), 256, [&](int a, int b) { std::vector<float> pw(portals.size());
+		for (int i = a; i < b; i++) { const Pt &q = pts[i]; uint32_t hs = hash3(q.p); Rng r{hs ^ (uint32_t)no * 0x9e3779b9u}; r.f(); V3 t, bt; frame(q.n, t, bt); float r1 = (hs & 0xffff) / 65536.f, r2 = (hs >> 16) / 65536.f; Smp s[2];
+			auto put = [&](V3 d, V3 L, float w, int k) { V3 c = L * w; s[k].e += c; s[k].d += d * lum(c); };
+			for (int j = 0; j < nh; j++) { uint32_t n = (uint32_t)(no * nh + j); float u = r1 + n * .7548776662f, v = r2 + n * .5698402910f; u -= std::floor(u); v -= std::floor(v); float ra = std::sqrt(u), ph = 2 * PI * v, z = std::sqrt(std::max(0.f, 1 - u)); V3 d = t * (ra * std::cos(ph)) + bt * (ra * std::sin(ph)) + q.n * z; float ph_ = z / PI; if (ph_ < 1e-6f) continue;
+				float pp = np ? portal_pdf(q.p, d) : 0, w = ph_ / (nh * ph_ + np * pp); // f = cos/pi over the density
+				put(d, look(q.p, d, 0, r), w, 0); if (!lamps.empty()) put(d, look(q.p, d, 1, r), 1.f / nh, 1); }
+			if (np) { float tot = 0; for (size_t k = 0; k < portals.size(); k++) tot += pw[k] = port_w(portals[k], q.p);
+				for (int j = 0; j < np; j++) { uint32_t n = (uint32_t)(no * np + j); float s0 = (j + r.f()) / np * tot; size_t k = 0; while (k + 1 < portals.size() && s0 > pw[k]) s0 -= pw[k++]; const Portal &o = portals[k]; float u = r2 + n * .7548776662f, v = r1 + n * .5698402910f; u -= std::floor(u); v -= std::floor(v); V3 to = o.c + o.u * (2 * u - 1) + o.v * (2 * v - 1) - q.p; float l = len(to); if (l < 1e-3f) continue; V3 d = to * (1 / l); float c = dot(d, q.n); if (c <= 0) continue; float pp = portal_pdf(q.p, d); if (pp < 1e-8f) continue; float w = (c / PI) / (nh * c / PI + np * pp); put(d, look(q.p, d, 0, r), w, 0); } }
+			// straight from the lamps, once per pass with different points on each
+			V3 dl; for (auto &l : lamps) { V3 c = l.p - q.p; float d2 = dot(c, c), ds = std::sqrt(d2); if (dot(c, q.n) < -l.r * ds) continue; if (lum(l.c) / std::max(.01f, d2) < .0008f) continue; int m = first ? 4 : 6; V3 dn = c * (1 / ds), x, y; frame(dn, x, y); float ro = r.f();
+				for (int j = 0; j < m; j++) { float rr = l.r * std::sqrt((j + r.f()) / m), an = 2 * PI * (ro + j * .618034f); V3 e = l.p + x * (rr * std::cos(an)) + y * (rr * std::sin(an)) - q.p; float le = len(e); V3 d = e * (1 / le); float co = dot(d, q.n); if (co <= 0) continue; float k = co / (le * le + l.r * l.r * .5f) / PI; if (l.cone > -1) { float ca = -dot(d, l.dir); float f = (ca - l.cone) / (1 - l.cone) * 1.6f; if (f <= 0) continue; f = std::min(1.f, f); k *= f * f * (3 - 2 * f); }
+					V3 v = vis(q.p, d, le - 1e-3f); if (v.x + v.y + v.z <= 0) continue; V3 L = l.c * v * (k / m); put(d, L, 1, 1); } }
+			// sun: only for what it bounces. The sharp patches themselves are drawn by the graphics chip.
+			V3 su; if (lum(sunCol) > 0) { float c = dot(q.n, sunDir); if (c > 0) { V3 x, y; frame(sunDir, x, y); int m = 2; for (int j = 0; j < m; j++) { float rr = sunR * std::sqrt(r.f()), an = 2 * PI * r.f(); V3 d = norm(sunDir + x * (rr * std::cos(an)) + y * (rr * std::sin(an))); su += sunCol * vis(q.p, d, 1e4f, true) * (c / PI / m); } } }
+			for (int k = 0; k < 2; k++) { if (first) { acc[k][q.v] = s[k]; } else { acc[k][q.v].e += s[k].e; acc[k][q.v].d += s[k].d; } } if (first) direct[0][q.v] = su; else direct[0][q.v] += su; } });
+}
+void Glow::smooth(std::vector<Smp> &s, int turns, float sig) {
+	std::vector<Smp> o(s.size()); for (int t = 0; t < turns && !halt; t++) { for (size_t k = 0; k < inst.size(); k++) { const Inst &i = inst[k]; if (!i.on || !i.bake || !i.shown) continue; const Mesh &m = *meshes[i.mesh]; each((int)m.p.size(), 2048, [&](int a, int b) { for (int v = a; v < b; v++) { const Smp &c = s[i.at + v]; float lc = lum(c.e), wt = 1; Smp q = c; for (uint32_t e = m.nb0[v]; e < m.nb0[v + 1]; e++) { uint32_t u = m.nb[e]; float nn = dot(m.n[v], m.n[u]); if (nn < .85f) continue; const Smp &x = s[i.at + u]; float dl = (lum(x.e) - lc) / (lc + 1e-4f) / sig, w = std::exp(-dl * dl) * .7f; q.e += x.e * w; q.d += x.d * w; wt += w; } o[i.at + v] = Smp{q.e * (1 / wt), q.d * (1 / wt)}; } }); } s.swap(o); }
+}
+void Glow::job(int passes, int rays, bool warm) {
+	nice_down(); gather(); int since = 0; const int build = warm ? 1 : 3; // passes that only spread the light round the room
+	for (int p = 0; p < passes && !halt; p++) { auto t0 = std::chrono::steady_clock::now(); bool fst = p <= build; int rr = p < build ? std::max(16, rays / 2) : rays; if (fst) since = 0; pass(p, rr, fst); if (halt) break; since++;
+		std::vector<Smp> f[2]; for (int k = 0; k < 2; k++) { f[k].assign(total, Smp()); float q = 1.f / since; for (auto &z : pts) f[k][z.v] = Smp{acc[k][z.v].e * q, acc[k][z.v].d * q}; float sig = since == 1 ? .35f : since < 4 ? .2f : .12f; smooth(f[k], since < 4 ? 4 : 3, sig); if (halt) break; float qs = q; for (auto &z : pts) cache[k][z.v] = f[k][z.v].e + (k ? V3(0) : direct[0][z.v] * qs); }
+		if (halt) break; msPass = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - t0).count();
+		if (p >= build || (p == build - 1)) { std::lock_guard<std::mutex> l(mu); pub[0].swap(f[0]); pub[1].swap(f[1]); fresh = true; } passNo = p + 1; }
+	busy = false;
+}
+void Glow::bake(int passes, int rays, bool warm) { stop(); top_build(); passNo = 0; busy = true; boss = std::thread([=, this]() { job(passes, rays, warm); }); }
+bool Glow::take() { if (!fresh) return false; std::lock_guard<std::mutex> l(mu); fresh = false; for (int k = 0; k < 2; k++) if (pub[k].size() == (size_t)total) out[k] = pub[k]; return true; }
+
+static inline uint16_t half(float f) { uint32_t x; memcpy(&x, &f, 4); int e = (int)(x >> 23 & 255) - 112; uint32_t m = x >> 13 & 1023; if (e <= 0) return 0; if (e > 30) return 0x7bff; return (uint16_t)(e << 10 | m); }
+PackedByteArray Glow::light_bytes(float day, float lamp) { PackedByteArray b; int n = std::max(1, rows()) * width; b.resize(n * 8); uint16_t *w = (uint16_t *)b.ptrw(); memset(w, 0, n * 8); for (int i = 0; i < total; i++) { V3 e = out[0][i].e * day + out[1][i].e * lamp; w[i * 4] = half(e.x); w[i * 4 + 1] = half(e.y); w[i * 4 + 2] = half(e.z); w[i * 4 + 3] = half(out[1].size() ? lum(out[1][i].e) * lamp : 0); } return b; }
+PackedByteArray Glow::dir_bytes(float day, float lamp) { PackedByteArray b; int n = std::max(1, rows()) * width; b.resize(n * 4); uint8_t *w = b.ptrw(); memset(w, 128, n * 4); for (int i = 0; i < total; i++) { float l = lum(out[0][i].e) * day + lum(out[1][i].e) * lamp; V3 d = l > 1e-7f ? (out[0][i].d * day + out[1][i].d * lamp) * (1 / l) : V3(0); for (int k = 0; k < 3; k++) w[i * 4 + k] = (uint8_t)std::lround(std::max(0.f, std::min(1.f, d[k] * .5f + .5f)) * 255); } return b; }
+
+Dictionary Glow::ray(Vector3 o, Vector3 d, float far, int skip) { // main thread only; the tree is rebuilt if things have moved
+	Dictionary r; if (dirty) { stop(); top_build(); } V3 a = g(o), dd = norm(g(d)); Hit h; h.t = far; bool any = false; top.walk(a, dd, h.t, [&](int s, int n) { for (int k = s; k < s + n; k++) { int id = topOf[top.prim[k]]; if (id == skip) continue; const Inst &i = inst[id]; if (meshes[i.mesh]->ray(i.inv.pt(a), i.inv.dir(dd), h)) { h.inst = id; any = true; } } return false; });
+	if (!any) return r; const Inst &i = inst[h.inst]; const Mesh &m = *meshes[i.mesh]; const uint32_t *t = &m.idx[h.tri * 3]; V3 n = norm(cross(i.m.pt(m.p[t[1]]) - i.m.pt(m.p[t[0]]), i.m.pt(m.p[t[2]]) - i.m.pt(m.p[t[0]]))); if (dot(n, dd) > 0) n = -n; V3 p = a + dd * h.t; r["inst"] = h.inst; r["t"] = h.t; r["pos"] = Vector3(p.x, p.y, p.z); r["normal"] = Vector3(n.x, n.y, n.z); r["tri"] = h.tri; return r;
+}
+PackedFloat32Array Glow::probe(Vector3 p, float day, float lamp, int rays) { // light around a point as four numbers per colour, for people and doors
+	PackedFloat32Array a; a.resize(12); a.fill(0); if (dirty) { if (busy) return a; top_build(); } if (cache[0].empty()) return a; V3 o = g(p); Rng r{hash3(o)}; V3 s[4]; for (int i = 0; i < rays; i++) { float z = 1 - 2 * (i + .5f) / rays, q = std::sqrt(1 - z * z), f = i * 2.399963f; V3 d(q * std::cos(f), z, q * std::sin(f)); V3 L = look(o, d, 0, r) * day; if (lamp > 0) L += look(o, d, 1, r) * lamp; s[0] += L; s[1] += L * d.x; s[2] += L * d.y; s[3] += L * d.z; }
+	if (lamp > 0) for (auto &l : lamps) { V3 e = l.p - o; float le = len(e); V3 d = e * (1 / le); if (l.cone > -1 && -dot(d, l.dir) < l.cone) continue; V3 v = vis(o, d, le - .002f) * l.c * (lamp / (le * le + .02f) / (4 * PI) * rays); s[0] += v; s[1] += v * d.x; s[2] += v * d.y; s[3] += v * d.z; }
+	for (int k = 0; k < 4; k++) for (int c = 0; c < 3; c++) a[k * 3 + c] = s[k][c] / rays; return a;
+}
+float Glow::view_light(Transform3D cam, float fov, float aspect, float day, float lamp, int rays) { // the middling brightness of what the camera sees indoors, to set the exposure
+	if (dirty) { if (busy) return -1; top_build(); } if (cache[0].empty()) return -1; Xf c = g(cam); float h = std::tan(fov * .5f); Rng r{7}; double s = 0; int n = 0; for (int i = 0; i < rays; i++) { float u = i * .7548776662f, v = i * .5698402910f; u = (u - std::floor(u)) * 2 - 1; v = (v - std::floor(v)) * 2 - 1; V3 d = norm(c.x * (u * h * aspect * .9f) + c.y * (v * h * .9f) - c.z); Hit q; if (!closest(c.o, d, q)) continue; V3 L = look(c.o, d, 0, r) * day + look(c.o, d, 1, r) * lamp; s += std::log(std::max(1e-5f, lum(L))); n++; }
+	return n > rays / 12 ? (float)std::exp(s / n) : -1;
+}
+void Glow::_bind_methods() {
+#define B(n, ...) ClassDB::bind_method(D_METHOD(#n, ##__VA_ARGS__), &Glow::n)
+	B(read_model, "b", "surf", "start"); B(stop); B(clear); B(add_mesh, "p", "n", "uv", "idx", "col"); B(set_mesh, "id", "p", "n", "uv", "idx", "col"); B(free_mesh, "id"); B(add_inst, "mesh", "xf", "bake"); B(free_inst, "id"); B(move_inst, "id", "xf"); B(look_inst, "id", "tint", "glass", "shown", "mat"); B(inst_at, "id");
+	B(set_env, "rgb", "w", "h", "k"); B(set_sun, "dir", "c", "k", "r"); B(set_lamps, "a"); B(set_portals, "a"); B(add_tex, "im"); B(set_mat, "id", "d"); B(bake, "passes", "rays", "warm"); B(is_busy); B(take); B(pass_count); B(pass_ms); B(light_bytes, "day", "lamp"); B(dir_bytes, "day", "lamp"); B(rows); B(count);
+	B(ray, "o", "d", "far", "skip"); B(probe, "p", "day", "lamp", "rays"); B(view_light, "cam", "fov", "aspect", "day", "lamp", "rays"); B(photo, "cam", "fov", "w", "h", "spp", "day", "lamp"); B(photo_busy); B(photo_done); B(photo_image, "exposure", "outside"); B(set_threads, "n");
+}
+
+// Unpacks a furniture file made by tools/furniture.py: [positions, normals, tangents, uvs, colours for bounced light, extras, triangles] for each surface.
+Array Glow::read_model(PackedByteArray b, Array surf, int at0) {
+	Array out; const uint8_t *d = b.ptr() + at0; for (int k = 0; k < surf.size(); k++) { Dictionary s = surf[k]; int n = s["n"], nt = s["tris"]; Array pl = s["pl"], ph = s["ph"], ul = s["ul"], uh = s["uh"]; const uint16_t *q = (const uint16_t *)(d + (int)s["q"]), *v = (const uint16_t *)(d + (int)s["v"]); const int8_t *t = (const int8_t *)(d + (int)s["nt"]); const uint8_t *a = d + (int)s["att"];
+		PackedVector3Array P, N; PackedFloat32Array T; PackedVector2Array U; PackedByteArray C; PackedColorArray X; PackedInt32Array I; P.resize(n); N.resize(n); T.resize(n * 4); U.resize(n); C.resize(n * 4); X.resize(n); I.resize(nt * 3); Vector3 *wp = P.ptrw(), *wn = N.ptrw(); Vector2 *wu = U.ptrw(); float *wt = T.ptrw(); Color *wx = X.ptrw(); float lo[3], sc[3], uo[2], us[2]; for (int i = 0; i < 3; i++) { lo[i] = pl[i]; sc[i] = ((float)ph[i] - lo[i]) / 65535.f; } for (int i = 0; i < 2; i++) { uo[i] = ul[i]; us[i] = ((float)uh[i] - uo[i]) / 65535.f; }
+		for (int i = 0; i < n; i++) { wp[i] = Vector3(lo[0] + q[i * 4] * sc[0], lo[1] + q[i * 4 + 1] * sc[1], lo[2] + q[i * 4 + 2] * sc[2]); wu[i] = Vector2(uo[0] + q[i * 4 + 3] * us[0], uo[1] + v[i] * us[1]); wn[i] = Vector3(t[i * 7], t[i * 7 + 1], t[i * 7 + 2]).normalized(); Vector3 g(t[i * 7 + 3], t[i * 7 + 4], t[i * 7 + 5]); g = g.normalized(); wt[i * 4] = g.x; wt[i * 4 + 1] = g.y; wt[i * 4 + 2] = g.z; wt[i * 4 + 3] = t[i * 7 + 6] < 0 ? -1 : 1; wx[i] = Color(a[i * 4] / 255.f, a[i * 4 + 1] / 255.f, a[i * 4 + 2] / 255.f, a[i * 4 + 3] / 255.f); }
+		memcpy(C.ptrw(), d + (int)s["col"], n * 4); memcpy(I.ptrw(), d + (int)s["idx"], nt * 12); Array o; o.push_back(P); o.push_back(N); o.push_back(T); o.push_back(U); o.push_back(C); o.push_back(X); o.push_back(I); Array L = s["lods"]; for (int i = 0; i < L.size(); i++) { Dictionary l = L[i]; int c = l["tris"]; PackedInt32Array J; J.resize(c * 3); memcpy(J.ptrw(), d + (int)l["idx"], c * 12); o.push_back(J); } out.push_back(o); }
+	return out;
+}

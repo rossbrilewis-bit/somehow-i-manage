@@ -1,0 +1,55 @@
+config_version=5
+
+[application]
+config/name="House Proud"
+config/version="0.1.0"
+run/main_scene="res://src/main.tscn"
+config/features=PackedStringArray("4.7", "Mobile")
+config/icon="res://icon.png"
+boot_splash/bg_color=Color(0.063, 0.067, 0.063, 1)
+boot_splash/show_image=false
+
+[autoload]
+Cat="*res://src/cat.gd"
+Store="*res://src/store.gd"
+
+[display]
+window/size/viewport_width=1386
+window/size/viewport_height=640
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+window/energy_saving/keep_screen_on=true
+
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+rendering_device/fallback_to_opengl3=false
+textures/vram_compression/import_etc2_astc=true
+textures/vram_compression/import_s3tc_bptc=true
+textures/default_filters/anisotropic_filtering_level=3
+anti_aliasing/quality/msaa_3d=2
+lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/size.mobile=4096
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=3
+lights_and_shadows/directional_shadow/16_bits=false
+reflections/reflection_atlas/reflection_size=256
+reflections/reflection_atlas/reflection_size.mobile=256
+reflections/reflection_atlas/reflection_count=16
+reflections/sky_reflections/roughness_layers=7
+global_illumination/gi/use_half_resolution=true
+environment/defaults/default_clear_color=Color(0.06, 0.065, 0.06, 1)
+viewport/hdr_2d=false
+
+[shader_globals]
+bake_a={ "type": "sampler2D", "value": "" }
+bake_b={ "type": "sampler2D", "value": "" }
+bake_da={ "type": "sampler2D", "value": "" }
+bake_db={ "type": "sampler2D", "value": "" }
+bake_mix={ "type": "float", "value": 1.0 }
+lamp_glow={ "type": "float", "value": 1.0 }
+wind={ "type": "float", "value": 1.0 }

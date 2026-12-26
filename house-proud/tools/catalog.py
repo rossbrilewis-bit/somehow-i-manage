@@ -1,0 +1,167 @@
+"""The furniture in the game. One line each:
+key | source id | name | kind | where it goes | styles | price NZ$ | options
+Source: B0... is Amazon Berkeley Objects, anything else is a Poly Haven model.
+Styles: mi minimalist, mo modern, co contemporary, ad art deco, ab abstract, sc scandinavian, mc mid-century, in industrial, cs coastal, cl classic.
+Options: r = its main colour can be changed; f=<fabric> close-up weave; lamp=<low>-<high> the part (share of its height) that glows; lum=<lumens>; turn=<degrees>; sp = special product; h=<metres> scale to this height; w=<metres> scale to this width; node=<end of name> only those parts; pot=<planter id>,<width> stand it in this planter.
+"""
+ITEMS = """
+sofa_dune | B07K94M78Y | Dune sofa | sofa | floor | mi mo co sc | 3490 | r f=boucle
+sofa_petal | B07VLFWG25 | Petal velvet sofa | sofa | floor | mc co ad | 2890 | r f=velvet
+sofa_astor | B07B4DBBPG | Astor channelled sofa | sofa | floor | ad co | 4250 | r f=velvet
+sofa_fjord | B082QCW3NJ | Fjord tufted sofa | sofa | floor | sc mc | 2150 | r f=linen
+sofa_saddle | B07PC1PDXG | Saddle leather sofa | sofa | floor | mc in mo | 3980 | r f=leather
+sofa_block | B07JW72ZQ8 | Block low sofa | sofa | floor | mo mi in | 5200 | r f=leather
+sofa_regent | B07P5LP2LQ | Regent chesterfield | sofa | floor | cl ad in | 4600 | r f=linen
+sofa_harbour | B07HZ5PF5S | Harbour slipcover sofa | sofa | floor | cs cl | 2650 | r f=linen
+sofa_corner | B07BW8MJR2 | Terrace corner sofa | sofa | floor | co mo cs | 5400 | r f=linen
+sofa_lounge | B07JD7RFRN | Weekend deep sofa | sofa | floor | co cs cl | 3300 | r f=linen
+chair_curl | B07QGSZ38G | Curl swivel chair | armchair | floor | mi mo co | 1450 | r f=boucle
+chair_pod | B07QDL469L | Pod recliner | armchair | floor | mo mi co | 1890 | r f=linen
+chair_beech | B075X4N3JH | Beech tub chair | armchair | floor | cl cs | 1250 | r f=linen
+chair_sling | B07J2YB486 | Sling lounge chair | armchair | floor | co ad mc | 1380 | r f=velvet
+chair_club | B082QDDJV9 | Little club chair | armchair | floor | mc in mo | 1190 | r f=leather
+chair_garden | B075X4VWKK | Garden-room armchair | armchair | floor | cl cs | 1640 | r f=linen
+chair_dansk | mid_century_lounge_chair | Dansk lounge chair | armchair | floor | mc sc | 2200 |
+chair_wing | B07124WCJZ | Library wing chair | armchair | floor | cl | 1580 | r f=linen
+pouf_velvet | B07B4G5SY7 | Grand buttoned ottoman | ottoman | floor | ad cl | 980 | r f=velvet
+pouf_linen | B075X33SC6 | Linen cube pouf | ottoman | floor | sc cs mi co | 420 | r f=linen
+pouf_ring | B082QCQ723 | Ring ottoman | ottoman | floor | mo co mi | 560 | r f=linen
+pouf_drum | B07QHYD4N5 | Gilt band stool | ottoman | floor | ad co | 380 | r f=linen
+bench_brass | B075QDV39B | Brass frame bench | ottoman | floor | ad co | 1150 | r f=linen
+table_tray | B07QD9BBRW | Tray coffee table | coffee table | floor | sc mc cs | 890 |
+table_hairpin | B072ZMVR53 | Hairpin coffee table | coffee table | floor | mc in | 540 |
+table_lattice | B075Z8KXW7 | Lattice coffee table | coffee table | floor | cs cl | 1080 |
+table_split | B07B7ND81Z | Marble and walnut coffee table | coffee table | floor | co mc mo | 1290 |
+table_plinth | B07SNKJYZL | Low oak plinth | coffee table | floor | mi sc mo | 760 |
+table_pebble | B07GDYVV9M | Pebble coffee table | coffee table | floor | mc sc ab | 620 |
+table_trestle | B075Z6SHD3 | Trestle coffee table | coffee table | floor | cl cs | 1180 |
+table_round | coffee_table_round_01 | Round slatted table | coffee table | floor | sc mi | 690 |
+side_three | B072ZKPK7J | Three-leg side table | side table | floor | mi sc mo | 240 |
+side_cross | B075Z8FV7N | Cross-base side table | side table | floor | in co | 390 |
+side_nest | B07B7J8CGH | Nest of two tables | side table | floor | mi mo ad | 450 |
+side_ceramic | B07MBFDHRY | Pierced ceramic stool | side table | floor | cs cl ab | 290 | r
+side_branch | B072ZMK68Y | Branch side table | side table | floor | in ab mo | 260 |
+side_cabinet | B071FJR46L | Dark oak side cabinet | side table | floor | co mo | 620 |
+media_walnut | B07B7DPKRJ | Walnut media unit | storage | floor | mc | 980 |
+media_long | B072ZRPFJL | Long media unit | storage | floor | sc co | 1150 |
+media_glass | B072ZMT5SD | Glass and steel media unit | storage | floor | mo in mi | 1240 |
+board_arc | B07B79WSKT | Arc sideboard | storage | floor | mc | 1790 |
+board_scandi | B07H8NZH9P | Fjell sideboard | storage | floor | sc mi | 1450 |
+board_two | B075X2PC3L | Two-tone dresser | storage | floor | mc ad co | 1690 |
+board_wave | B07HSL4TS1 | Pearl relief chest | storage | floor | ad co ab | 1380 |
+board_facet | B07HSH4WFB | Facet chest | storage | floor | ad ab co | 1460 |
+shelf_steel | B07QC876WJ | Steel and oak shelves | storage | floor | in co | 890 |
+shelf_tower | B074KKXLK1 | Oak tower | storage | floor | co mo | 1090 |
+shelf_ladder | B075Z7SQND | A-frame shelves | storage | floor | in ab sc | 780 |
+shelf_tall | B07HSCNKCT | Asymmetric bookcase | storage | floor | sc mc ab | 1320 |
+shelf_brass | B07HSJX4S6 | Brass wall shelves | shelf | wall | ad co | 360 |
+shelf_halo | B07HSJYKXY | Halo wall shelf | shelf | wall | co ab in | 280 |
+dine_ash | B075Z9QB8P | Longroom dining table | dining | floor | in co sc | 1980 |
+dine_round | B07B87J7L3 | Round walnut table | dining | floor | mc sc | 1240 |
+dine_steel | B075YP4WYT | Angled steel dining table | dining | floor | mo in co | 1890 |
+seat_wishbone | B07QJ1X2QB | Wishbone chair | dining | floor | sc mc mi | 520 |
+seat_teak | B0857JQ3BZ | Woven teak chair | dining | floor | mc sc cs | 480 |
+seat_scallop | B07HSF9ZBC | Scallop velvet chair | dining | floor | ad co | 420 | r f=velvet
+seat_tub | B075DN73KR | Channel tub chair | dining | floor | sc co mc | 390 | r f=velvet
+lamp_arc | B073755HVS | Arc floor lamp | lamp | floor | mo co mc | 640 | lamp=0.75-1 lum=1500
+lamp_moon | B082XMFBY2 | Moon floor lamp | lamp | floor | ad mi co | 520 | lamp=0.86-1 lum=900 globe
+lamp_tripod | B073P2CP5G | Tripod floor lamp | lamp | floor | mc sc | 460 | lamp=0.76-1 lum=1300
+lamp_reader | B07374SBFL | Reading lamp | lamp | floor | mo in | 330 | lamp=0.88-1 lum=600 down
+lamp_stone | B073755HVV | Stone table lamp | lamp | top | co cs sc | 210 | lamp=0.52-1 lum=700
+lamp_marble | B075X2YJGK | Marble and brass lamp | lamp | top | ad co | 280 | lamp=0.48-1 lum=700
+lamp_celadon | B0824FRXYG | Celadon table lamp | lamp | top | cs cl | 230 | lamp=0.5-1 lum=700
+lamp_globe | B0825F3GC7 | Globe desk lamp | lamp | top | mo ad mc | 190 | lamp=0.4-0.86 lum=500 globe
+lamp_facet | B07374SBFM | Concrete facet lamp | lamp | top | in ab mo | 180 | lamp=0.5-1 lum=700
+lamp_link | B07B4YVX7P | Link table lamp | lamp | top | ad co | 260 | lamp=0.58-1 lum=700
+pend_drum | B08B8TV5PR | Linen drum pendant | light | ceil | co cs cl sc | 290 | lamp=0-0.17 lum=1400
+pend_cloud | B07376VCCS | Five-globe pendant | light | ceil | ad mc co | 780 | lamp=0-0.42 lum=2200 globe
+pend_wicker | B082JH9VVD | Woven sphere pendant | light | ceil | cs sc | 420 | lamp=0-0.27 lum=1300 bulb
+pend_dome | B082JH9VVL | Black dome pendant | light | ceil | in mo sc mi | 260 | lum=1500 bulb
+pend_copper | B0716WM8TJ | Copper bowl pendant | light | ceil | in co | 390 | lum=1500 bulb
+pend_brass | B07DTLWMPR | Brass globe chandelier | light | ceil | ad mc | 1250 | lamp=0-0.32 lum=2600 globe
+wall_swing | B07HK3HJQK | Swing-arm wall light | light | wall | mc in mo | 220 | lum=500 bulb
+rug_moor | B075Z9MQRC | Moorland tufted rug | rug | rug | sc co ab | 890 |
+rug_ivory | B075Z9THYG | Ivory herringbone rug | rug | rug | mi cs sc | 1250 |
+rug_persian | B075Z9CXYZ | Faded medallion rug | rug | rug | cl | 1480 |
+rug_shard | B07QD6Z8SM | Shard rug | rug | rug | ab mo | 920 |
+rug_tide | B07HSMHMYS | Tideline rug | rug | rug | cs ab co | 860 |
+rug_line | B07HSL74YS | Fracture line rug | rug | rug | mo mi ab | 1390 |
+rug_stripe | B075Z9QRRZ | Ticking stripe rug | rug | rug | cs sc | 990 |
+rug_round | B07QB8JVDK | Round coral rug | rug | rug | cs cl | 640 |
+rug_slate | B07QB8KFTN | Midnight weave rug | rug | rug | ad mo cl | 1290 |
+rug_tri | B07HSH1VF6 | Prism rug | rug | rug | mo ab in | 1340 |
+rug_jute | B075TZK7X2 | Jute herringbone rug | rug | rug | cs in cl sc | 980 |
+art_gold | B075HRFFTG | Drift, gilt on canvas | art | wall | ab ad co | 420 |
+art_ink | B073P1H6CG | Ink forms | art | wall | ab mi mo | 260 |
+art_agate | B073P1KFX5 | Blue agate | art | wall | co cs ab | 240 |
+art_dusk | B07HSLTFY6 | Pink horizon | art | wall | cs co ab | 320 |
+art_slope | B07HSMVFLG | White slope | art | wall | ab co mo | 380 |
+art_flower | B073P1LPHH | White tulips | art | wall | cl | 220 |
+art_jetty | B075YLTFH9 | Still jetty, framed | art | wall | mi sc cs | 190 |
+art_forest | B07HSM7RHS | Fog over firs | art | wall | sc mo co | 340 |
+art_color | B073P19T9D | Colour field | art | wall | ab mc | 460 |
+art_teal | B073P58BYS | Gilt fracture | art | wall | ad ab | 360 |
+art_fern | B073P1CJKL | Pressed fern | art | wall | cl cs sc | 160 |
+art_peak | B075YLTF2M | Paper peaks | art | wall | sc mi mc | 180 |
+art_deco | B073P1HYBL | Gilded mosaic | art | wall | ad cl | 230 |
+art_palm | B073P5FLXM | Green leaves, framed | art | wall | cs co | 250 |
+art_sea | B07HSMQVLP | Evening swell | art | wall | cs ab | 390 |
+mir_round | B084HV148L | Brass round mirror | mirror | wall | ad co mc | 320 |
+mir_arch | B073WHKXD4 | Arched mirror | mirror | wall | cl in co | 290 |
+mir_deco | B073WHB42L | Gilt frame mirror | mirror | wall | ad | 410 |
+mir_steel | B07RRR2NDD | Slim black mirror | mirror | wall | mo mi in | 240 |
+mir_wood | B073WJ2J8P | Timber mirror | mirror | wall | cs sc cl | 310 |
+cush_green | B07JXDPKGC | Pintuck velvet cushion | cushion | top | ad co | 75 | r
+cush_stripe | B07JLZJ94P | Ticking cushion | cushion | top | cs sc cl | 60 |
+cush_geo | B07JL5PT1J | Diamond cushion | cushion | top | mo ab ad | 65 |
+cush_round | B07JL5PNGZ | Round velvet cushion | cushion | top | mc co ad | 70 | r
+cush_linen | B07JLSSYTG | Natural linen cushion | cushion | top | mi sc cs co | 60 |
+cush_navy | B079V3WDY9 | Indigo stitched cushion | cushion | top | cs in | 70 |
+cush_knit | B07JKJSRQG | Tassel cushion | cushion | top | sc ab | 85 |
+cush_floral | B07M6PJ4LX | Bramble cushion | cushion | top | cl cs | 75 |
+cush_silk | B079V39VFW | Champagne silk cushion | cushion | top | ad co cl | 90 | r
+vase_facet | B075HR7DM7 | Folded white vase | decor | top | mi mo sc | 65 | r
+vase_ridge | B075HXLWTN | Ridged vase | decor | top | mi sc ab | 80 | r
+vase_teal | B078JJDPR2 | Drip glaze vase | decor | top | co cs ab | 95 |
+vase_amber | B07B8VJBCL | Amber glaze vase | decor | top | mc cl | 90 |
+vase_weave | B075HR4ZDB | Lattice vase | decor | top | cs cl | 85 |
+vase_dot | B07JM6GHC8 | Hand-painted bottle vase | decor | top | sc cs | 75 |
+vase_black | B07QD6ZV9Q | Black taper vase | decor | top | mi mo in | 55 |
+vase_drop | B0842L2D5N | Brushstroke vase | decor | top | ab mo | 70 |
+bowl_grey | B075HWDSDK | Studio bowl | decor | top | mi sc cs | 60 |
+jar_lid | B075HWTX4Z | Lidded jar | decor | top | mi sc | 55 |
+candle_wood | B075HX7JB2 | Turned candlestick | decor | top | cl cs | 45 |
+clock_black | B07B8PXMRT | Gilt numeral clock | decor | wall | ad mo co | 120 |
+books_set | book_encyclopedia_set_01 | Cloth-bound books | decor | top | cl in | 110 |
+goblets | brass_goblets | Brass goblets | decor | top | ad cl | 130 | node=goblet_01
+candles | brass_candleholders | Brass candleholders | decor | top | ad cl | 150 | node=holder_02
+tea_set | tea_set_01 | Tea set | decor | top | cl cs | 120 |
+chess | chess_set | Chess set | decor | top | cl mc | 240 |
+bust | marble_bust_01 | Marble bust | decor | top | cl ad | 890 | sp
+whale | bronze_whale_statue | Bronze whale | decor | top | cs ab | 1450 | sp
+horse | horse_statue_01 | Bronze horse | decor | top | cl ad | 980 | sp
+clock_tall | vintage_grandfather_clock_01 | Longcase clock | decor | floor | cl | 5200 | sp
+record | ClassicConsole_01 | Carved console | storage | floor | cl ad | 3900 | sp
+ukulele | Ukulele_01 | Ukulele | decor | top | cs | 140 |
+plant_palm | pachira_aquatica_01 | Money tree | plant | floor | co mo cs sc | 220 | node=_d pot=B07QF8RJZN,0.42
+plant_pot_a | potted_plant_01 | Potted dracaena | plant | floor | co mo mc | 160 |
+plant_pot_b | potted_plant_02 | Potted bush | plant | top | sc cl cs | 65 |
+plant_pot_c | potted_plant_04 | Little succulent | plant | top | mi sc mo in | 35 |
+plant_calathea | calathea_orbifolia_01 | Calathea | plant | top | co ab ad | 90 | node=_01_a pot=B07QB8L1WK,0.2
+plant_anthurium | anthurium_botany_01 | Anthurium | plant | top | mc ad co | 85 | node=botany_01_c pot=B0842LHLXB,0.19
+tv | Television_01 | Old television | tech | floor | mc | 260 |
+"""
+FABRIC = dict(boucle="wool_boucle", velvet="velour_velvet", linen="rough_linen", leather="fabric_leather_02")
+
+def items():
+    for l in ITEMS.strip().split("\n"):
+        p = [x.strip() for x in l.split("|")]
+        o = {}
+        for w in (p[7] if len(p) > 7 else "").split():
+            k, _, v = w.partition("="); o[k] = v or True
+        yield dict(key=p[0], src=p[1], name=p[2], kind=p[3], place=p[4], styles=p[5].split(), price=int(p[6]), o=o)
+if __name__ == "__main__":
+    import json, difflib
+    L = list(items()); print(len(L)); ids = {e["id"]: e for e in json.load(open("/srv/abo/idx.json"))}; ph = json.load(open("/tmp/phm.json"))
+    for e in L:
+        if e["src"] not in ids and e["src"] not in ph: print("no", e["key"], e["src"], difflib.get_close_matches(e["src"], ids if e["src"].startswith("B0") else ph, 3, .75))

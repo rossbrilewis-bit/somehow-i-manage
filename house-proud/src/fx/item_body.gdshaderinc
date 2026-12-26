@@ -1,0 +1,50 @@
+uniform sampler2D ta : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tn : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tr : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D weave : hint_default_white, source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D weave_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float weave_w = 0.0;
+uniform float weave_k = 0.6;
+uniform float sheen = 0.0;
+uniform float rough = 1.0;
+uniform float metal = 0.0;
+uniform float has_r = 0.0;
+uniform float has_n = 0.0;
+uniform vec3 flat_col : source_color = vec3(1.0);
+uniform float main_lum = 0.5;
+uniform float glow_k = 1.0;
+instance uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 0.0);
+instance uniform vec4 lamp : source_color = vec4(0.0); // rgb colour of the light, a how bright the shade looks
+instance uniform float picked = 0.0;
+varying vec3 op; varying vec3 on; varying vec3 wn0;
+void vertex() { bake_vertex(VERTEX_ID); op = VERTEX; on = NORMAL; wn0 = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
+void fragment() {
+	vec4 a = texture(ta, UV); a.rgb *= flat_col; vec3 r = mix(vec3(1.0, rough, metal), texture(tr, UV).rgb * vec3(1.0, rough, metal), has_r);
+#ifdef LEAF
+	ALPHA = a.a; ALPHA_SCISSOR_THRESHOLD = 0.42; ALPHA_ANTIALIASING_EDGE = 0.3; ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(ta, 0));
+#endif
+	vec3 al = a.rgb; float m = COLOR.r;
+	if (tint.a > 0.0) { float l = dot(al, vec3(0.2126, 0.7152, 0.0722)); al = mix(al, tint.rgb * clamp(l / main_lum, 0.0, 2.2), m * tint.a); }
+	vec3 nm = has_n > 0.5 ? texture(tn, UV).xyz * 2.0 - 1.0 : vec3(0.0, 0.0, 1.0); nm.z = sqrt(max(0.0, 1.0 - dot(nm.xy, nm.xy)));
+	vec3 n0 = normalize(NORMAL), ge = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	vec3 n = normalize(TANGENT * nm.x + BINORMAL * nm.y + n0 * nm.z);
+#ifdef WEAVE
+	vec3 w = abs(on); vec2 q = w.y > w.x && w.y > w.z ? op.xz : (w.x > w.z ? op.zy : op.xy); q /= weave_w;
+	vec3 wa = texture(weave, q).rgb; float wl = dot(wa, vec3(0.333)) / 0.5; al *= mix(1.0, wl, m * weave_k);
+	vec3 wn = texture(weave_n, q).xyz * 2.0 - 1.0; vec3 ax = w.y > w.x && w.y > w.z ? vec3(1.0, 0.0, 0.0) : (w.x > w.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)), ay = w.y > w.x && w.y > w.z ? vec3(0.0, 0.0, -1.0) : vec3(0.0, 1.0, 0.0);
+	n = normalize(n + (VIEW_MATRIX * MODEL_MATRIX * vec4((ax * wn.x + ay * wn.y) * m * weave_k, 0.0)).xyz);
+#endif
+	NORMAL = n; mat3 iv = mat3(INV_VIEW_MATRIX); vec3 wn_ = iv * n, w0 = normalize(wn0); if (!FRONT_FACING) w0 = -w0;
+	ALBEDO = al * (1.0 + picked * 0.35); ROUGHNESS = clamp(r.g, 0.06, 1.0); METALLIC = r.b; AO = r.r; SPECULAR = 0.5;
+	vec3 li = bake_light(w0, wn_);
+#ifdef LEAF
+	li = mix(li, bake_e, 0.5); BACKLIGHT = al * 0.55;
+#endif
+	IRRADIANCE = vec4(li, 1.0);
+	vec3 V = iv * VIEW; vec3 f0 = mix(vec3(0.04), al, r.b); float occ = clamp(r.r, 0.0, 1.0);
+	vec3 em = bake_shine(wn_, V, r.g, f0) * occ;
+	if (sheen > 0.0) { float f = pow(clamp(1.0 - abs(dot(wn_, V)), 0.0, 1.0), 3.0); em += li * al * f * sheen * m; }
+	if (COLOR.g > 0.1) em += lamp.rgb * lamp.a * lamp_glow * glow_k * (0.55 + 0.45 * a.rgb) * COLOR.g; // the lit shade
+	em += vec3(0.95, 0.72, 0.35) * picked * 0.05;
+	EMISSION = em;
+}

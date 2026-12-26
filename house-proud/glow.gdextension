@@ -1,0 +1,9 @@
+[configuration]
+entry_symbol = "glow_init"
+compatibility_minimum = "4.7"
+reloadable = false
+
+[libraries]
+linux.x86_64 = "res://bin/libglow.linux.x86_64.so"
+android.arm64 = "res://bin/libglow.android.arm64.so"
+android.x86_64 = "res://bin/libglow.android.x86_64.so"
