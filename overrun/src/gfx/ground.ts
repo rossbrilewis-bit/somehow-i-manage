@@ -16,7 +16,7 @@ const LAND = /* glsl */`
 uniform sampler2D tA,tAn,tB,tBn,tC,tCn;uniform vec4 uSize;
 struct Bit{vec3 c;vec3 n;float r;float ao;float h;};
 Bit pick(sampler2D t,sampler2D q,vec2 u,vec3 g){vec4 c=texture2D(t,u);vec4 m=texture2D(q,u);Bit b;b.c=c.rgb*c.rgb;b.h=c.a;vec3 n=unmap(m.xy);b.n=normalize(vec3(n.x,n.z*1.0,-n.y));b.r=m.z;b.ao=m.w;return b;}
-Bit side3(vec3 p,vec3 g){/* cliffs: from the side, whichever way they face */vec3 w=pow(abs(g),vec3(4.));w/=w.x+w.y+w.z;vec2 u=abs(g.x)>abs(g.z)?p.zy:p.xy;u/=uSize.z;Bit b=pick(tC,tCn,u,g);vec3 t=b.n;b.n=normalize(abs(g.x)>abs(g.z)?vec3(sign(g.x)*t.y,-t.z,t.x)*vec3(1.,1.,1.):vec3(t.x,-t.z,sign(g.z)*t.y));return b;}
+Bit side3(vec3 p,vec3 g){/* cliffs: from the side, the two ways across blended, with the bumps in the frame tilt() expects */vec2 w=abs(g.xz);w=smoothstep(.36,.64,w/(w.x+w.y+1e-4));w/=w.x+w.y;Bit a=pick(tC,tCn,p.zy/uSize.z,g),b=pick(tC,tCn,p.xy/uSize.z,g),o;vec3 W=w.x*vec3(0.,-a.n.z,a.n.x)+w.y*vec3(b.n.x,-b.n.z,0.),x=normalize(vec3(g.y,-g.x,0.)),z=cross(x,g);o.c=a.c*w.x+b.c*w.y;o.r=a.r*w.x+b.r*w.y;o.ao=a.ao*w.x+b.ao*w.y;o.h=a.h*w.x+b.h*w.y;o.n=normalize(vec3(dot(W,x),max(.2,a.n.y*w.x+b.n.y*w.y),dot(W,z)));return o;}
 Bit mixB(Bit a,Bit b,float w){float ha=a.h+(1.-w)*1.0,hb=b.h+w*1.0;float t=smoothstep(-.12,.12,hb-ha);t=w<=0.?0.:w>=1.?1.:t;Bit o;o.c=mix(a.c,b.c,t);o.n=mix(a.n,b.n,t);o.r=mix(a.r,b.r,t);o.ao=mix(a.ao,b.ao,t);o.h=mix(a.h,b.h,t);return o;}
 /* the land at a point. e: metres from the edge of the road, sh: how much the trees hide the sky */
 Bit land(vec3 p,vec3 g,float e,float sh){vec4 N=texture2D(uNoise,p.xz/70.);vec4 M=texture2D(uNoise,p.xz/11.);Bit o;
