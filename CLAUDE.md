@@ -186,3 +186,4 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 - A game's workflow publishes its APK only from `main`.
 - Add the row to `games/README.md` after the first release exists. The games page fails if it links to a file that is not there.
+- The "Updated" times in `games/README.md` are written by `games-page.yml` after every build, as a commit on `main`: fetch and merge before you push. Add a new row without a time, and add the new game's workflow name to the `workflow_run` list there, or its time never changes. If a merge conflicts on a time, keep either one.

@@ -26,6 +26,7 @@ jobs:
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     steps:
       - uses: actions/checkout@v4
+        with: { ref: "${{ github.ref }}" }   # the newest commit, not the one that started this run
       - name: Redline '93 release, if it has none yet
         # retro-racer.yml only publishes from main; until then, use its newest successful build.
         run: |
@@ -40,3 +41,19 @@ jobs:
           gh api "repos/$GH_REPO/releases?per_page=100" | python3 scripts/games-page.py > notes.md
           if gh release view games >/dev/null 2>&1; then gh release edit games --title "All my games" --notes-file notes.md
           else gh release create games --latest=false --target "$GITHUB_SHA" --title "All my games" --notes-file notes.md; fi
+      - name: Save the update times in games/README.md
+        # A push made with this token starts no other workflow, so this cannot go round in circles.
+        if: github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for try in 1 2 3 4 5; do
+            git diff --quiet -- games/README.md && { echo "Nothing has changed"; exit 0; }
+            git commit -qm "My games: update times" -- games/README.md
+            git push origin HEAD:main && exit 0
+            # somebody else pushed first: start again from their version
+            sleep $((try * 3)); git fetch -q --depth=1 origin main; git reset -q --hard FETCH_HEAD
+            gh api "repos/$GH_REPO/releases?per_page=100" | python3 scripts/games-page.py > /dev/null
+          done
+          echo "::error::Could not save the update times"; exit 1
