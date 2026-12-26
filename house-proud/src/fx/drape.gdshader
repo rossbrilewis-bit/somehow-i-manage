@@ -14,3 +14,5 @@ void fragment() {
 	ALBEDO = c * mix(0.7, 1.0, clamp(w, 0.0, 1.3)); BACKLIGHT = c * 0.18; IRRADIANCE = vec4(bake_light(w0, wm) * expo, 1.0);
 	ROUGHNESS = 0.95; SPECULAR = 0.25; EMISSION = vec3(0.95, 0.72, 0.35) * picked * 0.05;
 }
+#define SHINES_THROUGH
+#include "res://src/fx/sunlight.gdshaderinc"

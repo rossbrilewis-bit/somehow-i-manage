@@ -26,7 +26,7 @@ func enter(h: Dictionary) -> void:
 	await _measure() # the first pictures are drawn behind the loading screen
 	mode = "design"; busy = false; hud.design(); save_now()
 func _start_view() -> void:
-	var c: Dictionary = house.camera; want = [Vector3(c.x, c.y, c.z), c.yaw, c.pitch, c.dist] if c.has("dist") else [Vector3(0.35, 0.95, 0.75), deg_to_rad(-133), deg_to_rad(-6), 4.4]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; _camera(1.0)
+	var c: Dictionary = house.camera; want = [Vector3(c.x, c.y, c.z), c.yaw, c.pitch, c.dist] if c.has("dist") else [Vector3(0.35, 0.95, 0.75), deg_to_rad(-133), deg_to_rad(-6), 4.4]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; view = "free"; home_view = want.duplicate(); free_view = []; _camera(1.0)
 
 # ---- changes, undo and saving
 func edit(does: Callable) -> void:
@@ -89,7 +89,7 @@ func _swap(a: Array[String], b: Array[String]) -> void:
 	hud.refresh()
 func save_now() -> void:
 	if house.is_empty() or mode == "home": return
-	dirty = 0.0; house.camera = {"x": want[0].x, "y": want[0].y, "z": want[0].z, "yaw": want[1], "pitch": want[2], "dist": want[3]}
+	dirty = 0.0; var w: Array = want if view == "free" or free_view.is_empty() else free_view; house.camera = {"x": w[0].x, "y": w[0].y, "z": w[0].z, "yaw": w[1], "pitch": w[2], "dist": w[3]}
 	if not Store.save(house): hud.toast("Could not save. Is the phone full?")
 func item(id: String) -> Dictionary:
 	for i in house.items: if i.id == id: return i
@@ -154,6 +154,7 @@ func add(key: String) -> void:
 func patch(p: Piece, d: Dictionary) -> void:
 	var it := p.it; edit(func(): it.merge(d, true)); if stage.pieces.has(it.id) and (not is_instance_valid(p) or chosen != stage.pieces[it.id]): choose(stage.pieces[it.id])
 	if Craft.INFO.has(it.key) and stage.pieces.has(it.id): _tidy(stage.pieces[it.id])
+	if it.has("fill") and it.fill is Dictionary and ["w", "h", "d", "lay", "s"].any(func(k): return d.has(k)): _refill(it.id)
 func turn(by: float) -> void:
 	if not chosen: return
 	var p := chosen; var pl := hand.place_of(p)
@@ -161,11 +162,13 @@ func turn(by: float) -> void:
 	var old := p.transform; var r := wrapf(float(p.it.rot) + by, -PI, PI); var g := {"pos": p.position, "rot": r}
 	if pl in ["floor", "rug"]: g = hand.stand(p, Vector2(p.position.x, p.position.z), r, false)
 	edit(func(): _set_place(p, g, old))
-func _set_place(p: Piece, g: Dictionary, old: Transform3D) -> void: # and everything standing on it
-	var new := Transform3D(Basis(Vector3.UP, g.rot), g.pos); p.it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.it.rot = g.rot
+func _set_place(p: Piece, g: Dictionary, old: Transform3D, grown := 1.0) -> void: # and everything standing on it
+	p.it.erase("fill") if p.it.get("fill") is bool else null
+	if g.has("s") and absf(float(g.s) - float(p.it.get("s", 1.0))) > 0.001: p.it["s"] = floorf(float(g.s) * 100) / 100
+	var new := Transform3D(Basis(Vector3.UP, g.rot).scaled_local(Vector3.ONE * grown), g.pos); p.it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.it.rot = g.rot
 	if g.has("on"): p.it["on"] = g.on
 	if g.has("room"): p.it.room = g.room
-	for i in house.items: if i.get("on", "") == p.it.id and i.id != p.it.id: var t := new * old.affine_inverse() * Transform3D(Basis(Vector3.UP, i.rot), Vector3(i.pos[0], i.pos[1], i.pos[2])); i.pos = [t.origin.x, t.origin.y, t.origin.z]; i.rot = t.basis.get_euler().y
+	for i in house.items: if i.get("on", "") == p.it.id and i.id != p.it.id: var t := new * old.affine_inverse() * Transform3D(Basis(Vector3.UP, i.rot), Vector3(i.pos[0], i.pos[1], i.pos[2])); i.pos = [t.origin.x, t.origin.y, t.origin.z]; i.rot = t.basis.orthonormalized().get_euler().y
 ## Something else in the place of the chosen piece
 func swap(key: String) -> void:
 	if not chosen: return
@@ -231,8 +234,36 @@ func put(p: Piece, at: Vector2, g: Dictionary) -> Dictionary:
 			var s := hand.room_at(Vector2(target.x, target.z)); var y: float = g.get("y", s.y + 1.7); var t := (y - o.y) / (d.y if absf(d.y) > 0.02 else 0.02); if t < 0 or t > 25: t = 3.0
 			var q: Vector3 = o + d * t + g.get("off", Vector3.ZERO); return {"pos": _under(p, s, q, rot), "rot": rot, "room": s.id}
 		_:
+			var into := _into(p, o, d); if into: return into
 			var h := hand.pick(o, d, p, "top"); if h.is_empty(): return {"pos": p.position, "rot": rot}
 			return {"pos": h.pos, "rot": rot, "on": h.piece.it.id if h.has("piece") else ""}
+
+## Is the finger at the shelves of a bookcase? Then the piece goes on the board there, made smaller if it is too big.
+func _into(p: Piece, o: Vector3, d: Vector3) -> Dictionary:
+	var h := hand.pick(o, d, p); var u: Piece = h.get("piece"); if u and u.it.get("on", "") and stage.pieces.has(u.it.on): u = stage.pieces[u.it.on]
+	if u == null or u == p or not Shelf.holds(u) or p.info.get("kind", "") == "cushion": return {}
+	var i := Shelf.at(u, h.pos); if i < 0: return {}
+	var b: Dictionary = Shelf.places(u)[i]; var s := u.size; var q := u.transform.affine_inverse() * (h.pos as Vector3) / s; var g := {"on": u.it.id, "bay": i, "rot": p.it.rot if p.it.get("on", "") == u.it.id else u.it.rot, "room": u.it.get("room", "")}; var w: float; var z: float = (b.z0 + b.z1) * 0.5
+	if p.it.key == "books": w = minf(p.box.size.x, (b.x1 - b.x0) * s); z = maxf(z, b.z1 - (0.03 + p.box.size.z * 0.5) / s)
+	else:
+		var full: Vector3 = p.raw.size; var k := minf(float(p.it.get("s", 1.0)), minf((b.h * s - 0.012) / full.y, minf((b.x1 - b.x0) * s / full.x, ((b.z1 - b.z0) * s + 0.03) / full.z))); if k < 0.3: return {}
+		w = full.x * k; g.s = k if k < float(p.it.get("s", 1.0)) else float(p.it.get("s", 1.0))
+	var x := clampf(q.x, b.x0 + w * 0.5 / s, maxf(b.x0 + w * 0.5 / s, b.x1 - w * 0.5 / s)); g.pos = u.transform * (Vector3(x, b.y + 0.0005, z) * s); return g
+## Fills the shelves of a unit. Compartments with something of the player's own in them are left as they are.
+func fill(u: Piece, how: Dictionary, only := []) -> void:
+	var id: String = u.it.id; var it := u.it; var free := range(Shelf.places(u).size()) if only.is_empty() else only
+	for i in house.items: if i.get("on", "") == id and not i.has("fill") and i.has("pos"): free.erase(Shelf.at(u, Vector3(i.pos[0], i.pos[1] + 0.03, i.pos[2])))
+	var add_ := [] if how.get("k", "") == "none" else Shelf.fill(u, how, free)
+	edit(func():
+		house.items = house.items.filter(func(i): return not (i.get("on", "") == id and i.has("fill") and Shelf.at(u, Vector3(i.pos[0], i.pos[1] + 0.03, i.pos[2])) in (free if only else range(99)))); house.items.append_array(add_)
+		if only.is_empty(): it["fill"] = how.duplicate(true)
+		if how.get("k", "") == "none": it.erase("fill"))
+	if chosen == null or not is_instance_valid(chosen): choose(stage.pieces.get(id))
+	air.play("place"); stage.relight(true, 0.05)
+## After a unit has another size, its shelves are in other places: fill them again, as part of the same step
+func _refill(id: String) -> void:
+	var u: Piece = stage.pieces.get(id); if not u or not u.it.has("fill") or not Shelf.holds(u): return
+	var n := past.size(); fill(u, u.it.fill); while past.size() > n: past.pop_back()
 
 # ---- fingers
 func _unhandled_input(e: InputEvent) -> void:
@@ -241,7 +272,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.pressed: touches[e.index] = e.position; _down(e)
 		elif touches.has(e.index): _move(e.index, e.position, e.position - touches[e.index]); _up(e); touches.erase(e.index)
 	elif e is InputEventScreenDrag and touches.has(e.index): var by: Vector2 = e.position - touches[e.index]; touches[e.index] = e.position; _move(e.index, e.position, by)
-	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: want[3] = clampf(want[3] * (0.9 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.1), 0.4, 16.0)
+	elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]: _wheel(0.9 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.1)
+func _wheel(by: float) -> void:
+	if view == "free": want[3] = clampf(want[3] * by, 0.4, 16.0)
+	else: _look_two(by, Vector2.ZERO)
 func _down(e: InputEventScreenTouch) -> void:
 	if mode != "design":
 		if e.position.x < get_viewport().get_visible_rect().size.x * 0.42 and stick < 0 and not seat and mode == "walk": stick = e.index; stick_from = e.position; stick_v = Vector2.ZERO
@@ -259,14 +293,17 @@ func _down(e: InputEventScreenTouch) -> void:
 	elif touches.size() == 2:
 		if drag in ["piece", "opening"] and moved: _let_go()
 		drag = "two"; moved = true; var a: Array = touches.values(); gap = a[0].distance_to(a[1]); mid = (a[0] + a[1]) * 0.5
+		if chosen and _held(a[0], a[1]): _take_hold(a[0], a[1])
 func _move(i: int, at: Vector2, by: Vector2) -> void:
 	if mode != "design":
 		if i == stick: stick_v = (at - stick_from).limit_length(70) / 70.0; hud.stick_show(stick_from, stick_v)
 		elif i == look_id: if at.distance_to(from) > 12: moved = true
 		if i == look_id and moved: head.x -= by.x * 0.0042; head.y = clampf(head.y - by.y * 0.0036, -1.3, 1.3)
 		return
+	if drag == "pinch" and touches.size() >= 2: var t: Array = touches.values(); _pinch(t[0], t[1]); return
 	if drag == "two" and touches.size() >= 2:
 		var a: Array = touches.values(); var g: float = a[0].distance_to(a[1]); var m: Vector2 = (a[0] + a[1]) * 0.5
+		if view != "free": _look_two(gap / maxf(g, 10) if gap > 10 else 1.0, m - mid); gap = g; mid = m; return
 		if gap > 10: want[3] = clampf(want[3] * gap / maxf(g, 10), 0.4, 16.0)
 		var k: float = 2.0 * want[3] * tan(deg_to_rad(fov) * 0.5) / get_viewport().get_visible_rect().size.y; var r := Vector3(cos(yaw), 0, -sin(yaw)); var f := Vector3(-sin(yaw), 0, -cos(yaw)); var s: Vector3 = want[0] - r * (m.x - mid.x) * k + f * (m.y - mid.y) * k; want[0] = Vector3(clampf(s.x, -9, 9), clampf(s.y, 0.2, 2.4), clampf(s.z, -9, 9)); gap = g; mid = m; return
 	if not moved and at.distance_to(from) < 14: return
@@ -275,11 +312,13 @@ func _move(i: int, at: Vector2, by: Vector2) -> void:
 		if drag in ["piece", "opening"]: hud.quiet(true)
 	if drag == "piece" and chosen:
 		if not grab.get("turn"): grab.turn = at.distance_to(from) > 60
-		var g := put(chosen, at, grab); chosen.transform = Transform3D(Basis(Vector3.UP, g.rot), g.pos); chosen.it.rot = g.rot; grab.last = g
+		var g := put(chosen, at, grab); chosen.resize(float(g.get("s", chosen.it.get("s", 1.0)))); chosen.transform = chosen.frame(g.rot, g.pos); chosen.it.rot = g.rot; grab.last = g
 		for q in house.items: if q.get("on", "") == chosen.it.id: var c: Piece = stage.pieces[q.id]; c.transform = chosen.transform * grab.old.affine_inverse() * Transform3D(Basis(Vector3.UP, q.rot), Vector3(q.pos[0], q.pos[1], q.pos[2]))
 	elif drag == "opening" and opening:
 		var q := opening_at(cam.project_ray_origin(at), cam.project_ray_normal(at), opening)
 		if q: grab.x = q.x - grab.from.x; grab.y = q.y - grab.from.y if grab.from.rect.position.y > 0.05 else 0.0
+	elif drag == "look" and view == "top": _look_two(1.0, by)
+	elif drag == "look" and view == "corner": _look_two(1.0, by)
 	elif drag == "look": want[1] -= by.x * 0.0052; want[2] = clampf(want[2] - by.y * 0.0044, -1.45, 0.35)
 func _let_go() -> void:
 	hud.quiet(false)
@@ -288,7 +327,14 @@ func _let_go() -> void:
 		if f: var wl := House.wall(f[0], f[1].wall); var a := House.corner(f[0], wl.a); var u := (House.corner(f[0], wl.b) - a).normalized(); var way := 1.0 if Vector2(g.from.wall.u.x, g.from.wall.u.z).dot(u) > 0 else -1.0; refit(opening, {"at": f[1].at + g.x * way, "sill": maxf(0.1, snappedf(f[1].sill + g.y, 0.05)) if f[1].sill > 0.05 else 0.0})
 		return
 	if not chosen or not grab.has("last"): return
-	var p := chosen; var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}; air.play("place")
+	var p := chosen; var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}; air.play("place"); if g.has("bay") and p.it.key in ["books", "books_set"]: _shelved(p, g)
+## Books were put on a shelf: they fill it. When the rest of the unit is empty they fill that as well.
+func _shelved(p: Piece, g: Dictionary) -> void:
+	var u: Piece = stage.pieces.get(g.on); if not u: return
+	var id: String = p.it.id; var how := {"k": "books", "mix": p.it.get("mix", "mixed"), "tint": p.it.get("tint", ""), "seed": randi() % 9999 + 1}; var others: Array = house.items.filter(func(i): return i.get("on", "") == u.it.id and i.id != id); var here: bool = others.any(func(i): return Shelf.at(u, Vector3(i.pos[0], i.pos[1] + 0.03, i.pos[2])) == g.bay)
+	if here: return # there is something beside them already
+	var n := past.size(); var it := p.it; edit(func(): house.items.erase(it)); fill(u, how, [] if others.is_empty() else [g.bay]); while past.size() > n: past.pop_back()
+	choose(stage.pieces.get(u.it.id)); hud.toast("The shelves are full of books. Undo empties them." if others.is_empty() else "That shelf is full of books")
 func _up(e: InputEventScreenTouch) -> void:
 	if mode != "design":
 		if e.index == stick: stick = -1; stick_v = Vector2.ZERO; hud.stick_show(Vector2.ZERO, Vector2.ZERO)
@@ -296,10 +342,126 @@ func _up(e: InputEventScreenTouch) -> void:
 			look_id = -1
 			if not moved and mode == "walk" and Time.get_ticks_msec() - t0 < 400: _tap_walk(e.position)
 		return
-	if drag in ["piece", "opening"] and moved: _let_go()
+	if drag == "pinch": _unhand()
+	elif drag in ["piece", "opening"] and moved: _let_go()
 	elif not moved and drag != "two" and Time.get_ticks_msec() - t0 < 450: tap(e.position)
 	if touches.size() <= 1: drag = ""
-	elif drag == "two": drag = "rest"
+	elif drag in ["two", "pinch"]: drag = "rest"
+# ---- two fingers on a piece: apart and together for its size, round for its angle
+## Are two fingers meant for the chosen piece, and not for the camera?
+func _held(a: Vector2, b: Vector2) -> bool:
+	for q in [a, b, (a + b) * 0.5]: if hand.pick(cam.project_ray_origin(q), cam.project_ray_normal(q)).get("piece") == chosen: return true
+	var r := Rect2(); var n := 0
+	for k in 8:
+		var p := chosen.global_transform * (chosen.box.position + chosen.box.size * Vector3(k & 1, k >> 1 & 1, k >> 2 & 1)); if cam.is_position_behind(p): return false
+		var s := cam.unproject_position(p); r = r.expand(s) if n else Rect2(s, Vector2.ZERO); n += 1
+	return r.grow(36).has_point((a + b) * 0.5)
+func _take_hold(a: Vector2, b: Vector2) -> void:
+	var p := chosen; drag = "pinch"; hud.quiet(true); grab = {"gap": maxf(20.0, a.distance_to(b)), "ang": (b - a).angle(), "turned": 0.0, "f": 1.0, "by": 0.0, "wide": false, "round": false, "old": p.frame(p.it.rot, p.position, 0.0), "rot": float(p.it.rot), "s": float(p.it.get("s", 1.0)), "lean": float(p.it.get("lean", 0.0)), "pos": p.position}
+func _pinch(a: Vector2, b: Vector2) -> void:
+	var p := chosen; if not p or not is_instance_valid(p): return
+	var g: float = maxf(20.0, a.distance_to(b)); var an := (b - a).angle(); grab.turned += wrapf(an - grab.ang, -PI, PI); grab.ang = an; var pl := hand.place_of(p)
+	if not grab.wide and absf(g / grab.gap - 1.0) > 0.07: grab.wide = true; grab.gap0 = g # neither starts until it is clearly meant, so turning does not also resize
+	if not grab.round and absf(grab.turned) > 0.12 and (pl not in ["wall", "drop"] or leans(p)): grab.round = true; grab.t0 = grab.turned
+	if grab.wide: grab.f = g / grab.gap0
+	if grab.round: grab.by = (grab.t0 - grab.turned) * (-1.0 if pl == "ceil" and pitch > 0 else 1.0)
+	var d := sized(p, grab.f); var rot: float = grab.rot; var lean: float = grab.lean; var words := ""
+	if d.has("s"): p.resize(d.s); words = "%d%%" % roundi(d.s * 100)
+	else:
+		var k := Vector3(float(d.get("w", 1.0)) / maxf(0.01, float(_dim(p, "w"))) if d.has("w") else 1.0, float(d.get("h", 1.0)) / maxf(0.01, float(_dim(p, "h"))) if d.has("h") else 1.0, float(d.get("d", 1.0)) / maxf(0.01, float(_dim(p, "d"))) if d.has("d") else 1.0); grab.k = k; var o := PackedStringArray(); for q in ["w", "h", "d"]: if d.has(q): o.append("%.2f" % d[q])
+		words = " × ".join(o) + " m"
+	if grab.round:
+		if leans(p): lean = _soft(grab.lean + grab.by, 0.05); words += "   %d°" % roundi(rad_to_deg(lean))
+		else: rot = _soft(grab.rot + grab.by, 0.035); words += "   %d°" % posmod(roundi(rad_to_deg(rot)), 360)
+	grab.d = d; grab.rot1 = rot; grab.lean1 = lean; var t := p.frame(rot, grab.pos, lean); if not d.has("s") and grab.has("k"): t.basis = t.basis.scaled_local(grab.k)
+	p.transform = t; var grown: float = p.size / grab.s; var now := Transform3D(Basis(Vector3.UP, rot).scaled_local(Vector3.ONE * grown), grab.pos)
+	for q in house.items: if q.get("on", "") == p.it.id and stage.pieces.has(q.id): var c: Piece = stage.pieces[q.id]; var u: Transform3D = now * (grab.old as Transform3D).affine_inverse() * Transform3D(Basis(Vector3.UP, q.rot), Vector3(q.pos[0], q.pos[1], q.pos[2])); c.transform = Transform3D(u.basis.orthonormalized(), u.origin)
+	hud.measure(words, (a + b) * 0.5)
+func _soft(a: float, near: float) -> float: var q := snappedf(a, PI / 2); return q if absf(a - q) < near else a # straight is easy to find again
+static func leans(p: Piece) -> bool: return p.info.get("kind", "") in ["art", "mirror"] or p.it.key == "clock_black"
+func _dim(p: Piece, k: String) -> float: return Kitchen.total(p.it.units) if k == "w" and p.it.has("units") else float(p.it.get(k, p.info.set.get(k, 1.0)))
+## What a piece would measure if it were f times as big: s for a modelled one, or its own width and height when it is made to measure
+func sized(p: Piece, f: float) -> Dictionary:
+	if not p.info.has("lim"): var s := clampf(float(p.it.get("s", 1.0)) * f, 0.35, 3.0); return {"s": 1.0 if absf(s - 1.0) < 0.025 else snappedf(s, 0.01)}
+	var o := {}; var lit: bool = p.info.get("lum", 0.0) > 0
+	for k in ["w", "h", "d"]:
+		if not p.info.lim.has(k) or lit and k == "h" or not lit and k == "d" and p.info.lim.has("w") or p.it.has("units") and k == "h": continue
+		o[k] = clampf(snappedf(_dim(p, k) * f, 0.01), p.info.lim[k][0], p.info.lim[k][1])
+	return o
+func _unhand() -> void:
+	hud.quiet(false); hud.measure("", Vector2.ZERO); var p := chosen; var g := grab; grab = {}
+	if not p or not is_instance_valid(p): return
+	p.resize(g.s); p.place()
+	for q in house.items: if q.get("on", "") == p.it.id and stage.pieces.has(q.id): stage.pieces[q.id].place()
+	if g.has("d") and (g.wide or g.round): resize_to(p, g.d if g.wide else {}, g.rot1, g.lean1); air.play("place")
+## A new size and angle for a piece in one step. It keeps its feet on the floor and its back on the wall.
+func resize_to(p: Piece, d: Dictionary, rot: float, lean := NAN) -> void:
+	var it := p.it; var id: String = it.id; d = d.duplicate()
+	if it.has("units"):
+		if d.has("w") and absf(d.w - Kitchen.total(it.units)) > 0.01: units(p, Kitchen.stretch(it.units, d.w)); p = stage.pieces[id]; it = p.it
+		d = {}
+	var old := p.frame(it.rot, p.position, 0.0); var was := p.size; var pl := hand.place_of(p)
+	if d.has("s"): p.resize(d.s)
+	var grown := p.size / was; var g := {"pos": p.position, "rot": rot}
+	if pl in ["floor", "rug"]: g = hand.stand(p, Vector2(p.position.x, p.position.z), rot, false)
+	elif pl == "ceil": g.pos = _under(p, hand.room_at(Vector2(p.position.x, p.position.z)), p.position, rot)
+	elif pl in ["wall", "drop"]: var w := wall_of(p); if w: g = hand.hang(p, w, p.position, pl == "drop")
+	p.resize(was)
+	edit(func():
+		it.merge(d, true); if not is_nan(lean): it["lean"] = lean
+		_set_place(p, g, old, grown))
+	if Craft.INFO.has(it.key) and stage.pieces.has(id): var n: Piece = stage.pieces[id]; if chosen != n: choose(n)
+	if Craft.INFO.has(it.key) and stage.pieces.has(id): _tidy(stage.pieces[id])
+	if d.size(): _refill(id)
+	stage.relight(true, 0.05); hud.refresh()
+
+# ---- where the camera is: free, up in a corner, or over the room
+var view := "free"; var spot := 0; var eye := Vector3.ZERO; var eye_now := Vector3.ZERO; var wide := 62.0; var wide_now := 62.0; var home_view := []; var free_view := []; var glide := 0.0
+## The upper corners of the room the camera is in, each moved out of the way of anything tall that stands there
+func corners() -> Array:
+	var s := hand.room_at(Vector2(target.x, target.z)); if s.is_empty(): return []
+	var p: PackedVector2Array = s.poly; var o := []; var c: Vector2 = (s.lo + s.hi) * 0.5; var y: float = s.y + s.h - 0.28; var m := Vector3(c.x, y, c.y)
+	for i in p.size():
+		var a := p[(i + p.size() - 1) % p.size()]; var b := p[i]; var e := p[(i + 1) % p.size()]; if (b - a).cross(e - b) <= 0.0: continue # only corners that point outwards
+		var to := Vector3(b.x, y, b.y); var d := (to - m).normalized(); var far := m.distance_to(to) - 0.5; var at := m; var t := far
+		for n in 12: # as far into the corner as nothing is in the way
+			var h := stage.rig.g.ray(at, d, t, -1); if h.is_empty(): break
+			var node: Node = stage.rig.things.get(h.inst); if node and node.has_meta("piece") and (node.get_meta("piece") as Piece).info.place != "ceil": far = minf(far, m.distance_to(h.pos) - 0.3); break
+			at = h.pos + d * 0.01; t = far - m.distance_to(at); if t <= 0.0: break
+		o.append({"eye": m + d * maxf(0.4, far), "look": Vector3(c.x, s.y + 0.75, c.y)})
+	return o
+func look_from(k: String) -> void:
+	if view == "free": free_view = [want[0], want[1], want[2], want[3]]
+	if k == "free":
+		if view == "free" and home_view: want = home_view.duplicate()
+		elif free_view: want = free_view.duplicate()
+		view = "free"; glide = 0.8; want[1] = yaw + wrapf(want[1] - yaw, -PI, PI); hud.views(); return
+	var y := 0.0; var pi_ := 0.0
+	if k == "corner":
+		var c := corners(); if c.is_empty(): return
+		spot = (spot + 1) % c.size() if view == "corner" else _nearest(c); eye = c[spot].eye; var d: Vector3 = c[spot].look - eye; y = atan2(-d.x, -d.z); pi_ = atan2(d.y, Vector2(d.x, d.z).length()); wide = 64.0
+	else:
+		var s := hand.room_at(Vector2(target.x, target.z)); if s.is_empty(): return
+		var z: Vector2 = (s.hi - s.lo) * 0.5; var v := get_viewport().get_visible_rect().size; wide = 50.0; var t := tan(deg_to_rad(wide * 0.5)); var high := maxf(z.y / t, z.x / (t * v.x / v.y)) * 1.1; eye = Vector3((s.lo.x + s.hi.x) * 0.5, s.y + maxf(s.h - 0.1, high), (s.lo.y + s.hi.y) * 0.5); pi_ = -PI / 2 + 0.0005
+	view = k; glide = 0.8; want[1] = yaw + wrapf(y - yaw, -PI, PI); want[2] = pi_; home_eye = [eye, y, pi_, wide]; eye_now = cam.position; wide_now = cam.fov; hud.views()
+var home_eye := []
+func _nearest(c: Array) -> int: # the corner most nearly behind the camera, so that the first one does not turn everything round
+	var b := 0; var d := 1e9
+	for i in c.size(): var q: float = (c[i].eye as Vector3).distance_to(cam.position); if q < d: d = q; b = i
+	return b
+func reset_view() -> void:
+	glide = 0.8
+	if view == "free":
+		if home_view: want = home_view.duplicate(); want[1] = yaw + wrapf(want[1] - yaw, -PI, PI)
+	else: eye = home_eye[0]; want[1] = yaw + wrapf(home_eye[1] - yaw, -PI, PI); want[2] = home_eye[2]; wide = home_eye[3]
+func strayed() -> bool: # has the camera been moved since this view was chosen?
+	if view == "free": return home_view and ((want[0] as Vector3).distance_to(home_view[0]) > 0.15 or absf(wrapf(want[1] - home_view[1], -PI, PI)) > 0.06 or absf(want[2] - home_view[2]) > 0.05 or absf(want[3] - home_view[3]) > 0.15)
+	return eye.distance_to(home_eye[0]) > 0.05 or absf(wrapf(want[1] - home_eye[1], -PI, PI)) > 0.03 or absf(want[2] - home_eye[2]) > 0.03 or absf(wide - home_eye[3]) > 1.0
+## Two fingers while the camera is fixed: zoom, and from above also sliding across the room
+func _look_two(by: float, slide: Vector2) -> void:
+	wide = clampf(wide * by, 16.0, 88.0); var h: float = get_viewport().get_visible_rect().size.y
+	if view == "top": var k := 2.0 * eye.y * tan(deg_to_rad(wide) * 0.5) / h; eye.x = clampf(eye.x - slide.x * k, -12, 12); eye.z = clampf(eye.z - slide.y * k, -12, 12)
+	else: want[1] -= slide.x * 0.0052 * wide / 64.0; want[2] = clampf(want[2] - slide.y * 0.0044 * wide / 64.0, -1.5, 0.6)
 func tap(at: Vector2) -> void:
 	var h := hand.pick(cam.project_ray_origin(at), cam.project_ray_normal(at))
 	var q := opening_at(cam.project_ray_origin(at), cam.project_ray_normal(at))
@@ -330,7 +492,7 @@ func stand_up() -> void:
 	if seat: var q := seat.transform * Vector3(0, 0, seat.box.end.z + 0.4); body.position = Vector3(q.x, 0.02, q.z)
 	seat = null; _free_spot(); hud.walk()
 func design() -> void:
-	if mode == "walk" or mode == "photo" and back_mode == "walk": want = [cam.position - cam.global_basis.z * 2.0, head.x, clampf(head.y, -0.6, 0.2), 2.0]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = 2.0
+	if mode == "walk" or mode == "photo" and back_mode == "walk": view = "free"; want = [cam.position - cam.global_basis.z * 2.0, head.x, clampf(head.y, -0.6, 0.2), 2.0]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = 2.0
 	body.position.y = -50; seat = null; stick = -1; look_id = -1; mode = "design"; back_mode = "design"; hud.design()
 func photo() -> void:
 	drop(); back_mode = mode
@@ -396,7 +558,12 @@ func _camera(dt: float) -> void:
 			var v := Basis(Vector3.UP, head.x) * Vector3(stick_v.x, 0, stick_v.y) * 1.9; body.velocity = body.velocity.lerp(v, 1.0 - exp(-dt * 9.0)); body.velocity.y = 0; body.move_and_slide(); e = body.position + Vector3.UP * 1.62
 		cam.position = cam.position.lerp(e, 1.0 - exp(-dt * 14.0)); cam.basis = Basis.from_euler(Vector3(head.y, head.x, 0)); cam.fov = fov + 4; stage.peeking = false; return
 	if mode == "photo": want[1] = head.x; want[2] = head.y
-	var k := 1.0 - exp(-dt * 16.0) if dt < 1.0 else 1.0; target = target.lerp(want[0], k); yaw = lerpf(yaw, want[1], k); pitch = lerpf(pitch, want[2], k); dist = lerpf(dist, want[3], k); var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var p := target + b.z * dist; p.y = maxf(p.y, 0.12); cam.transform = Transform3D(b, p); cam.fov = fov; stage.look_at = Vector3(target.x, 1.3, target.z); var out := true
+	glide = maxf(0.0, glide - dt); var k := 1.0 - exp(-dt * (6.5 if glide > 0 else 16.0)) if dt < 1.0 else 1.0;
+	if view != "free":
+		eye_now = eye_now.lerp(eye, k); wide_now = lerpf(wide_now, wide, k); want[3] = maxf(1.0, want[3]); want[0] = eye - Basis.from_euler(Vector3(want[2], want[1], 0)).z * want[3]
+	target = target.lerp(want[0], k); yaw = lerpf(yaw, want[1], k); pitch = lerpf(pitch, want[2], k); dist = lerpf(dist, want[3], k); var b := Basis.from_euler(Vector3(pitch, yaw, 0)); var p := target + b.z * dist; p.y = maxf(p.y, 0.12)
+	if view != "free": p = eye_now; b = Basis.from_euler(Vector3(pitch, yaw, 0))
+	cam.transform = Transform3D(b, p); cam.fov = fov if view == "free" else wide_now + (fov - 62.0); stage.look_at = Vector3(target.x, 1.3, target.z) if view != "top" else Vector3(eye.x, 1.3, eye.z); var out := true
 	for s in stage.shell.shape: if p.y < s.y + s.h - 0.03 and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), s.poly): out = false
 	if out != stage.peeking: stage.peeking = out; stage.shell.peek(out)
 ## Sharpness follows what the phone can do: down soon when it struggles, up again when it has had room to spare for a while.

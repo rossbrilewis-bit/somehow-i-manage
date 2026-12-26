@@ -4,7 +4,7 @@ const TABS := [["sofa", "Furniture", ["sofa", "armchair", "ottoman", "coffee tab
 const NAMES := {"sofa": "Sofas", "armchair": "Armchairs", "ottoman": "Ottomans", "coffee table": "Coffee tables", "side table": "Side tables", "storage": "Cabinets", "shelf": "Shelves", "dining": "Dining", "tech": "Tech", "lamp": "Lamps", "light": "Ceiling and wall lights", "joinery": "Fitted cabinets", "plant": "Plants", "decor": "Objects", "plan": "Plan", "kitchen": "Units", "stool": "Stools", "cookware": "Pots and food", "cushion": "Cushions", "mirror": "Mirrors", "art": "Art", "rug": "Rugs", "made": "Curtains and panels"}
 const T_WALLS := 5; const T_OPEN := 6; const T_STORE := 7
 const HOURS := {"morning": "sunrise", "day": "sun", "evening": "sunset", "night": "moon"}
-var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"; var unit := 0; var whole := true; var room_kind := "living"
+var main: Main; var safe := MarginContainer.new(); var page := Control.new(); var over := Control.new(); var shade: TextureRect; var veil: Control; var bar: ColorRect; var bar_full: Control; var words: Label; var toast_l: PanelContainer; var tw: Tween; var drawer: PanelContainer; var tab := -1; var kind := ""; var style := ""; var tools: PanelContainer; var pop: PanelContainer; var pop_kind := ""; var hours := {}; var b_undo: Button; var b_redo: Button; var busy_l: Control; var ring: Control; var stick_n := Vector2.ZERO; var stick_v := Vector2.ZERO; var tabs := []; var which := ""; var wall_all := false; var body: Control; var group := "walls"; var band := ""; var sort := ""; var ink := "c"; var swapping := ""; var face := "fin"; var unit := 0; var whole := true; var room_kind := "living"; var cams: PanelContainer; var b_cam: Button; var b_reset: Button; var meas: PanelContainer; var mixing := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_IGNORE; theme = UI.theme(); shade = TextureRect.new(); shade.set_anchors_and_offsets_preset(PRESET_FULL_RECT); shade.mouse_filter = MOUSE_FILTER_IGNORE; shade.stretch_mode = TextureRect.STRETCH_SCALE; shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shade.visible = false; add_child(shade)
@@ -91,14 +91,39 @@ func toast(s: String) -> void:
 
 # ---- decorating
 func design() -> void:
-	_wipe("design"); var l := UI.row(10); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("chevron-left", "My houses", main.leave)); b_undo = UI.round("undo-2", "Undo", main.undo); l.add_child(b_undo); b_redo = UI.round("redo-2", "Redo", main.redo); l.add_child(b_redo)
+	_wipe("design"); cams = null; var l := UI.row(10); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("chevron-left", "My houses", main.leave)); b_undo = UI.round("undo-2", "Undo", main.undo); l.add_child(b_undo); b_redo = UI.round("redo-2", "Redo", main.redo); l.add_child(b_redo)
 	var m := UI.sheet(5, 34); pin(m, 0.5, 0); page.add_child(m); m.name = "Hours"; var hr := UI.row(2); m.add_child(hr)
 	for t in World.ORDER: var b := UI.round(HOURS[t], t.capitalize(), func(): _busy(true); main.time(t); _hours(), 50); hr.add_child(b); hours[t] = b
 	busy_l = UI.sheet(10, 16); busy_l.name = "Busy"; busy_l.mouse_filter = MOUSE_FILTER_IGNORE; busy_l.add_child(UI.label("Changing the light", 15, UI.SOFT)); pin(busy_l, 0.5, 0, 0, 72); busy_l.visible = false; page.add_child(busy_l)
-	var r := UI.row(10); pin(r, 1, 0); page.add_child(r); r.add_child(UI.round("footprints", "Walk around", main.walk)); r.add_child(UI.round("camera", "Photo", main.photo)); r.add_child(UI.round("settings", "Settings", ask_settings))
+	var r := UI.row(10); pin(r, 1, 0); page.add_child(r); r.name = "TopRight"; b_reset = UI.pill("Reset view", main.reset_view, false, "refresh-cw", 58); UI.skin(b_reset, UI.PAPER, 29, UI.INK, 6); for q in ["normal", "hover", "pressed"]: var x: StyleBoxFlat = b_reset.get_theme_stylebox(q); x.content_margin_left = 18; x.content_margin_right = 20
+	r.add_child(b_reset); b_reset.visible = false; b_cam = UI.round("video", "Camera angle", _cams); r.add_child(b_cam); r.add_child(UI.round("footprints", "Walk around", main.walk)); r.add_child(UI.round("camera", "Photo", main.photo)); r.add_child(UI.round("settings", "Settings", ask_settings))
 	var rail := UI.sheet(5, 34); pin(rail, 1, 1); rail.name = "Rail"; page.add_child(rail); var rv := UI.col(2); rail.add_child(rv)
 	for i in TABS.size(): var b := UI.round(TABS[i][0], TABS[i][1], func(): open_tab(-1 if tab == i else i), 56); rv.add_child(b); tabs.append(b)
 	refresh()
+## The list of camera angles, under its button. It stays open, so that tapping "Corner view" again goes on to the next corner.
+func _cams() -> void:
+	if cams and is_instance_valid(cams): close_cams(); return
+	close_pop(); if tab >= 0: open_tab(-1)
+	cams = UI.sheet(8, 22); cams.name = "Cameras"; pin(cams, 1, 0, 0, 70); page.add_child(cams); views()
+func close_cams() -> bool:
+	var had := cams != null and is_instance_valid(cams)
+	if had: page.remove_child(cams); cams.queue_free()
+	cams = null; if b_cam and is_instance_valid(b_cam): UI.lit(b_cam, main.view != "free")
+	return had
+func views() -> void:
+	if b_cam and is_instance_valid(b_cam): UI.lit(b_cam, main.view != "free" or cams != null)
+	if not cams or not is_instance_valid(cams): return
+	UI.clear(cams); var c := UI.col(6); c.custom_minimum_size.x = 250; cams.add_child(c); var n: int = main.corners().size()
+	for q in [["corner", "cuboid", "Corner %d of %d" % [main.spot + 1, n] if main.view == "corner" else "Corner view"], ["top", "scan", "Top down"], ["free", "move", "Free view"]]:
+		var b := UI.pill(q[2], func(): main.look_from(q[0]), main.view == q[0], q[1], 54); b.name = "View_" + q[0]; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; c.add_child(b)
+	c.add_child(UI.label("Tap the corner again for the next one" if main.view == "corner" else "Pinch to zoom, drag to look around", 14, UI.SOFT))
+## Size and angle beside the fingers while a piece is being pinched
+func measure(s: String, at: Vector2) -> void:
+	if s == "":
+		if meas and is_instance_valid(meas): meas.queue_free()
+		meas = null; return
+	if not meas or not is_instance_valid(meas): meas = PanelContainer.new(); meas.add_theme_stylebox_override("panel", UI.box(UI.INK, 20, 12)); meas.mouse_filter = MOUSE_FILTER_IGNORE; meas.add_child(UI.label("", 20, Color.WHITE, UI.bold)); meas.name = "Measure"; add_child(meas)
+	(meas.get_child(0) as Label).text = s; meas.reset_size(); var v := get_viewport().get_visible_rect().size; meas.position = Vector2(clampf(at.x - meas.size.x * 0.5, 20, v.x - meas.size.x - 20), clampf(at.y - 150, 16, v.y - 70))
 func _busy(on: bool) -> void: if busy_l and is_instance_valid(busy_l): busy_l.visible = on
 func _hours() -> void: for t in hours: UI.lit(hours[t], main.house.time == t); var s: StyleBoxFlat = hours[t].get_theme_stylebox("normal"); s.shadow_size = 0
 func quiet(on: bool) -> void: page.modulate.a = 0.25 if on else 1.0 # while a piece is being dragged
@@ -125,9 +150,11 @@ func _tools() -> void:
 	if p.it.has("units"): put.call("layout-grid", "Units", func(): unit = 0; _pop("units"))
 	else: put.call("replace", "Swap", func(): _swap(p))
 	if made and (parts.has("metal")): put.call("sliders-horizontal", "Style", func(): _pop("fit"))
-	if p.info.get("recolour", false) or parts.has("fin") or parts.has("tint"): put.call("palette", "Colour", func(): _pop("colour"))
+	if Cat.parts(p.it) or p.info.get("lum", 0) > 0: put.call("palette", "Colour", func(): _pop("colour"))
 	if p.info.get("lum", 0) > 0: put.call("lightbulb", "Light", func(): _pop("lamp"))
-	if p.info.has("lim"): put.call("maximize", "Size", func(): _pop("size"))
+	put.call("maximize", "Size and angle", func(): _pop("size"))
+	if Shelf.holds(p): put.call("library", "Fill the shelves", func(): _pop("fill"))
+	elif not made and p.it.get("on", "") and Shelf.holds(main.stage.pieces.get(p.it.on)): put.call("library", "Fill the shelves with these", func(): _repeat(p))
 	put.call("copy", "Copy", main.copy); put.call("package", "Put in storage", func(): main.remove(true)); put.call("trash-2", "Remove", func(): main.remove(false))
 func close_pop() -> bool:
 	if pop and is_instance_valid(pop): page.remove_child(pop); pop.queue_free(); pop = null; pop_kind = ""; return true
@@ -141,9 +168,19 @@ func _pop(k: String) -> void:
 	match k:
 		"colour":
 			if p.info.get("kind") in ["joinery", "kitchen"]: _cabinet(c, p); return
-			var ribbed := p.it.has("fin"); c.add_child(_swatches(func(col): _recolour(id, col, ribbed)))
-			if not Craft.INFO.has(p.it.key): c.add_child(UI.pill("Original colour", func(): _recolour(id, "", false)))
+			_colours(c, p)
 		"units": _units(c, p)
+		"fill":
+			var how: Dictionary = p.it.fill if p.it.get("fill") is Dictionary else {}; var give := func(d: Dictionary) -> void:
+				var u: Piece = main.stage.pieces.get(id); if not u: return
+				var h: Dictionary = u.it.fill.duplicate() if u.it.get("fill") is Dictionary else {"k": "both", "mix": "mixed", "seed": 1}; if str(h.k).begins_with("with:"): h.k = "both"
+				h.merge(d, true); main.fill(u, h); pop_kind = ""; _pop("fill")
+			var r := UI.row(6); r.name = "FillRow"; c.add_child(r); for q in [["both", "Books and objects"], ["books", "Only books"], ["things", "Only objects"]]: r.add_child(UI.pill(q[1], func(): give.call({"k": q[0]}), how.get("k", "") == q[0]))
+			if how.get("k", "") not in ["things"]:
+				r = UI.row(6); c.add_child(r); for q in Shelf.MIX: r.add_child(UI.pill(Shelf.MIX[q], func(): give.call({"k": how.get("k", "both"), "mix": q, "tint": ""}), how.get("mix", "") == q and not how.get("tint", ""), "", 42))
+				r = UI.row(6); c.add_child(r); for q in ["#efe8d8", "#c9b38c", "#a8693f", "#7a2e2a", "#c97f86", "#d9a441", "#5f7a5a", "#1f4a48", "#2c4a6e", "#2a2a2c"]: r.add_child(_dot(q, func(): give.call({"tint": q}), 44))
+			r = UI.row(6); c.add_child(r); r.add_child(UI.pill("Shuffle", func(): give.call({"seed": randi() % 9999 + 1}), false, "refresh-cw")); r.add_child(UI.pill("Empty the shelves", func(): main.fill(main.stage.pieces.get(id), {"k": "none"}); close_pop(), false, "trash-2"))
+			_say(c, "You can also drag books onto a shelf: they fill it by themselves.")
 		"fit":
 			var a: Dictionary = p.info.set
 			if p.it.has("units"): _fit_kitchen(c, p); return
@@ -152,12 +189,51 @@ func _pop(k: String) -> void:
 			if a.has("knob"): _line(c, "Handles", Craft.KNOBS, p.it.get("knob", a.knob), func(q): _fit(id, {"knob": q}))
 			_dots(c, "Metal", Joinery.METALS, p.it.get("metal", a.metal), func(q): _fit(id, {"metal": q}))
 		"lamp":
-			var l: Dictionary = p.it.get("lamp", {}); var on := UI.row(); c.add_child(on); on.add_child(UI.pill("On", func(): _lamp(id, {"on": true}), l.get("on", true))); on.add_child(UI.pill("Off", func(): _lamp(id, {"on": false}), not l.get("on", true))); _slider(c, "Brightness", 0.1, 2.0, l.get("p", 1.0), func(v): _lamp(id, {"p": v})); _slider(c, "Warm to cool", 2200, 6500, l.get("k", 2700), func(v): _lamp(id, {"k": v, "c": null})); var r := UI.row(6); c.add_child(r)
-			for col in ["#ff7a5c", "#ffb04a", "#ff8fb8", "#b48cff", "#6fa8ff", "#66e0c8", "#8fe06a"]: r.add_child(_dot(col, func(): _lamp(id, {"c": col}), 46))
+			var l: Dictionary = p.it.get("lamp", {}); var on := UI.row(); c.add_child(on); on.add_child(UI.pill("On", func(): _lamp(id, {"on": true}), l.get("on", true))); on.add_child(UI.pill("Off", func(): _lamp(id, {"on": false}), not l.get("on", true))); _light(c, p)
 		"size":
 			if p.it.has("units"): _size_kitchen(c, p); return
+			if not p.info.has("lim"): _slider(c, "Size", 35, 300, float(p.it.get("s", 1.0)) * 100.0, func(v): _shape({"s": snappedf(v / 100.0, 0.01)}), "%")
+			if Main.leans(p): _slider(c, "Lean", -45, 45, rad_to_deg(float(p.it.get("lean", 0.0))), func(v): _shape({}, NAN, deg_to_rad(roundf(v))), "°")
+			elif p.info.place not in ["wall", "drop"]: _slider(c, "Angle", 0, 360, fposmod(rad_to_deg(p.it.rot), 360.0), func(v): _shape({}, deg_to_rad(roundf(v))), "°")
+			_say(c, "Or put two fingers on it: apart and together for the size%s." % ("" if p.info.place in ["wall", "drop"] and not Main.leans(p) else ", round for the angle"))
+			if not p.info.has("lim"): return
 			var names := {"w": "Width", "h": "Drop" if p.info.place == "ceil" else "Height", "d": "Length" if p.it.key == "downlight" else "Size" if p.info.get("lum", 0) > 0 else "Depth"}
 			for q in p.info.lim: _slider(c, names[q], p.info.lim[q][0], p.info.lim[q][1], p.it.get(q, p.info.set[q]), func(v): _size(id, {q: 2.75 if q == "h" and p.info.place == "drop" and v > 2.6 and p.info.lim.h[1] > 2.7 else snappedf(v, 0.05 if p.info.lim[q][1] > 1 else 0.01)}), "m")
+func _repeat(p: Piece) -> void:
+	var u: Piece = main.stage.pieces.get(p.it.on); if not u: return
+	main.fill(u, {"k": "with:" + p.it.key, "like": p.it.duplicate(true), "seed": 1}); toast("The free shelves have the same on them. Undo takes them away.")
+func _shape(d: Dictionary, rot := NAN, lean := NAN) -> void: if main.chosen: main.resize_to(main.chosen, d, main.chosen.it.rot if is_nan(rot) else rot, lean)
+## A colour for every part of a piece: cover, legs, shade, light
+func _colours(c: Control, p: Piece) -> void:
+	var id: String = p.it.id; var list: Array = Cat.parts(p.it); if p.info.get("lum", 0.0) > 0: list.append(["light", "Light"])
+	if list.is_empty(): return
+	if not list.any(func(q): return q[0] == face): face = list[0][0]
+	if list.size() > 1: var ch := _chips(list, face, func(k): face = k; pop_kind = ""; _pop("colour")); ch.name = "PartRow"; ch.custom_minimum_size.x = 500; c.add_child(ch)
+	if face == "light": _light(c, p); return
+	var now = p.it.get(face, p.info.set.get(face) if p.info.has("set") else null); if now is Dictionary: now = now.get("c")
+	c.add_child(_swatches(func(col): _recolour(id, face, col), 10, now if now else ""))
+	if p.it.key == "books": var r := UI.row(6); c.add_child(r); for q in Shelf.MIX: r.add_child(UI.pill(Shelf.MIX[q], func(): _mix(id, q), not p.it.get("tint", "") and p.it.get("mix", "") == q, "", 42))
+	if not Craft.INFO.has(p.it.key): var b := UI.pill("Original colour", func(): _recolour(id, face, "")); b.name = "Original"; c.add_child(b)
+func _mix(id: String, q: String) -> void: var p: Piece = main.stage.pieces.get(id); if p: main.patch(p, {"mix": q, "tint": ""}); pop_kind = ""; _pop("colour")
+func _light(c: Control, p: Piece) -> void:
+	var id: String = p.it.id; var l: Dictionary = p.it.get("lamp", {}); _slider(c, "Brightness", 0.1, 2.0, l.get("p", 1.0), func(v): _lamp(id, {"p": v})); _slider(c, "Warm to cool", 2200, 6500, l.get("k", 2700), func(v): _lamp(id, {"k": v, "c": null})); var r := UI.row(6); c.add_child(r)
+	for q in [["Candle", 2200], ["Warm", 2700], ["Soft white", 3500], ["Daylight", 5500]]: r.add_child(UI.pill(q[0], func(): _lamp(id, {"k": q[1], "c": null}), not l.has("c") and absf(float(l.get("k", 2700)) - q[1]) < 60, "", 42))
+	r = UI.row(6); c.add_child(r)
+	for col in ["#ff5a4a", "#ff7a5c", "#ffb04a", "#ffd97a", "#8fe06a", "#66e0c8", "#6fa8ff", "#7d7bff", "#b48cff", "#ff8fb8"]: r.add_child(_dot(col, func(): _lamp(id, {"c": col}), 46))
+	_mixer(c, l.get("c", "#ffb04a"), func(col): _lamp(id, {"c": col}))
+## Any colour at all: three sliders and a dot that shows the result
+func _mixer(c: Control, now: String, does: Callable) -> void:
+	if not mixing:
+		var open := func() -> void:
+			mixing = true; var k := pop_kind; pop_kind = ""
+			if k: _pop(k)
+			else: _fill()
+		var b := UI.pill("Mix my own", open, false, "pipette", 44); b.name = "Mix"; c.add_child(b); return
+	var q := Color(now if now else "#c9a27a"); var v := [q.h, q.s, q.v]; var r := UI.row(12); c.add_child(r); var d := Panel.new(); d.custom_minimum_size = Vector2(64, 64); d.size_flags_vertical = SIZE_SHRINK_CENTER; d.name = "Mixed"; r.add_child(d); var show := func(): d.add_theme_stylebox_override("panel", UI.box(Color.from_hsv(v[0], v[1], v[2]), 32, 0, UI.LINE))
+	show.call(); var a := UI.col(0); r.add_child(a)
+	for i in 3:
+		var w := UI.row(10); a.add_child(w); var l := UI.label(["Colour", "Strength", "Lightness"][i], 15, UI.SOFT); l.custom_minimum_size.x = 80; w.add_child(l); var h := HSlider.new(); h.min_value = 0.0; h.max_value = 0.995 if i == 0 else 1.0; h.step = 0.005; h.value = v[i]; h.custom_minimum_size = Vector2(230, 42); h.name = "Mix_%d" % i; w.add_child(h)
+		h.value_changed.connect(func(x): v[i] = x; show.call()); h.drag_ended.connect(func(_c): does.call("#" + Color.from_hsv(v[0], v[1], v[2]).to_html(false)))
 func _fit(id: String, d: Dictionary) -> void: _size(id, d); pop_kind = ""; _pop("fit")
 ## What a cabinet is made of: the fronts, the top and the cushion each have their own
 func _cabinet(c: Control, p: Piece) -> void:
@@ -167,9 +243,10 @@ func _cabinet(c: Control, p: Piece) -> void:
 	if p.info.set.has("splash") and float(p.it.get("sh", 0.0)) > 0.02: parts["splash"] = "Splashback"
 	if p.info.set.has("top"): parts["top"] = "Worktop" if fitted else "Top"
 	if p.info.set.has("tint"): parts["tint"] = "Cushion"
+	if p.info.set.has("metal"): parts["metal"] = "Handles"
 	if not parts.has(face): face = "fin"
 	if parts.size() > 1: _line(c, "Part", parts, face, func(k): face = k; pop_kind = ""; _pop("colour"))
-	if face == "tint": c.add_child(_swatches(func(col): give.call({"tint": col}))); return
+	if face in ["tint", "metal"]: c.add_child(_swatches(func(col): give.call({face: col}), 10, p.it.get(face, ""))); return
 	var now: Dictionary = p.it.get(face, p.info.set[face]); var list := {"satin": "Painted"}
 	for k in Cat.finishes: if face != "splash" and Cat.finishes[k].use == "j" and not (fitted and face == "top") or face in ["top", "splash"] and "c" in Cat.finishes[k].use or face == "splash" and "w" in Cat.finishes[k].use and _sort(k) == "hard": list[k] = Cat.finishes[k].name
 	_line(c, "Made of", list, now.f, func(k): give.call({face: {"f": k, "c": now.get("c", "#e4dccb")} if k == "satin" or Cat.finishes[k].o.has("own") else {"f": k}}); pop_kind = ""; _pop("colour"))
@@ -302,31 +379,31 @@ func _take(k: String) -> void: # a tap in the catalogue
 	main.swap(k)
 	if tools and is_instance_valid(tools): tools.set_meta("for", "")
 	_tools()
-func _recolour(id: String, col: String, fin: bool) -> void:
+func _recolour(id: String, part: String, col: String) -> void:
 	var p: Piece = main.stage.pieces.get(id)
 	if not p: return
-	if fin: main.patch(p, {"fin": {"f": p.it.fin.f, "c": col}})
-	elif col: main.patch(p, {"tint": col})
-	else: main.edit(func(): p.it.erase("tint"))
+	if part == "fin": main.patch(p, {"fin": {"f": p.it.fin.f if Cat.finishes.get(p.it.fin.f, {}).get("o", {}).has("own") or p.it.fin.f == "satin" else "satin", "c": col}})
+	elif col: main.patch(p, {part: col})
+	else: main.edit(func(): p.it.erase(part))
 func _lamp(id: String, d: Dictionary) -> void:
 	var p: Piece = main.stage.pieces.get(id)
 	if not p: return
 	var l: Dictionary = p.it.get("lamp", {}).duplicate(); l.merge(d, true)
 	if l.get("c") == null: l.erase("c")
-	main.patch(p, {"lamp": l})
-	if d.has("on"): pop_kind = ""; _pop("lamp")
+	main.patch(p, {"lamp": l}); if (d.has("on") or d.has("k") or d.has("c")) and pop_kind: var k := pop_kind; pop_kind = ""; _pop(k)
 func _slider(c: Control, s: String, a: float, b: float, v: float, does: Callable, unit := "") -> void:
 	var r := UI.row(14); c.add_child(r); var l := UI.label(s, 16, UI.SOFT); l.custom_minimum_size.x = 120; r.add_child(l); var h := HSlider.new(); h.min_value = a; h.max_value = b; h.step = (b - a) / 60.0; h.value = v; h.custom_minimum_size = Vector2(300, 48); h.name = s.to_pascal_case(); r.add_child(h); h.drag_ended.connect(func(ch): if ch: does.call(h.value))
-	if unit: var m := UI.label("%.2f %s" % [v, unit], 16, UI.INK); m.custom_minimum_size.x = 64; r.add_child(m); h.value_changed.connect(func(x): m.text = "%.2f %s" % [x, unit])
+	var say := func(x: float) -> String: return "%.2f m" % x if unit == "m" else "%d%s" % [roundi(x), unit]
+	if unit: var m := UI.label(say.call(v), 16, UI.INK); m.custom_minimum_size.x = 64; r.add_child(m); h.value_changed.connect(func(x): m.text = say.call(x))
 func _dot(col: String, does: Callable, size := 48) -> Button: var b := Button.new(); b.custom_minimum_size = Vector2(size, size); b.focus_mode = FOCUS_NONE; b.mouse_filter = MOUSE_FILTER_PASS; UI.skin(b, Color(col), size / 2, UI.INK, 0, Color(0, 0, 0, 0.14)); b.pressed.connect(does); b.name = "C" + col.trim_prefix("#"); return b
-func _swatches(does: Callable, wide := 10) -> Control:
-	var g := GridContainer.new(); g.columns = wide; g.mouse_filter = MOUSE_FILTER_PASS; g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6)
+func _swatches(does: Callable, wide := 10, now := "") -> Control:
+	var all := UI.col(10); all.mouse_filter = MOUSE_FILTER_PASS; var g := GridContainer.new(); g.columns = wide; g.mouse_filter = MOUSE_FILTER_PASS; g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6)
 	for q in Cat.paint: var b := _dot(q.c, func(): does.call(q.c)); b.tooltip_text = q.name; g.add_child(b)
-	return g
+	all.add_child(g); _mixer(all, now, does); return all
 
 # ---- the catalogue
 func open_tab(i: int, keep := false) -> void:
-	tab = i; close_pop()
+	tab = i; close_pop(); close_cams()
 	if not keep: swapping = ""
 	if drawer: page.remove_child(drawer); drawer.queue_free(); drawer = null
 	if i < 0: main.stage.shell.mark(""); refresh(); return
@@ -452,10 +529,11 @@ func photo() -> void:
 func close_top() -> bool: # Back closes the topmost thing first
 	if close_ask(): return true
 	if close_pop(): return true
+	if close_cams(): return true
 	if tab >= 0: open_tab(-1); return true
 	return false
 func stick_show(a: Vector2, v: Vector2) -> void: stick_n = a; stick_v = v; ring.queue_redraw()
 func _ring() -> void:
 	if stick_n == Vector2.ZERO: return
 	ring.draw_circle(stick_n, 72, Color(1, 1, 1, 0.16)); ring.draw_arc(stick_n, 72, 0, TAU, 48, Color(1, 1, 1, 0.55), 2.0, true); ring.draw_circle(stick_n + stick_v * 70, 30, Color(1, 1, 1, 0.75))
-func tick(_dt: float) -> void: pass
+func tick(_dt: float) -> void: if which == "design" and b_reset and is_instance_valid(b_reset): b_reset.visible = main.strayed() and tab < 0 or b_reset.button_pressed

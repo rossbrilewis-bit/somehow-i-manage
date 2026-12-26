@@ -50,6 +50,10 @@ func run() -> void:
 	if want("tools"): await tools_part()
 	if want("time"): await time_part()
 	if want("walk"): await walk_part()
+	if want("pinch"): await pinch_part()
+	if want("views"): await views_part()
+	if want("shelves"): await shelves_part()
+	if want("colour"): await colour_part()
 	if want("save"): await save_part()
 	if want("kitchen"): await kitchen_part()
 	done()
@@ -151,3 +155,70 @@ func save_part() -> void:
 	main.save_now(); var a := JSON.stringify(main.house.items); var id: String = main.house.id; var b := JSON.stringify(Store.load_house(id).items); say(a.length() > 100 and str(JSON.parse_string(a)) == str(JSON.parse_string(b)), "what is saved is what is there"); var all: String = Store.pack(); await main.leave(); await rest(4); say(main.mode == "home" and find("CarryOn") != null, "the house waits on the first screen"); await pic("home2")
 	Store.forget(id); say(Store.load_house(id).is_empty(), "a deleted house is gone"); say(Store.unpack(all) >= 1 and str(Store.load_house(id).get("items")) == str(JSON.parse_string(b)), "a backup brings it back"); say(Store.unpack("{}") == -1 and Store.unpack("rubbish") == -1, "a wrong file is refused")
 	main.home(); await rest(3); await press("CarryOn"); await until(func(): return main.mode == "design", "it opens again", 100); say(str(JSON.parse_string(JSON.stringify(main.house.items))) == str(JSON.parse_string(b)), "with everything in its place"); await rest(8); await pic("again")
+## Two fingers at once, from one pair of places to another
+func pinch(c: Vector2, r0: float, r1: float, a0: float, a1: float, steps := 10) -> void:
+	var at := func(r: float, a: float, k: int) -> Vector2: return c + Vector2.from_angle(a) * r * (1.0 if k else -1.0)
+	finger(at.call(r0, a0, 0), true, 0); await rest(1); finger(at.call(r0, a0, 1), true, 1); await rest(2); var last := [at.call(r0, a0, 0), at.call(r0, a0, 1)]
+	for i in steps:
+		var k := (i + 1.0) / steps
+		for f in 2: var q: Vector2 = at.call(lerpf(r0, r1, k), lerpf(a0, a1, k), f); slide(last[f], q, f); last[f] = q
+		await rest(1)
+	finger(last[0], false, 0); await rest(1); finger(last[1], false, 1); await rest(3)
+func foot(p: Piece) -> float: return (p.global_transform * p.box.position).y
+func pinch_part() -> void:
+	await press("Furniture"); await press("Armchairs"); await rest(3); await press("Add_chair_pod"); await rest(6); main.hud.open_tab(-1); await rest(3); var id: String = main.chosen.it.id; var p: Piece = main.stage.pieces[id]; var rot: float = p.it.rot; var pos := p.position; var h := p.box.size.y; var low := foot(p); var cam: Array = main.want.duplicate(); var c := where(p)
+	await pinch(c, 60, 90, 0.3, 0.3); p = main.stage.pieces[id]; say(absf(p.it.get("s", 1.0) - 1.4) < 0.12 and absf(p.box.size.y / h - p.size) < 0.01, "fingers apart make it bigger: %d%%" % roundi(p.size * 100)); say(absf(foot(p) - low) < 0.002 and absf(p.it.rot - rot) < 0.001, "its feet stay on the floor and it does not turn by itself"); say(main.want == cam, "the camera stays still"); await pic("bigger")
+	await pinch(where(p), 80, 80, 0.0, 0.62); p = main.stage.pieces[id]; say(absf(wrapf(p.it.rot - rot, -PI, PI)) > 0.35 and absf(wrapf(p.it.rot - rot, -PI, PI)) < 0.6, "twisting turns it: %d degrees" % roundi(rad_to_deg(wrapf(p.it.rot - rot, -PI, PI)))); say(absf(float(p.it.get("s", 1.0)) - p.size) < 0.001 and absf(foot(p) - low) < 0.002, "and it stays the same size, on the floor")
+	await press("Undo"); await press("Undo"); p = main.stage.pieces[id]; say(absf(p.size - 1.0) < 0.001 and absf(p.box.size.y - h) < 0.001 and absf(p.it.rot - rot) < 0.001 and p.position.distance_to(pos) < 0.01, "undo gives the first size and angle back"); await pinch(where(p), 90, 10, 0.3, 0.3); p = main.stage.pieces[id]; say(p.size >= 0.349, "it cannot vanish: %d%%" % roundi(p.size * 100)); await press("Undo")
+	await pinch(Vector2(120, 330), 60, 90, 1.5, 1.5); say(absf(main.want[3] - cam[3]) > 0.3 and absf(main.stage.pieces[id].size - 1.0) < 0.001, "two fingers beside it zoom the view instead")
+	await press("SizeAndAngle"); await rest(2); await pic("size"); say(find("Size") != null and find("Angle") != null, "there are sliders for size and angle as well"); main.hud.close_pop(); await press("Remove")
+	for q: Piece in main.stage.pieces.values(): if q.info.get("kind", "") == "art": p = q; break
+	if p and is_instance_valid(p) and p.info.get("kind", "") == "art":
+		id = p.it.id; var n := p.transform.basis.z; var off := p.position.dot(n); main.want = [p.position, atan2(n.x, n.z), 0.0, 2.6]; main._camera(9.0); main.choose(p); await rest(4); await pinch(where(p), 60, 80, 0.4, 0.4); p = main.stage.pieces[id]; say(p.size > 1.15 and absf(p.position.dot(n) - off) < 0.02, "a picture grows and stays on its wall: %d%%, %.3f m off it" % [roundi(p.size * 100), p.position.dot(n) - off])
+		await pinch(where(p), 80, 80, 0.0, 0.5); p = main.stage.pieces[id]; say(absf(p.it.get("lean", 0.0)) > 0.2 and p.transform.basis.z.dot(n) > 0.999, "twisted, it hangs askew: %d degrees" % roundi(rad_to_deg(p.it.get("lean", 0.0)))); await pic("askew"); await press("Undo"); await press("Undo")
+	for q: Piece in main.stage.pieces.values(): if q.it.key in ["curtain", "sheer"]: p = q; break
+	if is_instance_valid(p) and p.it.key in ["curtain", "sheer"]: id = p.it.id; var w: float = p.it.w; var n := p.transform.basis.z; main.want = [p.position + Vector3.UP * 1.3, atan2(n.x, n.z), 0.0, 3.5]; main._camera(9.0); main.choose(p); await rest(4); await pinch(where(p), 60, 80, 0.4, 0.4); p = main.stage.pieces[id]; say(p.it.w > w * 1.1 and not p.it.has("s") and absf(foot(p)) < 0.02, "a curtain is made wider, not stretched: %.2f to %.2f m" % [w, p.it.w]); await press("Undo")
+func views_part() -> void:
+	var was: Array = main.want.duplicate(); var s: Dictionary = main.stage.shell.shape[0]; await press("CameraAngle"); await rest(2); await press("View_corner"); await rest(40); say(main.view == "corner", "the camera goes up into a corner"); var seen := []; var n: int = main.corners().size(); say(n >= 4, "there are %d corners" % n)
+	for i in n:
+		var e: Vector3 = main.cam.position; seen.append(e); await pic("corner%d" % i); var near: float = 1e9
+		for q in s.poly: near = minf(near, Vector2(e.x, e.z).distance_to(q))
+		say(Geometry2D.is_point_in_polygon(Vector2(e.x, e.z), s.poly) and near < 1.6 and e.y > 1.9 and e.y < s.y + s.h, "corner %d: %.1f m from the corner, %.2f m up" % [i + 1, near, e.y]); await press("View_corner"); await rest(40)
+	say(main.cam.position.distance_to(seen[0]) < 0.05 and seen[0].distance_to(seen[1]) > 1.5 and seen[1].distance_to(seen[2]) > 1.5, "each tap goes to the next corner, and round again"); await tap(Vector2(450, 300)); say(find("Cameras") != null or main.view == "corner", "the view stays when the list closes"); main.hud.close_cams(); main.drop(); await rest(2)
+	var w: float = main.wide; await pinch(Vector2(450, 330), 60, 110, 0.0, 0.0); say(main.wide < w * 0.8 and main.cam.position.distance_to(seen[0]) < 0.05, "two fingers zoom from the corner"); await drag(Vector2(500, 330), Vector2(600, 360)); await rest(20); var r := find("ResetView"); say(r != null and r.is_visible_in_tree(), "the reset button shows once the view has moved"); await press("ResetView"); await rest(40); say(not main.strayed() and absf(main.cam.fov - w) < 1.0, "and puts the view back"); await rest(2); say(not find("ResetView").is_visible_in_tree(), "then it goes away")
+	await press("CameraAngle"); await rest(2); await press("View_top"); await rest(50); await pic("top"); var v := get_viewport().get_visible_rect(); var all := true
+	for q in s.poly: all = all and v.has_point(main.cam.unproject_position(Vector3(q.x, s.y, q.y)))
+	say(main.view == "top" and all and (-main.cam.global_basis.z).dot(Vector3.DOWN) > 0.99, "from above the whole room is on the screen"); main.hud.close_cams(); await rest(2)
+	for p: Piece in main.stage.pieces.values(): if p.info.get("kind", "") in ["armchair", "ottoman"]: var a := where(p); var from := p.position; var id: String = p.it.id; await drag(a, a + Vector2(-40, 25), 8); p = main.stage.pieces[id]; say(p.position.distance_to(from) > 0.1, "a chair can be moved from above: %.2f m" % p.position.distance_to(from)); await press("Undo"); break
+	main.drop(); await press("CameraAngle"); await rest(2); await press("View_free"); await rest(60); say(main.view == "free" and main.want[0].distance_to(was[0]) < 0.01 and absf(main.want[3] - was[3]) < 0.01, "free view is where it was before"); main.hud.close_cams()
+func kids(id: String) -> Array: return main.house.items.filter(func(i): return i.get("on", "") == id)
+func neat(id: String) -> String: # everything on the shelves is inside them and touches nothing else
+	var u: Piece = main.stage.pieces[id]; var l := []; var bad_ := ""
+	for i in kids(id):
+		var p: Piece = main.stage.pieces[i.id]; var t: Transform3D = u.transform.affine_inverse() * p.transform; var b := t * p.box; var k := Shelf.at(u, p.position + Vector3.UP * 0.02); if k < 0: bad_ += " %s is off the shelves" % i.key; continue
+		var q: Dictionary = Shelf.places(u)[k]; var s := u.size; if b.position.x < q.x0 * s - 0.012 or b.end.x > q.x1 * s + 0.012 or b.end.y > (q.y + q.h) * s + 0.004: bad_ += " %s does not fit (%.2f..%.2f in %.2f..%.2f)" % [i.key, b.position.x, b.end.x, q.x0 * s, q.x1 * s]
+		for o in l: if o[1].grow(-0.004).intersects(b): bad_ += " %s and %s touch" % [i.key, o[0]]
+		l.append([i.key, b])
+	return bad_
+func shelves_part() -> void:
+	look(0); await rest(3); await press("Furniture"); await press("FittedCabinets"); await rest(3); await press("Add_bookcase"); await rest(6); main.hud.open_tab(-1); await rest(3); var id: String = main.chosen.it.id; var past: int = main.past.size(); await press("FillTheShelves"); await rest(2); await press("BooksAndObjects"); await rest(5); var n := kids(id).size(); say(n >= 12, "one tap fills the bookcase: %d things" % n); say(neat(id) == "", "all of it on the shelves" + neat(id)); say(main.past.size() == past + 1, "as one step"); await light(); await pic("filled"); await press("DarkAndGold"); await rest(4); say(kids(id).any(func(i): return i.get("mix") == "dark") and not kids(id).any(func(i): return i.get("mix") == "mixed"), "other colours for the books"); await press("OnlyBooks"); await rest(4); say(kids(id).all(func(i): return i.key == "books"), "or only books"); main.hud.close_pop()
+	var u: Piece = main.stage.pieces[id]; main.patch(u, {"w": 2.6}); await rest(3); say(kids(id).size() >= 10 and neat(id) == "", "a wider bookcase is filled again" + neat(id)); u = main.stage.pieces[id]; var one: Dictionary = kids(id)[0]; var gap: Vector3 = main.stage.pieces[one.id].position - u.position; var at := where(u, 0.12); await drag(at, at + Vector2(-90, 0)); u = main.stage.pieces[id]; one = kids(id)[0]; say((main.stage.pieces[one.id].position - u.position).distance_to(gap) < 0.01 and neat(id) == "", "the books come along when it moves" + neat(id))
+	await press("Undo"); main.choose(main.stage.pieces[id]); await rest(3); await press("FillTheShelves"); await rest(2); await press("EmptyTheShelves"); await rest(3); say(kids(id).is_empty(), "and it can be emptied")
+	await press("Decor"); await press("Objects"); await rest(3); await press("Add_books"); await rest(5); main.hud.open_tab(-1); await rest(3); var b: Piece = main.chosen; u = main.stage.pieces[id]; var pl: Dictionary = Shelf.places(u)[Shelf.places(u).size() / 2]; var to: Vector2 = main.cam.unproject_position(u.transform * Vector3((pl.x0 + pl.x1) * 0.5, pl.y + 0.12, 0.05)); await pic("books_out"); await drag(where(b), to, 14); await rest(4); say(kids(id).size() >= 8 and neat(id) == "", "books dragged onto a shelf fill the bookcase: %d rows%s" % [kids(id).size(), neat(id)]); await light(); await pic("dragged")
+	await press("Undo"); say(kids(id).is_empty(), "undo empties it"); var left: Array = main.house.items.filter(func(i): return i.key == "books"); say(left.size() == 1, "and the books are back where they were")
+	await press("Decor"); await press("Objects"); await rest(3); await press("Add_vase_dot"); await rest(5); main.hud.open_tab(-1); await rest(3); b = main.chosen; var bid: String = b.it.id; pl = Shelf.places(main.stage.pieces[id])[0]; to = main.cam.unproject_position(main.stage.pieces[id].transform * Vector3((pl.x0 + pl.x1) * 0.5, pl.y + 0.12, 0.05)); await drag(where(b), to, 14); b = main.stage.pieces[bid]; say(b.it.on == id and neat(id) == "" and kids(id).size() == 1, "a tall vase is made to fit its shelf: %d%%%s" % [roundi(b.size * 100), neat(id)]); await press("FillTheShelvesWithThese"); await rest(4); say(kids(id).size() > 8 and kids(id).all(func(i): return i.key == "vase_dot") and neat(id) == "", "and can be repeated on the other shelves" + neat(id)); await pic("vases")
+	var none := []
+	for k in ["shelf_steel", "shelf_tower", "shelf_ladder", "shelf_tall", "shelf_brass", "shelf_halo"]:
+		main.add(k); await rest(3); var i: String = main.chosen.it.id; main.fill(main.chosen, {"k": "both", "mix": "soft", "seed": 5}); await rest(2)
+		if kids(i).size() < 2 or neat(i): none.append(k + neat(i))
+		main.remove(false)
+	say(none.is_empty(), "every shelf unit can be filled " + str(none))
+func colour_part() -> void:
+	var none := []
+	for k in Cat.items.keys() + Craft.INFO.keys():
+		var it := {"key": k}
+		if Craft.INFO.has(k): it.merge(Craft.INFO[k].set.duplicate(true))
+		if Cat.parts(it).is_empty(): none.append(k)
+	say(none.is_empty(), "all %d things can have another colour %s" % [Cat.items.size() + Craft.INFO.size(), none])
+	await press("Lighting"); await press("Lamps"); await rest(3); await press("Add_lamp_tripod"); await rest(5); main.hud.open_tab(-1); await rest(3); var id: String = main.chosen.it.id; await press("Colour"); await rest(2); await press_in("PartRow", "Shade"); await rest(2); await pic("shade"); var sw := main.hud.pop.find_children("C*", "Button", true, false).filter(func(b): return b.name.length() == 7); if sw: await tap(sw[12].get_global_rect().get_center())
+	await rest(3); say(main.stage.pieces[id].it.has("tint3"), "the lampshade takes a colour"); await press_in("PartRow", "Light"); await rest(2); await pic("light"); await press("Daylight"); await rest(2); say(absf(main.stage.pieces[id].it.get("lamp", {}).get("k", 0) - 5500) < 1, "the light can be cooler"); await press_in("PartRow", "Stand"); await rest(2); await press("Mix"); await rest(2); await pic("mix"); var m := find("Mix_0"); var r := m.get_global_rect(); await drag(Vector2(r.position.x + 8, r.get_center().y), Vector2(r.position.x + r.size.x * 0.6, r.get_center().y)); await rest(3); say(main.stage.pieces[id].it.has("tint"), "and a colour can be mixed: " + str(main.stage.pieces[id].it.get("tint"))); await press("Original"); await rest(2); say(not main.stage.pieces[id].it.has("tint") and main.stage.pieces[id].it.has("tint3"), "its own colour comes back"); main.hud.mixing = false

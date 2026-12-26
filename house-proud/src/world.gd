@@ -16,7 +16,7 @@ func _init() -> void:
 	env.background_mode = Environment.BG_SKY; env.sky = s; env.ambient_light_source = Environment.AMBIENT_SOURCE_DISABLED; env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX; env.tonemap_agx_white = 12.0; env.tonemap_agx_contrast = 1.8; env.glow_enabled = true; env.glow_intensity = 0.35; env.glow_strength = 1.0; env.glow_bloom = 0.0; env.glow_hdr_threshold = 1.6; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	env.adjustment_enabled = true; env.adjustment_saturation = 1.02
-	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_split_1 = 0.36; sun.directional_shadow_blend_splits = true; sun.directional_shadow_max_distance = 13.0; sun.shadow_blur = 1.3; sun.shadow_bias = 0.02; sun.shadow_normal_bias = 1.5; sun.light_angular_distance = 0.0; sun.directional_shadow_fade_start = 0.95; sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(sun)
+	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_split_1 = 0.36; sun.directional_shadow_blend_splits = true; sun.directional_shadow_max_distance = 13.0; sun.shadow_blur = 0.9; sun.shadow_bias = 0.03; sun.shadow_normal_bias = 2.0; sun.light_angular_distance = 0.0; sun.directional_shadow_fade_start = 0.95; sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY; add_child(sun)
 
 func open(name: String) -> void:
 	if name == place: return

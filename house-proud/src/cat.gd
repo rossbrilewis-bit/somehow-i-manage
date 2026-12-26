@@ -71,8 +71,41 @@ func item_mat(key: String, k: int) -> ShaderMaterial:
 	if h.nmap: m.set_shader_parameter("tn", pic(p + "_n.webp")); m.set_shader_parameter("has_n", 1.0)
 	if h.rmap: m.set_shader_parameter("tr", pic(p + "_r.webp")); m.set_shader_parameter("has_r", 1.0)
 	m.set_shader_parameter("rough", h.rough); m.set_shader_parameter("metal", h.metal if h.rmap else minf(h.metal, 0.0)); m.set_shader_parameter("main_lum", maxf(0.02, h.main[0] * 0.2126 + h.main[1] * 0.7152 + h.main[2] * 0.0722))
+	var tn := tones(key); m.set_shader_parameter("whole", tn.whole[k]); m.set_shader_parameter("leafy", 1.0 if items.get(key, {}).get("kind", "") == "plant" and tn.whole[k] < 0.5 else 0.0); m.set_shader_parameter("rest_lum", maxf(0.02, _lum(tn.sum[k][1], tn.n[k][1]))); if tn.whole[k] > 0.5 or items.get(key, {}).get("kind", "") == "plant": m.set_shader_parameter("main_lum", maxf(0.02, _lum(tn.sum[k][0], tn.n[k][0])))
 	if fab: var f: Array = FABRIC[fab]; m.set_shader_parameter("weave", pic("res://assets/surf/%s_a.webp" % f[0])); m.set_shader_parameter("weave_n", pic("res://assets/surf/%s_n.webp" % f[0])); m.set_shader_parameter("weave_w", f[1]); m.set_shader_parameter("weave_k", f[2]); m.set_shader_parameter("sheen", f[3])
 	_mats[id] = m; return m
+
+static func _lum(c: Vector3, n: int) -> float: return (c.x * 0.2126 + c.y * 0.7152 + c.z * 0.0722) / maxi(1, n)
+## What each surface of a piece is made up of: how many corners belong to the part that is coloured first, the rest and the lampshade, and their own colours added up
+var _tones := {}
+func tones(key: String) -> Dictionary:
+	if _tones.has(key): return _tones[key]
+	var m := model(key); var any := false; var plant: bool = items.get(key, {}).get("kind", "") == "plant" and key != "plant_palm"; var o := {"whole": [], "n": [], "sum": []}
+	for k in m.surf.size():
+		var x: PackedColorArray = m.surf[k][5]
+		for i in range(0, x.size(), 7): if x[i].r > 0.5: any = true; break
+	for k in m.surf.size():
+		var x: PackedColorArray = m.surf[k][5]; var c: PackedByteArray = m.surf[k][4]; var w := 0.0 if any or plant else 1.0; var n := [0, 0, 0]; var s := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+		for i in range(0, x.size(), maxi(1, x.size() / 3000)): var v := Vector3(c[i * 4], c[i * 4 + 1], c[i * 4 + 2]) / 255.0; var q := 2 if x[i].g > 0.5 else 0 if w > 0.5 or x[i].r > 0.5 or plant and v.y < maxf(v.x * 0.96, v.z) else 1; n[q] += 1; s[q] += v
+		o.whole.append(w); o.n.append(n); o.sum.append(s)
+	_tones[key] = o; return o
+## The parts of a piece that can have a colour of their own: [[where it is saved, what it is called]]
+func parts(it: Dictionary) -> Array:
+	var info: Dictionary = items.get(it.key, {}); var o := []
+	if info.is_empty():
+		var s: Dictionary = Craft.INFO[it.key].set
+		if s.has("fin"): o.append(["fin", "Colour"])
+		if s.has("tint") or it.key == "books": o.append(["tint", "Cloth" if it.key in ["curtain", "sheer"] else "Books" if it.key == "books" else "Cushion"])
+		if it.key in ["curtain", "sheer"]: o.append(["rod", "Rail"])
+		if s.has("metal"): o.append(["metal", "Fitting" if info.is_empty() and Craft.INFO[it.key].has("lum") else "Metal"])
+		return o
+	var t := tones(it.key); var all := [0, 0, 0]; var kind: String = info.kind; var soft: bool = t.whole.max() < 0.5
+	for n in t.n: for q in 3: all[q] += n[q]
+	var sum: int = all[0] + all[1] + all[2]; var lit: bool = info.lum > 0
+	if all[0] > sum * 0.01: o.append(["tint", "Stand" if lit and all[2] > 0 else "Pot" if kind == "plant" and all[1] > 0 else "Cover" if soft and info.get("fabric", "") else "Colour"])
+	if all[1] > sum * 0.01: o.append(["tint2", "Leaves" if kind == "plant" else "Legs and frame"])
+	if all[2] > sum * 0.01: o.push_front(["tint3", "Shade"])
+	return o
 
 ## A finish as saved: {"f": key, "c": "#rrggbb"}. Gives the material.
 func surface(fin: Dictionary) -> ShaderMaterial:

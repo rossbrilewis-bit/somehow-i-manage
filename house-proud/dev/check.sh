@@ -1,3 +1,4 @@
 #!/bin/bash
 # Reads every script and prints the mistakes, in a few seconds. Unknown Cat and Store are fine: the game loads those itself.
 cd "$(dirname "$0")/.."; for f in src/*.gd dev/*.gd test/*.gd; do (timeout 50 godot --headless --path . --check-only -s "res://$f" 2>&1 | grep -A1 -E "SCRIPT ERROR" | grep -v '^--' | paste - - | cut -c1-260 | grep -vE "found: (Cat|Store)|Could not (res|par)|Compile Error" | sed "s|^|$f: |") & while [ $(jobs -r | wc -l) -ge 4 ]; do sleep .1; done; done; wait
+for f in src/fx/*.gdshader; do grep -qE "unshaded|shader_type sky|specular_disabled|sunlight.gdshaderinc" $f || echo "$f: must use sunlight.gdshaderinc, or phones show black dots with halos"; done

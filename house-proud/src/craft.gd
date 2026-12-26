@@ -12,6 +12,7 @@ const INFO := {
 	"bookcase": {"name": "Built-in bookcase", "kind": "joinery", "place": "drop", "icon": "archive", "price": 1100, "set": {"w": 1.8, "h": 2.75, "d": 0.36, "front": "shaker", "lay": "doors", "knob": "knob", "metal": "#b08d57", "fin": {"f": "satin", "c": "#4d5b52"}, "top": {"f": "satin", "c": "#4d5b52"}}, "lim": {"w": [0.4, 5.0], "h": [1.2, 2.75], "d": [0.24, 0.6]}},
 	"shelves": {"name": "Floating shelves", "kind": "joinery", "place": "wall", "icon": "archive", "price": 180, "set": {"w": 1.4, "h": 0.75, "d": 0.24, "fin": {"f": "v_oak"}}, "lim": {"w": [0.3, 4.0], "h": [0.04, 2.0], "d": [0.12, 0.45]}},
 	"seat": {"name": "Window seat", "kind": "joinery", "place": "drop", "icon": "archive", "price": 760, "set": {"w": 1.6, "h": 0.46, "d": 0.52, "front": "shaker", "lay": "drawers", "knob": "none", "metal": "#2a2826", "fin": {"f": "satin", "c": "#e4dccb"}, "tint": "#c9bda8"}, "lim": {"w": [0.6, 5.0], "h": [0.35, 0.6], "d": [0.38, 0.8]}},
+	"books": {"name": "Row of books", "kind": "decor", "place": "top", "icon": "library", "price": 180, "set": {"w": 0.5, "h": 0.3, "d": 0.19, "mix": "mixed", "seed": 1, "loose": false}, "lim": {"w": [0.05, 1.6], "h": [0.12, 0.34], "d": [0.08, 0.26]}},
 	"downlight": {"name": "Downlights", "kind": "light", "place": "ceil", "icon": "lamp-ceiling", "price": 45, "lum": 520.0, "down": true, "set": {"w": 0.1, "d": 0.1, "metal": "#f2f0ea"}, "lim": {"w": [0.1, 6.0], "d": [0.1, 5.0]}},
 	"track": {"name": "Track lights", "kind": "light", "place": "ceil", "icon": "lamp-ceiling", "price": 240, "lum": 480.0, "down": true, "set": {"w": 1.5, "metal": "#2a2826"}, "lim": {"w": [0.4, 4.0]}},
 	"pend_linear": {"name": "Linear pendant", "kind": "light", "place": "ceil", "icon": "lamp-ceiling", "price": 520, "lum": 420.0, "down": true, "set": {"w": 1.3, "h": 1.1, "metal": "#2a2826"}, "lim": {"w": [0.5, 2.6], "h": [0.2, 2.0]}},
@@ -33,7 +34,7 @@ static func price(it: Dictionary) -> float: # what one costs at its size, in New
 	if i.has("lum"): return i.price * maxi(1, bulbs(it).size()) if it.key in ["downlight", "pend_opal"] else i.price * lerpf(0.5, 1.0, minf(3.0, it.get("w", 1.0) / s.get("w", 1.0)))
 	return i.price * maxf(0.3, float(it.get("w", 1.0))) * (0.4 + 0.6 * float(it.get("h", 1.0)) / float(s.get("h", 1.0)))
 static func same(a: Dictionary, b: Dictionary) -> bool: # nothing that needs building again
-	for k in INFO[b.key].set.keys() + ["key", "rod"]: if JSON.stringify(a.get(k)) != JSON.stringify(b.get(k)): return false
+	for k in INFO[b.key].set.keys() + ["key", "rod", "tint"]: if JSON.stringify(a.get(k)) != JSON.stringify(b.get(k)): return false
 	return true
 static func make(it: Dictionary, holes := []) -> Array:
 	it = it.merged(INFO[it.key].set)
@@ -42,6 +43,7 @@ static func make(it: Dictionary, holes := []) -> Array:
 	match it.key:
 		"curtain", "sheer": return _curtain(it)
 		"panel", "arch": return _panel(it)
+		"books": return Shelf.books(it)
 		_: return _joinery(it)
 
 static func _pack(b: Buf, mat: Material, avg: Color, through := 0.0) -> Dictionary: return {"mesh": b.mesh(), "mat": mat, "surf": b.surf(avg, through)}

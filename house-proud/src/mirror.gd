@@ -3,7 +3,7 @@ class_name Mirror extends Node3D
 var view := SubViewport.new(); var cam := Camera3D.new(); var piece: Piece; var lo: Vector3; var hi: Vector3; static var best := 900
 func make(p: Piece) -> void:
 	piece = p; lo = p.box.position; hi = p.box.end; view.render_target_update_mode = SubViewport.UPDATE_DISABLED; view.use_hdr_2d = true; view.msaa_3d = Viewport.MSAA_2X; view.positional_shadow_atlas_size = 0; view.size = Vector2i(64, 64); add_child(view); view.add_child(cam); cam.cull_mask = 0b00111; cam.far = 80000
-	for n in p.nodes: n.layers = 8; var m: ShaderMaterial = n.material_override.duplicate(); m.shader = load("res://src/fx/item_mirror.gdshader"); m.set_shader_parameter("refl", view.get_texture()); m.set_shader_parameter("area", Vector4(lo.x, lo.y, hi.x, hi.y)); n.material_override = m
+	for n in p.nodes: n.layers = 8; var m: ShaderMaterial = n.material_override.duplicate(); m.shader = load("res://src/fx/item_mirror.gdshader"); m.set_shader_parameter("refl", view.get_texture()); m.set_shader_parameter("area", Vector4(p.raw.position.x, p.raw.position.y, p.raw.end.x, p.raw.end.y)); n.material_override = m
 func see(eye: Camera3D, env: Environment) -> void:
 	var e := piece.global_transform.affine_inverse() * eye.global_position; var z := hi.z; var on := e.z > z + 0.05 and piece.visible and eye.is_position_in_frustum(piece.to_global((lo + hi) * 0.5)) or e.z > z + 0.05 and e.length() < 2.5
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED

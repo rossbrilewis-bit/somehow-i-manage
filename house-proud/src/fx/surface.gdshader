@@ -46,7 +46,8 @@ void fragment() {
 	if (pattern != 0 && pattern != 7 && pattern != 10) { float aa = fwidth(p.x) + fwidth(p.y); float g = gap * 0.5, j = 1.0 - smoothstep(g - aa * 0.4, g + aa * 0.6, edge); j *= clamp(gap / max(gap, aa * 0.7), 0.0, 1.0); al = mix(al, joint, j); ro = mix(ro, 0.85, j); ao *= 1.0 - 0.45 * j; float b = (1.0 - smoothstep(g, g + bevel, edge)) * clamp(bevel / max(1e-4, aa), 0.0, 1.0); nm.xy += en * b * 0.35 * (1.0 - j); }
 	if (pattern == 10) { vec3 k = texture(ta, vec2(UV.x, -UV.y) * s).rgb; k = pow(k, vec3(1.0 / 2.2)); al = mix(mix(tint, tint2, k.r), joint, k.g); ro = clamp(rough_k, 0.05, 1.0) - k.g * 0.12; ao = 1.0; float w1 = fract(UV.x / 0.53); float sm = 1.0 - smoothstep(0.0, 0.0012 + fwidth(UV.x) * 0.7, min(w1, 1.0 - w1) * 0.53); al *= 1.0 - 0.05 * sm; nm = vec3((h1(floor(UV * 1400.0)) - 0.5) * 0.05, 0.0, 1.0); } /* printed paper, with the joins between the rolls just showing */
 	nm.x += rib; mat2 back = mat2(vec2(ct, st), vec2(-st, ct)); nm.xy = back * nm.xy; nm.z = sqrt(max(0.05, 1.0 - min(0.95, dot(nm.xy, nm.xy))));
-	vec3 n = normalize(TANGENT * nm.x + BINORMAL * nm.y + normalize(NORMAL) * nm.z); NORMAL = n; mat3 iv = mat3(INV_VIEW_MATRIX); vec3 wn = iv * n, V = iv * VIEW;
+	vec3 n = normalize(TANGENT * nm.x + BINORMAL * nm.y + normalize(NORMAL) * nm.z); NORMAL = n; ro = bake_soft(ro, n); mat3 iv = mat3(INV_VIEW_MATRIX); vec3 wn = iv * n, V = iv * VIEW;
 	float ob = mix(1.0, bal, outside); ALBEDO = al * ob; ROUGHNESS = ro; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.25; SPECULAR = mix(0.5, 0.24, smoothstep(0.25, 0.6, ro)); /* the sky's blue must not lie over pale matt paint */ vec3 li = bake_light(normalize(wn0), wn); IRRADIANCE = vec4(li * expo, 1.0);
 	EMISSION = bake_shine(wn, V, ro, mix(vec3(0.04), al, metal)) * mix(1.0, 0.3, max(metal, 1.0 - smoothstep(0.12, 0.2, ro))) /* glossy things mirror the room itself */ * ao * expo * ob + vec3(0.95, 0.72, 0.35) * picked * 0.04;
 }
+#include "res://src/fx/sunlight.gdshaderinc"

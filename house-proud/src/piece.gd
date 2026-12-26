@@ -1,6 +1,6 @@
 class_name Piece extends Node3D
 ## One piece of furniture in the room: its pictures, its place in the light tracer, its lamp.
-var stage: Node; var it: Dictionary; var was: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var mirror: Mirror; var solid: StaticBody3D; var cuts := []; static var traced := {}
+var stage: Node; var it: Dictionary; var was: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var raw := AABB(); var size := 1.0; var mirror: Mirror; var solid: StaticBody3D; var cuts := []; static var traced := {}
 const TEMPS := {"warm": 2700.0, "soft": 3000.0, "neutral": 4000.0, "cool": 5500.0}
 
 func make(s: Node, item: Dictionary) -> void:
@@ -19,21 +19,43 @@ func make(s: Node, item: Dictionary) -> void:
 			if m.head.surf[k].cut: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 			if not traced.has(id): traced[id] = rig.add_mesh(m.surf[k])
 			insts.append(rig.add(mi, traced[id], Transform3D.IDENTITY))
+	raw = box; size = float(it.get("s", 1.0)); box = AABB(raw.position * size, raw.size * size)
 	if info.get("kind", "") == "mirror": mirror = Mirror.new(); add_child(mirror); mirror.make(self)
 	place(); paint(); solid = StaticBody3D.new(); add_child(solid)
 	if (info.get("place", "") == "floor" or info.get("kind", "") in ["joinery", "kitchen"] and info.place == "drop") and info.get("kind", "") not in ["rug"]: var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = box.size * Vector3(0.92, 1, 0.92); c.shape = b; c.position = box.get_center(); solid.add_child(c)
 	for n in nodes: n.set_meta("piece", self)
 
+## Where it stands and how it is turned. Pictures can also lean on their wall: they turn round their own middle.
+func frame(rot: float, pos: Vector3, lean := NAN) -> Transform3D:
+	var t := Transform3D(Basis(Vector3.UP, rot), pos); var a: float = float(it.get("lean", 0.0)) if is_nan(lean) else lean
+	if a == 0.0: return t
+	var c := box.get_center(); return t * Transform3D(Basis(Vector3.BACK, a), c) * Transform3D(Basis.IDENTITY, -c)
 func place() -> void:
-	transform = Transform3D(Basis(Vector3.UP, float(it.get("rot", 0.0))), Vector3(it.pos[0], it.pos[1], it.pos[2]))
-	for i in insts: stage.rig.g.move_inst(i, transform)
+	resize(float(it.get("s", 1.0))); transform = frame(float(it.get("rot", 0.0)), Vector3(it.pos[0], it.pos[1], it.pos[2])); var t := transform * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
+	for i in insts: stage.rig.g.move_inst(i, t)
+	for n in nodes: n.scale = Vector3.ONE * size
+## Bigger or smaller all over. Its feet, its back or its hook stay where they are.
+func resize(to: float) -> void:
+	if absf(to - size) < 0.0005: return
+	size = to; box = AABB(raw.position * size, raw.size * size)
+	for c in get_children(): if c is MeshInstance3D: c.scale = Vector3.ONE * size
+	if mirror: mirror.lo = box.position; mirror.hi = box.end
+	if solid and solid.get_child_count(): var c: CollisionShape3D = solid.get_child(0); (c.shape as BoxShape3D).size = box.size * Vector3(0.92, 1, 0.92); c.position = box.get_center()
 func paint() -> void:
-	var c := Color(it.get("tint", "#ffffff")); var on: bool = it.has("tint"); var l: Dictionary = it.get("lamp", {}); var glow := Color(0, 0, 0, 0)
+	var l: Dictionary = it.get("lamp", {}); var glow := Color(0, 0, 0, 0); var made := Craft.INFO.has(it.key)
 	if info.get("lum", 0.0) > 0: var q := light_colour(); glow = Color(q.r, q.g, q.b, 0).linear_to_srgb(); glow.a = shade_glow() if l.get("on", true) else 0.0
 	for n in nodes:
-		n.set_instance_shader_parameter("tint", Color(c.r, c.g, c.b, 1.0 if on else 0.0)); n.set_instance_shader_parameter("lamp", glow)
-	if on and not Craft.INFO.has(it.key): # light bouncing off it takes the new colour as well
-		var m: Dictionary = Cat.model(it.key); for k in insts.size(): var a: Array = m.head.surf[k].main; var r := c.srgb_to_linear(); stage.rig.g.look_inst(insts[k], Color(clampf(r.r / maxf(a[0], 0.05), 0, 3), clampf(r.g / maxf(a[1], 0.05), 0, 3), clampf(r.b / maxf(a[2], 0.05), 0, 3)) if info.get("recolour", false) else Color.WHITE, 0.0, visible, -1)
+		n.set_instance_shader_parameter("lamp", glow); if made: continue
+		for k in ["tint", "tint2", "tint3"]: var c := Color(it.get(k, "#ffffff")); n.set_instance_shader_parameter(k, Color(c.r, c.g, c.b, 1.0 if it.has(k) else 0.0))
+	if made: return
+	var t: Dictionary = Cat.tones(it.key) # light bouncing off it, or coming through its shade, takes the new colours as well
+	for k in insts.size():
+		var a := Vector3.ZERO; var b := Vector3.ZERO
+		for q in 3:
+			var key: String = ["tint", "tint2", "tint3"][q]; var own: Vector3 = t.sum[k][q]; a += own; 
+			if not it.has(key): b += own; continue
+			var c := Color(it[key]).srgb_to_linear(); b += Vector3(c.r, c.g, c.b) * t.n[k][q]
+		stage.rig.g.look_inst(insts[k], Color(clampf(b.x / maxf(a.x, 0.01), 0, 4), clampf(b.y / maxf(a.y, 0.01), 0, 4), clampf(b.z / maxf(a.z, 0.01), 0, 4)), 0.0, visible, -1)
 func light_colour() -> Color:
 	var l: Dictionary = it.get("lamp", {})
 	if l.has("c"): var c := Color(l.c).srgb_to_linear(); var y := maxf(0.08, c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722); return Color(c.r / y, c.g / y, c.b / y)
@@ -44,7 +66,7 @@ func lamps() -> PackedFloat32Array:
 	var a := PackedFloat32Array(); var l: Dictionary = it.get("lamp", {})
 	if info.get("lum", 0.0) <= 0 or not l.get("on", true) or bulbs.is_empty(): return a
 	var c := light_colour(); var k: float = float(info.lum) * float(l.get("p", 1.0)) / 4000.0 / (1 if Craft.INFO.has(it.key) else bulbs.size()); var clear := _clear()
-	for b in bulbs: var p := transform * Vector3(b.p[0], b.p[1], b.p[2]); var q: Array = b.get("dir", [0, -1, 0]); var d := transform.basis * Vector3(q[0], q[1], q[2]); a.append_array([p.x, p.y, p.z, b.r, c.r * k, c.g * k, c.b * k, d.x, d.y, d.z, b.get("cone", 0.12 if info.get("down", false) else -2.0), b.get("clear", clear)])
+	for b in bulbs: var p := transform * (Vector3(b.p[0], b.p[1], b.p[2]) * size); var q: Array = b.get("dir", [0, -1, 0]); var d := transform.basis * Vector3(q[0], q[1], q[2]); a.append_array([p.x, p.y, p.z, b.r * size, c.r * k, c.g * k, c.b * k, d.x, d.y, d.z, b.get("cone", 0.12 if info.get("down", false) else -2.0), float(b.get("clear", clear)) * size])
 	return a
 ## A bulb and the wires that hold the shade must not throw blotches on the walls: nothing nearer to it than the shade casts a shadow
 static var clears := {}

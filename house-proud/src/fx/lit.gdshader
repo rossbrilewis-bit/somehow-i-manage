@@ -12,3 +12,4 @@ void fragment() {
 	ALBEDO = vec3(0.86, 0.85, 0.83); ROUGHNESS = 0.12; vec3 n = normalize(wn0); IRRADIANCE = vec4(bake_light(n, n) * expo, 1.0);
 	float edge = clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0); EMISSION = lamp.rgb * lamp.a * lamp_glow * bright * (0.72 + 0.28 * edge) * expo + vec3(0.95, 0.72, 0.35) * picked * 0.05;
 }
+#include "res://src/fx/sunlight.gdshaderinc"
