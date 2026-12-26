@@ -16,7 +16,8 @@ Store="*res://src/store.gd"
 
 [display]
 
-window/frame_pacing/android/enable_frame_pacing.emulator=falsewindow/size/viewport_width=1386
+window/frame_pacing/android/enable_frame_pacing.emulator=false
+window/size/viewport_width=1386
 window/size/viewport_height=640
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
