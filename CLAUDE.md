@@ -124,6 +124,16 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Test what a plane or a car is said to do.** Low Pass's glider was meant to swap height for speed, and its engine rule quietly cancelled it.
 
+**Check that every saved field comes back.** Last Seen saved which car you had out but never read it again, so your car was gone after a restart. Change every field, save, load and compare (`last-seen/test/rules.ts`).
+
+**Give the hunted player a way out, and measure it.** In Last Seen nobody could escape four stars or more: the helicopter never left. Now it goes for fuel after a minute, and a spray shop can hide you. `last-seen/test/fox.ts` counts how often a crude driver gets away at each level.
+
+**Look at things from low down and close up.** Every driver's feet hung through the car floor, and coloured police light lay over the wheels like paint. Neither showed from the usual camera.
+
+**Measure the sound on the way out.** Crashes went to twice full scale, which crackles. One compressor is too slow for a bang, so Last Seen has a second, faster one (`src/app/audio.ts`).
+
+**A small canvas in a menu slows the whole page.** Lists stopped gliding because of the title board. Draw it once and show it as an ordinary picture (`Board` in `last-seen/src/ui/App.tsx`).
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.
