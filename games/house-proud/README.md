@@ -11,6 +11,11 @@ Design a home that looks like a photograph. Start with a living room, a kitchen 
 The version number is on the [release page](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/tag/house-proud) and in the game's settings. The first time you open a room it takes longer, because the pictures are being prepared for your phone.
 
 ![A kitchen in marble and brass](kitchen.jpg)
+![The whole house from the lake side](house_outside.jpg)
+![You in the living room](house_living.jpg)
+![The main bedroom](house_bedroom.jpg)
+![The bathroom](house_bath.jpg)
+![The study](house_study.jpg)
 ![The living room in the evening](evening.jpg)
 ![The living room by day](day.jpg)
 ![A bookcase filled by dragging books into it](shelves.jpg)

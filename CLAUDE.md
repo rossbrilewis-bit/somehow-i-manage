@@ -209,6 +209,10 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **To find shelves or gaps by feeling with rays, feel along them too.** A board thinner than the step between two rays fell between them, so two halves of a bookcase counted as one and nothing could be put in it. Test each such piece in the state the button first shows it.
 
+**In a Godot shader, writing ALPHA anywhere makes the whole material see-through,** even in a branch that never runs. House Proud's people could be looked through until hair and skin had shaders of their own.
+
+**Test buttons are found by their names, so renaming a button breaks tests far away.** After changing the words on one, run every part that presses it.
+
 **Android does not let Godot write into Pictures.** Ask Android itself (`house-proud/src/album.gd`), and test that the gallery knows the photo.
 
 ## Releasing
