@@ -23,9 +23,11 @@ func add(node: MeshInstance3D, mesh: int, xf: Transform3D, tint := Color.WHITE, 
 	return i
 func remove(i: int) -> void: g.free_inst(i); things.erase(i); new_ones.erase(i)
 var meter := Callable() ## evens out the light between the rooms, before it is handed over
+var plenty := 1.0
 var lift_at := Callable() ## how much was added to the light at a place
 func probe(at: Vector3, rays: int) -> PackedFloat32Array:
 	var p := g.probe(at, day, lamp, rays); var k: float = lift_at.call(at) if lift_at.is_valid() else 1.0
+	if k > 1.0: k = 1.0 + (k - 1.0) / (1.0 + (p[0] + p[1] + p[2]) * 0.667 * k / maxf(0.0001, plenty)) # as Glow.more
 	if k != 1.0: for i in p.size(): p[i] *= k
 	return p
 func flat(node: GeometryInstance3D, at: Vector3) -> void: # a good guess until the real light is ready

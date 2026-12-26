@@ -102,6 +102,7 @@ func even() -> void:
 	var l := {}; var top := 0.0
 	for s in shell.shape: var e: float = rig.g.meter(middle(s), rig.day, rig.lamp, 260, false); if e > 0.0: l[s.id] = e; top = maxf(top, e)
 	for id in l: var w: float = pow(top / maxf(l[id], top / 400.0), EVEN[house.time]); if absf(w / float(lift.get(id, 1.0)) - 1.0) > 0.12: lift[id] = w
+	if top > 0.0: rig.plenty = top * 4.0; rig.g.set_plenty(rig.plenty)
 	for i in rig.things:
 		var n: Node = rig.things[i]; if not is_instance_valid(n): continue
 		var k := 0.0; var m := 0

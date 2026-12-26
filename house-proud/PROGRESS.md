@@ -45,6 +45,7 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Design Duel**: `src/link.gd` (WiFi, ports 48020 and 48021), `duel.gd` (what happens, saved in `user://duel.json`), `duelpage.gd` (screens). No QR code, which would need the camera: the short code does it. Both phones need the same version. Raising the version is enough; there is no other number to raise.
 - **Tests**: `dev/link.tscn`, `test/duel.sh <folder> plain|stop|kill` (two copies on one computer), `test/bot` (a second player for the emulator). In CI the app parts run as four jobs (`test/play.sh <folder> rooms|house|homes|duel`).
 - **Not tried**: two real phones on real WiFi.
+- **The owner's fixes after stage 3** (in the same release): rooms black on entering and the garage (`Stage.even`, `Stage.seen`, `Glow.meter`), two fingers change a piece only after Resize (`Main.sizing`), the first button on the right follows the room (`Hud.ROOMS`, `T_ROOM`).
 
 ## Stage 3 so far
 - **Battery, options 1 and 2 (the owner chose both)** are built: a picture is drawn only when something changed (`low_processor_usage_mode`, so nothing may be set again every frame), and water and leaves follow the global shader value `clock`, which runs only while walking. Test: `idle` in `test/play.gd` (0 pictures in 2.5 seconds untouched). Real saving still to be measured on the owner's phone.

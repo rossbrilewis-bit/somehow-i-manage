@@ -109,9 +109,9 @@ func calm_part() -> void:
 			lo = minf(lo, st.lens); hi = maxf(hi, st.lens); await rest(1)
 			if i > 200 and not st.rig.working(): break
 		print("      %s: exposure %.3f to %.3f, was %.3f, ends at %.3f" % [step, lo, hi, l0, st.lens]); say(hi < 1.12 * maxf(l0, st.lens) and lo > 0.88 * minf(l0, st.lens), "the picture stays calm after " + step); l0 = st.lens
-	main.hud.open_tab(-1); await rest(2); await press("Furniture"); await rest(3); var chip := find("Ottomans"); var row := chip.get_parent()
+	main.hud.open_tab(-1); await rest(2); await press("Furniture"); await rest(3); var chip := find("Armchairs"); var row := chip.get_parent()
 	while not row is ScrollContainer: row = row.get_parent()
-	var c := chip.get_global_rect().get_center(); await drag(c, c - Vector2(120, 0), 10); await rest(4); say(row.scroll_horizontal > 60, "a thumb slides the row of kinds along (%d)" % row.scroll_horizontal); say(main.hud.kind != "ottoman", "and that is not taken for a tap")
+	var c := chip.get_global_rect().get_center(); await drag(c, c - Vector2(120, 0), 10); await rest(4); say(row.scroll_horizontal > 60, "a thumb slides the row of kinds along (%d)" % row.scroll_horizontal); say(main.hud.kind != "armchair", "and that is not taken for a tap")
 
 ## Nothing moves, nobody touches: nothing may be drawn. The moment a finger lands or the player walks, everything is.
 func idle_part() -> void:
@@ -261,7 +261,7 @@ func doorways() -> void:
 	say(n >= 8 and worst > 0.45, "no room is black from the doorway: the darkest step is to %d%% (%s), %d steps %s" % [roundi(worst * 100), where_, n, all_])
 	var blind := []; var dark := INF; var light_ := 0.0
 	for s in st.shell.shape:
-		var e: float = st.rig.g.meter(st.middle(s), st.rig.day, st.rig.lamp, 260, false) * float(st.lift.get(s.id, 1.0)); dark = minf(dark, e); light_ = maxf(light_, e)
+		var e: float = st.rig.g.meter(st.middle(s), st.rig.day, st.rig.lamp, 260, true); dark = minf(dark, e); light_ = maxf(light_, e)
 		for i in s.poly.size():
 			var a: Vector2 = s.poly[i]; var b: Vector2 = s.poly[(i + 1) % s.poly.size()]; var m := (a + b) * 0.5; var o := (b - a).orthogonal().normalized(); if not Geometry2D.is_point_in_polygon(m + o * 0.4, s.poly): o = -o
 			if see.call(Vector3(m.x + o.x * 0.4, s.y + 1.6, m.y + o.y * 0.4), Vector3(-o.x, 0, -o.y)) <= 0.0: blind.append(s.id)
@@ -343,6 +343,7 @@ func house_part() -> void:
 	await tap(plan.at("master")); await rest(4); say(st.room.id == "master" and find("Plan") == null, "a tap on the plan goes to the main bedroom (%s)" % st.room.id); await light(); await pic("master")
 	say(main._room_of(main.target + Vector3.UP * 0.3) == "master", "the camera looks into it")
 	for id in ["kitchen", "hall", "bath", "bed2", "study", "garage"]: await press("Rooms"); await rest(2); await tap(find("Plan").at(id)); await rest(3); say(st.room.id == id, "to the " + id); await light(); await pic("room_" + id)
+	await press("Rooms"); await rest(2); await tap(find("Plan").at("kitchen")); await rest(4); var c0 := main.cam.position; say(not st.pieces.values().any(func(p): var b: AABB = p.transform * p.box; return p.visible and p.box.size.y > 1.3 and b.has_point(c0 - main.cam.global_basis.z * 0.5)), "nothing tall stands right before the camera in the kitchen"); await pic("room_kitchen")
 	var firsts := {}
 	for id in ["kitchen", "bath", "bed2", "study", "garage"]: await press("Rooms"); await rest(2); await tap(find("Plan").at(id)); await rest(3); await press("RoomTab"); await rest(3); firsts[id] = main.hud.kind; await pic("menu_" + id); await press("RoomTab"); await rest(1)
 	say(firsts == {"kitchen": "plan", "bath": "bath", "bed2": "bed", "study": "desk", "garage": "garage"}, "the first button on the right follows the room %s" % firsts)

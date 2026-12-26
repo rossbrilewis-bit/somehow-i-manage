@@ -687,6 +687,8 @@ func _in_the_way() -> void:
 	for p: Piece in stage.pieces.values():
 		var show_ := true
 		if view == "corner" and mode == "design" and p != chosen: var b: AABB = p.transform * p.box; show_ = eye.distance_to(eye.clamp(b.position, b.end)) > 0.95
+		elif view == "free" and mode == "design" and p != chosen and p.box.size.y > 1.3: # the same for a cupboard right between the camera and the room
+			var b: AABB = p.transform * p.box; show_ = cam.position.distance_to(cam.position.clamp(b.position, b.end)) > 1.3 or not b.grow(0.1).intersects_segment(cam.position, target)
 		if p.visible != (show_ and p.near): p.visible = show_ and p.near
 ## Puts the marker round the chosen piece, on the floor, the ceiling or the wall
 var marked := []
