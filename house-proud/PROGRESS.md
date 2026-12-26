@@ -46,9 +46,10 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Dark smudges** on furniture came from hidden corners being mixed into the light. Fixed in `native/glow.cpp` (`bur`, `hid`), which also skips tracing them. `tools/furniture.py` leaves out the insides of drawers.
 - **Kitchen release**: run 14 failed on two things (a tap lost in a stutter; the emulator test could not read a long log line). Both are fixed; run 15 on `main` should become 0.1.15.
 - **Dark rooms** are fixed (the lens opens up to 60 times), shelves in a furnished home fill themselves when it opens, doors close against a rebate (`shuts` in `src/shell.gd`), and in `Joinery.leaf` surfaces that meet share their corners.
-- **Checked**: `idle` 6 of 6, `views` 19 of 19, `house` 25 of 26 (the walk into the hall overshot; the test now stops there, not yet run again). The other parts have not been run since stage 3 began.
-- **Still to do**: thumbnails for the bath, laundry, new finishes and doors; tap a door to open it; speed of the first light in the whole house (11 seconds here for the first room); the MakeHuman CC0 pack is at files2.makehumancommunity.org, which is closed to these sessions, so the owner has to allow it (the Ubuntu package says AGPL: do not use it).
-- **Order for the rest**: check the pictures of every room, the person you can see (MakeHuman CC0 pack, see above), stairs, then release. The owner's weekly allowance is limited: publish what works rather than wait for everything.
+- **The person** (`src/person.gd`, made by `tools/person.py` from MakeHuman CC0 parts and CMU walking): Ella, Ben, Grace and Sam. Stand, walk and sit; first person shows them only in mirrors (`Person.HIDDEN`); third person follows with a camera that stops at walls (`_follow` in `src/main.gd`). Light at one place comes from `Glow.probe`. Test: `person` in `test/play.gd`.
+- **Doors**: a tap opens or shuts one while walking (`_knock`).
+- **Decided**: stairs and upper floors move to stage 5, where the two-storey plans come; the furnished house has one floor.
+- **Kitchen release** 0.1.15 is out. Order from the owner: 1, 2, 3, 6, 5, 9, 8, 4, 7, a release after each, and career mode (6) extended after 4.
 
 ### Faults known
 1. Speed on the real phone is unknown. The game lowers its own sharpness if it is slow.

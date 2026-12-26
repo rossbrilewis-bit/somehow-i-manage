@@ -29,7 +29,7 @@ func _ready() -> void:
 				for z in Craft.make(it): if z.has("surf"): z["up"] = q[2]; parts.append(z)
 			place = "drop"; ang = Vector3(-0.12, 0.30, 0)
 		else:
-			var o: Dictionary = {"type": "door", "model": k, "w": 1.5 if k == "pair" else 0.86, "h": 2.05, "sill": 0.0, "frame": "#3c4a42", "metal": "#b08d57", "swing": 1} if job[0] == "d_" else Joinery.OPEN[k].duplicate(); var b := Buf.new(); var h := Buf.new(); var R := Rect2(-o.w * 0.5, o.sill, o.w, o.h)
+			var o: Dictionary = {"type": "door", "model": k, "w": Joinery.WIDE.get(k, 0.86), "h": 2.05, "sill": 0.0, "frame": "#3c4a42", "metal": "#b08d57", "swing": 1} if job[0] == "d_" else Joinery.OPEN[k].duplicate(); var b := Buf.new(); var h := Buf.new(); var R := Rect2(-o.w * 0.5, o.sill, o.w, o.h)
 			if job[0] == "d_": Joinery.door(b, h, Transform3D.IDENTITY, R, o)
 			else: o.type = k; o.frame = "#1f1f1f"; House.panes(o); Joinery.window(b, h, Transform3D.IDENTITY, R, o, 0.2)
 			parts = [Craft._pack(b, Cat.surface({"f": "satin", "c": o.frame}), Cat.average({"f": "satin", "c": o.frame}))]

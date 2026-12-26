@@ -99,7 +99,7 @@ func design() -> void:
 	r.add_child(b_reset); b_reset.visible = false; if main.stage.shell.shape.size() > 1: b_rooms = UI.round("map", "Rooms", _rooms); r.add_child(b_rooms)
 	b_cam = UI.round("video", "Camera angle", _cams); r.add_child(b_cam); r.add_child(UI.round("footprints", "Walk around", main.walk)); r.add_child(UI.round("camera", "Photo", main.photo)); r.add_child(UI.round("settings", "Settings", ask_settings))
 	var rail := UI.sheet(5, 34); pin(rail, 1, 1); rail.name = "Rail"; page.add_child(rail); var rv := UI.col(2); rail.add_child(rv)
-	for i in TABS.size(): var b := UI.round(TABS[i][0], TABS[i][1], func(): open_tab(-1 if tab == i else i), 56); rv.add_child(b); tabs.append(b)
+	for i in TABS.size(): var b := UI.round(TABS[i][0], TABS[i][1], func(): open_tab(-1 if tab == i else i), 56); b.name = TABS[i][1].get_slice(",", 0); rv.add_child(b); tabs.append(b)
 	refresh()
 ## The list of camera angles, under its button. It stays open, so that tapping "Corner view" again goes on to the next corner.
 func _cams() -> void:
