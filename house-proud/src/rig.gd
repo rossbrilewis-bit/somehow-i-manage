@@ -25,13 +25,16 @@ func flat(node: GeometryInstance3D, at: Vector3) -> void: # a good guess until t
 	var p := g.probe(at, day, lamp, 96); node.set_instance_shader_parameter("bake_flat", Vector3(p[0], p[1], p[2]))
 
 func ask(is_warm := true, soon := 0.0) -> void: want = maxf(0.001, soon); warm = is_warm and not first
+## Has something come in whose own light is not worked out yet? Judging the brightness now would make the room flash.
+var had_new := false
+func raw() -> bool: return not new_ones.is_empty() or warm and had_new and last_pass < 3 and working()
 func working() -> bool: return want > 0 or g.is_busy()
 
 func _process(dt: float) -> void:
 	if want > 0:
 		want -= dt
-		if want <= 0: want = 0.0; first = false; var q: Array = [[5, 48], [7, 72], [9, 128]][quality]; g.bake(q[0] if not warm else q[0] - 2, q[1], warm); passes = q[0]; last_pass = 0
-	if g.take(): _push()
+		if want <= 0: want = 0.0; had_new = not new_ones.is_empty(); first = false; var q: Array = [[5, 48], [7, 72], [9, 128]][quality]; g.bake(q[0] if not warm else q[0] - 2, q[1], warm); passes = q[0]; last_pass = 0
+	if (want <= 0 or new_ones.is_empty()) and g.take(): _push() # an answer from before the change knows nothing about what has just come in
 	if mixed < 1.0: mixed = minf(1.0, mixed + dt / fade); RenderingServer.global_shader_parameter_set("bake_mix", smoothstep(0.0, 1.0, mixed))
 
 func _push() -> void:

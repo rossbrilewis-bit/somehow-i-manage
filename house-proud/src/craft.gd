@@ -34,7 +34,7 @@ static func price(it: Dictionary) -> float: # what one costs at its size, in New
 	if i.has("lum"): return i.price * maxi(1, bulbs(it).size()) if it.key in ["downlight", "pend_opal"] else i.price * lerpf(0.5, 1.0, minf(3.0, it.get("w", 1.0) / s.get("w", 1.0)))
 	return i.price * maxf(0.3, float(it.get("w", 1.0))) * (0.4 + 0.6 * float(it.get("h", 1.0)) / float(s.get("h", 1.0)))
 static func same(a: Dictionary, b: Dictionary) -> bool: # nothing that needs building again
-	for k in INFO[b.key].set.keys() + ["key", "rod", "tint"]: if JSON.stringify(a.get(k)) != JSON.stringify(b.get(k)): return false
+	for k in INFO[b.key].set.keys() + ["key", "rod", "tint"]: if a.get(k) != b.get(k) and House.words(a.get(k)) != House.words(b.get(k)): return false
 	return true
 static func make(it: Dictionary, holes := []) -> Array:
 	it = it.merged(INFO[it.key].set)

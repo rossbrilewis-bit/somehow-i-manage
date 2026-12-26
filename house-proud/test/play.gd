@@ -57,6 +57,7 @@ func run() -> void:
 	if want("colour"): await colour_part()
 	if want("save"): await save_part()
 	if want("kitchen"): await kitchen_part()
+	if want("calm"): await calm_part()
 	done()
 func done() -> void: print("%d checks, %d failed" % [n, bad]); get_tree().quit(1 if bad else 0)
 
@@ -78,6 +79,26 @@ func touching() -> String: # do any two kitchen pieces stand in each other?
 			for z in q: s += absf(Planner._area(z))
 			if s > 0.03: return "%s and %s by %.3f m2" % [a.it.key, b.it.key, s]
 	return ""
+## The room must not flash pale while things that have no light yet are coming back
+func calm_part() -> void:
+	main.leave(); await until(func(): return main.mode == "home", "back to the first screen"); await rest(2); await press("New"); await rest(1); await press("KitchenAndDining"); await rest(2); await press("Furnished"); await rest(3); await until(func(): return main.mode == "design", "the kitchen opens", 100); await rest(4); await light()
+	var st := main.stage; for i in 240: await rest(1)
+	var l0: float = st.lens; await press("Kitchen"); await rest(3)
+	for step in ["Plan_one", "Undo", "a wider window"]:
+		if step == "a wider window": main.edit(func(): st.house.storeys[0].openings[0].w -= 0.4)
+		else: await press(step)
+		await rest(1)
+		if step == "Undo": say(st.rig.new_ones.size() < 50, "undo builds only what had changed (%d parts)" % st.rig.new_ones.size())
+		var lo := 1e9; var hi := 0.0
+		for i in 400:
+			if "trace" in parts and i % 6 == 0: print(i, " t", Time.get_ticks_msec(), " lens ", snappedf(st.lens, 0.01), " want ", snappedf(st.lens_want, 0.01), " pass ", st.rig.last_pass, " g", st.rig.g.pass_count(), " new ", st.rig.new_ones.size(), " work ", st.rig.working(), " ask ", snappedf(st.rig.want, 0.01), " warm ", st.rig.warm)
+			lo = minf(lo, st.lens); hi = maxf(hi, st.lens); await rest(1)
+			if i > 200 and not st.rig.working(): break
+		print("      %s: exposure %.3f to %.3f, was %.3f, ends at %.3f" % [step, lo, hi, l0, st.lens]); say(hi < 1.12 * maxf(l0, st.lens) and lo > 0.88 * minf(l0, st.lens), "the picture stays calm after " + step); l0 = st.lens
+	main.hud.open_tab(-1); await rest(2); await press("Furniture"); await rest(3); var chip := find("Ottomans"); var row := chip.get_parent()
+	while not row is ScrollContainer: row = row.get_parent()
+	var c := chip.get_global_rect().get_center(); await drag(c, c - Vector2(120, 0), 10); await rest(4); say(row.scroll_horizontal > 60, "a thumb slides the row of kinds along (%d)" % row.scroll_horizontal); say(main.hud.kind != "ottoman", "and that is not taken for a tap")
+
 func kitchen_part() -> void:
 	# every ready-made kitchen, in both rooms
 	for room in ["living room", "kitchen"]:

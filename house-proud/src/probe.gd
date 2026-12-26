@@ -6,6 +6,13 @@ func _process(_dt: float) -> void:
 	if t - last < 1500: return
 	var k: float = DisplayServer.window_get_size().x / get_viewport().get_visible_rect().size.x; var b := {}; var vis := get_viewport().get_visible_rect()
 	for c in main.hud.find_children("*", "Button", true, false):
-		if c.is_visible_in_tree() and not c.disabled and b.size() < 60: var r: Rect2 = c.get_global_rect(); if vis.encloses(r.grow(-2)): b[str(c.name)] = [roundi(r.get_center().x * k), roundi(r.get_center().y * k)]
+		if c.is_visible_in_tree() and not c.disabled and b.size() < 60: var r: Rect2 = c.get_global_rect(); if vis.encloses(r.grow(-2)) and not _hidden(c, r): b[str(c.name)] = [roundi(r.get_center().x * k), roundi(r.get_center().y * k)]
 	var st := main.stage; print("PROBE ", JSON.stringify({"mode": main.mode, "view": main.view, "which": main.hud.which, "items": main.house.get("items", []).size(), "chosen": main.chosen.it.key if main.chosen else "", "time": main.house.get("time", ""), "lit": st.rig.last_pass, "left": Cat.left(), "astc": Cat.astc, "packed": Cat.packed, "tod": st.world.tod, "pending": st.pending, "level": main.level, "ms": snappedf(main.timed, 0.1), "fps": snappedf(drawn * 1000.0 / (t - last), 0.1), "win": [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y], "seat": main.seat != null, "body": [snappedf(main.body.position.x, 0.01), snappedf(main.body.position.z, 0.01)], "toast": main.hud.find_child("Toast", true, false) != null, "t": roundi(t / 1000.0)}))
 	print("BUTTONS ", JSON.stringify(b)); last = t; drawn = 0
+## Part of a list that has been scrolled out of sight: a tap there would land on something else
+func _hidden(c: Control, r: Rect2) -> bool:
+	var up := c.get_parent()
+	while up:
+		if up is ScrollContainer and not up.get_global_rect().encloses(r.grow(-6)): return true
+		up = up.get_parent()
+	return false

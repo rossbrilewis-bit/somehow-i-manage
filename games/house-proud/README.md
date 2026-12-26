@@ -19,13 +19,14 @@ The version number is on the [release page](https://github.com/rossbrilewis-bit/
 
 ## What's new
 
-**Version 0.1.VVV, the kitchen, and what the first test asked for**
+**Version 0.1.14, the kitchen, and what the first test asked for**
 - Kitchens: ready-made layouts that fit your walls, or cupboard by cupboard, with islands, sinks, taps, ovens, fridges, tiles and stone, and a check that it would work in real life
 - Pinch a chosen piece to make it bigger or smaller, and twist to turn it. Feet stay on the floor and pictures stay on the wall
 - Camera angles at the top right: every corner of the room, straight down, or free, with one tap to reset
 - Bookcases fill themselves: tap Fill the shelves, or drag books onto a shelf
 - Every piece can have another colour, lampshades too, and lamps can be warmer, cooler or coloured
-- The cause of the sparkles on plants, frames and furniture is fixed
+- The likely cause of the sparkles on plants, frames and furniture is found and removed. If you still see any, tell me where
+- The room no longer turns pale for a moment after Undo or after changing a window, and Undo is quicker
 
 **Version 0.1.10, the living room**
 - About 145 pieces of furniture and decoration, all in true size

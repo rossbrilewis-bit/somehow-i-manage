@@ -3,6 +3,8 @@ class_name House extends RefCounted
 ## Every room is a loop of corners going clockwise as seen from above, with the front at the top.
 
 const V := 1
+## The same house in words, whether its numbers were just worked out or came back from a file: 3 and 3.0 must not look like a change
+static func words(v) -> String: return JSON.stringify(JSON.parse_string(JSON.stringify(v)))
 static func blank() -> Dictionary: return {"v": V, "id": "", "name": "", "created": 0, "edited": 0, "location": "queenstown", "plot": 0, "style": "co", "storeys": [], "exterior": {}, "garden": {}, "items": [], "storage": [], "time": "day", "camera": {}, "wifi": 0}
 
 ## The first home: a corner living room with glass towards the lake and the morning sun.

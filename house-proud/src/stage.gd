@@ -22,7 +22,7 @@ func sync(h: Dictionary) -> void:
 	house = h; var want := {}
 	for i in h.items: want[i.id] = i
 	for id in pieces.keys(): if not want.has(id): pieces[id].gone(); pieces.erase(id)
-	if shell.planned != JSON.stringify(shell.plan(h)): shell.build(h)
+	if shell.planned != House.words(shell.plan(h)): shell.build(h)
 	else:
 		for st in h.storeys: for r in st.rooms:
 			shell.refinish("floor:" + r.id, r.finish.floor); shell.refinish("ceiling:" + r.id, r.finish.ceiling)
@@ -68,7 +68,7 @@ func eye_for() -> Transform3D: return Transform3D(cam.global_basis, look_at + ca
 ## Sets the camera's exposure for what it looks at, and calms the bright view outside like a second exposure would.
 func _expose(dt: float) -> void:
 	check -= dt
-	if check <= 0 and cam and not pending and (rig.last_pass > 0 or not rig.working()): # never while new walls are still dark: the room would flash white
+	if check <= 0 and cam and not pending and not rig.raw() and (rig.last_pass > 0 or not rig.working()): # never while something that has just come in has no light of its own yet, and never while new walls are still dark: the room would flash white
 		check = 0.25; var s := get_viewport().get_visible_rect().size; var eye := eye_for(); var e := rig.g.view_light(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 220); var d: Dictionary = World.TOD[house.time]
 		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright * float({"evening": 0.80, "night": 0.78}.get(house.time, 1.0)); bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.08, 1.0)
 		var t := rig.g.view_tint(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 160); var w: float = {"morning": 0.62, "day": 0.82, "evening": 0.42, "night": 0.55}[house.time]; wb_want = Vector3(pow(t.r, -w), pow(t.g, -w), pow(maxf(t.b, 0.05), -w)); wb_want /= wb_want.dot(Vector3(0.2126, 0.7152, 0.0722))

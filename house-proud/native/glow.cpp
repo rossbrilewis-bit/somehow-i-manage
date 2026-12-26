@@ -130,7 +130,7 @@ void Glow::job(int passes, int rays, bool warm) {
 		if (p >= build || (p == build - 1)) { for (int k = 0; k < 2; k++) for (int v = 0; v < total; v++) f[k][v].e = f[k][v].e * tight[v].e.x; std::lock_guard<std::mutex> l(mu); pub[0].swap(f[0]); pub[1].swap(f[1]); fresh = true; } passNo = p + 1; }
 	busy = false;
 }
-void Glow::bake(int passes, int rays, bool warm) { stop(); top_build(); passNo = 0; busy = true; boss = std::thread([=, this]() { job(passes, rays, warm); }); }
+void Glow::bake(int passes, int rays, bool warm) { stop(); { std::lock_guard<std::mutex> l(mu); fresh = false; } top_build(); passNo = 0; busy = true; boss = std::thread([=, this]() { job(passes, rays, warm); }); }
 bool Glow::take() { if (!fresh) return false; std::lock_guard<std::mutex> l(mu); fresh = false; for (int k = 0; k < 2; k++) if (pub[k].size() == (size_t)total) out[k] = pub[k]; return true; }
 
 static inline uint16_t half(float f) { uint32_t x; memcpy(&x, &f, 4); int e = (int)(x >> 23 & 255) - 112; uint32_t m = x >> 13 & 1023; if (e <= 0) return 0; if (e > 30) return 0x7bff; return (uint16_t)(e << 10 | m); }
