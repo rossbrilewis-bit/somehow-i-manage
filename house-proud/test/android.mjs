@@ -5,7 +5,11 @@ const sh = c => { try { return run(c); } catch (e) { if (e.code !== 'ETIMEDOUT')
 let bad = 0; const done = [], T0 = Date.now(), say = (k, s) => console.log(`::${k}::${s}`), check = (ok, s) => { done.push((ok ? '' : 'FAILED ') + s); console.log(`${ok ? 'ok    ' : 'FAILED'} ${s} (${((Date.now() - T0) / 1000).toFixed(0)} s)`); if (!ok) { bad++; say('error', s + ' | last seen: ' + JSON.stringify(state())); } return ok; };
 const until = async (f, ms = 60000) => { for (const t = Date.now(); Date.now() - t < ms; await nap(700)) { try { const v = await f(); if (v) return v; } catch { /* not yet */ } } return null; };
 /* what the game itself said, and where it fell over */
-const why = () => { console.log(maybe('adb logcat -d -s godot:V DEBUG:F libc:F AndroidRuntime:E vulkan:V GodotVulkan:V').split('\n').filter(l => !/PROBE|BUTTONS|    r[a-z0-9]+ +0|^-----/.test(l)).slice(-130).map(l => l.slice(0, 260)).join('\n')); };
+const why = () => { console.log(maybe('adb logcat -d -s godot:V DEBUG:F libc:F AndroidRuntime:E vulkan:V GodotVulkan:V').split('\n').filter(l => !/PROBE|BUTTONS|    r[a-z0-9]+ +0|^-----/.test(l)).slice(-130).map(l => l.slice(0, 260)).join('\n'));
+  /* and what it is busy with: the stack of every thread that is working */
+  const p = pidOf(); if (!p) return; maybe('adb root'); execSync('sleep 4'); console.log(maybe(`adb shell top -H -b -n 1 -p ${p}`).split('\n').slice(0, 22).join('\n'));
+  for (let i = 0; i < 2; i++) { const th = maybe(`adb shell debuggerd -b ${p}`).split(/\n(?=")/); for (const t of th.filter(t => /^"(VkThread|GLThread|WorkerThread|.*proud|Thread-)/i.test(t)).slice(0, 7)) console.log(t.split('\n').slice(0, 16).map(l => l.replace(/\/data\/app\/\S+\/lib/, 'lib').slice(0, 190)).join('\n')); execSync('sleep 5'); }
+};
 const log = () => maybe('adb logcat -d -t 400 -s godot:V'), last = (l, w) => { const x = l.split('\n').filter(x => x.includes(w)).pop(); return x ? JSON.parse(x.slice(x.indexOf(w) + w.length)) : null; };
 const state = () => { try { return last(log(), 'PROBE '); } catch { return null; } }, buttons = () => { try { return last(log(), 'BUTTONS ') ?? {}; } catch { return {}; } };
 const front = () => maybe('adb shell dumpsys window').split('\n').filter(l => /mCurrentFocus/.test(l)).map(l => l.trim()).join(' | ');
@@ -13,12 +17,12 @@ const clear = async () => { for (let i = 0; i < 8; i++) { const w = front().matc
 /** a picture of the glass, a small copy in the log, and how much of it is lit */
 const shot = async name => { try { const f = `emulator-${name}.png`; fs.writeFileSync(f, execSync('adb exec-out screencap -p', { maxBuffer: 1e8, timeout: 60000, killSignal: 'SIGKILL' })); const m = run(`convert ${f} -resize 40x20! -colorspace gray -format "%[fx:mean] %[fx:standard_deviation]" info:`).split(' ').map(Number); run(`convert ${f} -resize 760x -quality 62 small.jpg`); const b = fs.readFileSync('small.jpg').toString('base64'); console.log(`PICTURE ${name} ${b.length}`); for (let i = 0; i < b.length; i += 3000) console.log('PIC ' + b.slice(i, i + 3000)); return m; } catch (e) { console.log('no picture:', String(e.message).slice(0, 200)); return [0, 0]; } };
 const press = async (n, ms = 60000) => { const p = await until(() => { const b = buttons(); return Object.entries(b).find(([k]) => k === n)?.[1]; }, ms); if (!p) { check(false, `the button ${n} is there; seen: ${Object.keys(buttons()).join(', ')}`); return false; } sh(`adb shell input tap ${p[0]} ${p[1]}`); return true; };
-const launch = () => sh(`adb shell "am start -n ${APP}/com.godot.game.GodotAppLauncher --esa command_line_params --probe"`), pidOf = () => { try { return sh(`adb shell pidof ${APP}`).trim(); } catch { return ''; } }, back = () => sh('adb shell input keyevent 4');
+const launch = () => sh(`adb shell "am start -n ${APP}/com.godot.game.GodotAppLauncher"`), pidOf = () => { try { return sh(`adb shell pidof ${APP}`).trim(); } catch { return ''; } }, back = () => sh('adb shell input keyevent 4');
 maybe('adb shell settings put global hide_error_dialogs 1'); sh('adb shell wm size 1280x2772'); sh('adb shell wm density 480'); maybe('adb shell cmd overlay enable com.android.internal.display.cutout.emulation.hole');
 for (const a of ['com.google.android.gms', 'com.google.android.googlequicksearchbox']) console.log('off:', maybe(`adb shell pm disable-user --user 0 ${a}`)); await nap(5000); await clear();
 try {
   console.log(run('adb install -r -g Emulator.apk', 400000)); maybe(`adb shell pm clear ${APP}`); maybe('adb shell settings put secure immersive_mode_confirmations confirmed'); sh('adb logcat -c'); maybe('adb logcat -G 16M'); console.log(launch());
-  if (!check(await until(() => state()?.mode === 'home', 180000), 'the app starts and shows the first screen')) { why(); throw new Error('never started'); }
+  if (!check(await until(() => state()?.mode === 'home', 180000), 'the app starts and shows the first screen')) { await shot('black'); why(); throw new Error('never started'); }
   console.log('state', JSON.stringify(state())); check(state().win[0] > state().win[1], 'it lies on its side: ' + state().win.join(' x ')); await nap(3000); await shot('home');
   await press('New'); await nap(2500); await press('Furnished'); const t = Date.now(); await nap(6000); await shot('loading');
   const beat = setInterval(() => console.log('  loading', JSON.stringify(state())?.slice(0, 260)), 30000); const ok = await until(() => state()?.mode === 'design', 900000); clearInterval(beat);

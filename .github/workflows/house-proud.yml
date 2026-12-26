@@ -77,6 +77,20 @@ jobs:
           keytool -genkeypair -keystore "$RUNNER_TEMP/debug.jks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 9999 -dname CN=test > /dev/null 2>&1
           export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/debug.jks" GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
           godot --headless --path . --export-debug Emulator Emulator.apk > export2.log 2>&1 || true; tail -3 export2.log; ls -la Emulator.apk; rm -rf .godot/imported
+      - uses: actions/upload-artifact@v4
+        with: { name: house-proud-test-build, path: house-proud/Emulator.apk, compression-level: 0, retention-days: 1 }
+
+  emulator:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix: { gpu: [swiftshader_indirect, swangle_indirect, lavapipe] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: house-proud-test-build, path: house-proud }
       - run: sudo apt-get install -y imagemagick > /dev/null || true
       - name: Allow hardware acceleration
         run: |
@@ -94,18 +108,18 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           working-directory: house-proud
           script: node test/android.mjs
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: house-proud-emulator, path: "house-proud/emulator*", if-no-files-found: ignore }
+        with: { name: "house-proud-emulator-${{ matrix.gpu }}", path: "house-proud/emulator*", if-no-files-found: ignore }
 
   release:
     # From main only: a pre-release of its own, so the Somehow I Manage "latest" page is left alone.
     if: github.ref == 'refs/heads/main'
-    needs: [test, android]
+    needs: [test, android, emulator]
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: . } }
     steps:
