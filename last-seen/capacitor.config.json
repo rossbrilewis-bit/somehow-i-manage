@@ -1,0 +1,9 @@
+{
+  "appId": "com.lastseen.game",
+  "appName": "Last Seen",
+  "webDir": "dist",
+  "backgroundColor": "#11120e",
+  "android": { "allowMixedContent": false },
+  "server": { "androidScheme": "https" },
+  "plugins": { "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#11120e" } }
+}
