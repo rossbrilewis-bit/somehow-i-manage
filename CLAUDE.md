@@ -144,7 +144,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Look at things from low down and close up.** Every driver's feet hung through the car floor, and coloured police light lay over the wheels like paint. Neither showed from the usual camera.
 
-**Measure the sound on the way out.** Crashes went to twice full scale, which crackles. One compressor is too slow for a bang, so Last Seen has a second, faster one (`src/app/audio.ts`).
+**Measure the sound on the way out.** Crashes went to twice full scale, which crackles. One compressor is too slow for a bang, so Last Seen has a second, faster one (`src/app/audio.ts`). `loud` in `overrun/test/play.cjs` listens to what reaches the loudspeaker; copy it.
 
 **Look at the emulator's pictures even when every check passes.** Last Seen passed 18 of 18 with a black sky and mirror walls. Neither gave an error the game could see.
 - A picture wider than the graphics chip allows shows as black. The emulator stops at 4096 (`shrunk` in `last-seen/src/gfx/assets.ts`).
