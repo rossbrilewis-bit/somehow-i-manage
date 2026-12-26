@@ -19,6 +19,7 @@
 | **Warhorn** | Build a town, raise an army and take over your rivals. Eight nations with their own soldiers, a 40-chapter story, quick wars for two to eight colonies, and Wi-Fi with friends | [**Download** (23 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/warhorn/Warhorn.apk) |
 | **Last Ups** | Baseball with one thumb: slide to aim, let go to swing. A career from the backyard to the world final, pitching, home run showdowns, and Wi-Fi for up to eight phones | [**Download** (15 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/last-ups/LastUps.apk) |
 | **Overrun** | Realistic racing: six cars and four tracks in seven kinds of weather and light. A 30-race career with upgrades, time trials against your ghost, damage, three cameras, tilt or touch steering, and Wi-Fi for up to eight phones | [**Download** (50 MB)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/overrun/Overrun.apk) |
+| **Last Seen** | Police chases through a whole city by the sea, on wheels or on foot. One to six stars, a 12-job story, quick chases, survival, and free roam with safe houses, garages and a day that turns to night | [**Download** (86 MB, use Wi-Fi)](https://github.com/rossbrilewis-bit/somehow-i-manage/releases/download/last-seen/LastSeen.apk) |
 
 **First time installing?** Android will ask you to allow "install unknown apps" for your browser or Files app. Play Protect may also warn you, because these games don't come from the Play Store.
 
