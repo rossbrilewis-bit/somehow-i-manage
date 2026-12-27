@@ -270,6 +270,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **A test must allow for what the game does by itself on a slow computer.** Two House Proud checks failed on GitHub only: the game had lowered its own sharpness in the middle of one, and an autosave had written the time and the camera into the house in the middle of the other. Force the slow case (a wait, forty slow pictures) and see the old check fail in the same way before believing the cause. Doing so also showed that an autosave could keep a kitchen that was only being tried.
 
+**Do not press Back twice in a hurry in a test.** On House Proud's first screen Back closes the app. The slow emulator had not yet said that the house was closed, so the script pressed again, and four checks failed with nothing wrong in the game. Wait for the answer first.
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.
