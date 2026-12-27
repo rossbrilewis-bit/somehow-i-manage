@@ -187,8 +187,13 @@ func units(p: Piece, list: Array, more := {}) -> bool:
 	if n: n.place(); n.was = it.duplicate(true); if chosen != n: choose(n)
 	stage.relight(true, 0.05); hud.refresh(); return true
 func wall_of(p: Piece) -> Dictionary:
-	for w in stage.shell.walls.values(): if w.n.dot(p.transform.basis.z) > 0.9 and absf((p.position - w.a).dot(w.n)) < 0.25 and (p.position - w.a).dot(w.u) > -0.05 and (p.position - w.a).dot(w.u) < w.len + 0.05: return w
-	return {}
+	var best := {}; var near := 1e9
+	for w in stage.shell.walls.values():
+		var x: float = (p.position - w.a).dot(w.u); var off := absf((p.position - w.a).dot(w.n)); var up: float = p.position.y - w.a.y
+		if w.n.dot(p.transform.basis.z) < 0.9 or off > 0.25 or x < -0.05 or x > w.len + 0.05 or up < -0.4 or up > w.h: continue
+		var far := off + maxf(0.0, maxf(-x, x - w.len)) + (0.0 if w.key.get_slice(":", 1) == p.it.get("room", "") else 0.1) # not the room next door, whose wall lies in the same line
+		if far < near: near = far; best = w
+	return best
 ## The same change for one run or for the whole kitchen
 func dress(d: Dictionary, only: Piece = null) -> void:
 	var id: String = chosen.it.id if chosen else ""
@@ -535,8 +540,9 @@ func _let_go() -> void:
 		if f: var wl := House.wall(f[0], f[1].wall); var a := House.corner(f[0], wl.a); var u := (House.corner(f[0], wl.b) - a).normalized(); var way := 1.0 if Vector2(g.from.wall.u.x, g.from.wall.u.z).dot(u) > 0 else -1.0; refit(opening, {"at": f[1].at + g.x * way, "sill": maxf(0.1, snappedf(f[1].sill + g.y, 0.05)) if f[1].sill > 0.05 else 0.0})
 		return
 	if not chosen or not grab.has("last"): return
-	var p := chosen; var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}; air.play("place"); var in_ := g.has("bay"); var id: String = p.it.id; if in_ and stage.pieces.has(id) and p.it.key in ["books", "books_set"]: _shelved(stage.pieces[id], g)
+	var p := chosen; var stood: String = p.it.get("on", ""); var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}; air.play("place"); var in_ := g.has("bay"); var id: String = p.it.id; if in_ and stage.pieces.has(id) and p.it.key in ["books", "books_set"]: _shelved(stage.pieces[id], g)
 	elif in_ and stage.pieces.has(id) and stage.pieces.has(g.on): _make_way(stage.pieces[id], stage.pieces[g.on])
+	if chosen and chosen.it.id == id and (in_ or stood): choose(stage.pieces.get(id)) # its buttons are others on a shelf
 ## Books were put on a shelf: they fill it. When the rest of the unit is empty they fill that as well.
 func _shelved(p: Piece, g: Dictionary) -> void:
 	var u: Piece = stage.pieces.get(g.on); if not u: return
