@@ -121,7 +121,12 @@ func show() -> void:
 	board = Board.new(self); board.name = "Land"; board.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(board); words = UI.label("", 14, UI.SOFT); v.add_child(words); tell()
 	var b := UI.row(8); v.add_child(b); b.add_child(UI.pill("Turn left", func(): turn(-15.0), false, "undo-2")); b.add_child(UI.pill("Turn right", func(): turn(15.0), false, "redo-2")); b.add_child(UI.pill("Face the view", func(): turn(-float(site.get("turn", 0.0))))); b.add_child(UI.pill("From outside", func(): main.look_from("out"), false, "house"))
 	var p := UI.row(8); v.add_child(p); for k in POOLS: p.add_child(UI.pill(POOLS[k][0], func(): pool(k), site.get("pool", "") == k, "", 42))
-	if site.get("pool", ""): p.add_child(UI.pill("Turn pool", func(): var s: Dictionary = main.house.site.duplicate(); s.long = not s.get("long", false); put(s), false, "", 42))
+	if site.get("pool", ""): p.add_child(UI.pill("Turn pool", func(): var s: Dictionary = main.house.site.duplicate(); s.long = not s.get("long", false); put(s), false, "", 42)); p.add_child(UI.pill("Dig it", dig, true, "", 42))
+func dig() -> void: # the place kept for a pool becomes a real one
+	var h: Dictionary = main.house; var s: Dictionary = h.site; var z: Array = POOLS[s.pool]; var q := (Vector2(s.get("px", 0.0), s.get("pz", 0.0)) - Vector2(s.get("x", 0.0), s.get("z", 0.0))).rotated(-deg_to_rad(float(s.get("turn", 0.0))))
+	var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "room": "", "on": "", "rot": deg_to_rad(float(s.get("turn", 0.0))) + (PI * 0.5 if s.get("long", false) else 0.0)}; it.merge(Yard.fresh("y_pool")); it.w = z[1]; it.d = z[2]; it["pos"] = [snappedf(q.x, 0.01), -0.3, snappedf(q.y, 0.01)]
+	if not Plot.new(h).clear(Plot.foot(it)): hud.toast("Something is in the way there. Slide the pool to a free place first."); return
+	main.edit(func(): h.items.append(it); s.pool = ""); main.look_from("out"); hud.toast("Your pool is dug. Tap it to change its size, steps and tiles.")
 func resize(k: String) -> void:
 	var s: Dictionary = main.house.site.duplicate(); s.size = k
 	if not fits(main.house, s): s.x = snappedf(-middle(main.house).rotated(deg_to_rad(s.turn)).x, 0.1); s.z = snappedf(-middle(main.house).rotated(deg_to_rad(s.turn)).y - 0.75, 0.1)

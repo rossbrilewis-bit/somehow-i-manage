@@ -10,8 +10,8 @@ func _ready() -> void:
 		if a.size() and j0.id != a[0]: continue
 		var j: Dictionary = j0.duplicate(true); if not j.has("budget"): j.budget = Jobs.worth(j)
 		var was := Jobs.start(j); var o := []; var other := "in" if "in" not in [j.style] + j.get("also", []) and j.style in ["cl", "sc", "cs", "ad", "co"] else "cl"
-		var none := Score.rate(was, j, was); var h := was.duplicate(true); for r in j.scope: Auto.new(h, r, other, j.lux).furnish()
-		var wrong := Score.rate(h, j, was); h = was.duplicate(true); for r in j.scope: Auto.new(h, r, j.style, j.lux).furnish()
+		var none := Score.rate(was, j, was); var h := was.duplicate(true); for r in j.scope: Jobs.fill(h, r, other, j.lux)
+		var wrong := Score.rate(h, j, was); h = was.duplicate(true); for r in j.scope: Jobs.fill(h, r, j.style, j.lux)
 		var plain := Score.rate(h, j, was); Pupil.help(h, j); last = h; var good := Score.rate(h, j, was)
 		var show := func(q: Dictionary) -> String: return "%.1f (%s)" % [q.stars, " ".join(q.cats.map(func(c): return "%.1f" % c.s))]
 		var miss: Array = j.needs.filter(func(w): return not Score.met(h, w, j)).map(func(w): return w[-1]); var ok: bool = none.stars < 1.0 and wrong.stars < good.stars - (0.4 if j.has("story") and a.size() == 0 and not j.id.begins_with("m") else 0.0) and good.stars >= 4.0 and miss.is_empty(); if not ok: bad += 1

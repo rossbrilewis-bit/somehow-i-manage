@@ -29,7 +29,7 @@ func theirs_done() -> bool: return on() and cur.theirs.has("res")
 func open_room() -> void: _me(); cur = {}; pal = {}; again_me = false; again_pal = false; link.host({"duel": ""}); if table.is_empty(): choose(15)
 ## The clients a given time has room for: one room in five minutes, a home in thirty
 func clients(minutes: int) -> Array:
-	var span: Array = {5: [1, 1], 10: [1, 2], 15: [2, 3], 30: [3, 9], 0: [1, 99]}[minutes]; return Jobs.ALL.filter(func(j): return j.scope.size() >= span[0] and j.scope.size() <= span[1])
+	var span: Array = {5: [1, 1], 10: [1, 2], 15: [2, 3], 30: [3, 9], 0: [1, 99]}[minutes]; return Jobs.ALL.filter(func(j): return "garden" not in j.scope and j.scope.size() >= span[0] and j.scope.size() <= span[1])
 func choose(minutes: int, id := "") -> void:
 	var l := clients(minutes); if l.is_empty(): l = Jobs.ALL.duplicate()
 	if id == "": id = table.job if table and l.any(func(j): return j.id == table.job) else str(l[randi() % l.size()].id)

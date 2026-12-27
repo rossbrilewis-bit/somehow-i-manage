@@ -30,6 +30,7 @@ func enter(h: Dictionary) -> void:
 	mode = "design"; busy = false
 	if h.has("visit"): walk(); return
 	hud.design(); save_now()
+	if h.get("at", "") == "garden": to_garden(13.0)
 func _start_view() -> void:
 	var c: Dictionary = house.camera; want = [Vector3(c.x, c.y, c.z), c.yaw, c.pitch, c.dist] if c.has("dist") else [Vector3(0.35, 0.95, 0.75), deg_to_rad(-133), deg_to_rad(-6), 4.4]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; view = "free"; home_view = want.duplicate(); free_view = []; _camera(1.0)
 
@@ -118,6 +119,8 @@ func open_part(st: Dictionary, wl: Dictionary, at: float, fill := "", whole := t
 
 # ---- ceilings and skylights
 func _floor_no() -> int: return house.storeys.find(House.floor_of(house, stage.room.id))
+func lay_garden() -> void: # a garden to start from, in the style of the house
+	drop(); air.play("place"); edit(func(): Plot.new(house, house.get("style", "co"), 0.4, randi() % 1000).furnish()); stage.relight(true, 0.05); hud.open_tab(-1); hud.toast("A garden to start from. Change anything, or press Undo.")
 func ceil_shape(on: bool) -> void:
 	var r := House.room(house, stage.room.id); var t := Vault.roof(house, _floor_no(), r)
 	if on and t.is_empty(): hud.toast("There is another floor above this room."); return
@@ -579,7 +582,11 @@ func bounds() -> Rect2:
 	return r
 func _held_in(s: Vector3) -> Vector3: var r := bounds().grow(14.0 if view == "out" else 3.0 if stage.shell.shape.size() > 1 else 5.0); var y: float = stage.room.get("y", 0.0); return Vector3(clampf(s.x, r.position.x, r.end.x), clampf(s.y, y + 0.2, y + (2.4 if view == "free" else 5.0)), clampf(s.z, r.position.y, r.end.y))
 ## To another room, seen the same way as this one
+func to_garden(far: float) -> void: # over the lawn, with the front of the house behind it
+	if view != "out": look_from("out")
+	var g := Plot.new(house); want = [Vector3((g.left + g.right) * 0.5, 0.4, g.front - 3.2), deg_to_rad(148), deg_to_rad(-15), far]; home_eye = want.duplicate(); target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; house["at"] = "garden"; stage.snap = true; _camera(1.0); hud.refresh(); hud.views()
 func go(id: String) -> void:
+	if id == "garden": to_garden(13.0); return
 	for s in stage.shell.shape:
 		if s.id != id: continue
 		drop(); stage.enter(id); house["at"] = id; var was := view if view in ["corner", "top"] else "free"; view = "free"; want = _first_look(s); home_view = want.duplicate(); free_view = []; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]

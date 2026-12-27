@@ -41,7 +41,7 @@ static func play(job: Dictionary) -> Dictionary:
 static func split(job: Dictionary) -> Dictionary:
 	var o := {}; if not job.get("budget", 0): return o
 	var w := {}; var all := 0.0; var h := Homes.make(job.plan)
-	for r in job.scope: var k: String = House.room(h, r).kind; w[r] = float({"kitchen": 3.0, "living": 2.2, "bedroom": 1.6, "bath": 1.5, "ensuite": 1.5, "study": 1.2, "hall": 0.6, "laundry": 1.0}.get(k, 1.0)) * (1.35 if r == job.scope[0] else 1.0); all += w[r]
+	for r in job.scope: var k: String = House.room(h, r).kind; w[r] = float({"kitchen": 3.0, "living": 2.2, "bedroom": 1.6, "bath": 1.5, "ensuite": 1.5, "study": 1.2, "hall": 0.6, "laundry": 1.0, "garden": 2.6}.get(k, 1.0)) * (1.35 if r == job.scope[0] else 1.0); all += w[r]
 	var left: int = int(job.budget)
 	for r in job.scope: var s := int(roundf(job.budget * w[r] / all / 100.0) * 100.0); o[r] = s; left -= s
 	o[job.scope[0]] += left; return o
@@ -55,12 +55,13 @@ static func finish(h: Dictionary, res: Dictionary) -> Dictionary: # hands the ho
 const FIRST := ["Aroha", "Ben", "Chloe", "Daniel", "Elena", "Finn", "Grace", "Henry", "Isla", "Jack", "Kiri", "Liam", "Mei", "Noah", "Olive", "Pita", "Quentin", "Rua", "Sofia", "Tama", "Uma", "Victor", "Willa", "Zoe"]
 const LAST := ["Walker", "Tamatea", "Chen", "O'Brien", "Patel", "Sinclair", "Rangi", "Larsen", "Moreau", "Kapoor", "Fraser", "Novak", "Hughes", "Paki", "Silva", "Byrne"]
 const WORK := ["Teacher", "Vet", "Chef", "Pilot", "Musician", "Gardener", "Engineer", "Potter", "Ski instructor", "Baker", "Lawyer", "Fisher", "Writer", "Doctor", "Winemaker", "Photographer"]
-const TELLS := {"bedroom": "sleeps badly and blames the room", "living": "has friends over every weekend and nowhere for them to sit", "kitchen": "cooks every night in a kitchen that fights back", "bath": "wants one room in the house with a lock and some peace", "ensuite": "is tired of queueing for the shower", "study": "works at the end of the ironing board", "hall": "trips over shoes at the front door", "laundry": "has been to the laundrette for a year"}
+const TELLS := {"garden": "looks out at a bare lawn and dreams of eating outside", "bedroom": "sleeps badly and blames the room", "living": "has friends over every weekend and nowhere for them to sit", "kitchen": "cooks every night in a kitchen that fights back", "bath": "wants one room in the house with a lock and some peace", "ensuite": "is tired of queueing for the shower", "study": "works at the end of the ironing board", "hall": "trips over shoes at the front door", "laundry": "has been to the laundrette for a year"}
 const SAYS := ["I trust you. Mostly.", "A friend showed me your work. I want that, but mine.", "Please no beige. Or only good beige.", "I know what I like when I see it.", "Make it look as if it had always been like this.", "I have three weeks before my sister visits.", "Nothing I have to be careful with.", "Surprise me, within reason."]
 const PLANS := [["flat", "unit", "bach"], ["unit", "family", "bach", "loft"], ["villa", "loft", "lake", "bach"], ["lake", "villa", "estate"], ["estate", "lake", "villa"]]
 static func invent(lv: int, from := {}) -> Dictionary:
 	d.n = int(d.n) + 1; var g := RandomNumberGenerator.new(); g.seed = hash("client %d %d" % [int(d.n), int(d.get("luck", 7))]); var any := func(l: Array) -> Variant: return l[g.randi() % l.size()]
 	var plan: String = any.call(PLANS[lv]); var h := Homes.make(plan); var rooms: Array = House.rooms(h).filter(func(r): return r.kind not in ["garage", "hall", "laundry"] or lv > 1 and r.kind == "hall"); var scope := []; var many := mini(rooms.size(), g.randi_range(1, 1 + lv))
+	if g.randf() < 0.24: scope.append("garden")
 	while scope.size() < many: var r: Dictionary = any.call(rooms); if r.id not in scope: scope.append(r.id)
 	var style: String = any.call(Cat.STYLES.keys()); var who: String = any.call(Person.WHO); var name := "%s %s" % [any.call(FIRST), any.call(LAST)]; var k0: String = House.room(h, scope[0]).kind; var short: String = name.get_slice(" ", 0); var job: String = any.call(WORK)
 	var o := {"id": "m%d" % int(d.n), "client": name, "about": "%s, %d" % [job, g.randi_range(24, 74)], "who": who, "level": lv, "hard": g.randi_range(1, 3), "tag": "practical" if g.randf() < 0.5 else "style", "style": style, "also": [], "plan": plan, "scope": scope, "lux": clampf(0.1 + lv * 0.2 + g.randf_range(-0.1, 0.1), 0.0, 1.0), "ask": any.call(SAYS), "needs": []}
@@ -76,6 +77,7 @@ static func invent(lv: int, from := {}) -> Dictionary:
 static func _wishes(r: String, room: Dictionary, g: RandomNumberGenerator) -> Array:
 	var n: String = str(room.name).to_lower(); var hue: String = ["blue", "green", "yellow", "red", "orange"][g.randi() % 5]; var all := [["colour", r, hue, 1, "Something %s in the %s" % [hue, n]]]
 	match room.kind:
+		"garden": all += [["seats", r, 4, 1, "Four seats outside"], ["have", r, ["y_tree"], 3, "Three trees"], ["have", r, ["fire"], 1, "A fire for cold evenings"], ["have", r, ["y_hedge", "y_wall"], 1, "A hedge or a fence"], ["have", r, ["y_bed", "y_pot"], 3, "Three beds or pots full of flowers"], ["have", r, ["shade"], 1, "Some shade"]]
 		"bedroom": all += [["have", r, ["lamp"], 2, "Two lamps in the %s" % n], ["have", r, ["plant"], 1, "A plant in the %s" % n], ["have", r, ["rug"], 1, "A rug to step out onto"], ["have", r, ["mirror"], 1, "A mirror in the %s" % n], ["few", r, ["decor"], 2, "No clutter in the %s" % n]]
 		"living": all += [["seats", r, 5, 1, "Seats for five"], ["have", r, ["art"], 2, "Two pieces of art"], ["have", r, ["lamp"], 2, "Lamps, not just ceiling lights"], ["have", r, ["shelf", "shelf_steel", "shelf_tower", "shelf_ladder", "shelf_tall", "bookcase"], 1, "Shelves"], ["have", r, ["plant"], 1, "A big plant"]]
 		"kitchen": all += [["have", r, ["cookware"], 3, "Pots, boards and bowls on show"], ["seats", r, 4, 1, "Four places to eat"], ["have", r, ["light"], 1, "A lamp over the table"]]

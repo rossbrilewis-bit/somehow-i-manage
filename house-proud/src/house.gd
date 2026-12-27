@@ -30,6 +30,7 @@ static func wall_between(st: Dictionary, a: String, b: String) -> Dictionary:
 	for w in st.walls: if (w.a == a and w.b == b) or (w.a == b and w.b == a): return w
 	return {}
 static func room(h: Dictionary, id: String) -> Dictionary:
+	if id == "garden": return Plot.ROOM.duplicate(true)
 	for st in h.storeys: for r in st.rooms: if r.id == id: return r
 	return {}
 
@@ -66,6 +67,7 @@ static func inset(p: PackedVector2Array, d: PackedFloat32Array) -> PackedVector2
 ## Everything needed to build one room: the inner outline and, for each side, the holes in it. A side can be several walls of the plan in one line,
 ## where other rooms meet it from behind: to the player it is one wall, with the name of its first part.
 static func outline(st: Dictionary, r: Dictionary, way := 1.0) -> Dictionary:
+	if r.get("id", "") == "garden": return {"poly": PackedVector2Array(), "edges": []}
 	var sides := []; var n: int = r.loop.size()
 	for i in n:
 		var a := corner(st, r.loop[i]); var b := corner(st, r.loop[(i + 1) % n]); var w := wall_between(st, r.loop[i], r.loop[(i + 1) % n]); var t: float = w.t * 0.5 if w else 0.0; var u := (b - a).normalized()

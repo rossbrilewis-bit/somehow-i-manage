@@ -159,6 +159,7 @@ func _expose(dt: float) -> void:
 		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright * float({"evening": 0.80, "night": 0.78}.get(house.time, 1.0)); lens_want = minf(lens_want, 60.0 / d.sky); bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.045, 1.0)
 		var t := rig.g.view_tint(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 160); var w: float = {"morning": 0.62, "day": 0.82, "evening": 0.42, "night": 0.55}[house.time]; wb_want = Vector3(pow(t.r, -w), pow(t.g, -w), pow(maxf(t.b, 0.05), -w)); wb_want /= wb_want.dot(Vector3(0.2126, 0.7152, 0.0722))
 		if e <= 0 and not room_at(eye.origin): lens_want = 0.25 / d.sky * bright; bal_want = 1.0 # out of doors. Indoors, no answer means: as it was
+		if e > 0 and house.time != "night" and not peeking and not room_at(eye.origin): var o: float = 0.25 / d.sky * bright; lens_want = clampf(lens_want, o * 0.8, o * 1.7); bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.045, 1.0) # in the open it goes by the sky, not by the one dark doorway in view
 	var k := 1.0 if snap else 1.0 - exp(-dt * (9.0 if lens_want > lens else 4.0)); var a := lerpf(log(lens), log(lens_want), k); var b := lerpf(log(bal), log(bal_want), k)
 	if absf(exp(a) / lens - 1.0) > 0.002 or absf(exp(b) / bal - 1.0) > 0.002 or snap: lens = exp(a); bal = exp(b); world.wb = world.wb.lerp(wb_want, k); world.expose(lens, bal); for p in shell.probes: p.intensity = clampf(lens / probe_lens, 0.05, 20.0)
 	if rig.last_pass > 0: snap = false

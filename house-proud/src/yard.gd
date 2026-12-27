@@ -570,6 +570,12 @@ static func high(i: Dictionary, q: Vector2) -> float:
 			if a.x > W or a.y > D: return H + 0.03
 			var e := minf(W - a.x, D - a.y); return lerpf(H + 0.03, maxf(H - float(i.deep), H - 1.42), smoothstep(0.0, 0.7, e))
 	return NAN
+## The colour that people see it has: its flowers, or its cushions. "": none
+static func hue(i: Dictionary) -> String:
+	if not i.get("tint") is String: return ""
+	var own: bool = i.tint != INFO[i.key].set.get("tint", ""); if INFO[i.key].kind != "green": return i.tint if i.key != "y_spa" else ""
+	var l: Dictionary = {"y_plant": Flora.PLANTS, "y_pot": Flora.PLANTS, "y_tree": Flora.TREES}.get(i.key, {}); if i.key == "y_bed": return i.tint if own else {"lavender": "#6d62b0", "hydrangea": "#7f95cf", "agapanthus": "#4f66c4", "roses": "#c2405a"}.get(i.model, "")
+	var q: Array = l.get(i.get("model", ""), []); return "" if q.size() < 3 else i.tint if own else q[2]
 ## Where somebody sits on it: the place, which way they look, how high their eyes are, and their hips (0: as for a chair indoors)
 static func seat(i: Dictionary) -> Dictionary:
 	var o := {"at": Vector3.ZERO, "yaw": 0.0, "eye": 0.0, "hip": 0.0}; if not Craft.INFO.has(i.key) or Craft.INFO[i.key].place != "yard": return o

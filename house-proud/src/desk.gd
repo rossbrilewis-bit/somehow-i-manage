@@ -116,11 +116,12 @@ func _fill() -> void:
 	c.add_child(UI.label(j.client, 24, UI.INK, UI.serif)); c.add_child(words("%s style. “%s”" % [Cat.STYLES[j.style], j.ask], 15, UI.SOFT)); for w in j.needs: c.add_child(_wish(w[-1], Score.met(h, w, j)))
 	c.add_child(UI.label("Rooms and money", 17, UI.INK, UI.bold)); var free := 0.0; var cut: Dictionary = h.get("split", {}); if j.get("budget", 0): free = float(j.budget); for r in cut: free -= float(cut[r])
 	for r in j.scope:
-		var f := Score.finished(h, r); var sp := Score.spent(h, r, h.was); var b := UI.col(3); b.mouse_filter = Control.MOUSE_FILTER_PASS; c.add_child(b); var t := UI.row(6); b.add_child(t); var name := UI.pill(str(House.room(h, r).name), func(): main.go(r), main.stage.room.get("id", "") == r, "check" if f.part >= 1.0 else "", 40); name.name = "Go_" + r; t.add_child(name)
+		var f := Score.finished(h, r); var sp := Score.spent(h, r, h.was); var b := UI.col(3); b.mouse_filter = Control.MOUSE_FILTER_PASS; c.add_child(b); var t := UI.row(6); b.add_child(t); var name := UI.pill(str(House.room(h, r).name), func(): main.go(r), (main.view == "out") == (r == "garden") and (r == "garden" or main.stage.room.get("id", "") == r), "check" if f.part >= 1.0 else "", 40); name.name = "Go_" + r; t.add_child(name)
 		var gap := Control.new(); gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gap.mouse_filter = Control.MOUSE_FILTER_IGNORE; t.add_child(gap)
 		if cut.has(r):
 			var step := maxf(100.0, snappedf(float(j.budget) * 0.04, 100.0)); t.add_child(UI.round("minus", "Less money for this room", func(): _move(r, -step), 40)); var m := UI.label("%s of %s" % [UI.money(sp), UI.money(cut[r])], 15, UI.RED if sp > float(cut[r]) else UI.INK); m.size_flags_vertical = Control.SIZE_SHRINK_CENTER; t.add_child(m); t.add_child(UI.round("plus", "More money for this room", func(): _move(r, step), 40)); b.add_child(Bar.new(sp / maxf(1.0, cut[r]), 390, UI.RED if sp > float(cut[r]) else UI.GREEN))
 		else: t.add_child(UI.label(UI.money(sp), 15, UI.INK))
+		if r == "garden": b.add_child(words(Plot.advice(j.style), 14, UI.SOFT))
 		if f.lacks: b.add_child(words("Still to do: %s" % ", ".join(f.lacks), 14, UI.SOFT))
 	if cut: c.add_child(words("%s not given to any room. Up to 10%% over the whole budget is allowed, but it costs stars." % UI.money(free), 14, UI.SOFT))
 	var e := UI.pill("Show it to %s" % str(j.client).get_slice(" ", 0) if not str(j.client).begins_with("The ") else "Show it to them", ask_hand, true, "", 54); e.name = "HandOver"; e.text = "Hand it in" if h.has("duel") else e.text; v.add_child(e)
@@ -150,6 +151,7 @@ const SAYS := {
 	"use": ["I can walk about in the dark and not stub a toe.", "It works, mostly. I had to go sideways once.", "How do I get past this?"],
 	"own": ["Nobody I know has anything like it.", "It is nice. I may have seen it before.", "It looks a bit like a waiting room."]}
 func free_spot(room: String, by: Vector3) -> Vector3: # where somebody can stand, two or three metres from the camera
+	if room == "garden": return Plot.stand(main.house, by)
 	var h := main.house; var p: PackedVector2Array = House.outline(House.floor_of(h, room), House.room(h, room)).poly; var lo := p[0]; var hi := p[0]; var l := []; var best := Vector3.INF; var top := -1e9; var to: Vector3 = main.stage.room.get("lo", Vector2.ZERO).x * Vector3.RIGHT
 	for q in p: lo = lo.min(q); hi = hi.max(q)
 	var mid := (lo + hi) * 0.5; to = Vector3(mid.x, 0, mid.y)
@@ -173,7 +175,7 @@ func meet(at: Vector3, to: Vector3) -> void: # the client, standing there and lo
 func at_home() -> void: # the client lives there now: sitting down if there is anywhere to sit
 	var j := job(); if j.is_empty() or main.house.has("duel") or not Career.d.done.has(j.id): return
 	var best: Piece; for p: Piece in main.stage.pieces.values(): if p.info.kind in ["sofa", "armchair"] and (not best or p.info.kind == "sofa" and best.info.kind != "sofa"): best = p
-	if not best: main.stage.enter(j.scope[0]); meet(free_spot(j.scope[0], main.cam.position), main.cam.position); return
+	if not best or j.scope[0] == "garden": main.go(j.scope[0]); meet(free_spot(j.scope[0], main.cam.position), main.cam.position); return
 	var y: float = main.stage.floor_at(Vector2(best.position.x, best.position.z), best.position.y); var z := maxf(best.box.end.z - 0.42, 0.0); var p := best.transform * Vector3(0, 0, z); p.y = y; var top := main.stage.rig.g.ray(best.transform * Vector3(0, 0, z + 0.08) + Vector3.UP * 0.95, Vector3.DOWN, 1.2, -1); meet(p, p + best.transform.basis.z)
 	guest.seat_y = clampf(best.position.y + 0.95 - float(top.get("t", 0.5)) - p.y, 0.28, 0.85); guest.sat = 1.0; guest.act(1.0, 0.0)
 func leave() -> void:
@@ -190,7 +192,9 @@ func hand_over() -> void:
 		var q: Dictionary = last.cats[i]; var room: String = rooms[i * rooms.size() / last.cats.size()]
 		if room != was:
 			box.visible = false; if was: hud.fade_over()
-			was = room; main.view = "free"; main.go(room); main.look_from("corner"); main.glide = 0.0; main.settle(); var at := free_spot(room, main.eye); meet(at, main.eye); main.wake()
+			was = room; main.view = "free"; main.go(room); if room != "garden": main.look_from("corner")
+			else: main.to_garden(9.5)
+			main.glide = 0.0; main.settle(); var eye: Vector3 = main.cam.position if room == "garden" else main.eye; var at := free_spot(room, eye); meet(at, eye); main.wake()
 		for z in box.get_children(): box.remove_child(z); z.queue_free()
 		var r := UI.row(16); r.custom_minimum_size.x = 700; box.add_child(r); r.add_child(face(j.who, 72)); var c := UI.col(4); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(c); var say := words("“%s”" % SAYS[q.k][0 if q.s >= 4.0 else 1 if q.s >= 2.4 else 2], 21, UI.INK, UI.serif); say.custom_minimum_size.x = 610; c.add_child(say); var t := UI.row(12); c.add_child(t); t.add_child(UI.label(q.name, 16, UI.INK, UI.bold)); var st := Stars.new(0.0, 10.0); t.add_child(st); var why := words(q.why, 15, UI.SOFT); why.custom_minimum_size.x = 340; t.add_child(why); box.visible = true; st.to(q.s, 0.6); on[0] = false; var left := 3.6
 		while left > 0.0 and not on[0] and not skip and hud.which == "show": await hud.get_tree().process_frame; left -= minf(hud.get_process_delta_time(), 0.1)

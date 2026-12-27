@@ -2,11 +2,14 @@ class_name Pupil
 ## A made-up player who reads the brief: takes the computer's furnishing of a room and sees to every wish. Shows that each job can be done well.
 static func help(h: Dictionary, job: Dictionary) -> void:
 	for turn in 3:
-		for w in job.needs: if not Score.met(h, w, job): _see_to(h, w, job)
-		for r in job.scope: for q in Score.ROOMS.get(House.room(h, r).kind, []): if Score.many(h, r, q[1]) < q[2] - 0.01: # what every such room should have
+		for w in job.needs:
+			if Score.met(h, w, job): continue
+			if w[1] == "garden" or w[1] == "" and job.scope == ["garden"]: Plot.new(h, job.style, job.lux).grant(w, func(): return Score.met(h, w, job))
+			else: _see_to(h, w, job)
+		for r in job.scope.filter(func(q): return q != "garden"): for q in Score.ROOMS.get(House.room(h, r).kind, []): if Score.many(h, r, q[1]) < q[2] - 0.01: # what every such room should have
 			for k: String in q[1]: if not k.begins_with("!") and _add(h, r, k, job): break
 static func _see_to(h: Dictionary, w: Array, job: Dictionary) -> void:
-	var rooms: Array = job.scope if w[1] == "" else [w[1]]
+	var rooms: Array = job.scope.filter(func(q): return q != "garden") if w[1] == "" else [w[1]]
 	match w[0]:
 		"have":
 			for k in 12:
@@ -25,6 +28,12 @@ static func _see_to(h: Dictionary, w: Array, job: Dictionary) -> void:
 				else: r.finish.walls[House.outline(House.floor_of(h, r.id), r).edges[0].wall.id] = {"f": q}
 				return
 		"turn": for r in rooms: for k in 14: if not Score.turning(h, r, w[2]): _make_room(h, r, w, job)
+		"slope": House.room(h, rooms[0])["slope"] = 1
+		"sky": for k in 6:
+			if Score.met(h, w, job): return
+			for n in h.storeys.size():
+				if not h.storeys[n].rooms.any(func(q): return q.id == rooms[0]): continue
+				var p: PackedVector2Array = House.outline(h.storeys[n], House.room(h, rooms[0])).poly; var m := (p[0] + p[2]) * 0.5; var s := {"id": "s%d" % k, "room": rooms[0], "x": m.x + 1.2 * (k - 1), "z": m.y, "w": 0.7, "l": 1.0, "n": 1, "frame": "#1f1f1f"}; if Vault.settle(h, n, s): h.storeys[n].get_or_add("sky", []).append(s)
 		"faces": _face(h, rooms, w, job)
 		"big": for r in rooms: for e in House.outline(House.floor_of(h, r), House.room(h, r)).edges: for q in e.holes: if q.o.type == "slider": q.o.w = minf(e.len - 0.6, q.o.w + 1.4); q.o.h = minf(House.floor_of(h, r).height - 0.1, 2.6)
 static func _add(h: Dictionary, room: String, k: String, job: Dictionary) -> bool:

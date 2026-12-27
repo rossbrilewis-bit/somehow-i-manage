@@ -611,6 +611,7 @@ func _fill() -> void:
 	var st := [["", "All styles"]]
 	for s in Cat.STYLES: st.append([s, Cat.STYLES[s]])
 	if kind not in ["made", "joinery", "kitchen", "cookware", "bath", "laundry", "garage"] + Yard.KINDS.keys(): body.add_child(_chips(st, style, func(s): style = s; _fill()))
+	if tab == T_YARD and main.house.get("job", "") == "" and not main.house.items.any(func(i): return i.key.begins_with("y_")): var lay := UI.pill("Lay a garden out for me", main.lay_garden, true, "trees", 48); lay.name = "LayOut"; body.add_child(lay)
 	var s := UI.scroll(); s.size_flags_vertical = SIZE_EXPAND_FILL; s.name = "Goods"; body.add_child(s); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); g.mouse_filter = MOUSE_FILTER_PASS; s.add_child(g); var n := 0
 	if true:
 		for k in Craft.INFO: if Craft.INFO[k].kind == kind and Craft.INFO[k].place == "yard":

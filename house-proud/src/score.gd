@@ -8,10 +8,12 @@ const ROOMS := { ## what a finished room has: [what it is called, the kinds or k
 	"ensuite": [["a basin", ["b_vanity"], 1], ["a toilet", ["b_toilet"], 1], ["a bath or shower", ["b_tub", "b_inset", "b_shower"], 1], ["a mirror", ["mirror"], 1], ["towels or a mat", ["b_rail", "b_stack", "b_mat"], 1]],
 	"hall": [["somewhere to put keys", ["side table", "dresser", "storage", "joinery", "shelf"], 1], ["something on the walls", ["art", "mirror", "panel", "arch", "!wall"], 1]],
 	"study": [["a desk", ["desk"], 1], ["a chair", ["chair_desk", "dining", "armchair"], 1], ["a lamp", ["lamp", "light"], 1], ["shelves or storage", ["storage", "shelf", "joinery"], 1]],
+	"garden": [["somewhere to sit", ["rest"], 1], ["a deck, a patio or a lawn", ["ground"], 1], ["plants, at least four", ["green"], 4], ["a light or a fire for the evening", ["glow", "fire"], 1]],
 	"laundry": [["a washing machine", ["l_washer", "u:wash"], 1], ["a sink", ["u:sink"], 1], ["cupboards or a rack", ["k_wall", "joinery", "l_iron", "k_tall"], 1]], "garage": []}
 const WASH := ["washer", "dryer"]
 static func info(i: Dictionary) -> Dictionary: return Cat.items[i.key] if Cat.items.has(i.key) else Craft.INFO.get(i.key, {})
 static func inside(h: Dictionary, room: String) -> Array: # everything in a room but the plain lamps in its ceiling
+	if room == "garden": return Plot.outdoors(h)
 	var r := House.room(h, room); if r.is_empty(): return []
 	var p: PackedVector2Array = House.outline(House.floor_of(h, room), r).poly; var lv := House.base(h, room)
 	return h.items.filter(func(i): return i.key != "downlight" and absf(House.level(h, i) - lv) < 0.1 and _in(i, p))
@@ -57,6 +59,7 @@ static func total(h: Dictionary, job: Dictionary, was := {}) -> float:
 # ---- walking about
 ## Can you get to every door and every piece? Squares of 12 cm; a person is 50 cm wide.
 static func walks(h: Dictionary, room: String) -> Array:
+	if room == "garden": return Plot.blocked(h)
 	var st: Dictionary = House.floor_of(h, room); var r := House.room(h, room); var o := House.outline(st, r); var p: PackedVector2Array = o.poly; var lo := p[0]; var hi := p[0]; var bad := []
 	for q in p: lo = lo.min(q); hi = hi.max(q)
 	var c := 0.12; var nx := int((hi.x - lo.x) / c) + 1; var nz := int((hi.y - lo.y) / c) + 1; var free := PackedInt32Array(); free.resize(nx * nz); var solid := []
@@ -91,11 +94,13 @@ static func walks(h: Dictionary, room: String) -> Array:
 			for x in range(maxi(0, int((b.position.x - lo.x) / c)), mini(nx, int((b.end.x - lo.x) / c) + 1)): if free[z * nx + x] == 2: ok = true; break
 			if ok: break
 		if not ok: bad.append(["Nobody can get to the %s." % str(s[2].name).to_lower(), 0.7])
+	solid = solid.filter(func(s): return minf(s[1].size.x, s[1].size.y) > 0.13)
 	for i in solid.size(): for j in i: if _hard(solid[i]) and _hard(solid[j]) and solid[i][1].grow(-0.06).intersects(solid[j][1].grow(-0.06)) and minf(solid[i][1].get_area(), solid[j][1].get_area()) > 0.03: bad.append(["The %s and the %s stand in each other." % [str(solid[i][2].name).to_lower(), str(solid[j][2].name).to_lower()], 0.6])
 	return bad
 static func _hard(s: Array) -> bool: return s[2].get("kind", "") not in ["plant", "lamp", "dining", "stool", "desk", "decor", "cushion"] and not s[0].has("units") and absf(fmod(absf(float(s[0].get("rot", 0.0))), PI * 0.5) - PI * 0.25) > 0.6
 ## A free circle to turn a wheelchair in, this wide?
 static func turning(h: Dictionary, room: String, wide: float) -> bool:
+	if room == "garden": return true
 	var p: PackedVector2Array = House.outline(House.floor_of(h, room), House.room(h, room)).poly; var lo := p[0]; var hi := p[0]; var l := []
 	for q in p: lo = lo.min(q); hi = hi.max(q)
 	for i in inside(h, room): if info(i).get("place", "") not in ["rug", "wall", "ceil", "top"] and (i.key not in Blind.ALL and i.key not in ["panel", "arch", "b_mat", "b_paper", "b_rail"]) and House.over(h, i) < 0.6: l.append(Auto.foot(i))
@@ -126,6 +131,8 @@ static func met(h: Dictionary, w: Array, job: Dictionary) -> bool:
 		"finish": return rooms.any(func(r): var f: Dictionary = House.room(h, r).finish; return f.floor.f in w[2] or f.walls.values().any(func(q): return q.f in w[2]))
 		"turn": return rooms.all(func(r): return turning(h, r, w[2]))
 		"faces": return rooms.any(func(r): return inside(h, r).any(func(i): return counts(i, w[2]) > 0.0 and -cos(float(i.get("rot", 0.0))) > 0.6)) # looks to the front, where the view is
+		"sky": return rooms.any(func(r): return House.floor_of(h, r).get("sky", []).filter(func(k): return k.room == r).size() >= w[2])
+		"slope": return rooms.any(func(r): return House.room(h, r).get("slope", 0))
 		"keep": return h.items.any(func(i): return i.get("keep", false) and i.key == w[2])
 		"seats":
 			var n := 0
@@ -137,7 +144,8 @@ static func met(h: Dictionary, w: Array, job: Dictionary) -> bool:
 			return n >= w[2]
 	return false
 static func _places(i: Dictionary) -> int: # how many can sit on it
-	var k: String = info(i).get("kind", ""); return 3 if k == "sofa" else 1 if k in ["armchair", "ottoman", "stool"] or i.key.begins_with("seat") else 0
+	var k: String = info(i).get("kind", ""); if i.key.begins_with("y_"): return maxi(1, int(float(i.get("w", 1.0)) / 0.68)) * 2 if i.key == "y_table" else maxi(1, roundi(float(i.w) / 0.72)) if i.key in ["y_sofa", "y_bench"] else 4 if i.key == "y_spa" else 1 if k == "rest" and i.key != "y_low" else 0
+	return 3 if k == "sofa" else 1 if k in ["armchair", "ottoman", "stool"] or i.key.begins_with("seat") else 0
 static func _glass(h: Dictionary, room: String) -> float: # square metres of window to the outside
 	var n := 0.0
 	for e in House.outline(House.floor_of(h, room), House.room(h, room)).edges: for q in e.holes: if q.o.type != "door" and House.outer(House.floor_of(h, room), q.wall): n += float(q.o.w) * float(q.o.h)
@@ -151,6 +159,7 @@ static func _coloured(h: Dictionary, room: String, f: String) -> int:
 	var n := 0; var r := House.room(h, room)
 	for q in r.finish.walls.values(): if q.has("c") and family(Color(str(q.c)), f): n += 2
 	for i in inside(h, room):
+		if i.key.begins_with("y_"): var c := Yard.hue(i); n += 1 if c and family(Color(c), f) else 0; continue
 		if i.has("tint") and i.tint is String and family(Color(i.tint), f) or i.get("fin") is Dictionary and i.fin.has("c") and family(Color(str(i.fin.c)), f): n += 1
 		elif not i.has("tint") and Cat.items.has(i.key): var t := Cat.tones(i.key); if t.has("avg") and family(t.avg, f): n += 1
 	return n
@@ -170,12 +179,18 @@ static func _suits(h: Dictionary, job: Dictionary) -> Array: # how much is in th
 	var good := 0.0; var all := 0.0; var odd := {}; var worst := 0.0; var styles: Array = [job.style] + job.get("also", [])
 	for r in job.scope:
 		for i in inside(h, r):
+			if r == "garden" and i.key.begins_with("y_"):
+				var y := Plot.suits(i, styles); var wy := sqrt(price(i) + 40.0)
+				if y >= 0.0: good += wy * y; all += wy
+				if y >= 0.0 and y < 0.3 and wy > worst: worst = wy; odd = info(i)
+				continue
 			var f := info(i); if i.get("keep", false) or not f.has("styles") and not i.has("fin") or f.has("styles") and not _made_in(f.kind, styles): continue
 			var w := sqrt(price(i) + 40.0) if f.get("kind", "") != "cushion" else 3.0; var ok := 1.0
 			if f.has("styles"): ok = 1.0 if styles.any(func(s): return s in f.styles) else 0.0
 			else: ok = 1.0 if styles.any(func(s): return s in Cat.finishes.get(i.fin.get("f", "paint"), {"styles": styles}).styles) else 0.35
 			if ok < 0.3 and w > worst: worst = w; odd = f
 			good += w * ok; all += w
+		if r == "garden": continue
 		var fin: Dictionary = House.room(h, r).finish
 		for q in [fin.floor] + fin.walls.values(): var ok := styles.any(func(s): return s in Cat.finishes.get(q.f, {"styles": []}).styles); good += 18.0 if ok else 0.0; all += 18.0
 	return [good / maxf(all, 1.0), odd]
@@ -205,7 +220,7 @@ static func rate(h: Dictionary, job: Dictionary, was := {}, extra := []) -> Dict
 	var own := 0; var fins := {}; var art := 0; var rare := []; var made := 0; var keys := {}; var big := 0
 	for r in job.scope:
 		for q in House.room(h, r).finish.walls.values() + [House.room(h, r).finish.floor]: fins[House.words(q)] = 1
-		for i in inside(h, r): var f := info(i); keys[i.key] = 1; own += 1 if i.has("tint") or i.has("shade") else 0; art += 1 if f.get("kind", "") in ["art", "mirror"] else 0; made += 1 if Craft.INFO.has(i.key) and not i.key.begins_with("k_") and not i.key.begins_with("b_") and i.key not in Blind.ALL else 0; if f.get("special", false): rare.append(f.name); big += 1
+		for i in inside(h, r): var f := info(i); keys[i.key] = 1; own += 1 if (i.has("tint") or i.has("shade")) and (not i.key.begins_with("y_") or i.tint != Craft.INFO[i.key].set.tint) else 0; art += 1 if f.get("kind", "") in ["art", "mirror"] else 0; made += 1 if Craft.INFO.has(i.key) and not i.key.begins_with("k_") and not i.key.begins_with("b_") and i.key not in Blind.ALL else 0; if f.get("special", false): rare.append(f.name); big += 1
 	var u := 1.0 + minf(own, 4) * 0.25 + minf(fins.size() / float(job.scope.size()), 3.0) * 0.4 + minf(art, 3) * 0.2 + minf(made, 2) * 0.35 + minf(keys.size() / 12.0 / job.scope.size(), 1.0) * 0.8 + (minf(big, 2) * 0.9 if x <= 1.0 else 0.0) - maxf(0.0, big - 2 - job.scope.size()) * 0.5
 	c.append({"k": "own", "name": "One of a kind", "s": clampf(u, 0.0, 5.0) * clampf(part * 1.2, 0.0, 1.0), "why": "The %s is what visitors will talk about." % str(rare[0]).to_lower() if rare else "Colours and finishes that are theirs alone." if u > 3.4 else "Pleasant, but they have seen it before. Your own colours, art or a special piece would help."})
 	var w := {"budget": 0.2, "wow": 0.2, "style": 0.25, "needs": 0.25, "use": 0.18, "own": 0.12}; var s := 0.0
