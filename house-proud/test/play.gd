@@ -429,7 +429,7 @@ func duel_part(who: String) -> void:
 	elif who == "host":
 		await press("OpenRoom"); await rest(3); say(main.hud.which == "duel_room" and Link.from_code(find("RoomCode").text) == Link.addresses()[0] if Link.addresses().size() else true, "a room with a code"); await pic("room"); await until(func(): return du.link.up, "the friend is there", 90); say(du.link.pal.name == "Sam", "by name"); await press("Min_10"); await rest(2); await press("Min_5"); await rest(3); await pic("table"); await press("StartDuel")
 	else:
-		await until(func(): return find("Room_Kim") != null, "the friend's room appears by itself", 90); await press("Room_Ross"); await until(func(): return du.link.up and du.table.get("minutes", 0) == 5, "the choice of the host is shown", 60); await rest(3); await pic("table")
+		await until(func(): return find("Room_Kim") != null, "the friend's room appears by itself", 90); await press("Room_Kim"); await until(func(): return du.link.up and du.table.get("minutes", 0) == 5, "the choice of the host is shown", 60); await rest(3); await pic("table")
 	if who != "back":
 		await until(func(): return main.mode == "design" and not main.busy, "the home opens", 300); say(main.house.brief.scope.size() == 1 and main.house.has("duel"), "one room for five minutes"); var r: String = main.house.brief.scope[0]
 		await until(func(): return du.left() < 1e8 or du.mine_done(), "the clock starts", 200); await rest(5); await pic("work"); print("   end ", snappedf(float(du.cur.end), 0.1), " left ", snappedf(du.left(), 0.1))
