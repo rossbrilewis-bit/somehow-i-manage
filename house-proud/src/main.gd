@@ -31,6 +31,11 @@ func enter(h: Dictionary) -> void:
 	if h.has("visit"): walk(); return
 	hud.design(); save_now()
 	if h.get("at", "") == "garden": to_garden(13.0)
+## The same house in another place: everything outside is fetched again, behind the loading screen
+func move_to(k: String) -> void:
+	if busy or k == house.location or not Places.ALL.has(k): return
+	drop(); house.location = k; if house.get("sky", "") not in Places.skies(k): house.sky = ""
+	save_now(); await enter(house); hud.toast("Your house now stands at %s." % Places.about(k)[0])
 func _start_view() -> void:
 	var c: Dictionary = house.camera; want = [Vector3(c.x, c.y, c.z), c.yaw, c.pitch, c.dist] if c.has("dist") else [Vector3(0.35, 0.95, 0.75), deg_to_rad(-133), deg_to_rad(-6), 4.4]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = want[3]; view = "free"; home_view = want.duplicate(); free_view = []; _camera(1.0)
 

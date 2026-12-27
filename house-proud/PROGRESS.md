@@ -57,6 +57,15 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Not tried**: two real phones on real WiFi.
 - **The owner's fixes after stage 3** (in the same release): rooms black on entering and the garage (`Stage.even`, `Stage.seen`, `Glow.meter`), two fingers change a piece only after Resize (`Main.sizing`), the first button on the right follows the room (`Hud.ROOMS`, `T_ROOM`).
 
+## Stage 8: places and weather
+- **Nine places** (`src/places.gd`): Queenstown, Takapuna, Northcote Point (city), Mount Maunganui, Tukituki, Taupō, Russell, Piha, Aoraki. Add one: a line in `LOCS` of `tools/terrain.py`, run it, copy the `.import` files (`keep` for `_a`, `_n`, `_s`), then `dev/env.tscn` and `tools/env.py` twice (the water reflects the picture of the first round), a picture `assets/ui/place_<key>.jpg` from `dev/view.tscn`, and a line in `Places.ALL`.
+- `_w.png` says how near the shore is (surf and shallows), `_r0.json` and `_r1.json` are river water that slopes. Trees within 150 m are real ones (`Garden.grove`), further off pictures.
+- **Weather** (`house.sky`: cloud, mist, rain, snow): `World.WET`, `World.pano` works the light out from the clear day, `src/drops.gd` draws rain and snow, the global shader value `snowed` whitens what faces up. Snow only where it snows (`Places.skies`).
+- **Moving**: the weather button, then "Another place" (`Main.move_to`). `Cat.forget` lets the old place's pictures go.
+- **Jobs** have a `place`; four new clients (Skye and Jonty, Mere, Dr Rao, Captain Brandt), and made-up clients live anywhere.
+- **Tests**: part `places`; pictures only: `outlook takapuna.day aoraki.day.snow`.
+- **Not built**: a flat in a tower block, vineyard rows, autumn colours, the Harbour Bridge.
+
 ## Stage 3 so far
 - **Battery, options 1 and 2 (the owner chose both)** are built: a picture is drawn only when something changed (`low_processor_usage_mode`, so nothing may be set again every frame), and water and leaves follow the global shader value `clock`, which runs only while walking. Test: `idle` in `test/play.gd` (0 pictures in 2.5 seconds untouched). Real saving still to be measured on the owner's phone.
 - **Rooms**: `Demo.whole()` furnishes all eleven. Bathroom and laundry pieces are in `src/bath.gd`. 44 new pieces for bedrooms, study and garage.

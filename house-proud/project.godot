@@ -60,3 +60,4 @@ bal={ "type": "float", "value": 1.0 }
 expo={ "type": "float", "value": 1.0 }
 wind={ "type": "float", "value": 1.0 }
 clock={ "type": "float", "value": 0.0 }
+snowed={ "type": "float", "value": 0.0 }

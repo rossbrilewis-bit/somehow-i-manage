@@ -53,6 +53,7 @@ func run() -> void:
 	if "yardjob" in parts: await yardjob_part(); return done()
 	if "yard" in parts: await yard_part(); return done()
 	if "outlook" in parts: await outlook_part(); return done()
+	if "places" in parts: await places_part(); return done()
 	await press("New"); await rest(1); await pic("new")
 	if "house" in parts or "doors" in parts: await press("WholeHouse"); await rest(3)
 	if "fronts" in parts: await press("KitchenAndDining"); await rest(3)
@@ -309,11 +310,28 @@ func yard_part() -> void:
 		var e: Vector3 = main.cam.position - q.position; say(can and main.seat != null and e.y > 0.45 and e.y < 1.5 and Vector2(e.x, e.z).length() < 1.6, "you can sit: %s, eyes at %.2f" % [Craft.INFO[key].name, e.y]); if key in ["y_lounger", "y_hammock"]: await pic("sit_" + key)
 		if main.seat: main.stand_up(); await rest(4)
 		main.edit(func(): main.house.items.erase(it)); await rest(2)
+## A house somewhere else, in other weather, and moved to a third place
+func places_part() -> void:
+	var gone := []
+	for k in Places.ALL:
+		for f in ["land/%s.json" % k, "ui/place_%s.jpg" % k, "land/%s_env_day.hdr" % k, "land/%s_env_night.hdr" % k, "land/%s_huts.bin" % k]: if not (ResourceLoader.exists("res://assets/" + f) or FileAccess.file_exists("res://assets/" + f)): gone.append(f)
+	say(gone.is_empty(), "everything for the %d places is there %s" % [Places.ALL.size(), gone])
+	await press("New"); await press("Where"); await rest(4); await pic("chooser"); await press("Place_takapuna"); await rest(2); say(main.hud.where == "takapuna", "a tap chooses Takapuna"); await press("Furnished"); if not await until(func(): return main.mode == "design", "the house opens at the beach", 200): return
+	say(main.house.location == "takapuna" and main.stage.world.place == "takapuna", "and that is where it stands"); await light(); await rest(20); await pic("beach"); var clear: float = main.stage.world.sun.light_energy / main.stage.lens
+	await press("Weather"); await rest(2); await pic("weather"); say(main.hud.page.find_child("Sky_snow", true, false) == null, "no snow at the beach"); await press("Sky_rain"); await until(func(): return main.stage.world.sky == "rain", "it rains", 60); await light(); await rest(30); await pic("rain")
+	say(main.stage.world.drops != null and main.stage.world.sun.light_energy / main.stage.lens < clear * 0.2, "the sun has gone in"); say(main.stage.lens < 60.0 and main.stage.seen(main.stage.eye_for(), 2.0) > 0.0, "and the room still has light")
+	await press("Undo"); await until(func(): return main.stage.world.sky == "", "undo brings the sun back", 60); say(main.stage.world.drops == null, "and the rain is gone"); await light(); await press("Weather"); await press("Sky_mist"); await until(func(): return main.stage.world.sky == "mist", "mist comes in", 60)
+	await press("Weather"); await press("MoveHouse"); await rest(4); await press("Place_aoraki"); await until(func(): return main.mode == "loading", "the house is on its way", 20); if not await until(func(): return main.mode == "design" and not main.busy, "and arrives in the mountains", 240): return
+	say(not Cat._pics.keys().any(func(k): return "land/takapuna" in k), "the beach is let go"); say(main.stage.world.place == "aoraki" and main.house.sky == "mist" and main.house.items.size() > 20, "with everything in it"); await press("Weather"); await press("Sky_snow"); await until(func(): return main.stage.world.sky == "snow", "it snows", 60); await light(); await rest(30); await pic("snow"); main.look_from("out"); await rest(8); await light(); await rest(30); await pic("snowout")
+	main.walk(); await rest(4); var c: float = main.clock; await rest(10); say(main.clock > c, "the snow falls while you walk"); main.back(); await rest(4); main.save_now(); var h: Dictionary = Store.load_house(main.house.id); say(h.location == "aoraki" and h.sky == "snow", "place and weather are kept")
+	h.sky = "snow"; h.location = "piha"; say(Store.mend(h.duplicate(true)).sky == "", "snow does not follow to Piha"); h.location = "atlantis"; say(Store.mend(h).location == "queenstown", "a place that is not there becomes Queenstown")
 ## Pictures only: a house from outside, and what the shadows on the land come from. outlook [place]
-func outlook_part() -> void:
-	var home := Demo.whole() if parts.size() < 3 else Homes.make("bach"); home.id = "outlook"; home.name = "Outlook"; if parts.size() > 1 and parts[1] != "queenstown": home.location = parts[1]
-	main.enter(home); if not await until(func(): return main.mode == "design", "the house opens", 200): return
-	main.look_from("out"); await rest(4); await light(); await rest(20); await pic("a"); main.time("evening"); await rest(4); await light(); await rest(20); await pic("b")
+func outlook_part() -> void: # outlook takapuna.day aoraki.day.snow ...
+	for q in parts.slice(1):
+		var a: PackedStringArray = q.split("."); var home := Demo.room(); home.id = "outlook"; home.name = "Outlook"; home.location = a[0]; home.time = a[1]; home.sky = a[2] if a.size() > 2 else ""
+		await main.enter(home); if not await until(func(): return main.mode == "design", "the house opens", 200): return
+		main.look_from("free"); main.want = [Vector3(0.0, 1.35, -1.0), deg_to_rad(8), deg_to_rad(2), 3.4]; await rest(10); await light(); await rest(30); main.hud.visible = false; await rest(3); await pic("%s_%s_%s" % [a[0], a[1], home.sky]); main.hud.visible = true
+		main.look_from("out"); await rest(10); await light(); await rest(25); await pic("%s_%s_%s_out" % [a[0], a[1], home.sky]); main.leave(); await until(func(): return main.mode == "home", "back", 60)
 ## A client who wants a garden, from taking the job to the stars
 func yardjob_part() -> void:
 	Career.d = {}; DirAccess.remove_absolute(Career.PATH); DirAccess.remove_absolute(Career.PATH + ".bak"); Career.wake(); var j := Jobs.find("ana"); main.enter(Career.play(j)); if not await until(func(): return main.mode == "design" and not main.busy, "the client's home opens", 300): return

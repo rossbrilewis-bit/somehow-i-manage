@@ -1,6 +1,6 @@
 class_name Air extends Node
 ## What can be heard: birds, wind, the lake and crickets by the hour, softer through closed windows; footsteps, taps, and things being put down.
-const LOOPS := ["birds", "song", "wind", "water", "crickets"]
+const LOOPS := ["birds", "song", "wind", "water", "crickets", "rain"]
 const HOUR := { # how loud each is, 0 to 1
 	"morning": {"birds": 0.7, "song": 0.9, "wind": 0.35, "water": 0.5}, "day": {"birds": 0.5, "song": 0.35, "wind": 0.55, "water": 0.55},
 	"evening": {"birds": 0.35, "song": 0.12, "wind": 0.45, "water": 0.6, "crickets": 0.12}, "night": {"wind": 0.4, "water": 0.65, "crickets": 0.5}}
@@ -28,7 +28,8 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.1); var there: bool = main.mode in ["design", "walk", "photo"]; open = lerpf(open, outside() if there else 0.0, 1.0 - exp(-dt * 3.0)); low.cutoff_hz = lerpf(1500.0, 16000.0, open * open)
 	var hour: Dictionary = HOUR.get(main.stage.world.tod, {}); var all := (lerpf(0.34, 0.9, open) if there else 0.0) if on() else 0.0
 	for k in LOOPS:
-		var want: float = float(hour.get(k, 0.0)) * all; now[k] = move_toward(now[k], want, dt * (0.5 if on() else 4.0)); var p: AudioStreamPlayer = loops[k]
+		var wet: bool = main.stage.world.sky in ["rain", "snow"]; var want: float = float(hour.get(k, 0.0)) * all * (0.15 if wet and k in ["birds", "song", "crickets"] else 1.0); if k == "rain": want = 0.9 * all if main.stage.world.sky == "rain" else 0.0
+		now[k] = move_toward(now[k], want, dt * (0.5 if on() else 4.0)); var p: AudioStreamPlayer = loops[k]
 		if now[k] <= 0.001: p.stop()
 		else:
 			p.volume_db = linear_to_db(now[k])

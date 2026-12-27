@@ -53,7 +53,7 @@ func _solid() -> void: # what somebody walking in the garden cannot go through
 func feel() -> void:
 	for n in nodes:
 		if not n.has_meta("raw") or not n.get_meta("green"): continue
-		var k: float = stage.LAMP[stage.house.time]; if k < 0.02: n.set_instance_shader_parameter("low_l", Vector3.ZERO); n.set_instance_shader_parameter("top_l", Vector3.ZERO); continue
+		var k: float = stage.lamp(); if k < 0.02: n.set_instance_shader_parameter("low_l", Vector3.ZERO); n.set_instance_shader_parameter("top_l", Vector3.ZERO); continue
 		var b: AABB = n.mesh.get_aabb(); var c := b.get_center(); for q in [["low_l", 0.2], ["top_l", 0.85]]: var p: PackedFloat32Array = stage.rig.g.probe(transform * Vector3(c.x, b.end.y * q[1], c.z), 0.0, k, 48); n.set_instance_shader_parameter(q[0], Vector3(p[0], p[1], p[2]))
 
 ## Where it stands and how it is turned. Pictures can also lean on their wall: they turn round their own middle.

@@ -227,6 +227,12 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Do not answer every request for something big.** In House Proud's duel each phone says which pictures it has, and the other sends the rest. A pretend player that said "none" after every picture got 312,414 of them in two minutes, and the game hung. The same thing is now sent once in 15 seconds at most (`_once` in `house-proud/src/duel.gd`). A very slow page in the emulator was the only sign, and more patience in the test hid it.
 
+**Waiting for "a picture was drawn" can wait for good.** House Proud only draws when something changed, so `await RenderingServer.frame_post_draw` hung when a duel home was handed in, on the emulator only. Change something (`wake`) straight before waiting.
+
+**A stutter can throw a list much too far.** The emulator test slid for a tab, went past it to the end and never looked back. Let such a search go both ways (`along` in `house-proud/test/android.mjs`).
+
+**Let the old place go before loading the next.** House Proud keeps every picture it has loaded, and each landscape is some 200 MB. `Cat.forget` empties it, and `places` in `test/play.gd` checks.
+
 **The WiFi code needs no Java in Godot.** `house-proud/src/link.gd` is the whole of it: finding, codes, rejoining. Closing a line right after the last word can throw that word away, so close it a few seconds later.
 
 **One brightness for a whole house makes rooms black.** House Proud set its brightness by the view, and the garage has 1/27 of the light of a sunny bedroom. So every dim room was black when you walked in, until the camera caught up. Now each room is given extra light before anything is drawn (`even` in `house-proud/src/stage.gd`), more in its dim corners than its bright ones, and `doorways` in `test/play.gd` walks through every door with the brightness frozen.

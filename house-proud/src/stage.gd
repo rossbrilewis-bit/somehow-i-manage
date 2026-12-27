@@ -5,6 +5,8 @@ var rig := Rig.new(); var world := World.new(); var shell := Shell.new(); var pi
 ## How much a lamp counts at each hour: daylight is far stronger than any bulb.
 const LAMP := {"morning": 0.55, "day": 0.35, "evening": 1.0, "night": 1.0}
 
+func lamp() -> float: var k: float = LAMP[house.time]; var w: Dictionary = World.WET.get(house.get("sky", ""), {}); return minf(1.0, k + float(w.get("dim", 0.0))) if w else k
+var world_sky := ""
 func _ready() -> void:
 	add_child(rig); add_child(world); add_child(shell); shell.rig = rig; shell.world = world; we.environment = world.env; add_child(we); mir_env = world.env.duplicate(); mir_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; mir_env.glow_enabled = false; mir_env.adjustment_enabled = false; rig.settled.connect(_settled); rig.meter = even; rig.lift_at = lift_at
 
@@ -80,7 +82,7 @@ func sync(h: Dictionary) -> void:
 	shell.h = h; if shell.dig_again(): rig.first = false
 	shell.spare_plants(pieces); world.light_yard()
 	if shell.moved: shell.moved = false; time(h.time)
-	elif world.tod != h.time and pending != h.time: time(h.time, false)
+	elif world.tod + world.sky != h.time + h.get("sky", "") and pending + world_sky != h.time + h.get("sky", ""): time(h.time, false)
 	else: relight()
 func _add(i: Dictionary) -> Piece: var p := Piece.new(); shell.add_child(p); p.make(self, i); pieces[i.id] = p; return p
 
@@ -92,14 +94,17 @@ func _round(a: PackedFloat32Array) -> PackedFloat32Array: # the panorama as it l
 	var o := PackedFloat32Array(); for y in 128: var r := y * 768; o.append_array(a.slice(r + by, r + 768)); o.append_array(a.slice(r, r + by))
 	return o
 func time(t: String, now := true) -> void:
-	house.time = t; pending = "" if now else t
-	if now: world.at(t)
+	house.time = t; pending = "" if now else t; world_sky = house.get("sky", "")
+	var w: String = house.get("sky", ""); world.shelter(shell.shape)
+	if now: world.at(t, w)
 	var e := "res://assets/land/%s_env_%s.hdr" % [house.location, t]
+	if envs.size() > 8: envs.clear()
+	if w: e += w; if not envs.has(e): envs[e] = World.pano(house.location, t, w).get_data().to_float32_array()
 	if not envs.has(e) and ResourceLoader.exists(e): var im: Image = load(e).get_image(); im.decompress(); im.clear_mipmaps(); im.resize(256, 128, Image.INTERPOLATE_BILINEAR); im.convert(Image.FORMAT_RGBF); envs[e] = im.get_data().to_float32_array()
 	if envs.has(e): rig.g.set_env(_round(envs[e]), 256, 128, 1.0)
-	else: rig.g.set_env(PackedFloat32Array([1, 1, 1]), 1, 1, World.TOD[t].sky)
-	var d: Dictionary = World.TOD[t]; rig.g.set_sun(world.sun_dir(t), d.c, float(d.sun) * PI, 0.0047); rig.lamp = LAMP[t]; lamps(); rig.first = true; rig.ask(false)
-	if now: RenderingServer.global_shader_parameter_set("lamp_glow", LAMP[t]); snap = true
+	else: rig.g.set_env(PackedFloat32Array([1, 1, 1]), 1, 1, World.now(t, w).sky)
+	var d := World.now(t, w); rig.g.set_sun(world.sun_dir(t), d.c, float(d.sun) * PI, 0.0047); rig.lamp = lamp(); lamps(); rig.first = true; rig.ask(false)
+	if now: RenderingServer.global_shader_parameter_set("lamp_glow", lamp()); snap = true
 func lamps() -> void:
 	var a := PackedFloat32Array()
 	for p in pieces.values(): a.append_array(p.lamps())
@@ -146,7 +151,7 @@ func relight(warm := true, soon := 0.12) -> void: lamps(); rig.ask(warm, soon)
 
 func _settled() -> void:
 	check = 0.0; probe_at = 0.25
-	if pending: turning.emit(); world.at(pending); RenderingServer.global_shader_parameter_set("lamp_glow", LAMP[pending]); pending = ""; snap = true
+	if pending: turning.emit(); world.at(pending, house.get("sky", "")); RenderingServer.global_shader_parameter_set("lamp_glow", lamp()); pending = ""; snap = true
 	if rig.last_pass == 1 and snap: ready_to_see.emit()
 ## From outside looking in, judge the light from where the camera is pointing, inside the room
 var look_at := Vector3(0, 1.2, 0)
@@ -155,11 +160,11 @@ func eye_for() -> Transform3D: return Transform3D(cam.global_basis, look_at + ca
 func _expose(dt: float) -> void:
 	check -= dt
 	if check <= 0 and cam and not pending and not rig.raw() and (rig.last_pass > 0 or not rig.working()): # never while new walls are still dark: the room would flash white
-		check = 0.25; var s := get_viewport().get_visible_rect().size; var eye := eye_for(); var e := seen(eye, s.x / s.y); var d: Dictionary = World.TOD[house.time]
+		check = 0.25; var s := get_viewport().get_visible_rect().size; var eye := eye_for(); var e := seen(eye, s.x / s.y); var d := World.now(house.time, house.get("sky", ""))
 		if e > 0: lens_want = 0.43 / pow(e, 0.94) * bright * float({"evening": 0.80, "night": 0.78}.get(house.time, 1.0)); lens_want = minf(lens_want, 60.0 / d.sky); bal_want = clampf(pow(0.30 / (lens_want * maxf(0.02, d.sky)), 0.72), 0.045, 1.0)
 		var t := rig.g.view_tint(eye, deg_to_rad(cam.fov), s.x / s.y, rig.day, rig.lamp, 160); var w: float = {"morning": 0.62, "day": 0.82, "evening": 0.42, "night": 0.55}[house.time]; wb_want = Vector3(pow(t.r, -w), pow(t.g, -w), pow(maxf(t.b, 0.05), -w)); wb_want /= wb_want.dot(Vector3(0.2126, 0.7152, 0.0722))
 		if e <= 0 and not room_at(eye.origin): lens_want = 0.25 / d.sky * bright; bal_want = 1.0 # out of doors. Indoors, no answer means: as it was
-		if e > 0 and house.time != "night" and not peeking and not room_at(eye.origin): var o: float = 0.25 / d.sky * bright; var q: Array = {"morning": [1.2, 3.4, 0.70], "evening": [1.8, 5.5, 1.0]}.get(house.time, [1.0, 2.4, 0.47]); lens_want = clampf(lens_want, o * q[0], o * q[1]); bal_want = clampf(q[2] / (lens_want * d.sky), 0.045, 1.0) # in the open it goes by the sky, not by the one dark doorway in view
+		if e > 0 and house.time != "night" and not peeking and not room_at(eye.origin): var o: float = 0.25 / d.sky * bright * (1.45 if house.get("sky", "") else 1.0); var q: Array = {"morning": [1.2, 3.4, 0.70], "evening": [1.8, 5.5, 1.0]}.get(house.time, [1.0, 2.4, 0.47]); lens_want = clampf(lens_want, o * q[0], o * q[1]); bal_want = clampf(q[2] / (lens_want * d.sky), 0.045, 1.0) # in the open it goes by the sky, not by the one dark doorway in view
 	var k := 1.0 if snap else 1.0 - exp(-dt * (9.0 if lens_want > lens else 4.0)); var a := lerpf(log(lens), log(lens_want), k); var b := lerpf(log(bal), log(bal_want), k)
 	if absf(exp(a) / lens - 1.0) > 0.002 or absf(exp(b) / bal - 1.0) > 0.002 or snap: lens = exp(a); bal = exp(b); world.wb = world.wb.lerp(wb_want, k); world.expose(lens, bal); for p in shell.probes: p.intensity = clampf(lens / probe_lens, 0.05, 20.0)
 	if rig.last_pass > 0: snap = false

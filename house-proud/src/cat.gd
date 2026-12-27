@@ -48,9 +48,12 @@ func _process(_dt: float) -> void: # hands a few finished pictures to the graphi
 	while _jobs and Time.get_ticks_usec() - t < 6000:
 		_lock.lock(); var d: Array = _done.pop_front() if _done else []; _lock.unlock()
 		if d.is_empty(): return
-		WorkerThreadPool.wait_for_task_completion(_jobs[d[0]]); _jobs.erase(d[0]); (_pics[d[0]] as ImageTexture).set_image(d[1])
+		WorkerThreadPool.wait_for_task_completion(_jobs[d[0]]); _jobs.erase(d[0]); if _pics.has(d[0]): (_pics[d[0]] as ImageTexture).set_image(d[1])
 
 ## The shape of a piece of furniture: {head, surf: [arrays], mesh: [ArrayMesh]}
+func forget(land: String) -> void: # another place is on its way: the pictures of the old one, some 200 MB, are let go
+	for k in _pics.keys(): if k.begins_with("res://assets/land/%s_" % land): _pics.erase(k)
+	for k in _models.keys(): if k.begins_with(land + "_"): _models.erase(k)
 func model(key: String, folder := "items") -> Dictionary:
 	if _models.has(key): return _models[key]
 	var b := FileAccess.get_file_as_bytes("res://assets/%s/%s.hpm" % [folder, key]); var n := b.decode_u32(4); var head: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8()); var s := Glow.new().read_model(b, head.surf, 8 + n); var out := {"head": head, "surf": s, "mesh": []}

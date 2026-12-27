@@ -50,7 +50,7 @@ class Board extends Control:
 	func _draw() -> void:
 		var s := size_(); k = minf((size.x - 150.0) / s[1], (size.y - 62.0) / s[2]); o = Vector2(size.x * 0.5, size.y * 0.5); var h: Dictionary = sec.main.house; var f: Font = UI.bold; var r := Rect2(at(Vector2(-s[1], -s[2]) * 0.5), Vector2(s[1], s[2]) * k)
 		draw_rect(r, Color("#dfe6cf")); draw_rect(Rect2(r.position + Vector2.ONE * Section.SIDE * k, Vector2(s[1] - Section.SIDE * 2, s[2] - Section.SIDE - Section.STREET) * k), Color("#9aa889"), false, 1.0); draw_rect(r, UI.INK, false, 2.0)
-		draw_rect(Rect2(0, r.end.y + 5, size.x, 24), Color("#c9c7c1")); _word("Street", Vector2(size.x * 0.5, r.end.y + 22), 13, UI.INK); _word("View over the lake", Vector2(size.x * 0.5, r.position.y - 10), 13, UI.GREEN)
+		draw_rect(Rect2(0, r.end.y + 5, size.x, 24), Color("#c9c7c1")); _word("Street", Vector2(size.x * 0.5, r.end.y + 22), 13, UI.INK); _word("View: " + Places.about(sec.main.house.location)[3], Vector2(size.x * 0.5, r.position.y - 10), 13, UI.GREEN)
 		var t := deg_to_rad(float(now.get("turn", 0.0))); var off := Vector2(now.x, now.z); var st: Dictionary = h.storeys[0]
 		for d in st.openings:
 			if d.type != "door" or House.sides(st, House.wall(st, d.wall)).size() != 1 or d.get("model", "") == "gap": continue

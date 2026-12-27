@@ -32,8 +32,9 @@ void fragment() {
 	float l = dot(a, vec3(0.3, 0.6, 0.1)); a = mix(vec3(l), a, 1.12) * 1.05;
 	a += vec3(0.030, 0.040, 0.022) * (1.0 - smoothstep(0.0, 0.09, l)); /* woods in the photograph are nearly black */
 	float s = no(wp.xz * 0.004) * 0.5 + no(wp.xz * 0.013) * 0.3 + no(wp.xz * 0.05) * 0.2; float sn = smoothstep(-0.5, 0.5, (wp.y - snow_line + (s - 0.5) * 520.0) / snow_soft); sn *= smoothstep(0.42, 0.72, n.y + (s - 0.5) * 0.25); sn *= 1.0 - smoothstep(0.55, 0.95, l * 0.0);
+	if (snowed > 0.0) sn = max(sn, snowed * smoothstep(0.50, 0.78, n.y + (s - 0.5) * 0.3) * (0.62 + 0.38 * smoothstep(0.03, 0.12, l)));
 	a = mix(a, vec3(0.86, 0.89, 0.94), sn);
-	if (near_k > 0.0) {
+	if (near_k > 0.0) { float z = 1.0 - smoothstep(60.0, 320.0, d), gr = smoothstep(0.0, 0.03, a.g - a.r); if (z > 0.0) a *= mix(1.0, (0.55 + 0.9 * no(wp.xz * 0.55 + wp.y * 0.5)) * (0.72 + 0.56 * no(wp.xz * 2.1 + wp.y * 1.7)), z * mix(0.35, 0.9, gr)); /* bushes and stones finer than the photograph */
 		float r = grass_r(wp.xz), k = near_k * (1.0 - smoothstep(26.0, 46.0, r));
 		if (k > 0.001) { a = mix(a, grass(wp.xz, r, d), k); lit = mix(lit, dot(vec4(1.0), tod), k); n = normalize(mix(n, vec3(0.0, 1.0, 0.0), k * 0.4)); }
 		vec2 e = max(abs(wp.xz - pad.xy) - pad.zw, vec2(0.0)); n = normalize(mix(vec3(0.0, 1.0, 0.0), n, smoothstep(0.5, 18.0, length(e)))); /* made level here, so the slopes of the real hillside no longer count */

@@ -25,6 +25,7 @@ instance uniform float picked = 0.0;
 instance uniform float outside = 0.0;
 instance uniform float under = -1000.0; // how high the water stands that this lies in
 global uniform float clock;
+global uniform float snowed;
 varying vec3 wn0; varying vec3 wp0;
 // Light that ripples over the floor of a pool
 float ripples(vec2 p, float t) { vec2 i = p; float c = 1.0; for (int n = 0; n < 3; n++) { float a = t * (1.0 - 0.35 * float(n)); i = p + vec2(cos(a - i.x) + sin(a + i.y), sin(a - i.y) + cos(a + i.x)); c += 1.0 / length(vec2(p.x / (sin(i.x + a) * 200.0), p.y / (cos(i.y + a) * 200.0)) + 1e-4) * 0.0; c += abs(sin(i.x * 0.9) * cos(i.y * 0.9)); } return pow(clamp(1.35 - c * 0.42, 0.0, 1.0), 3.0); }
@@ -52,6 +53,7 @@ void fragment() {
 	nm.x += rib; mat2 back = mat2(vec2(ct, st), vec2(-st, ct)); nm.xy = back * nm.xy; nm.z = sqrt(max(0.05, 1.0 - min(0.95, dot(nm.xy, nm.xy))));
 	vec3 n = normalize(TANGENT * nm.x + BINORMAL * nm.y + normalize(NORMAL) * nm.z); NORMAL = n; ro = bake_soft(ro, n); mat3 iv = mat3(INV_VIEW_MATRIX); vec3 wn = iv * n, V = iv * VIEW;
 	if (wp0.y < under) { float dp = under - wp0.y; float way = dp * (1.0 + 1.0 / max(0.35, V.y)); al *= exp(-way * vec3(0.55, 0.075, 0.045)) * (0.92 + 1.1 * ripples(wp0.xz * 3.1 + wp0.y, clock * 0.8) * smoothstep(0.0, 0.25, dp)); al += vec3(0.0, 0.012, 0.018) * min(way, 3.0); ro = 0.6; }
+	if (snowed > 0.0 && outside > 0.5) { float k = smoothstep(0.55, 0.85, normalize(wn0).y) * smoothstep(0.15, 0.4, h1(floor(wp0.xz * 9.0)) * 0.15 + 0.5 * (sin(wp0.x * 2.1 + sin(wp0.z * 1.7)) * 0.5 + 0.5) + 0.3); al = mix(al, vec3(0.80, 0.84, 0.90), k); ro = mix(ro, 0.85, k); }
 	float ob = mix(1.0, bal, outside); ALBEDO = al * ob; ROUGHNESS = ro; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.25; SPECULAR = mix(0.5, 0.24, smoothstep(0.25, 0.6, ro)); /* the sky's blue must not lie over pale matt paint */ vec3 li = bake_light(normalize(wn0), wn); IRRADIANCE = vec4(li * expo, 1.0);
 	EMISSION = bake_shine(wn, V, ro, mix(vec3(0.04), al, metal)) * mix(1.0, 0.3, max(metal, 1.0 - smoothstep(0.12, 0.2, ro))) /* glossy things mirror the room itself */ * ao * expo * ob + vec3(0.95, 0.72, 0.35) * picked * 0.04;
 }

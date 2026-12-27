@@ -45,6 +45,8 @@ static func mend(h: Dictionary) -> Dictionary:
 	for i in h.items: if i is Dictionary and i.has("key") and i.has("pos") and i.has("id") and not seen.has(i.id) and (Cat.items.has(i.key) or Craft.INFO.has(i.key)): seen[i.id] = true; ok.append(i)
 	h.items = ok; h.v = House.V
 	if not World.TOD.has(h.time): h.time = "day"
+	if not Places.ALL.has(h.location): h.location = "queenstown"
+	if h.sky not in Places.skies(h.location): h.sky = ""
 	return h
 
 ## One file with every house in it, for a backup

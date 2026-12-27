@@ -49,7 +49,7 @@ static func pin(c: Control, x: float, y: float, dx := 0.0, dy := 0.0) -> void: #
 # ---- first screen
 func home() -> void:
 	_wipe("home"); var bg := TextureRect.new(); bg.texture = Cat.pic("res://assets/ui/home.jpg"); bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT); bg.mouse_filter = MOUSE_FILTER_IGNORE; bg.name = "Backdrop"; veil = bg; add_child(bg); move_child(bg, 0)
-	var left := UI.sheet(30, 24); left.name = "Welcome"; left.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE); left.custom_minimum_size.x = 440; page.add_child(left); var c := UI.col(6); left.add_child(c); c.add_child(UI.label("House Proud", 58, UI.INK, UI.serif)); var sub := UI.label("Fernhill, Queenstown", 19, UI.SOFT); c.add_child(sub); var gap := Control.new(); gap.size_flags_vertical = SIZE_EXPAND_FILL; gap.mouse_filter = MOUSE_FILTER_IGNORE; c.add_child(gap)
+	var left := UI.sheet(30, 24); left.name = "Welcome"; left.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE); left.custom_minimum_size.x = 440; page.add_child(left); var c := UI.col(6); left.add_child(c); c.add_child(UI.label("House Proud", 58, UI.INK, UI.serif)); var sub := UI.label("Homes all over New Zealand", 19, UI.SOFT); c.add_child(sub); var gap := Control.new(); gap.size_flags_vertical = SIZE_EXPAND_FILL; gap.mouse_filter = MOUSE_FILTER_IGNORE; c.add_child(gap)
 	var l: Array = Store.list(); var b1: Button
 	if l: b1 = UI.pill("Carry on with " + str(l[0].name).left(22), func(): main.enter(Store.load_house(l[0].id)), true, "", 60); b1.name = "CarryOn"; c.add_child(b1)
 	var b0 := UI.pill("Career", desk.board, false, "star", 60); b0.name = "Career"; var bd := UI.pill("Design Duel", duel.page.front, false, "wifi", 60); bd.name = "Duel"; for b in [b0, bd]: b.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -63,8 +63,31 @@ func home() -> void:
 func _card(h: Dictionary) -> Control:
 	var b := Button.new(); b.custom_minimum_size = Vector2(268, 232); b.focus_mode = FOCUS_NONE; b.mouse_filter = MOUSE_FILTER_PASS; UI.skin(b, UI.PAPER, 18); b.name = "House_" + str(h.id); b.pressed.connect(func(): main.enter(Store.load_house(h.id))); var v := UI.col(4); v.set_anchors_and_offsets_preset(PRESET_FULL_RECT); v.offset_left = 8; v.offset_top = 8; v.offset_right = -8; v.offset_bottom = -8; b.add_child(v); var im := TextureRect.new(); im.custom_minimum_size = Vector2(252, 158); im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; im.mouse_filter = MOUSE_FILTER_IGNORE; var f := "%s/%s.jpg" % [Store.DIR, h.id]
 	if FileAccess.file_exists(f): var i := Image.load_from_file(f); if i: im.texture = ImageTexture.create_from_image(i)
-	v.add_child(im); var r := UI.row(4); v.add_child(r); var t := UI.col(0); t.size_flags_horizontal = SIZE_EXPAND_FILL; r.add_child(t); var n := UI.label(h.name, 18, UI.INK, UI.bold); n.clip_text = true; t.add_child(n); t.add_child(UI.label("%d pieces" % int(h.items), 15, UI.SOFT)); var m := UI.round("pencil", "Name or delete", func(): ask_house(h), 46); m.mouse_filter = MOUSE_FILTER_PASS; UI.skin(m, UI.MIST, 23); r.add_child(m); return b
+	v.add_child(im); var r := UI.row(4); v.add_child(r); var t := UI.col(0); t.size_flags_horizontal = SIZE_EXPAND_FILL; r.add_child(t); var n := UI.label(h.name, 18, UI.INK, UI.bold); n.clip_text = true; t.add_child(n); var pl := UI.label("%s, %d pieces" % [Places.about(h.location)[0], int(h.items)], 15, UI.SOFT); pl.clip_text = true; t.add_child(pl); var m := UI.round("pencil", "Name or delete", func(): ask_house(h), 46); m.mouse_filter = MOUSE_FILTER_PASS; UI.skin(m, UI.MIST, 23); r.add_child(m); return b
 
+# ---- the place and the weather
+var where := "queenstown" ## where the next new house will stand
+func place_pill(now: String, done: Callable) -> Button: var b := UI.pill(Places.name(now), func(): ask_place(now, done), false, "map-pin", 48); b.name = "Where"; return b
+func ask_place(now: String, done: Callable) -> void:
+	var c := _ask("Where shall it stand?", 968); var s := UI.scroll(); s.custom_minimum_size.y = minf(400.0, size.y - 190.0); s.name = "PlaceList"; c.add_child(s); var g := GridContainer.new(); g.columns = 3; g.mouse_filter = MOUSE_FILTER_PASS; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); s.add_child(g)
+	for k in Places.ALL:
+		var a: Array = Places.ALL[k]; var b := Button.new(); b.name = "Place_" + k; b.custom_minimum_size = Vector2(298, 214); b.focus_mode = FOCUS_NONE; b.mouse_filter = MOUSE_FILTER_PASS; UI.skin(b, UI.MIST if k == now else Color("#f1f0ec"), 16, UI.INK, 0, UI.GREEN if k == now else Color(0, 0, 0, 0)); b.pressed.connect(func(): close_ask(); done.call(k)); g.add_child(b)
+		var v := UI.col(1); v.set_anchors_and_offsets_preset(PRESET_FULL_RECT); v.offset_left = 7; v.offset_top = 7; v.offset_right = -7; v.offset_bottom = -5; b.add_child(v); var im := TextureRect.new(); im.texture = Cat.pic("res://assets/ui/place_%s.jpg" % k); im.custom_minimum_size = Vector2(284, 116); im.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; im.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; im.mouse_filter = MOUSE_FILTER_IGNORE; v.add_child(im)
+		v.add_child(UI.label("%s, %s" % [a[0], a[1]] if (a[0] + a[1]).length() < 27 else a[0], 17, UI.INK, UI.bold)); var l := UI.label(a[2], 14, UI.SOFT); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(l)
+var skies_: PanelContainer; var b_sky: Button
+func _skies() -> void: # the weather, under its button
+	if skies_ and is_instance_valid(skies_): close_skies(); return
+	close_pop(); close_cams(); close_rooms(); if tab >= 0: open_tab(-1)
+	skies_ = UI.sheet(10, 22); skies_.name = "Weather"; pin(skies_, 0.5, 0, 0, 72); page.add_child(skies_); var c := UI.col(8); skies_.add_child(c); var r := UI.row(6); c.add_child(r); var h: Dictionary = main.house
+	for k in Places.skies(h.location): var b := UI.pill(Places.SKIES[k][0], func(): _weather(k), h.get("sky", "") == k, Places.SKIES[k][1], 46); b.name = "Sky_" + (k if k else "clear"); r.add_child(b)
+	if not h.has("brief") and not h.has("duel") and not h.has("visit"): var p := UI.pill("Another place: now " + Places.about(h.location)[0], func(): close_skies(); ask_place(h.location, main.move_to), false, "map-pin", 46); p.name = "MoveHouse"; c.add_child(p)
+func _weather(k: String) -> void:
+	if main.house.get("sky", "") != k: _busy(true); main.edit(func(): main.house.sky = k)
+	close_skies(); _hours()
+func close_skies() -> bool:
+	var had := skies_ != null and is_instance_valid(skies_)
+	if had: page.remove_child(skies_); skies_.queue_free()
+	skies_ = null; return had
 # ---- small windows
 func _ask(title: String, wide := 520) -> VBoxContainer:
 	close_ask(); var d := ColorRect.new(); d.color = Color(0.05, 0.08, 0.07, 0.45); d.set_anchors_and_offsets_preset(PRESET_FULL_RECT); d.name = "Ask"; over.add_child(d); d.gui_input.connect(func(e): if e is InputEventMouseButton and not e.pressed: close_ask()); var p := UI.sheet(24, 22); p.custom_minimum_size.x = wide; pin(p, 0.5, 0.42); d.add_child(p); var c := UI.col(12); p.add_child(c); c.add_child(UI.label(title, 28, UI.INK, UI.serif)); return c
@@ -72,11 +95,11 @@ func close_ask() -> bool:
 	var had := over.get_child_count() > 0; UI.clear(over); return had
 func _say(c: Control, s: String) -> Label: var l := UI.label(s, 17, UI.SOFT); l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; c.add_child(l); return l
 func ask_new() -> void:
-	var k := room_kind == "kitchen"; var w := room_kind == "whole"; var c := _ask("A new home", 660); _say(c, "Start with it furnished and change it, or with it empty. The house stands at Fernhill, above Lake Wakatipu."); var rk := UI.row(); c.add_child(rk)
+	var k := room_kind == "kitchen"; var w := room_kind == "whole"; var c := _ask("A new home", 660); _say(c, "Start with it furnished and change it, or with it empty. %s" % Places.about(where)[2]); var rk := UI.row(); c.add_child(rk)
 	for q in [["living", "Living room"], ["kitchen", "Kitchen and dining"], ["whole", "Whole house"]]: rk.add_child(UI.pill(q[1], func(): room_kind = q[0]; ask_new(), room_kind == q[0]))
-	var e := LineEdit.new(); e.text = "Lakeside House" if w else "Fernhill Kitchen" if k else "Fernhill House"; e.max_length = 32; e.name = "NameBox"; e.select_all_on_focus = true; c.add_child(e); var r := UI.row(); c.add_child(r)
+	var e := LineEdit.new(); e.text = ("Lakeside House" if where == "queenstown" else Places.about(where)[0] + " House") if w else Places.about(where)[0] + (" Kitchen" if k else " House"); e.max_length = 32; e.name = "NameBox"; e.select_all_on_focus = true; c.add_child(e); c.add_child(place_pill(where, func(p): where = p; ask_new())); var r := UI.row(); c.add_child(r)
 	r.add_child(UI.pill("Furnished", func(): _make(Demo.whole() if w else Demo.kitchen() if k else Demo.room(), e.text), true)); r.add_child(UI.pill("Empty", func(): _make(House.whole() if w else House.kitchen() if k else House.starter(), e.text)))
-func _make(h: Dictionary, n: String) -> void: h.name = n.strip_edges() if n.strip_edges() else "My house"; close_ask(); main.enter(h)
+func _make(h: Dictionary, n: String) -> void: h.location = where; h.name = n.strip_edges() if n.strip_edges() else "My house"; close_ask(); main.enter(h)
 func ask_house(h: Dictionary) -> void:
 	var c := _ask(h.name); var e := LineEdit.new(); e.text = h.name; e.max_length = 32; c.add_child(e); var r := UI.row(); c.add_child(r); r.add_child(UI.pill("Save name", func(): var x: Dictionary = Store.load_house(h.id); x.name = e.text.strip_edges() if e.text.strip_edges() else h.name; Store.save(x); close_ask(); home(), true)); var d := UI.pill("Delete house", func(): ask_delete(h)); r.add_child(d)
 func ask_delete(h: Dictionary) -> void:
@@ -127,6 +150,8 @@ func design() -> void:
 	_wipe("design"); cams = null; plan_ = null; b_rooms = null; var l := UI.row(10); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("chevron-left", "My houses", main.leave)); b_undo = UI.round("undo-2", "Undo", main.undo); l.add_child(b_undo); b_redo = UI.round("redo-2", "Redo", main.redo); l.add_child(b_redo)
 	var m := UI.sheet(5, 34); pin(m, 0.5, 0); page.add_child(m); m.name = "Hours"; var hr := UI.row(2); m.add_child(hr)
 	for t in World.ORDER: var b := UI.round(HOURS[t], t.capitalize(), func(): _busy(true); main.time(t); _hours(), 50); hr.add_child(b); hours[t] = b
+	b_sky = null
+	if not main.house.has("duel"): b_sky = UI.round(Places.SKIES[main.house.get("sky", "")][1] if main.house.get("sky", "") else "cloud", "Weather", _skies, 50); hr.add_child(b_sky)
 	busy_l = UI.sheet(10, 16); busy_l.name = "Busy"; busy_l.mouse_filter = MOUSE_FILTER_IGNORE; busy_l.add_child(UI.label("Changing the light", 15, UI.SOFT)); pin(busy_l, 0.5, 0, 0, 72); busy_l.visible = false; page.add_child(busy_l)
 	var r := UI.row(10); pin(r, 1, 0); page.add_child(r); r.name = "TopRight"; b_reset = UI.pill("Reset view", main.reset_view, false, "refresh-cw", 58); UI.skin(b_reset, UI.PAPER, 29, UI.INK, 6); for q in ["normal", "hover", "pressed"]: var x: StyleBoxFlat = b_reset.get_theme_stylebox(q); x.content_margin_left = 18; x.content_margin_right = 20
 	r.add_child(b_reset); b_reset.visible = false; if main.stage.shell.shape.size() > 1: b_rooms = UI.round("map", "Rooms", _rooms); r.add_child(b_rooms)
@@ -208,7 +233,7 @@ func measure(s: String, at: Vector2) -> void:
 	if not meas or not is_instance_valid(meas): meas = PanelContainer.new(); meas.add_theme_stylebox_override("panel", UI.box(UI.INK, 20, 12)); meas.mouse_filter = MOUSE_FILTER_IGNORE; meas.add_child(UI.label("", 20, Color.WHITE, UI.bold)); meas.name = "Measure"; add_child(meas)
 	(meas.get_child(0) as Label).text = s; meas.reset_size(); var v := get_viewport().get_visible_rect().size; meas.position = Vector2(clampf(at.x - meas.size.x * 0.5, 20, v.x - meas.size.x - 20), clampf(at.y - 150, 16, v.y - 70))
 func _busy(on: bool) -> void: if busy_l and is_instance_valid(busy_l): busy_l.visible = on
-func _hours() -> void: for t in hours: UI.lit(hours[t], main.house.time == t); var s: StyleBoxFlat = hours[t].get_theme_stylebox("normal"); s.shadow_size = 0
+func _hours() -> void: for t in hours: UI.lit(hours[t], main.house.time == t); var s: StyleBoxFlat = hours[t].get_theme_stylebox("normal"); s.shadow_size = 0; if b_sky and is_instance_valid(b_sky) and t == "day": UI.lit(b_sky, main.house.get("sky", "") != "")
 func quiet(on: bool) -> void: page.modulate.a = 0.25 if on else 1.0 # while a piece is being dragged
 func refresh() -> void:
 	if which == "section" and section.board and section.board.held == "": section.show.call_deferred(); return
@@ -757,6 +782,7 @@ func photo() -> void:
 	_wipe("photo"); var l := UI.row(); pin(l, 0, 0); page.add_child(l); l.add_child(UI.round("x", "Close", main.back)); var b := UI.round("camera", "Take the photo", main.shoot, 84, true); pin(b, 1, 0.5); page.add_child(b); var z := UI.sheet(8, 30); pin(z, 0.5, 1); page.add_child(z); var c := UI.row(10); z.add_child(c); var ic := TextureRect.new(); ic.texture = UI.icon("search", 24); ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED; ic.custom_minimum_size.x = 40; c.add_child(ic); var h := HSlider.new(); h.name = "Zoom"; h.min_value = -85; h.max_value = -28; h.step = 0.5; h.value = -main.fov; h.custom_minimum_size = Vector2(320, 46); h.value_changed.connect(func(v): main.fov = -v); c.add_child(h)
 func close_top() -> bool: # Back closes the topmost thing first
 	if close_ask(): return true
+	if close_skies(): return true
 	if close_pop(): return true
 	if close_cams(): return true
 	if close_rooms(): return true

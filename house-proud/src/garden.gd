@@ -75,12 +75,15 @@ func cabbage(tall: float) -> ArrayMesh: # ti kouka
 			if h < -0.4: c = Color(0.40, 0.31, 0.19)
 			s.leaf(e, d, _r(0.55, 0.85), 0.042, 0.7, 4, c, c.lightened(0.1), 0.25 if h < 0.2 else 0.45, 0.35)
 	return s.mesh()
+var like := "beech" ## which trees grow wild here: beech, pohutukawa, kanuka or willow
+const LIKE := {"beech": [Color(0.12, 0.17, 0.06), Color(0.24, 0.29, 0.10), 1.25, 0.7, 7.5], "pohutukawa": [Color(0.075, 0.115, 0.05), Color(0.17, 0.20, 0.09), 1.75, 0.62, 6.2], "kanuka": [Color(0.13, 0.14, 0.055), Color(0.26, 0.26, 0.11), 1.0, 0.8, 5.2], "willow": [Color(0.16, 0.21, 0.07), Color(0.33, 0.37, 0.14), 1.35, 0.95, 8.0]}
 func beech(tall: float) -> ArrayMesh:
 	var s := Strips.new(); s.tube(Vector3.DOWN * 0.5, Vector3(0.1, tall * 0.8, 0), 0.02 * tall, 0.006 * tall, Color(0.15, 0.13, 0.12), 0.7); var blobs := []
 	for i in 13: var h := _r(0.24, 0.92); var g := i * 2.4; var out := tall * 0.27 * sqrt(maxf(0.05, 1.0 - pow(absf(h - 0.45) / 0.56, 2.0))); var e := Vector3(cos(g) * out * _r(0.5, 1.0), tall * h, sin(g) * out * _r(0.5, 1.0)); blobs.append([e, tall * _r(0.11, 0.17)]); s.tube(Vector3(0.05, tall * h * 0.8, 0), e, 0.006 * tall, 0.002 * tall, Color(0.15, 0.13, 0.12), 0.5)
 	for q in blobs:
 		for i in 46:
-			var d := Vector3(rng.randfn(), rng.randfn() * 0.62, rng.randfn()).normalized() * pow(rng.randf(), 0.4); var p: Vector3 = q[0] + d * q[1] * Vector3(1.25, 0.7, 1.25); var soft := (d + (p - Vector3(0, tall * 0.5, 0)).normalized() * 0.8 + Vector3.UP * 0.35).normalized(); var c := Color(0.12, 0.17, 0.06).lerp(Color(0.24, 0.29, 0.10), rng.randf()); c.a = clampf(0.30 + 0.5 * d.length() * (0.6 + 0.4 * d.y) + 0.25 * d.y, 0.15, 1.0); s.card(p, Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), tall * _r(0.028, 0.05), soft, c, _r(0, TAU))
+			var d := Vector3(rng.randfn(), rng.randfn() * 0.62, rng.randfn()).normalized() * pow(rng.randf(), 0.4); var p: Vector3 = q[0] + d * q[1] * Vector3(LIKE[like][2], LIKE[like][3], LIKE[like][2]); var soft := (d + (p - Vector3(0, tall * 0.5, 0)).normalized() * 0.8 + Vector3.UP * 0.35).normalized(); var c := (LIKE[like][0] as Color).lerp(LIKE[like][1], rng.randf()); if like == "pohutukawa" and d.y > 0.15 and rng.randf() < 0.16: c = Color(0.125, 0.018, 0.022) # in flower on the sunny top
+			c.a = clampf(0.30 + 0.5 * d.length() * (0.6 + 0.4 * d.y) + 0.25 * d.y, 0.15, 1.0); s.card(p, Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), tall * _r(0.028, 0.05), soft, c, _r(0, TAU))
 	return s.mesh()
 
 static var twig: Texture2D
@@ -116,10 +119,17 @@ func many(m: Mesh, spots: Array, wind: float, shine: float) -> void: # spots: [x
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; _sow(mm, spots)
 	grown.append([mm, spots]); var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.layers = 2; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/strap.gdshader"); q.set_shader_parameter("sway", wind); q.set_shader_parameter("shine", shine); q.set_shader_parameter("twig", _twig()); n.material_override = q; mats.append(q); add_child(n)
 
+var wood: MultiMeshInstance3D
+func grove(near: Array, turn_: Node3D) -> void: # trees that really stand close by, as the survey saw them
+	if near.is_empty(): return
+	rng.seed = 23; var tall: float = LIKE[like][4]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = beech(tall); mm.instance_count = near.size(); wood = MultiMeshInstance3D.new(); wood.multimesh = mm; wood.layers = 2; wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in near.size(): var t: PackedFloat32Array = near[i]; var k := clampf(t[3] / tall, 0.35, 2.2); mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _r(0, TAU)).scaled(Vector3(k, k * _r(0.9, 1.1), k)), Vector3(t[0], t[1] - 0.25, t[2]))); mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0, 0))
+	var q := ShaderMaterial.new(); q.shader = load("res://src/fx/strap.gdshader"); q.set_shader_parameter("sway", 0.012); q.set_shader_parameter("shine", 0.1); q.set_shader_parameter("twig", _twig()); wood.material_override = q; turn_.add_child(wood)
 ## lo, hi: the house on the plan; deck: how far the deck reaches past it, in front and on the left
 func plant(lo: Vector2, hi: Vector2, deck: float) -> void:
 	for c in get_children(): remove_child(c); c.queue_free()
-	mats.clear(); grown.clear(); cut = []; rng.seed = 11; var x0 := lo.x - deck; var z0 := lo.y - deck - 0.2; var a := []
+	mats.clear(); grown.clear(); if wood: mats.append(wood.material_override)
+	cut = []; rng.seed = 11; var x0 := lo.x - deck; var z0 := lo.y - deck - 0.2; var a := []
 	for i in 46: a.append([_r(x0 - 1.0, hi.x + 1.0), z0 - _r(0.5, 2.6), _r(0.7, 1.1), _r(0, TAU)])
 	for i in 22: a.append([x0 - _r(0.5, 2.4), _r(z0, hi.y + 1.0), _r(0.7, 1.15), _r(0, TAU)])
 	for i in 24: a.append([hi.x + _r(1.0, 7.0), _r(z0 - 2.0, hi.y), _r(0.7, 1.15), _r(0, TAU)])
@@ -131,7 +141,7 @@ func plant(lo: Vector2, hi: Vector2, deck: float) -> void:
 		q += Vector2((x0 + hi.x) * 0.5 + signf(q.x) * maxf(0.0, (hi.x - x0) * 0.5 - 7.0), maxf(0.0, hi.y - 3.0))
 		if a.any(func(e): return Vector2(e[0], e[1]).distance_to(q) < 3.6) or Rect2(x0, z0, hi.x - x0, hi.y - z0).grow(4.5).has_point(q): continue
 		a.append([q.x, q.y, _r(0.65, 1.15), _r(0, TAU)])
-	many(beech(7.5), a, 0.012, 0.1); a = []
+	many(beech(LIKE[like][4]), a, 0.012, 0.1); a = []
 	for i in 1500:
 		var g := _r(0, TAU); var r := 2.0 + pow(rng.randf(), 0.7) * 13.0; var q := Vector2((x0 + hi.x) * 0.5, (z0 + hi.y) * 0.5) + Vector2(cos(g) * (r + (hi.x - x0) * 0.5 - 1.2), sin(g) * (r + (hi.y - z0) * 0.5 - 1.6))
 		if q.x > x0 - 0.35 and q.x < hi.x + 0.4 and q.y > z0 - 0.35 and q.y < hi.y + 0.4: continue
