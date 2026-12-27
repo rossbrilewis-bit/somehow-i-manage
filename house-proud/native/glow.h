@@ -35,7 +35,7 @@ class Glow : public RefCounted {
 	int total = 0, width = 2048; std::vector<std::pair<int, int>> holes;
 	// per corner: [0] daylight, [1] lamps
 	std::vector<V3> cache[2]; std::vector<Smp> acc[2], out[2]; std::vector<V3> direct[2]; std::vector<float> wsum;
-	std::vector<std::thread> pool; std::thread boss; std::atomic<bool> halt{false}, busy{false}, fresh{false}; std::atomic<int> passNo{0}; std::mutex mu;
+	std::vector<std::thread> pool; std::thread boss; std::atomic<bool> asleep{false}, halt{false}, busy{false}, fresh{false}; std::atomic<int> passNo{0}; std::mutex mu;
 	std::vector<Smp> pub[2]; int threads = 2; float msPass = 0;
 	// photograph
 	int pw = 0, ph = 0, pdone = 0; std::vector<V3> pcol, palb, pnrm; std::vector<float> pdep; std::vector<uint8_t> pout; std::atomic<int> prow{0}; Xf pcam; float pfov = 1; std::atomic<bool> pbusy{false};
@@ -54,7 +54,7 @@ protected:
 
 public:
 	Glow(); ~Glow();
-	void stop(); void clear();
+	void stop(); void clear(); void sleep(bool yes) { asleep = yes; } // the game is not on the screen
 	Array read_model(PackedByteArray b, Array surf, int start);
 	int add_mesh(PackedVector3Array p, PackedVector3Array n, PackedVector2Array uv, PackedInt32Array idx, PackedByteArray col); void set_mesh(int id, PackedVector3Array p, PackedVector3Array n, PackedVector2Array uv, PackedInt32Array idx, PackedByteArray col); void free_mesh(int id);
 	int add_inst(int mesh, Transform3D xf, bool bake); void free_inst(int id); void move_inst(int id, Transform3D xf); void look_inst(int id, Color tint, float glass, bool shown, int mat); int inst_at(int id) const { return inst[id].at; }

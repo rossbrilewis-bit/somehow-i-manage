@@ -118,6 +118,7 @@ func calm_part() -> void:
 	for step in ["Plan_one", "Undo", "a wider window"]:
 		if step == "a wider window": main.edit(func(): st.house.storeys[0].openings[0].w -= 0.4)
 		else: await press(step)
+		if step == "Plan_one": await press("LayConfirm")
 		await rest(1)
 		if step == "Undo": say(st.rig.new_ones.size() < 50, "undo builds only what had changed (%d parts)" % st.rig.new_ones.size())
 		var lo := 1e9; var hi := 0.0
@@ -368,6 +369,8 @@ func lit_part() -> void:
 	main.edit(func(): var i: Dictionary = main.house.items.filter(func(q): return q.get("room", "") == room and not q.has("on") and q.key != "downlight")[0]; i.pos[0] += 0.05); var part: int = st._around().size(); await until(func(): return rg.done(), "a piece is moved", 60); var t := _levels(); var worst := 0.0; var open_ := {room: 1}; for z in st.shell.links: if not z.solid and z.a and z.b and room in [z.a, z.b]: open_[z.a] = 1; open_[z.b] = 1
 	for k in was: if not open_.has(k): worst = maxf(worst, absf(t[k] / was[k] - 1.0))
 	say(rg.runs == n + 1, "moving a piece works the light out once (%d), %d of %d rooms, passes %d" % [rg.runs - n, part, was.size(), rg.passes]); say(worst < 0.12, "and rooms with a wall between stay as they were: %.3f" % worst)
+	main._notification(NOTIFICATION_APPLICATION_PAUSED); main.edit(func(): main.house.items.filter(func(q): return q.get("room", "") == room and not q.has("on") and q.key != "downlight")[0].pos[0] -= 0.05); await rest(6); say(not rg.done() and rg.last_pass == 0, "no light is worked out while another app is on the screen")
+	main._notification(NOTIFICATION_APPLICATION_RESUMED); await until(func(): return rg.done(), "it goes on when the game is back", 60)
 	room = main.house.items.filter(func(q): return q.key.begins_with("sofa"))[0].room; main.go(room); await rest(2); await calm()
 	main.edit(func():
 		for q in main.house.items:
@@ -415,7 +418,7 @@ func fit_part() -> void:
 		var it := {"id": "t1", "room": w.key.get_slice(":", 1), "rot": atan2(w.n.x, w.n.z)}; it.merge(Yard.fresh(key)); it.key = key; var up := 1.45 if key == "k_wall" else 0.0; var wide: float = Kitchen.total(it.units) if it.has("units") else it.w; var c: Vector3 = w.a + w.u * w.len * f + Vector3.UP * up + w.n * 0.001; it.pos = [c.x, c.y, c.z]
 		main.edit(func(): main.house.items.append(it)); main.fit_in(st.pieces.t1); var p: Piece = st.pieces.t1; var now: float = Kitchen.total(p.it.units) if p.it.has("units") else p.it.w; var x: float = (p.position - w.a).dot(w.u); var y0: float = up + 0.02; var y1: float = up + p.box.size.y; n[key] = n.get(key, 0) + 1; small += int(now < wide - 0.01)
 		var free := main.hand.gaps(p, w, up, y1, p.box.end.z); if free.any(func(g): return g[1] - g[0] >= (Planner.least(it.units) if p.it.has("units") else Craft.INFO[key].lim.w[0])):
-			if x - now * 0.5 < -0.01 or x + now * 0.5 > w.len + 0.01: bad.append("%s past the end of %s" % [key, w.key])
+			if x - now * 0.5 < -0.01 or x + now * 0.5 > w.len + 0.01: bad.append("%s past the end of %s: %.3f wide at %.3f of %.3f, free %s, wanted at %.2f" % [key, w.key, now, x, w.len, free, w.len * f])
 			for r: Rect2 in w.rects: if r.position.y < y1 and r.end.y > y0 and r.position.x < x + now * 0.5 - 0.01 and r.end.x > x - now * 0.5 + 0.01: bad.append("%s across an opening of %s" % [key, w.key])
 		main.drop(); main.edit(func(): main.house.items.pop_back())
 	say(bad.is_empty() and n.size() == 6, "pieces keep clear of doors and windows %s, tried %s, made narrower %d times" % [bad.slice(0, 4), n, small])
@@ -598,6 +601,7 @@ func views_part() -> void:
 	for p: Piece in main.stage.pieces.values(): if p.info.get("kind", "") in ["armchair", "ottoman"]: var a := where(p); finger(a, true); await rest(2); OS.delay_msec(700); await rest(2); finger(a, false); await rest(3); say(main.chosen == p, "a tap counts when the phone stutters under it"); break
 	main.drop(); await press("CameraAngle"); await rest(2); await press("View_free"); await rest(60); say(main.view == "free" and main.want[0].distance_to(was[0]) < 0.01 and absf(main.want[3] - was[3]) < 0.01, "free view is where it was before"); main.hud.close_cams()
 func kids(id: String) -> Array: return main.house.items.filter(func(i): return i.get("on", "") == id)
+func bare() -> void: main.edit(func(): main.house.items = main.house.items.filter(func(i): return main.stage.pieces[i.id].info.get("kind", "") in ["sofa", "rug"] or i.key == "downlight")); main.past.clear(); await rest(3) # room for a whole bookcase
 func neat(id: String) -> String: # everything on the shelves is inside them and touches nothing else
 	var u: Piece = main.stage.pieces[id]; var l := []; var bad_ := ""
 	for i in kids(id):
@@ -607,12 +611,12 @@ func neat(id: String) -> String: # everything on the shelves is inside them and 
 		l.append([i.key, b])
 	return bad_
 func shelves_part() -> void:
-	look(0); await rest(3); await press("Furniture"); await press("FittedCabinets"); await rest(3); await press("Add_bookcase"); await rest(6); main.hud.open_tab(-1); await rest(3); var id: String = main.chosen.it.id; var past: int = main.past.size(); if not find("FillTheShelves"): print("nothing to fill: ", main.chosen.it.key, Shelf.places(main.chosen)); await pic("nofill")
+	await bare(); look(0); await rest(3); await press("Furniture"); await press("FittedCabinets"); await rest(3); await press("Add_bookcase"); await rest(6); main.hud.open_tab(-1); await rest(3); var id: String = main.chosen.it.id; var past: int = main.past.size(); if not find("FillTheShelves"): print("nothing to fill: ", main.chosen.it.key, Shelf.places(main.chosen)); await pic("nofill")
 	await press("FillTheShelves"); await rest(2); await press("BooksAndObjects"); await rest(5); var n := kids(id).size(); say(n >= 12, "one tap fills the bookcase: %d things" % n); say(neat(id) == "", "all of it on the shelves" + neat(id)); say(main.past.size() == past + 1, "as one step"); await light(); await pic("filled"); await press("DarkAndGold"); await rest(4); say(kids(id).any(func(i): return i.get("mix") == "dark") and not kids(id).any(func(i): return i.get("mix") == "mixed"), "other colours for the books"); await press("OnlyBooks"); await rest(4); say(kids(id).all(func(i): return i.key == "books"), "or only books"); main.hud.close_pop()
 	var u: Piece = main.stage.pieces[id]; main.patch(u, {"w": 2.6}); await rest(3); say(kids(id).size() >= 10 and neat(id) == "", "a wider bookcase is filled again" + neat(id)); u = main.stage.pieces[id]; var one: Dictionary = kids(id)[0]; var gap: Vector3 = main.stage.pieces[one.id].position - u.position; var at := where(u, 0.12); await drag(at, at + Vector2(-90, 0)); u = main.stage.pieces[id]; one = kids(id)[0]; say((main.stage.pieces[one.id].position - u.position).distance_to(gap) < 0.01 and neat(id) == "", "the books come along when it moves" + neat(id))
 	await press("Undo"); main.choose(main.stage.pieces[id]); await rest(3); await press("FillTheShelves"); await rest(2); await press("EmptyTheShelves"); await rest(3); say(kids(id).is_empty(), "and it can be emptied")
 func into_part() -> void: # things dragged into a bookcase
-	look(0); await rest(3); await press("Furniture"); await press("FittedCabinets"); await rest(3); await press("Add_bookcase"); await rest(6); main.hud.open_tab(-1); await rest(3); var id: String = main.chosen.it.id; var u: Piece
+	await bare(); look(0); await rest(3); await press("Furniture"); await press("FittedCabinets"); await rest(3); await press("Add_bookcase"); await rest(6); main.hud.open_tab(-1); await rest(3); var id: String = main.chosen.it.id; var u: Piece
 	await press("Decor"); await press("Objects"); await rest(3); await press("Add_books"); await rest(5); main.hud.open_tab(-1); await rest(3); var b: Piece = main.chosen; u = main.stage.pieces[id]; var pl: Dictionary = Shelf.places(u)[Shelf.places(u).size() / 2]; var to: Vector2 = main.cam.unproject_position(u.transform * Vector3((pl.x0 + pl.x1) * 0.5, pl.y + 0.12, 0.05)); await pic("books_out"); await drag(where(b), to, 14); await rest(4); say(kids(id).size() >= 8 and neat(id) == "", "books dragged onto a shelf fill the bookcase: %d rows%s" % [kids(id).size(), neat(id)]); await light(); await pic("dragged")
 	await press("Undo"); say(kids(id).size() <= 1, "undo empties it"); var left: Array = main.house.items.filter(func(i): return i.key == "books"); say(left.size() == 1, "and the books are back where they were")
 	await press("Decor"); await press("Objects"); await rest(3); await press("Add_vase_dot"); await rest(5); main.hud.open_tab(-1); await rest(3); b = main.chosen; var bid: String = b.it.id; pl = Shelf.places(main.stage.pieces[id])[0]; to = main.cam.unproject_position(main.stage.pieces[id].transform * Vector3((pl.x0 + pl.x1) * 0.5, pl.y + 0.12, 0.05)); await drag(where(b), to, 14); b = main.stage.pieces[bid]; say(b.it.on == id and neat(id) == "", "a vase finds room beside what is there" + neat(id)); await press("FillTheShelvesWithThese"); await rest(4); say(kids(id).size() > 8 and kids(id).all(func(i): return i.key in ["vase_dot", "books"]) and neat(id) == "", "and can be repeated on the other shelves" + neat(id)); await pic("vases")

@@ -118,6 +118,7 @@ func gaps(p: Piece, w: Dictionary, low: float, high: float, deep: float) -> Arra
 			if x1 - x0 > 0.03: block.append([x0, x1])
 	if low < 1.9: for v in stage.shell.walls.values(): if absf(v.a.y - w.a.y) < 0.3 and v.key.get_slice(":", 1) == w.key.get_slice(":", 1): for d in Planner._doorways(v): along.call(d.area)
 	for q: Piece in stage.pieces.values():
+		if q != p and q.it.key in Blind.ALL and not q.it.key in Blind.FITTED and high - low > 1.2: along.call(Planner._foot(q)); continue # nothing tall in front of a curtain
 		if q == p or q.it.get("on", "") or q.info.get("kind") == "rug" or q.it.key in Blind.ALL or q.it.key in ["panel", "arch", "downlight"]: continue
 		var pl := place_of(q); if pl not in ["floor", "drop"] and not (pl == "wall" and q.info.get("kind") in ["kitchen", "joinery"]): continue
 		var y0: float = q.position.y + q.box.position.y - w.a.y; if y0 + q.box.size.y < low + 0.03 or y0 > high - 0.03 or y0 < -1.0: continue

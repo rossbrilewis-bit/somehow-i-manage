@@ -52,6 +52,7 @@ func _go(from_here: bool, second: bool) -> void:
 	g.set_threads(OS.get_processor_count() if first_time else mini(3, maxi(1, OS.get_processor_count() - 2))); first_time = false
 	runs += 1; g.bake(q[0] if not from_here else q[0] - 2, q[1], from_here); passes = q[0]; rest = near and everything and not second; idle = 0.1 if not from_here else 2.5; going = true
 	if not second: last_pass = 0
+func quiet() -> void: g.stop(); want = 0.0; rest = false; going = false; new_ones.clear() # the house is left: nobody needs its light any more
 var hold := false ## something is only being looked at: no work yet
 var runs := 0 ## how often light was worked out: the tests count it
 var first_time := true ## behind the loading screen it may use all there is; later it goes gently, so that the phone stays cool

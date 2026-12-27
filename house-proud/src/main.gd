@@ -15,7 +15,8 @@ func _ready() -> void:
 	var pm := PlaneMesh.new(); var rm := ShaderMaterial.new(); rm.shader = load("res://src/fx/ring.gdshader"); rm.render_priority = 2; ring.mesh = pm; ring.material_override = rm; ring.layers = 4; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ring.visible = false; add_child(ring)
 	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.main = self; layer.add_child(hud); stage.step.connect(hud.loading); stage.turning.connect(hud.fade_over); cool = Cool.new(self); add_child(cool); cool.set_level(int(Store.prefs.quality) if int(Store.prefs.quality) >= 0 else 2); home()
 func home() -> void:
-	mode = "home"; drop(); hud.desk.leave(); get_viewport().disable_3d = true
+	mode = "home"; drop(); if stage: stage.rig.quiet()
+	hud.desk.leave(); get_viewport().disable_3d = true
 	if house.has("duel"): hud.duel.page.front()
 	elif house.has("brief") and hud.which in ["design", "result", "show", "walk"]: hud.desk.board()
 	else: hud.home()
@@ -245,12 +246,14 @@ func _lay_tap(at: Vector2) -> void:
 	elif best == -2: hud.toast("It does not fit on that wall.")
 ## What is put on a wall, or stands with its back to one, makes itself narrower where a door, a window, a corner or another cupboard is in the way
 const FITS := ["storage", "shelf", "dresser"]
-func fit_in(p: Piece) -> void:
+func fit_in(p: Piece, anywhere := false) -> void: # anywhere: the player did not say where, so a wall in view that has room for all of it comes first
 	var it := p.it; var kind: String = p.info.get("kind", ""); var run: bool = Kitchen.is_run(it.key) and it.key != "k_island"; var made: bool = kind == "joinery" and Craft.INFO.has(it.key); if not run and not made and not kind in FITS or it.get("on", ""): return
 	var w := wall_of(p) if run or made else _behind(p); if w.is_empty(): return
 	var wide: float = Kitchen.total(it.units) if run else p.box.size.x; var x: float = (p.position - w.a).dot(w.u); var low: float = p.position.y + p.box.position.y - w.a.y; var least: float = Planner.least(it.units) if run else float(Craft.INFO[it.key].lim.w[0]) if made else wide * maxf(0.7, float(p.info.get("least", 0.7)))
-	var deep: float = p.box.end.z if run or made else p.box.size.z + 0.05; var l := hand.gaps(p, w, low, low + p.box.size.y, deep); var q := Hand.stretch_at(l, x, wide, least); if q.is_empty(): hud.toast("There is no free wall for it here. It can stand, but it is in the way."); return
+	var deep: float = p.box.end.z if run or made else p.box.size.z + 0.05; var l := hand.gaps(p, w, low, low + p.box.size.y, deep); var q := Hand.stretch_at(l, x, wide, least); if q.is_empty() and anywhere and (run or made) and _elsewhere(p, w, low, deep, wide): return
+	if q.is_empty(): hud.toast("There is no free wall for it here. It can stand, but it is in the way."); return
 	var L: float = q[1] - q[0]; var now := minf(wide, floorf(L * 100.0) / 100.0); var d := {}
+	if anywhere and now < wide - 0.02 and (run or made) and _elsewhere(p, w, low, deep, wide): return
 	if now < wide - 0.004:
 		if run: d["units"] = Planner.squeeze(it.units, now); now = Kitchen.total(d.units); d["w"] = now
 		elif made: d["w"] = now
@@ -259,6 +262,18 @@ func fit_in(p: Piece) -> void:
 	var at: Vector3 = p.position + w.u * (to - x); if d.has("s"): at -= w.n * p.box.size.z * 0.5 * (1.0 - now / wide)
 	d["pos"] = [at.x, at.y, at.z]; edit(func(): it.merge(d, true)); past.pop_back(); var id: String = it.id; if stage.pieces.has(id): var n: Piece = stage.pieces[id]; n.place(); n.was = it.duplicate(true); choose(n)
 	if now < wide - 0.02: hud.toast("Made to fit the wall: %.2f m wide." % now)
+func _elsewhere(p: Piece, but: Dictionary, low: float, deep: float, wide: float) -> bool:
+	var best := []; var near := 1e9
+	for w in stage.shell.walls.values():
+		if w.key == but.key or absf(w.a.y - but.a.y) > 0.3 or w.key.get_slice(":", 1) != but.key.get_slice(":", 1) or w.len < wide: continue
+		var x := clampf((p.position - w.a).dot(w.u), wide * 0.5, w.len - wide * 0.5); var q := Hand.stretch_at(hand.gaps(p, w, low, low + p.box.size.y, deep), x, wide, wide); if q.is_empty() or q[1] - q[0] < wide: continue
+		x = clampf(x, q[0] + wide * 0.5, q[1] - wide * 0.5); var at: Vector3 = w.a + w.u * x + w.n * 0.001; at.y = p.position.y
+		if [-0.4, 0.4].any(func(k): return not cam.is_position_in_frustum(at + w.u * wide * k + Vector3.UP * p.box.size.y * 0.5)) or at.distance_to(p.position) >= near: continue
+		near = at.distance_to(p.position); best = [at, atan2(w.n.x, w.n.z)]
+	if best.is_empty(): return false
+	var it := p.it; edit(func(): it.pos = [best[0].x, best[0].y, best[0].z]; it.rot = best[1]); past.pop_back(); var n: Piece = stage.pieces.get(it.id)
+	if n: n.place(); n.was = it.duplicate(true); choose(n)
+	return true
 func _behind(p: Piece) -> Dictionary: # the wall a cupboard on the floor stands against
 	for w in stage.shell.walls.values():
 		if w.n.dot(p.global_basis.z.normalized()) < 0.99 or absf(w.a.y - p.position.y) > 0.3: continue
@@ -272,7 +287,7 @@ func add(key: String) -> void: # key may be a kind of something, such as y_plant
 		if n.is_empty(): hud.toast("This room has no window for it. Blinds and shutters go in a window."); return
 		Blind.fit(it, n); air.play("place"); edit(func(): house.items.append(it)); choose(stage.pieces[it.id]); stage.relight(true, 0.05); return
 	air.play("place"); var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top", "yard"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
-	fit_in(p)
+	fit_in(p, true)
 ## A piece that comes out of the catalogue under a finger. It is in the room while it is carried, and in the history only once it is let go
 var carried: Piece; var carried_was := ""; var carried_g := {}
 func carry(key: String, at: Vector2) -> void:
@@ -865,6 +880,7 @@ func back() -> void: # the phone's own Back button
 			else: leave()
 		"home": get_tree().quit()
 func _notification(n: int) -> void:
+	if n in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_RESUMED] and stage and stage.rig: stage.rig.g.sleep(n == NOTIFICATION_APPLICATION_PAUSED) # no work while another app is on the screen
 	if n == NOTIFICATION_WM_GO_BACK_REQUEST: back()
 	elif n in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_OUT] and is_inside_tree() and mode in ["design", "walk", "photo"]: save_now(); touches.clear(); drag = ""; stick = -1; look_id = -1; stick_v = Vector2.ZERO
 	elif n == NOTIFICATION_WM_CLOSE_REQUEST: save_now(); get_tree().quit()

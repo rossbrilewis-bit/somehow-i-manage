@@ -36,6 +36,7 @@ func _exit_tree() -> void: if writing >= 0: WorkerThreadPool.wait_for_task_compl
 
 signal step(done: float, words: String)
 func open(h: Dictionary) -> void:
+	rig.quiet()
 	for p in pieces.values(): p.gone()
 	pieces.clear(); house = {}; step.emit(0.03, "Opening the view"); await _rest(); world.open(h.location); step.emit(0.18, "Building the walls"); await _rest(); rig.first = true; shell.build(h); house = h; enter(h.get("at", ""), false); rig.first = true; snap = true; var n := 0; var last := Time.get_ticks_msec()
 	for i in h.items:

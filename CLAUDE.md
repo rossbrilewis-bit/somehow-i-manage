@@ -200,7 +200,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Two libraries built for different Android versions do not share a thread's own memory.** House Proud's C++ light library was built for Android 10 and godot-cpp for Android 7, so the game closed as soon as it made the first object, on Android only. `native/build.sh` in `house-proud` now compares the two and stops the build.
 
-**In GDScript, `else` belongs to the last `if` on the line above it.** `if a: if b: c()` followed by `else:` ran the wrong way and silenced sounds kept starting again. Nothing complains. `for` and `if` on one line also swallow everything after them: `for i in l: a(); return b` returns in the first round. House Proud's `dev/check.sh` finds the first kind only.
+**In GDScript, `else` belongs to the last `if` on the line above it.** `if a: if b: c()` followed by `else:` ran the wrong way and silenced sounds kept starting again. Nothing complains. `for` and `if` on one line also swallow everything after them: `for i in l: a(); return b` returns in the first round. House Proud's `dev/check.sh` finds the first kind, also as `if a: b; if c: d` with the `else` below: there a chosen kitchen was thrown away the moment it was confirmed.
 
 **A test that keeps its saved files can fail the second time only.** House Proud's garden job was reopened with the garden of the run before in it, and money piled up. Clear what a test saves at its start.
 
@@ -245,6 +245,16 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **Ask the owner for the phone's bug report early; it named the crash in a minute.** House Proud closed when the map button was pressed, and hours of guessing (memory, stack, graphics driver) found nothing. The report's log had the engine's own words. (Settings, System, Developer options, Bug report; it is private, so read only the game's lines and never commit it.)
 - The cause: Godot keeps 16 pictures for reflections (`ReflectionProbe`), never gives one back, and closes the game at the 17th. One per room meant any house of 17 rooms crashed once every room had been seen. Keep a fixed set and hand it on (`_mirrors` in `house-proud/src/shell.gd`).
 - Test the largest thing the game lets people make, and twice that. `big` and `big more` in `test/play.gd` look into every room of houses with 17 and 34.
+
+**A light sum that stops early is dark everywhere by the same amount, and nobody sees it** until one part is done again and comes out brighter. Do the whole of it twice and compare (`lit` in `house-proud/test/play.gd`).
+
+**After a small change, redo only what it can reach.** Moving a sofa in House Proud worked out the light of three rooms again, which is heat. Trying a few corners and comparing with the old light did not work (chance and old errors look like changes). Asking which corners see the changed place did (`settle` in `house-proud/native/glow.cpp`).
+
+**One heavy thing in "set everything again" hides in every edit.** House Proud painted every wall again after each change: 0.3 seconds. Remember what was set last and leave it alone (`worn` in `house-proud/src/shell.gd`).
+
+**In GDScript, everything after a one-line `func(): …` on the same line belongs to it.** `var f := func(): a(); b()` never runs `b` by itself. And do not filter "Cannot infer the type" out of the checker's output: that hid real mistakes for an hour.
+
+**Never let two runs of one test write to one log.** The older run went on after its time was up and mixed its lines in; an afternoon's results were worthless.
 
 ## Releasing
 
