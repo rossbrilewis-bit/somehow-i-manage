@@ -63,7 +63,8 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Weather** (`house.sky`: cloud, mist, rain, snow): `World.WET`, `World.pano` works the light out from the clear day, `src/drops.gd` draws rain and snow, the global shader value `snowed` whitens what faces up. Snow only where it snows (`Places.skies`).
 - **Moving**: the weather button, then "Another place" (`Main.move_to`). `Cat.forget` lets the old place's pictures go.
 - **Jobs** have a `place`; four new clients (Skye and Jonty, Mere, Dr Rao, Captain Brandt), and made-up clients live anywhere.
-- **Garden release** (stage 4) 0.1.28 is out, 27 Dec; places and weather (stage 8) follow from the branch.
+- **Releases**, 27 Dec: gardens (stage 4) 0.1.28, places and weather (stage 8) 0.1.30, 638 MB.
+- **Next**: only stage 7 (My Neighbourhood) is left, and the owner adds it the week after: do not start it before they ask. The branch holds one small repair since 0.1.30 (what a client says when no money was spent).
 - **Tests**: part `places`; pictures only: `outlook takapuna.day aoraki.day.snow`.
 - **Not built**: a flat in a tower block, vineyard rows, autumn colours, the Harbour Bridge.
 
