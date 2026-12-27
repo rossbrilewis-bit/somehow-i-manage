@@ -368,6 +368,15 @@ func lit_part() -> void:
 	main.edit(func(): var i: Dictionary = main.house.items.filter(func(q): return q.get("room", "") == room and not q.has("on") and q.key != "downlight")[0]; i.pos[0] += 0.05); var part: int = st._around().size(); await until(func(): return rg.done(), "a piece is moved", 60); var t := _levels(); var worst := 0.0; var open_ := {room: 1}; for z in st.shell.links: if not z.solid and z.a and z.b and room in [z.a, z.b]: open_[z.a] = 1; open_[z.b] = 1
 	for k in was: if not open_.has(k): worst = maxf(worst, absf(t[k] / was[k] - 1.0))
 	say(rg.runs == n + 1, "moving a piece works the light out once (%d), %d of %d rooms, passes %d" % [rg.runs - n, part, was.size(), rg.passes]); say(worst < 0.12, "and rooms with a wall between stay as they were: %.3f" % worst)
+	room = main.house.items.filter(func(q): return q.key.begins_with("sofa"))[0].room; main.go(room); await rest(2); await calm()
+	main.edit(func():
+		for q in main.house.items:
+			if q.get("room", "") == room and not q.has("on") and q.pos[1] < 0.1: q.pos[0] += 0.4; q.pos[2] += 0.25
+		main.house.items.erase(main.house.items.filter(func(q): return q.get("room", "") == room and st.pieces[q.id].info.get("lum", 0.0) > 0.0)[0]))
+	await until(func(): return rg.done(), "the furniture is moved and a lamp taken away", 100); await calm(); var mine: Dictionary = _levels(); await pic("part"); rg.everything = true; rg.ask()
+	await until(func(): return rg.done(), "everything is done again", 250); await calm(); var whole: Dictionary = _levels(); await pic("whole"); worst = 0.0
+	for z in whole: worst = maxf(worst, absf(mine[z] / whole[z] - 1.0))
+	say(worst < 0.08, "a few corners done again look like all of them done again: off by %.3f %s" % [worst, whole.keys().map(func(z): return "%s %.2f" % [z, mine[z] / whole[z]])]); was = whole
 	await until(func(): return st.keep_in <= 0.0, "it is kept again", 20); var before := _levels(); var saved := main.house.duplicate(true); await rest(2); await _home()
 	n = rg.runs; var t0 := Time.get_ticks_msec(); await main.enter(saved); await until(func(): return main.mode == "design", "it opens again", 60); await rest(2); var again := _levels(); worst = 0.0; var whose := ""; for k in before: var x := absf(again[k] / before[k] - 1.0); if x > worst: worst = x; whose = k
 	say(rg.runs == n, "a saved house opens without working out its light (%d times, %d ms)" % [rg.runs - n, Time.get_ticks_msec() - t0]); say(worst < 0.1, "with the same light: off by %.3f in %s" % [worst, whose])
