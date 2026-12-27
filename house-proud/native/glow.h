@@ -43,7 +43,8 @@ class Glow : public RefCounted {
 	void top_build(); bool closest(V3 o, V3 d, Hit &h) const; V3 vis(V3 o, V3 d, float t, bool sun = false) const; V3 sky(V3 d) const; float portal_pdf(V3 p, V3 d) const;
 	void surface(const Hit &h, V3 d, V3 &n, V3 &alb, int base[3], float w[3]) const; V3 look(V3 o, V3 d, int kind, Rng &r) const; void look2(V3 o, V3 d, Rng &r, V3 &day, V3 &lamp) const; std::vector<uint8_t> hid, bur, act; /* the pieces this run works on */ bool foc = false; Box fbox; std::vector<Smp> keep[2]; std::vector<Smp> tight; /* how close other things stand */ template <class T> void spread(std::vector<T> &s); void uncover(std::vector<Smp> &s);
 	void pass(int n, int rays, bool first); void job(int passes, int rays, bool warm); template <class F> void each(int n, int grain, F f); void smooth(std::vector<Smp> &s, int turns, float sig);
-	struct Pt { V3 p, n; int inst, v; }; std::vector<Pt> pts; void gather();
+	struct Pt { V3 p, n; int inst, v; }; std::vector<Pt> pts; void gather(bool choosy); void settle(); void remember(); void blend(std::vector<Smp> &s, const std::vector<Smp> &old); uint64_t look_key(const Inst &i) const;
+	struct Was { uint64_t k; Box b; }; std::vector<Was> before; std::vector<Lamp> lamps0; std::vector<Portal> portals0; bool other = true; uint64_t env_key = 0; /* the sky or the sun changed */ std::vector<Smp> mix; /* how much of the new light each corner takes */
 	V3 tx(int id, float u, float v) const; void photo_job(int spp); V3 shade_photo(V3 o, V3 d, Rng &r, int depth, V3 *alb, V3 *nrm, float *dep, V3 *first) const;
 	int alloc(int n);
 	struct Kept { std::vector<V3> e[2]; std::vector<int8_t> d[2]; std::vector<V3> sun; std::vector<float> tight; }; std::unordered_multimap<uint64_t, Kept> store; uint64_t key(const Inst &i) const; std::vector<Box> more_focus; bool with_new = false;

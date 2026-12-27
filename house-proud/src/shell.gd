@@ -26,7 +26,7 @@ func wipe() -> void:
 	shown = ""
 	for g in glass: g.queue_free()
 	for p in probes: p.room = ""; p.at.visible = false
-	made.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); shape.clear(); links.clear(); doors.clear(); steps.clear()
+	made.clear(); worn.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); shape.clear(); links.clear(); doors.clear(); steps.clear()
 	for c in solid.get_children(): c.queue_free()
 
 var moved := false; var planned := ""; var steps := [] # the stairs, for the feet
@@ -355,7 +355,11 @@ func _strip(l: PackedVector2Array, w: float, fin: Dictionary, key: String, more:
 	if m: outs.append(m); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 ## Give a wall, floor or ceiling another finish, without building anything again. key: "wall:room:wall", "floor:room", "ceiling:room"
+var worn := {} ## what every surface was last given, so that an edit elsewhere leaves it alone
 func refinish(key: String, fin: Dictionary) -> void:
+	var was := hash(fin)
+	if worn.get(key) == was: return
+	worn[key] = was
 	for m in made:
 		if not m[0]: continue
 		if not m[0] or m[0].get_meta("key") != key: continue

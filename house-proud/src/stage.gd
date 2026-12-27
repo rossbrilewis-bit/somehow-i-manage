@@ -46,6 +46,7 @@ func open(h: Dictionary) -> void:
 	shell.spare_plants(pieces); world.light_yard()
 	step.emit(0.58, "Working out the light"); await _rest(); time(h.time); shell.moved = false; looks.clear(); touched.clear(); fixed = {}; ref = 0.0; lift = {}; kept = ""; rig.first_time = true; rig.everything = true
 	for st in h.storeys: for r in st.rooms: looks[r.id] = hash(r.finish)
+	_finishes(h)
 	if rig.again(_kept_light()): kept = light_file(h.id) + _mark()
 ## The room being worked on: it gets its light first. again: work its light out now.
 var room := {}
@@ -102,15 +103,12 @@ func sync(h: Dictionary) -> void:
 	house = h; shell.h = h; var want := {}
 	for i in h.items: want[i.id] = i
 	var new := {}; for id in pieces.keys(): if not want.has(id): new[pieces[id].home] = 1; pieces[id].gone(); pieces.erase(id)
-	if shell.planned != House.words(shell.plan(h)): shell.build(h); enter(room.get("id", ""), false); new[""] = 1
+	if shell.planned != House.words(shell.plan(h)): shell.build(h); _finishes(h); enter(room.get("id", ""), false); new[""] = 1
 	else:
 		for st in h.storeys: for r in st.rooms:
 			var fh := hash(r.finish); if looks.get(r.id, fh) != fh: new[r.id] = 1
 			looks[r.id] = fh
-			shell.refinish("floor:" + r.id, r.finish.floor); shell.refinish("ceiling:" + r.id, r.finish.ceiling)
-			for w in st.walls:
-				var fin: Dictionary = r.finish.walls.get(w.id, r.finish.walls.all); var k := "%s:%s" % [r.id, w.id]; shell.refinish("wall:" + k, fin); shell.refinish("mould:" + k, Shell.wood(fin, r.finish.trim))
-				if fin.has("low"): shell.refinish("wall:" + k + ":low", fin.low); shell.refinish("mould:" + k + ":low", Shell.wood(fin.low, r.finish.trim)); shell.refinish("dado:" + k, Shell.wood(fin.low, r.finish.trim))
+		_finishes(h)
 	for i in h.items:
 		var p: Piece = pieces.get(i.id)
 		if not p: new[_add(i).home] = 1; continue
@@ -124,6 +122,12 @@ func sync(h: Dictionary) -> void:
 	elif world.tod + world.sky != h.time + h.get("sky", "") and pending + world_sky != h.time + h.get("sky", ""): time(h.time, false)
 	elif new: touched.merge(new); lamps(); rig.ask()
 	else: still.emit()
+func _finishes(h: Dictionary) -> void: # the shell leaves alone what already looks that way
+	for st in h.storeys: for r in st.rooms:
+		shell.refinish("floor:" + r.id, r.finish.floor); shell.refinish("ceiling:" + r.id, r.finish.ceiling)
+		for w in st.walls:
+			var fin: Dictionary = r.finish.walls.get(w.id, r.finish.walls.all); var k := "%s:%s" % [r.id, w.id]; shell.refinish("wall:" + k, fin); shell.refinish("mould:" + k, Shell.wood(fin, r.finish.trim))
+			if fin.has("low"): shell.refinish("wall:" + k + ":low", fin.low); shell.refinish("mould:" + k + ":low", Shell.wood(fin.low, r.finish.trim)); shell.refinish("dado:" + k, Shell.wood(fin.low, r.finish.trim))
 var looks := {}; signal still ## nothing changed that the light depends on
 func _add(i: Dictionary) -> Piece: var p := Piece.new(); shell.add_child(p); p.make(self, i); pieces[i.id] = p; return p
 
