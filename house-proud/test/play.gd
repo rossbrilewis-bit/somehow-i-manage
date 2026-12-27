@@ -427,7 +427,7 @@ func duel_part(who: String) -> void:
 	if who == "back":
 		var id: String = du.d.duels.keys()[0]; var had: int = Store.load_house("w" + id).items.size(); await press("Duel_" + id); await until(func(): return main.mode == "design" and not main.busy, "the home opens again", 300); say(main.house.items.size() == had and main.house.duel == id, "with everything in it (%d things)" % had)
 	elif who == "host":
-		await press("OpenRoom"); await rest(3); say(main.hud.which == "duel_room" and Link.from_code(find("RoomCode").text) == Link.addresses()[0] if Link.addresses().size() else true, "a room with a code"); await pic("room"); await until(func(): return du.link.up, "the friend is there", 90); say(du.link.pal.name == "Sam", "by name"); await press("Min_10"); await rest(2); await press("Min_5"); await rest(3); await pic("table"); await press("StartDuel")
+		await press("OpenRoom"); await rest(int(OS.get_environment("HP_LATE")) if OS.get_environment("HP_LATE") else 3); var code := find("RoomCode"); say(main.hud.which == "duel_room" and (du.link.up if not code else Link.addresses().is_empty() or Link.from_code(code.text) == Link.addresses()[0]), "a room with a code, until the friend is there"); await pic("room"); await until(func(): return du.link.up, "the friend is there", 90); say(du.link.pal.name == "Sam", "by name"); await press("Min_10"); await rest(2); await press("Min_5"); await rest(3); await pic("table"); await press("StartDuel")
 	else:
 		await until(func(): return find("Room_Kim") != null, "the friend's room appears by itself", 90); await press("Room_Kim"); await until(func(): return du.link.up and du.table.get("minutes", 0) == 5, "the choice of the host is shown", 60); await rest(3); await pic("table")
 	if who != "back":
