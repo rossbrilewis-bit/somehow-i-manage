@@ -79,7 +79,7 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 **The owner's phone is a POCO F7:** 2772 x 1280 at 3 pixels to the point, 120 Hz, Android 15, a camera hole. `rubber-match/test/android.mjs` and its workflow shape the emulator like it. Copy from there. It also deals with these:
 - Play services restart soon after an emulator boots, and Android closes every WebView app with them. Switch them off for the test.
 - The emulator's home screen locks up and its "isn't responding" pop-up takes the game's touches. Have failures print which window is in front.
-- Do not tap near the top edge in a test. Notifications slide down there, and a tap most likely landed on one: Settings opened over the game.
+- Do not tap near the top edge in a test. Notifications slide down there, and a tap most likely landed on one: Settings opened over the game. Switch them off (`heads_up_notifications_enabled 0` in `house-proud/test/android.mjs`): one about Play services lay over House Proud's tabs and took every swipe. `FINGER` lines there tell a tap that never arrived from a button that did nothing.
 
 **A thumb never comes back to exactly where it started.** In Drop In that left a slight steer on, and the rider drifted past every ramp. Let small offsets fade, and steer gently towards the next thing when nobody is steering.
 
