@@ -90,6 +90,19 @@ tileroof | Concrete tiles | r | plaster | cl ad mc co | 110 | 5 | piece=.33,.32 
 shingleroof | Cedar shingles | r | smoked | cs cl sc | 165 | 5 | piece=.14,.19 gap=.006 bevel=.01 vary=.28 rough=1 tint=#a8907a joint=#120d09
 deck | Timber deck | o | teakdeck | mi mo co sc cs mc cl in ab ad | 230 | 1 | piece=.14,3.6 gap=.006 bevel=.004 joint=#0c0a08 rough=1 vary=.13
 grass | Lawn | o | lawn | mi mo co ad ab sc mc in cs cl | 12 | 0 | rough=1
+deckdark | Dark-stained boards | y | teakdeck | mo in mi co | 260 | 1 | piece=.14,3.6 gap=.006 bevel=.004 joint=#050505 rough=1 vary=.10 tint=#5a4a40
+decksilver | Weathered boards | y | teakdeck | cs sc co | 240 | 1 | piece=.14,3.6 gap=.006 bevel=.004 joint=#0c0a08 rough=1 vary=.12 tint=#c9c6bf desat=1
+deckcedar | Cedar boards | y | oak | sc co cs | 280 | 1 | piece=.14,3.6 gap=.005 bevel=.004 joint=#1a0f08 rough=1 vary=.14 tint=#c08a5a
+bluestone | Bluestone | y | concrete | mo mi co cl | 190 | 5 | piece=.8,.4 gap=.005 bevel=.002 joint=#3c3f42 rough=1 vary=.08 tint=#8d9399
+brickpave | Brick paving | y | paint | cl cs co | 130 | 2 | piece=.11,.22 gap=.005 bevel=.005 joint=#6d6258 rough=1.1 vary=.26 tint=#a35f45
+pebble | Gravel | y | gravel | cs co cl | 45 | 0 | rough=1
+soil | Soil | n | gravel | co | 10 | 0 | rough=1 tint=#4a3626
+terra | Terracotta | y | plaster | cl cs co | 60 | 0 | rough=1 tint=#b8714e
+poolblue | Blue mosaic | y | zellige | co cs mo | 190 | 4 | piece=.05,.05 gap=.003 bevel=.004 joint=#cfe0e2 rough=.3 vary=.22 tint=#7fc0d2
+poolgreen | Green mosaic | y | zellige | co cs ab | 190 | 4 | piece=.05,.05 gap=.003 bevel=.004 joint=#a9c3b4 rough=.3 vary=.24 tint=#6fae96
+poolsand | Sand mosaic | y | zellige | cs cl | 190 | 4 | piece=.05,.05 gap=.003 bevel=.004 joint=#e3d9c4 rough=.3 vary=.14 tint=#ddceb0
+poolwhite | White mosaic | y | zellige | mi mo | 190 | 4 | piece=.05,.05 gap=.003 bevel=.004 joint=#d5dadb rough=.3 vary=.07 tint=#eef2f1
+poolnight | Midnight mosaic | y | zellige | mo in ad | 210 | 4 | piece=.05,.05 gap=.003 bevel=.004 joint=#1d2a33 rough=.3 vary=.3 tint=#2c4a5c
 paving | Large pavers | o | plaster | mo mi in co | 150 | 4 | piece=.9,.9 gap=.006 bevel=.002 joint=#5a5751 rough=1 tint=#b3aea4
 """
 PAINT = """Alpine White #f2f0ea|Half Tea #e4dccb|Quarter Linen #ece5d8|Oat Milk #ddd0ba|Sheepskin #cfc2ac|Mushroom #b8a998|Putty #a89c8a|Warm Stone #8f8475|Clay Pot #b9795a|Terracotta #a85c3f|Rosehip #8c3f38|Blush #dcb9a8|Plaster Pink #cfa391|Apricot #dfa878|Mustard #c4953d|Butter #ead9a0|Sage #a3ab8f|Fern #6f7f5c|Olive #6b6a45|Bush Green #3c4a38|Forest #26352c|Pounamu #2f5a4c|Eucalypt #8fa79b|Duck Egg #b9cdc6|Sea Glass #a5c4c0|Lake #5e8790|Teal #1f5a5e|Harbour #3e5c76|Denim #5a708a|Midnight #1f2a3d|Ink #20242b|Lavender Grey #b3b0bd|Plum #55394b|Dove #c9c9c5|Pebble #a3a39e|Slate #62676b|Charcoal #3a3c3e|Black Sand #1f1f1f"""

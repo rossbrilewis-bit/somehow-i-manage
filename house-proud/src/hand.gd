@@ -41,8 +41,30 @@ static func half(box: AABB, rot: float, n: Vector2) -> float: # how far the piec
 	var x := Vector2(cos(rot), -sin(rot)); var z := Vector2(sin(rot), cos(rot)); var m := 1e9
 	for c in [Vector2(box.position.x, box.position.z), Vector2(box.end.x, box.position.z), Vector2(box.position.x, box.end.z), Vector2(box.end.x, box.end.z)]: m = minf(m, (x * c.x + z * c.y).dot(n))
 	return -m
+## In the garden: clear of the house, in line with what it comes close to, on the lawn or on a deck
+func garden(p: Piece, q: Vector2, rot: float) -> Dictionary:
+	var ground: bool = p.info.get("kind", "") == "ground" or p.it.key == "y_pool"; var pit: bool = p.it.key == "y_pool"; var x := Vector2(cos(rot), -sin(rot)); var z := Vector2(sin(rot), cos(rot))
+	for o: Piece in stage.pieces.values(): # edges meet edges
+		if o == p or o.info.get("place", "") != "yard" or absf(sin(2.0 * (o.rotation.y - rot))) > 0.02 or o.it.key in ["y_plant", "y_tree", "y_pot"]: continue
+		var c := Vector2(o.position.x, o.position.z); for a: Vector2 in [x, z]:
+			var side := a.orthogonal(); if absf((q - c).dot(side)) > half(o.box, o.rotation.y, side) + half(p.box, rot, side) + 0.1: continue
+			var far: float = (q - c).dot(a); for t in [half(o.box, o.rotation.y, -a) + half(p.box, rot, a), -half(o.box, o.rotation.y, a) - half(p.box, rot, -a), half(o.box, o.rotation.y, -a) - half(p.box, rot, -a), -half(o.box, o.rotation.y, a) + half(p.box, rot, a)]: if absf(far - t) < 0.14: q += a * (t - far); break
+	var no: Array = stage.shell.shape.filter(func(s): return s.y < 0.5).map(func(s): return Rect2(s.lo, s.hi - s.lo).grow(0.13)) + (stage.shell.deck_at if pit else [])
+	var e := Vector2(half(p.box, rot, Vector2.LEFT), half(p.box, rot, Vector2.UP)); var a := Vector2(half(p.box, rot, Vector2.RIGHT), half(p.box, rot, Vector2.DOWN)); if pit: e += Vector2.ONE * 0.3; a += Vector2.ONE * 0.3
+	var free := func(v: Vector2) -> bool: return not no.any(func(r: Rect2): return r.grow(-0.005).intersects(Rect2(v - a, a + e)))
+	if not free.call(q): # the nearest place beside the house: along one edge of a room, or in the corner of two
+		var xs := [q.x]; var ys := [q.y]; for r: Rect2 in no: xs.append_array([r.position.x - e.x, r.end.x + a.x]); ys.append_array([r.position.y - e.y, r.end.y + a.y])
+		var best := q; var bd := 1e9
+		for vx in xs: for vy in ys: var v := Vector2(vx, vy); if q.distance_to(v) < bd and free.call(v): bd = q.distance_to(v); best = v
+		q = best
+	var l: Rect2 = stage.shell.level.grow(-0.6) if stage.shell.level.size.x > 24.0 else stage.shell.level.grow(5.0); q = q.clamp(l.position, l.end); var y := -0.3; var on := ""
+	if not ground:
+		y = stage.outside(q, p, true)
+		for o: Piece in stage.pieces.values(): if o != p and o.it.key == "y_deck": var t: Vector3 = o.transform.affine_inverse() * Vector3(q.x, 0, q.y); if absf(t.x) < float(o.it.w) * 0.5 and absf(t.z) < float(o.it.d) * 0.5: on = o.it.id
+	return {"pos": Vector3(q.x, y, q.y), "rot": rot, "room": "", "on": on}
 ## Keeps a piece on the floor inside the room; big pieces turn their back to a wall they come close to
 func stand(p: Piece, q: Vector2, rot: float, turn: bool) -> Dictionary:
+	if p.info.place == "yard" or outdoors: return garden(p, q, rot)
 	var s := room_at(q); if s.is_empty(): return {"pos": Vector3(q.x, 0, q.y), "rot": rot}
 	var rug: bool = p.info.get("kind") == "rug"
 	if turn and p.info.get("kind") in ["sofa", "storage", "bed"] :

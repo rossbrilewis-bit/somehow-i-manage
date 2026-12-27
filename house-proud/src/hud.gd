@@ -1,7 +1,7 @@
 class_name Hud extends Control
 ## Every button and sheet. It only asks Main to do things; it never changes the house itself.
-const TABS := [["sofa", "Furniture", ["sofa", "armchair", "ottoman", "coffee table", "side table", "storage", "joinery", "shelf", "dining", "bed", "bedside", "dresser", "desk", "tech", "garage"]], ["lamp", "Lighting", ["lamp", "light"]], ["cooking-pot", "Kitchen, bathroom, laundry", ["plan", "kitchen", "stool", "cookware", "bath", "laundry"]], ["flower-2", "Decor", ["plant", "decor", "cushion", "mirror", "art"]], ["blinds", "Rugs and curtains", ["rug", "made", "blind"]], ["paint-roller", "Walls, floor and ceiling", []], ["door-open", "Windows and doors", []], ["archive", "Storage", []]]
-const NAMES := {"bed": "Beds", "bedside": "Bedside tables", "dresser": "Bedroom storage", "desk": "Desks", "garage": "Garage", "bath": "Bathroom", "laundry": "Laundry", "sofa": "Sofas", "armchair": "Armchairs", "ottoman": "Ottomans", "coffee table": "Coffee tables", "side table": "Side tables", "storage": "Cabinets", "shelf": "Shelves", "dining": "Dining", "tech": "Screens and games", "lamp": "Lamps", "light": "Ceiling and wall lights", "blind": "Blinds, shutters and drapes", "joinery": "Fitted cabinets", "plant": "Plants", "decor": "Objects", "plan": "Plan", "kitchen": "Units", "stool": "Stools", "cookware": "Pots and food", "cushion": "Cushions", "mirror": "Mirrors", "art": "Art", "rug": "Rugs", "made": "Curtains and panels"}
+const TABS := [["sofa", "Furniture", ["sofa", "armchair", "ottoman", "coffee table", "side table", "storage", "joinery", "shelf", "dining", "bed", "bedside", "dresser", "desk", "tech", "garage"]], ["lamp", "Lighting", ["lamp", "light"]], ["cooking-pot", "Kitchen, bathroom, laundry", ["plan", "kitchen", "stool", "cookware", "bath", "laundry"]], ["flower-2", "Decor", ["plant", "decor", "cushion", "mirror", "art"]], ["blinds", "Rugs and curtains", ["rug", "made", "blind"]], ["paint-roller", "Walls, floor and ceiling", []], ["door-open", "Windows and doors", []], ["archive", "Storage", []], ["trees", "Garden", ["ground", "green", "water", "rest", "shade", "fire", "fence", "glow"]]]
+const NAMES := {"ground": "Decks and paving", "green": "Planting", "fence": "Fences and walls", "water": "Pools and spas", "fire": "Fire and cooking", "shade": "Shade", "rest": "Outdoor furniture", "glow": "Garden lights", "bed": "Beds", "bedside": "Bedside tables", "dresser": "Bedroom storage", "desk": "Desks", "garage": "Garage", "bath": "Bathroom", "laundry": "Laundry", "sofa": "Sofas", "armchair": "Armchairs", "ottoman": "Ottomans", "coffee table": "Coffee tables", "side table": "Side tables", "storage": "Cabinets", "shelf": "Shelves", "dining": "Dining", "tech": "Screens and games", "lamp": "Lamps", "light": "Ceiling and wall lights", "blind": "Blinds, shutters and drapes", "joinery": "Fitted cabinets", "plant": "Plants", "decor": "Objects", "plan": "Plan", "kitchen": "Units", "stool": "Stools", "cookware": "Pots and food", "cushion": "Cushions", "mirror": "Mirrors", "art": "Art", "rug": "Rugs", "made": "Curtains and panels"}
 ## What each kind of room wants first. It is the first button on the right, in its own colour, and in the other lists these things come first too.
 const ROOMS := {"living": ["armchair", ["sofa", "armchair", "coffee table", "side table", "tech", "storage", "shelf", "joinery", "lamp", "light", "rug", "cushion", "art", "plant", "decor", "made"]],
 	"kitchen": ["cooking-pot", ["plan", "kitchen", "dining", "stool", "cookware", "light", "storage", "plant", "art", "made"]],
@@ -11,7 +11,8 @@ const ROOMS := {"living": ["armchair", ["sofa", "armchair", "coffee table", "sid
 	"study": ["lamp-desk", ["desk", "shelf", "joinery", "armchair", "tech", "lamp", "light", "rug", "art", "plant", "made"]],
 	"hall": ["door-open", ["storage", "mirror", "rug", "light", "joinery", "art", "plant", "decor", "ottoman"]],
 	"garage": ["warehouse", ["garage", "shelf", "storage", "tech", "light", "joinery"]]}
-const T_ROOM := 8; var b_room: Button; var now_kind := ""
+const T_YARD := 8; const T_ROOM := 9; const OUTSIDE := [0, 1, 3, 5, 6, 8]; ## pages of the catalogue that are there in the garden
+var b_room: Button; var now_kind := ""
 func _room_kind() -> String:
 	var r: Dictionary = House.room(main.house, main.stage.room.get("id", "")); var k: String = {"ensuite": "bath", "wc": "bath", "bunk": "bedroom"}.get(r.get("kind", ""), r.get("kind", "")); return k if ROOMS.has(k) else "living"
 func _room_name() -> String: return str(House.room(main.house, main.stage.room.get("id", "")).get("name", "This room"))
@@ -214,8 +215,8 @@ func refresh() -> void:
 	if which == "architect" and architect.board and architect.board.held.is_empty(): architect.board.h = main.house; architect.show.call_deferred(); return
 	if which != "design" or not b_undo: return
 	b_undo.disabled = main.past.is_empty(); b_redo.disabled = main.future.is_empty(); b_undo.modulate.a = 0.45 if b_undo.disabled else 1.0; b_redo.modulate.a = 0.45 if b_redo.disabled else 1.0; _hours(); desk.tick()
-	if main.view == "out" and tab >= 0 and tab not in [T_WALLS, T_OPEN]: open_tab(-1); return
-	for i in tabs.size(): tabs[i].visible = main.view != "out" or i in [T_WALLS, T_OPEN]; UI.lit(tabs[i], i == tab); for q in ["normal", "hover", "pressed"]: tabs[i].get_theme_stylebox(q).shadow_size = 0
+	if main.view == "out" and tab >= 0 and tab not in OUTSIDE or main.view != "out" and tab == T_YARD: open_tab(-1); return
+	for i in tabs.size(): tabs[i].visible = i in OUTSIDE or main.view != "out"; UI.lit(tabs[i], i == tab); for q in ["normal", "hover", "pressed"]: tabs[i].get_theme_stylebox(q).shadow_size = 0
 	_room_tab()
 	_tools()
 	if tab == T_STORE or tab >= 0 and kind == "plan": _fill()
@@ -261,6 +262,7 @@ func _pop(k: String) -> void:
 	match k:
 		"colour":
 			if p.info.get("set", {}).has("fin") and (p.info.kind in ["joinery", "kitchen"] or p.it.key in ["b_vanity", "b_inset", "b_shower"]): _cabinet(c, p); return
+			if p.info.has("mats"): _stuff(c, p); return
 			_colours(c, p)
 		"units": _units(c, p)
 		"fill":
@@ -291,7 +293,7 @@ func _pop(k: String) -> void:
 			elif p.info.place not in ["wall", "drop"]: _slider(c, "Angle", 0, 360, fposmod(rad_to_deg(p.it.rot), 360.0), func(v): _shape({}, deg_to_rad(roundf(v))), "°")
 			_say(c, "Or tap Resize in the bar below and put two fingers on it: apart and together for the size%s." % ("" if p.info.place in ["wall", "drop"] and not Main.leans(p) else ", round for the angle"))
 			if not p.info.has("lim"): return
-			var names := {"w": "Width", "h": "Drop" if p.info.place == "ceil" else "Height", "d": "Length" if p.it.key == "downlight" else "Size" if p.info.get("lum", 0) > 0 else "Depth"}
+			var names := {"deep": "Water", "w": "Length" if p.info.place == "yard" and p.info.lim.has("d") else "Width", "h": "Drop" if p.info.place == "ceil" else "Height", "d": "Length" if p.it.key == "downlight" else "Size" if p.info.get("lum", 0) > 0 else "Depth"}
 			for q in p.info.lim: _slider(c, names[q], p.info.lim[q][0], p.info.lim[q][1], p.it.get(q, p.info.set[q]), func(v): _size(id, {q: 2.75 if q == "h" and p.info.place == "drop" and v > 2.6 and p.info.lim.h[1] > 2.7 else snappedf(v, 0.05 if p.info.lim[q][1] > 1 else 0.01)}), "m")
 func _repeat(p: Piece) -> void:
 	var u: Piece = main.stage.pieces.get(p.it.on); if not u: return
@@ -350,6 +352,19 @@ func _cabinet(c: Control, p: Piece) -> void:
 	else: for k in Cat.finishes: if face != "splash" and Cat.finishes[k].use == "j" and not (fitted and face == "top") or face in ["top", "splash"] and "c" in Cat.finishes[k].use or face == "splash" and "w" in Cat.finishes[k].use and _sort(k) == "hard": list[k] = Cat.finishes[k].name
 	_line(c, "Made of", list, now.f, func(k): give.call({face: {"f": k, "c": now.get("c", "#e4dccb")} if k == "satin" or Cat.finishes[k].o.has("own") else {"f": k}}); pop_kind = ""; _pop("colour"))
 	if now.f == "satin" or Cat.finishes.get(now.f, {}).get("o", {}).has("own"): c.add_child(_swatches(func(col): give.call({face: {"f": now.f, "c": col}})))
+## What a thing in the garden is made of, and its colours
+const STUFF := {"fin": "Made of", "top": "Top and edge", "tint": "Cloth", "metal": "Metal", "light": "Light"}
+func _stuff(c: Control, p: Piece) -> void:
+	var id: String = p.it.id; var parts := {}; for k in ["fin", "top"]: if p.info.mats.has(k): parts[k] = STUFF[k]
+	for k in ["tint", "metal"]: if p.info.set.has(k): parts[k] = "Flowers" if k == "tint" and p.info.kind == "green" else "Shell" if p.it.key == "y_spa" and k == "tint" else STUFF[k]
+	if p.info.get("lum", 0.0) > 0: parts["light"] = "Light"
+	if not parts.has(face): face = parts.keys()[0]
+	if parts.size() > 1: _line(c, "Part", parts, face, func(k): face = k; pop_kind = ""; _pop("colour"))
+	if face == "light": _light(c, p); return
+	if face in ["tint", "metal"]: c.add_child(_swatches(func(col): _size(id, {face: col}), 10, p.it.get(face, ""))); return
+	var now: Dictionary = p.it.get(face, p.info.set[face]); var list := {}; for k in p.info.mats[face]: list[k] = "Painted" if k == "satin" else Cat.finishes[k].name
+	_line(c, "Made of", list, now.f, func(k): _size(id, {face: {"f": k, "c": now.get("c", "#e4dccb")} if Cat.finishes[k].o.has("own") else {"f": k}}); pop_kind = ""; _pop("colour"))
+	if Cat.finishes.get(now.f, {}).get("o", {}).has("own"): c.add_child(_swatches(func(col): _size(id, {face: {"f": now.f, "c": col}}), 10, now.get("c", "")))
 # ---- kitchens
 func _who(c: Control, again: String) -> void: # for all of the kitchen, or just the run that was tapped
 	c.add_child(_chips([["all", "Whole kitchen"], ["one", "Only this run"]], "all" if whole else "one", func(k): whole = k == "all"; pop_kind = ""; _pop(again)))
@@ -565,6 +580,7 @@ func _swatches(does: Callable, wide := 10, now := "") -> Control:
 
 # ---- the catalogue
 func open_tab(i: int, keep := false) -> void:
+	if i == T_YARD and main.view != "out": main.look_from("out")
 	tab = i; close_pop(); close_cams(); close_rooms(); mixing = false
 	if i >= 0: desk.close()
 	if not keep: swapping = ""
@@ -594,7 +610,7 @@ func _fill() -> void:
 	if kind == "plan": _plan(); return
 	var st := [["", "All styles"]]
 	for s in Cat.STYLES: st.append([s, Cat.STYLES[s]])
-	if kind not in ["made", "joinery", "kitchen", "cookware", "bath", "laundry", "garage"]: body.add_child(_chips(st, style, func(s): style = s; _fill()))
+	if kind not in ["made", "joinery", "kitchen", "cookware", "bath", "laundry", "garage"] + Yard.KINDS.keys(): body.add_child(_chips(st, style, func(s): style = s; _fill()))
 	var s := UI.scroll(); s.size_flags_vertical = SIZE_EXPAND_FILL; s.name = "Goods"; body.add_child(s); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); g.mouse_filter = MOUSE_FILTER_PASS; s.add_child(g); var n := 0
 	if true:
 		for k in Craft.INFO: if Craft.INFO[k].kind == kind and not style: g.add_child(_ware(k, Craft.INFO[k].name, "Any size" if Craft.INFO[k].has("lim") else UI.money(Craft.INFO[k].price), _thumb(k), Craft.INFO[k].icon)); n += 1
@@ -655,6 +671,7 @@ func _outdoors() -> void:
 		if kind_ != "flat":
 			_slider(c, "Slope", 4.0 if kind_ == "mono" else 12.0, 20.0 if kind_ == "mono" else 48.0, float(x.get("pitch", 24)), func(v): main.outer({"pitch": roundf(v)}), "°"); var r: Control = c.get_child(-1); r.get_child(0).custom_minimum_size.x = 56; r.get_child(1).custom_minimum_size.x = 210
 		_narrow(c, "Eaves", 0.0, 1.2, float(x.get("eave", 0.6)), func(v): main.outer({"eave": snappedf(v, 0.05)}))
+	if outside == "deck": _narrow(c, "Width", 0.0, 6.0, float(x.get("deckw", 3.0)), func(v): main.outer({"deckw": 0.0 if v < 0.6 else snappedf(v, 0.1)})); _say(c, "The deck round the house. At 0 there is none. Loose decks are in the Garden page.")
 	if f.o.has("own"): c.add_child(_swatches(func(col): set_.call({"f": now.f, "c": col}), 7))
 	var g := _grid(c); var use: String = {"wall": "x", "roofc": "r", "deck": "o"}.get(outside, "")
 	for k in Cat.finishes:

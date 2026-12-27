@@ -97,16 +97,29 @@ static func _twig() -> Texture2D: # small leaves on a sprig, drawn once
 				if a * a + b * b < 1.0: im.set_pixel(u, v, Color(l * (1.0 - 0.22 * absf(b) + (0.12 if absf(b) < 0.12 else 0.0)), 0, 0, 1))
 	im.generate_mipmaps(); twig = ImageTexture.create_from_image(im); return twig
 
+var grown := []; var cut := []
+func trim(polys: Array) -> void: # everything wild that stands in one of these goes away
+	if str(polys) == str(cut): return
+	cut = polys; var boxes := polys.map(func(p): return Rect2(p[0], Vector2.ZERO).expand(p[1]).expand(p[2]).expand(p[3]))
+	for g in grown:
+		var kept: Array = g[1].filter(func(q: Array) -> bool:
+			var at := Vector2(q[0], q[1])
+			for k in polys.size():
+				if boxes[k].has_point(at) and Geometry2D.is_point_in_polygon(at, polys[k]): return false
+			return true)
+		if kept.size() != g[0].instance_count: g[0].instance_count = 0; _sow(g[0], kept)
+func _sow(mm: MultiMesh, spots: Array) -> void:
+	mm.instance_count = spots.size()
+	for i in spots.size(): var q: Array = spots[i]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[2]), Vector3(q[0], up(q[0], q[1]) - 0.02, q[1]))); mm.set_instance_custom_data(i, Color(fposmod(q[0] * 7.31, 1.0), fposmod(q[1] * 5.17, 1.0), 0, 0))
 func many(m: Mesh, spots: Array, wind: float, shine: float) -> void: # spots: [x, z, size, turn]
 	if clear: spots = spots.filter(func(q): return not clear.any(func(p): return Geometry2D.is_point_in_polygon(Vector2(q[0], q[1]), p)))
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; mm.instance_count = spots.size()
-	for i in spots.size(): var q: Array = spots[i]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[2]), Vector3(q[0], up(q[0], q[1]) - 0.02, q[1]))); mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0, 0))
-	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.layers = 2; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/strap.gdshader"); q.set_shader_parameter("sway", wind); q.set_shader_parameter("shine", shine); q.set_shader_parameter("twig", _twig()); n.material_override = q; mats.append(q); add_child(n)
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; _sow(mm, spots)
+	grown.append([mm, spots]); var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.layers = 2; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/strap.gdshader"); q.set_shader_parameter("sway", wind); q.set_shader_parameter("shine", shine); q.set_shader_parameter("twig", _twig()); n.material_override = q; mats.append(q); add_child(n)
 
 ## lo, hi: the house on the plan; deck: how far the deck reaches past it, in front and on the left
 func plant(lo: Vector2, hi: Vector2, deck: float) -> void:
-	for c in get_children(): c.queue_free()
-	mats.clear(); rng.seed = 11; var x0 := lo.x - deck; var z0 := lo.y - deck - 0.2; var a := []
+	for c in get_children(): remove_child(c); c.queue_free()
+	mats.clear(); grown.clear(); cut = []; rng.seed = 11; var x0 := lo.x - deck; var z0 := lo.y - deck - 0.2; var a := []
 	for i in 46: a.append([_r(x0 - 1.0, hi.x + 1.0), z0 - _r(0.5, 2.6), _r(0.7, 1.1), _r(0, TAU)])
 	for i in 22: a.append([x0 - _r(0.5, 2.4), _r(z0, hi.y + 1.0), _r(0.7, 1.15), _r(0, TAU)])
 	for i in 24: a.append([hi.x + _r(1.0, 7.0), _r(z0 - 2.0, hi.y), _r(0.7, 1.15), _r(0, TAU)])

@@ -5,7 +5,7 @@ static var INFO := _all()
 const CHEAPER := 0.5 ## what the shops ask, against the first price list, which was that of a very dear shop
 static func fair(p: float) -> int: return maxi(1, roundi(p * CHEAPER)) if p < 100.0 else roundi(p * CHEAPER / 5.0) * 5
 static func _all() -> Dictionary:
-	var o: Dictionary = OWN.merged(Bath.INFO).merged(Blind.INFO).duplicate(true)
+	var o: Dictionary = OWN.merged(Bath.INFO).merged(Blind.INFO).merged(Yard.all()).duplicate(true)
 	for k in o: if o[k].kind != "kitchen": o[k].price = fair(o[k].price)
 	return o
 const OWN := {
@@ -37,6 +37,7 @@ const LAYS := {"doors": "Doors", "drawers": "Drawers", "mixed": "Both", "open": 
 const KNOBS := {"none": "None", "bar": "Bars", "knob": "Knobs", "lip": "Edge pulls"}
 static func price(it: Dictionary) -> float: # what one costs at its size, in New Zealand dollars
 	var i: Dictionary = INFO[it.key]; var s: Dictionary = i.set
+	if i.place == "yard": return Yard.price(it)
 	if i.kind == "kitchen": return Kitchen.price(it.merged(s)) * 0.7
 	if i.has("lum"): return i.price * maxi(1, bulbs(it).size()) if it.key in ["downlight", "pend_opal"] else i.price * lerpf(0.5, 1.0, minf(3.0, it.get("w", 1.0) / s.get("w", 1.0)))
 	return i.price * maxf(0.3, float(it.get("w", 1.0))) * (0.4 + 0.6 * float(it.get("h", 1.0)) / float(s.get("h", 1.0)))
@@ -49,6 +50,7 @@ static func make(it: Dictionary, holes := []) -> Array:
 static func _make(it: Dictionary, holes: Array) -> Array:
 	it = it.merged(INFO[it.key].set)
 	if INFO[it.key].kind == "kitchen": return Kitchen.make(it, holes)
+	if INFO[it.key].place == "yard": return Yard.craft(it, holes)
 	if Bath.INFO.has(it.key): return Bath.craft(it)
 	if it.key in Blind.FITTED: return Blind.craft(it)
 	if INFO[it.key].has("lum"): return _fitting(it)
@@ -153,6 +155,7 @@ static func bulbs(it: Dictionary) -> Array:
 	if not INFO[it.key].has("lum"): return []
 	it = it.merged(INFO[it.key].set); var o := []
 	if it.key == "k_wall": return Kitchen.bulbs(it)
+	if INFO[it.key].place == "yard": return Yard.spots(it)
 	match it.key:
 		"downlight": for x in _spread(it.w, 1.15): for z in _spread(it.d, 1.15): o.append({"p": [x, -0.014, z], "r": 0.03, "cone": 0.42, "clear": 0.0})
 		"track": for x in _spread(it.w - 0.2, 0.42, 2): o.append({"p": [x, -0.155, 0.068], "r": 0.022, "dir": [0, -0.86, 0.51], "cone": 0.72, "clear": 0.0})

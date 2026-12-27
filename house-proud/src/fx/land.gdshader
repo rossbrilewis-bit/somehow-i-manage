@@ -17,6 +17,9 @@ uniform float near_k = 0.0; // this piece of land has the house on it: real gras
 uniform float out_k = 1.0; // darker or brighter than the room, as a photographer would balance it
 varying vec3 wp;
 #include "grass.gdshaderinc"
+uniform vec4 pit[6]; // where pools go into the ground: middle, half width and depth
+uniform vec2 pit_turn[6]; // turned by, and whether its corners are round
+bool in_pit(vec2 q) { for (int i = 0; i < 6; i++) { if (pit[i].z <= 0.0) continue; vec2 d = q - pit[i].xy; float c = cos(pit_turn[i].x), s = sin(pit_turn[i].x); d = abs(vec2(c * d.x - s * d.y, s * d.x + c * d.y)); vec2 h = pit[i].zw; if (pit_turn[i].y > 0.5) { float r = min(h.x, h.y); if (length(max(d - h + r, vec2(0.0))) < r) return true; } else if (d.x < h.x && d.y < h.y) return true; } return false; }
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	if (near_k > 0.0) { /* the same sum as Garden.up */
@@ -24,6 +27,7 @@ void vertex() {
 	}
 }
 void fragment() {
+	if (in_pit(wp.xz)) discard;
 	vec3 a = texture(ta, UV).rgb; vec3 n = texture(tn, UV).xyz * 2.0 - 1.0; n = normalize(mat3(MODEL_MATRIX) * vec3(n.x, n.z, n.y)); float lit = dot(texture(ts, UV), tod); float d = length(wp - CAMERA_POSITION_WORLD);
 	float l = dot(a, vec3(0.3, 0.6, 0.1)); a = mix(vec3(l), a, 1.12) * 1.05;
 	a += vec3(0.030, 0.040, 0.022) * (1.0 - smoothstep(0.0, 0.09, l)); /* woods in the photograph are nearly black */

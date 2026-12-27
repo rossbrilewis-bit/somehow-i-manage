@@ -37,6 +37,9 @@ func settle(site: Dictionary) -> bool:
 	if not land or s == stands or stands.is_empty() and s == {"x": 0.0, "z": 0.0, "turn": 0.0}: return false
 	stands = s; var a := deg_to_rad(s.turn); face = deg_to_rad(info.face) + a; var by := -Vector2(s.x, s.z).rotated(-a); if garden: garden.turn = a; garden.by = by; garden.lift = 0.0; garden.lift = garden.raw(by.x, by.y) - garden.raw(0.0, 0.0)
 	land.rotation.y = face; land.position = Vector3(by.x, garden.lift if garden else 0.0, by.y); return true
+var lit := []
+func light_yard() -> void:
+	if lit: for m in yard(): m.set_shader_parameter("sun_dir", lit[0]); m.set_shader_parameter("sun_col", lit[1]); m.set_shader_parameter("sky_col", lit[2]); m.set_shader_parameter("out_k", lens * out_k)
 var garden: Garden; var town: Town; var near: ShaderMaterial; var ground: ShaderMaterial
 func reach(out: bool) -> void: # how far off things still throw a shadow
 	var d := 70.0 if out else 13.0
@@ -48,6 +51,11 @@ var green := []
 func light_green(dir: Vector3, c: Vector3, sc: Vector3) -> void:
 	green = [dir, c, sc]
 	if garden: for m in garden.mats: m.set_shader_parameter("sun_dir", dir); m.set_shader_parameter("sun_col", c); m.set_shader_parameter("sky_col", sc * (2.5 if tod == "night" else 1.0)); m.set_shader_parameter("home", Vector4(1.0, 0.72, 0.44, 4.2) * Vector4(1, 1, 1, 0) * {"night": 0.55, "evening": 0.10}.get(tod, 0.0) + Vector4(0, 0, 0, 4.2))
+func pits(l: Array) -> void:
+	var a := PackedVector4Array(); var b := PackedVector2Array(); for p in l: a.append(Vector4(p[0], p[1], p[2] - 0.02, p[3] - 0.02)); b.append(Vector2(p[4], p[5]))
+	while a.size() < 6: a.append(Vector4(0, 0, -1, -1)); b.append(Vector2.ZERO)
+	for m in [near, ground]: if m: m.set_shader_parameter("pit", a); m.set_shader_parameter("pit_turn", b)
+func yard() -> Array: return [Flora.mat(), Yard._grass()] + ([Yard._fx.steam] if Yard._fx.has("steam") else []) # what is planted in the garden is lit like the hillside
 func plant(lo: Vector2, hi: Vector2, deck: float) -> void:
 	if not garden: return
 	garden.plant(lo, hi, deck); expose(lens, out_k)
@@ -61,7 +69,7 @@ func at(t: String) -> void:
 	sky_mat.set_shader_parameter("pic", pic); sky_mat.set_shader_parameter("sun_az", deg_to_rad(info.sun[t][0]) - face); sky_mat.set_shader_parameter("low", hor / d.sky * 0.6)
 	sun.look_at_from_position(dir * 10.0, Vector3.ZERO, Vector3.UP); sun_c = d.c
 	var c := Vector3(d.c.r, d.c.g, d.c.b) * float(d.sun); var sc := Vector3(h.sky[0], h.sky[1], h.sky[2]) * float(d.sky); var hz := Color(d.haze); var hl := hz.srgb_to_linear(); var hv := Vector3(hl.r, hl.g, hl.b); hv *= maxf(0.0001, hor.dot(Vector3(0.21, 0.72, 0.07))) / hv.dot(Vector3(0.21, 0.72, 0.07)) * 0.8
-	light_green(dir, c, sc)
+	light_green(dir, c, sc); lit = [dir, c, sc]; light_yard()
 	for m in lands + (town.mats if town else []) + ([water] if water else []): m.set_shader_parameter("tod", d.reach); m.set_shader_parameter("sun_dir", dir); m.set_shader_parameter("sun_col", c); m.set_shader_parameter("sky_col", sc); m.set_shader_parameter("haze", hv); m.set_shader_parameter("haze_far", d.far)
 	if water: var e := "res://assets/land/%s_env_%s.hdr" % [place, t]; if ResourceLoader.exists(e): water.set_shader_parameter("env", load(e)); water.set_shader_parameter("turn", deg_to_rad(float(stands.get("turn", 0.0))))
 	expose(lens, out_k)
@@ -69,5 +77,5 @@ func at(t: String) -> void:
 ## e: the camera's exposure. o: how the view outside is balanced against the room, as photographers do with a second picture.
 func expose(e: float, o: float) -> void:
 	lens = e; out_k = o; var d: Dictionary = TOD[tod]; sky_mat.set_shader_parameter("k", d.sky * e * o); var q := Color(sun_c.r * wb.x, sun_c.g * wb.y, sun_c.b * wb.z); var top := maxf(q.r, maxf(q.g, q.b)); sun.light_color = Color(q.r / top, q.g / top, q.b / top).linear_to_srgb(); sun.light_energy = d.sun * e * top * SUNNY; RenderingServer.global_shader_parameter_set("balance", wb); RenderingServer.global_shader_parameter_set("expo", e); RenderingServer.global_shader_parameter_set("bal", o)
-	for m in lands + (town.mats if town else []): m.set_shader_parameter("out_k", e * o)
+	for m in lands + yard() + (town.mats if town else []): m.set_shader_parameter("out_k", e * o)
 	if water: water.set_shader_parameter("out_k", e * o)

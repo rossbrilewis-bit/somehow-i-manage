@@ -12,7 +12,7 @@ func put(b: Buf, fin: Dictionary, key: String, dark := false, colour := Color(-1
 	return mi
 ## The part of a saved house that decides the shape of the building
 static func plan(house: Dictionary) -> Array:
-	var o := [house.exterior, house.get("site", {})]
+	var o := [house.exterior, house.get("site", {}), planted(house)]
 	for st in house.storeys:
 		o.append([st.height, st.corners, st.walls, st.openings, st.get("stairs", []), st.get("sky", [])])
 		for r in st.rooms: o.append([r.id, r.loop, r.get("slope", 0), r.finish.skirting, r.finish.cornice, r.finish.trim, r.finish.walls.keys().map(func(k): return [k, cut(r.finish.walls[k])])])
@@ -243,14 +243,60 @@ func _roof(poly: PackedVector2Array, y: float, x: Dictionary, trim: Dictionary, 
 
 var deck_at: Array[Rect2] = []
 func decked(q: Vector2) -> bool: return deck_at.any(func(r): return r.has_point(q))
+## Is there anything in the garden? Then the level part round the house is made bigger.
+static func planted(house: Dictionary) -> bool: return house.get("items", []).any(func(i): return Craft.INFO.has(i.key) and Craft.INFO[i.key].place == "yard")
+var pits := []; var level := Rect2() ## the holes in the lawn: [x, z, half width, half depth, turned by]
+func _pits() -> Array:
+	var o := []
+	for i in h.get("items", []): if i.key == "y_pool" and float(i.pos[1]) > -40.0: var r: bool = i.get("model", "") == "round"; o.append([snappedf(i.pos[0], 0.001), snappedf(i.pos[2], 0.001), float(i.w) * 0.5 + 0.1, float(i.d) * 0.5 + 0.1, snappedf(float(i.rot), 0.001), 1.0 if r else 0.0])
+	return o.slice(0, 6)
+## Where a pool goes through a deck, a patio or a mown lawn, as rectangles on that piece
+func cuts_for(it: Dictionary) -> Array:
+	if it.key not in ["y_deck", "y_patio", "y_lawn"]: return Kitchen.holes(self, it)
+	var o := []; var t := Transform2D(-float(it.rot), Vector2(it.pos[0], it.pos[2])).affine_inverse(); var whole := Rect2(-float(it.w) * 0.5, -float(it.d) * 0.5, it.w, it.d)
+	for i in h.get("items", []):
+		if i.key != "y_pool" or float(i.pos[1]) < -40.0: continue
+		var more := 0.32 if float(i.get("h", 0.0)) + 0.02 > float(it.get("h", 0.0)) and it.key == "y_deck" else 0.02; var x := float(i.w) * 0.5 + more; var z := float(i.d) * 0.5 + more; var r := Rect2(); var n := 0
+		for c in [Vector2(-x, -z), Vector2(x, -z), Vector2(-x, z), Vector2(x, z)]: var q: Vector2 = t * (Transform2D(-float(i.rot), Vector2(i.pos[0], i.pos[2])) * c); r = r.expand(q) if n else Rect2(q, Vector2.ZERO); n += 1
+		r = r.intersection(whole); if r.size.x > 0.05 and r.size.y > 0.05: o.append(Rect2(r.position.snappedf(0.002), r.size.snappedf(0.002)))
+	return o
+var spread := [] ## house on the plan and how wide its deck is
 func _ground() -> void:
 	var lo := Vector2(1e9, 1e9); var hi := -lo
 	for s in shape: lo = lo.min(s.lo); hi = hi.max(s.hi)
-	var d := Buf.new(); var dk: float = h.exterior.get("deckw", 3.0); d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - dk - 0.2), Vector3(hi.x + 0.3, -0.02, lo.y - 0.12), "xXYzZ", 0.22); d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - 0.12), Vector3(lo.x - 0.12, -0.02, hi.y + 0.2), "xYZ", 0.22); deck_at = [Rect2(lo.x - dk, lo.y - dk - 0.2, hi.x + 0.3 - lo.x + dk, dk + 0.25), Rect2(lo.x - dk, lo.y - dk - 0.2, dk + 0.1, hi.y + 0.4 - lo.y + dk)]; var m := put(d, h.exterior.deck, "deck"); m.set_meta("floor", true)
-	var pad := Rect2(lo.x - dk - 5.0, lo.y - dk - 5.0, hi.x - lo.x + dk + 10.0, hi.y - lo.y + dk + 10.0); world.level(pad)
-	var g := Buf.new(); g.sheet(Vector3(0, -0.3, 0), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(pad.position.x, pad.end.x, [lo.x - dk, hi.x + 0.3], 0.8, 0.1), Buf.lines(-pad.end.y, -pad.position.y, [-lo.y + dk, -hi.y], 0.8, 0.1)); var mg := put(g, {"f": "grass"}, "ground", true); mg.layers = 1; mg.material_override = world.ground if world.ground else mg.material_override; if world.garden: world.garden.clear.clear()
+	var d := Buf.new(); var dk: float = h.exterior.get("deckw", 3.0); deck_at = []; spread = [lo, hi, dk]
+	if dk > 0.3:
+		d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - dk - 0.2), Vector3(hi.x + 0.3, -0.02, lo.y - 0.12), "xXYzZ", 0.22); d.box(Transform3D.IDENTITY, Vector3(lo.x - dk, -0.32, lo.y - 0.12), Vector3(lo.x - 0.12, -0.02, hi.y + 0.2), "xYZ", 0.22); deck_at = [Rect2(lo.x - dk, lo.y - dk - 0.2, hi.x + 0.3 - lo.x + dk, dk + 0.25), Rect2(lo.x - dk, lo.y - dk - 0.2, dk + 0.1, hi.y + 0.4 - lo.y + dk)]; var m := put(d, h.exterior.deck, "deck"); m.set_meta("floor", true)
+	level = Rect2(lo.x - dk - 5.0, lo.y - dk - 5.0, hi.x - lo.x + dk + 10.0, hi.y - lo.y + dk + 10.0)
+	if planted(h): level = Rect2(minf(lo.x - 11.0, level.position.x), minf(lo.y - 14.0, level.position.y), 0, 0).expand(Vector2(maxf(hi.x + 11.0, level.end.x), maxf(hi.y + 9.0, level.end.y)))
+	world.level(level); _dig()
+	if world.garden: world.garden.clear.clear()
 	if h.get("site", {}): _drives()
-	world.plant(lo, hi, dk)
+	world.plant(lo, hi, maxf(dk, 0.3))
+## The lawn, with the holes for the pools left out
+func _dig() -> void:
+	var lo: Vector2 = spread[0]; var hi: Vector2 = spread[1]; var dk: float = spread[2]; var pad := level; pits = _pits(); var sx := [lo.x - dk, hi.x + 0.3]; var sy := [-lo.y + dk, -hi.y]; world.pits(pits)
+	for p in pits:
+		var b := Transform2D(-p[4], Vector2(p[0], p[1])) * Rect2(-p[2], -p[3], p[2] * 2, p[3] * 2); sx.append_array([b.position.x, b.end.x]); sy.append_array([-b.end.y, -b.position.y])
+	var hole := func(q: Vector2) -> bool: # is this square a part of the lawn?
+		for p in pits:
+			var e: Vector2 = (Vector2(q.x, -q.y) - Vector2(p[0], p[1])).rotated(p[4]).abs()
+			if e.x < p[2] - 0.02 and e.y < p[3] - 0.02: return false
+		return true
+	var g := Buf.new(); g.sheet(Vector3(0, -0.3, 0), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(pad.position.x, pad.end.x, sx, 0.8 if pad.size.x < 34.0 else 1.1, 0.1), Buf.lines(-pad.end.y, -pad.position.y, sy, 0.8 if pad.size.y < 34.0 else 1.1, 0.1), [], hole if pits else Callable()); var mg := put(g, {"f": "grass"}, "ground", true); mg.layers = 1; mg.material_override = world.ground if world.ground else mg.material_override
+func dig_again() -> bool: # after a pool was moved: only the lawn is made anew
+	if pits == _pits(): return false
+	for m in made.duplicate(): if m[0] and m[0].get_meta("key") == "ground": rig.remove(m[2]); rig.g.free_mesh(m[1]); parts.erase(m[2]); m[0].queue_free(); made.erase(m)
+	_dig(); shown = ""; return true
+func spare_plants(pieces: Dictionary) -> void: # wild tussocks do not grow through what was built
+	if not world.garden: return
+	var l := []
+	for p: Piece in pieces.values():
+		if p.info.get("place", "") != "yard" or p.it.key in ["y_string", "y_sail", "y_tree", "y_plant", "y_spot"]: continue
+		var b := p.box.grow(0.45); if p.it.key == "y_lawn": b = p.box.grow(0.1)
+		var poly := PackedVector2Array(); for c in [Vector3(b.position.x, 0, b.position.z), Vector3(b.end.x, 0, b.position.z), Vector3(b.end.x, 0, b.end.z), Vector3(b.position.x, 0, b.end.z)]: var q: Vector3 = p.transform * c; poly.append(Vector2(q.x, q.z))
+		l.append(poly)
+	world.garden.trim(l)
 ## A drive from the garage to the street and a path from the front door, over the ground as it lies
 func _drives() -> void:
 	var t := deg_to_rad(float(h.site.get("turn", 0.0))); var off := Vector2(h.site.get("x", 0.0), h.site.get("z", 0.0)); var deep: float = Section.SIZES[h.site.get("size", "medium")][2] * 0.5; var st: Dictionary = h.storeys[0]; var done := false

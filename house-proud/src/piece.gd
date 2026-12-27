@@ -1,16 +1,23 @@
 class_name Piece extends Node3D
 ## One piece of furniture in the room: its pictures, its place in the light tracer, its lamp.
-var stage: Node; var it: Dictionary; var was: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var raw := AABB(); var size := 1.0; var mirror: Mirror; var solid: StaticBody3D; var cuts := []; var home := ""; var near := true; static var traced := {}; var fronts: Fronts ## doors and drawers that open
+var stage: Node; var it: Dictionary; var was: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var raw := AABB(); var size := 1.0; var mirror: Mirror; var solid: StaticBody3D; var cuts := []; var home := ""; var near := true; static var traced := {}; var stand_in := -1; var out := false; var under := NAN; var fronts: Fronts ## doors and drawers that open
 const TEMPS := {"warm": 2700.0, "soft": 3000.0, "neutral": 4000.0, "cool": 5500.0}
 
 func _process(dt: float) -> void: if not fronts or not fronts.step(minf(dt, 0.1)): set_process(false)
 func make(s: Node, item: Dictionary) -> void:
 	set_process(false); stage = s; it = item; was = item.duplicate(true); info = Cat.items.get(it.key, Craft.INFO.get(it.key, {})); var rig: Rig = stage.rig
 	if Craft.INFO.has(it.key): # made to measure: curtains, panels
-		cuts = Kitchen.holes(stage.shell, it)
+		cuts = stage.shell.cuts_for(it)
 		var made := Craft.make(it, cuts); if made and made[0].get("fronts"): fronts = Fronts.new(self, made[0].fronts)
 		for q in made:
 			var mi := MeshInstance3D.new(); mi.set_meta("made", 1); mi.mesh = q.mesh; mi.material_override = q.mat; add_child(mi)
+			if q.has("raw"): # plants, water, flames: no light is worked out for them, so a clear box stands in where a finger has to find them
+				nodes.append(mi); mi.set_meta("raw", 1); mi.set_meta("green", not q.has("air") and not q.has("water")); if q.has("at"): mi.position = q.at
+				if q.has("air") or q.has("water"): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if q.has("water") and it.key == "y_pool": under = q.water
+				if q.has("water"): box = box.merge(mi.mesh.get_aabb()) if nodes.size() > 1 else mi.mesh.get_aabb()
+				if not q.has("air") and not q.has("water"):
+					var bb: AABB = mi.mesh.get_aabb(); bb = AABB(Vector3(bb.position.x, 0, bb.position.z), Vector3(bb.size.x, bb.end.y, bb.size.z)); box = box.merge(bb) if nodes.size() > 1 else bb; mi.set_instance_shader_parameter("tall", bb.size.y); var c := bb.grow(-minf(0.12, minf(bb.size.x, bb.size.z) * 0.2)); var pb := Buf.new(); pb.box(Transform3D.IDENTITY, c.position, c.end, "xXyYzZ", 9.0); stand_in = rig.add_mesh(pb.surf(Color.WHITE)); insts.append(rig.add(null, stand_in, Transform3D.IDENTITY, Color.WHITE, 1.0)); rig.things[insts[-1]] = mi
+				continue
 			if q.has("see"): mi.layers = 4; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; continue # glass: light goes through it
 			nodes.append(mi); q.id = rig.add_mesh(q.surf); insts.append(rig.add(mi, q.id, Transform3D.IDENTITY)); mi.set_meta("own", q.id); mi.set_meta("inst", insts[-1]); box = box.merge(mi.mesh.get_aabb()) if nodes.size() > 1 else mi.mesh.get_aabb()
 		bulbs = Craft.bulbs(it)
@@ -24,8 +31,30 @@ func make(s: Node, item: Dictionary) -> void:
 	raw = box; size = float(it.get("s", 1.0)); box = AABB(raw.position * size, raw.size * size)
 	if info.get("kind", "") == "mirror": mirror = Mirror.new(); add_child(mirror); mirror.make(self)
 	place(); paint(); solid = StaticBody3D.new(); add_child(solid)
-	if (info.get("place", "") == "floor" or info.get("kind", "") in ["joinery", "kitchen", "bath", "laundry"] and info.place == "drop" and it.key != "b_shower") and info.get("kind", "") not in ["rug"] and it.key != "b_mat": var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = box.size * Vector3(0.92, 1, 0.92); c.shape = b; c.position = box.get_center(); solid.add_child(c)
+	if info.place == "yard": _solid()
+	elif (info.get("place", "") == "floor" or info.get("kind", "") in ["joinery", "kitchen", "bath", "laundry"] and info.place == "drop" and it.key != "b_shower") and info.get("kind", "") not in ["rug"] and it.key != "b_mat": var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = box.size * Vector3(0.92, 1, 0.92); c.shape = b; c.position = box.get_center(); solid.add_child(c)
 	for n in nodes: n.set_meta("piece", self)
+	out = stage.in_open(it)
+	if out: for i in insts: rig.g.set_open(i) # lit like the outside of the house, not like a room
+	for n in nodes: if not n.has_meta("raw"): n.set_instance_shader_parameter("outside", 1.0 if out else 0.0)
+
+func _solid() -> void: # what somebody walking in the garden cannot go through
+	var b := box; if it.key == "y_deck" and float(it.h) > 0.36: b = AABB(Vector3(-it.w * 0.5, 0, -it.d * 0.5), Vector3(it.w, it.h - 0.2, it.d))
+	elif it.key == "y_tree": b = AABB(Vector3(-0.15, 0, -0.15), Vector3(0.3, 2, 0.3))
+	elif not info.get("block", false): return
+	var spans := [[b.position.x, b.end.x]]
+	if it.key == "y_wall" and float(it.w) > 1.7:
+		match it.gate:
+			"left": spans = [[b.position.x + 1.0, b.end.x]]
+			"right": spans = [[b.position.x, b.end.x - 1.0]]
+			"mid": spans = [[b.position.x, -0.5], [0.5, b.end.x]]
+	for s in spans: var c := CollisionShape3D.new(); var q := BoxShape3D.new(); q.size = Vector3(s[1] - s[0], b.size.y, b.size.z); c.shape = q; c.position = Vector3((s[0] + s[1]) * 0.5, b.get_center().y, b.get_center().z); solid.add_child(c)
+## Lamps near a plant light it by hand: one reading at its foot and one near its top
+func feel() -> void:
+	for n in nodes:
+		if not n.has_meta("raw") or not n.get_meta("green"): continue
+		var k: float = stage.LAMP[stage.house.time]; if k < 0.02: n.set_instance_shader_parameter("low_l", Vector3.ZERO); n.set_instance_shader_parameter("top_l", Vector3.ZERO); continue
+		var b: AABB = n.mesh.get_aabb(); var c := b.get_center(); for q in [["low_l", 0.2], ["top_l", 0.85]]: var p: PackedFloat32Array = stage.rig.g.probe(transform * Vector3(c.x, b.end.y * q[1], c.z), 0.0, k, 48); n.set_instance_shader_parameter(q[0], Vector3(p[0], p[1], p[2]))
 
 ## Where it stands and how it is turned. Pictures can also lean on their wall: they turn round their own middle.
 func frame(rot: float, pos: Vector3, lean := NAN) -> Transform3D:
@@ -39,6 +68,7 @@ func place() -> void:
 	var q := transform * Vector3(0, 0, 0.12); home = ""
 	for s in stage.shell.shape: if absf(q.y - s.y - 0.05) < s.top - s.y + 0.2 and q.y > s.y - 0.1 and Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), s.poly): home = s.id
 	for n in nodes: n.scale = Vector3.ONE * size
+	if not is_nan(under): for n in nodes: if not n.has_meta("raw"): n.set_instance_shader_parameter("under", position.y + under)
 ## Bigger or smaller all over. Its feet, its back or its hook stay where they are.
 func resize(to: float) -> void:
 	if absf(to - size) < 0.0005: return
@@ -74,7 +104,7 @@ func shade_glow() -> float: return clampf(float(info.lum) * float(it.get("lamp",
 func lamps() -> PackedFloat32Array:
 	var a := PackedFloat32Array(); var l: Dictionary = it.get("lamp", {})
 	if info.get("lum", 0.0) <= 0 or not l.get("on", true) or bulbs.is_empty(): return a
-	var c := light_colour(); var k: float = float(info.lum) * float(l.get("p", 1.0)) / 4000.0 / (1 if Craft.INFO.has(it.key) else bulbs.size()); var clear := _clear()
+	var c := light_colour(); var k: float = float(info.lum) * float(l.get("p", 1.0)) / 4000.0 / (1 if Craft.INFO.has(it.key) and it.key not in ["y_pool", "y_spa"] else bulbs.size()); var clear := _clear()
 	for b in bulbs: var p := transform * (Vector3(b.p[0], b.p[1], b.p[2]) * size); var q: Array = b.get("dir", [0, -1, 0]); var d := transform.basis * Vector3(q[0], q[1], q[2]); a.append_array([p.x, p.y, p.z, b.r * size, c.r * k, c.g * k, c.b * k, d.x, d.y, d.z, b.get("cone", 0.12 if info.get("down", false) else -2.0), float(b.get("clear", clear)) * size])
 	return a
 ## A bulb and the wires that hold the shade must not throw blotches on the walls: nothing nearer to it than the shade casts a shadow
@@ -96,4 +126,5 @@ func pick(on: bool) -> void:
 func gone() -> void:
 	for i in insts: stage.rig.remove(i)
 	for n in nodes: if n.has_meta("own"): stage.rig.g.free_mesh(n.get_meta("own"))
+	if stand_in >= 0: stage.rig.g.free_mesh(stand_in)
 	queue_free()

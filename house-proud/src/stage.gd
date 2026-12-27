@@ -17,6 +17,7 @@ func open(h: Dictionary) -> void:
 		if Time.get_ticks_msec() - last > 60: step.emit(0.25 + 0.3 * n / h.items.size(), "Bringing in the furniture"); await _rest(); last = Time.get_ticks_msec()
 	for u in pieces.values(): # a furnished home comes with the wish to have its shelves filled, not with every book
 		if u.it.get("fill") is Dictionary and Shelf.holds(u) and not h.items.any(func(i): return i.get("on", "") == u.it.id): var l := Shelf.fill(u, u.it.fill, range(Shelf.places(u).size())); h.items.append_array(l); for i in l: _add(i)
+	shell.spare_plants(pieces); world.light_yard()
 	step.emit(0.58, "Working out the light"); await _rest(); time(h.time)
 ## The room being worked on: it gets its light first. again: work its light out now.
 var room := {}
@@ -36,11 +37,23 @@ func floor_at(q: Vector2, y := 0.0) -> float: # how high feet stand at this plac
 		var l: Vector3 = s.inv * Vector3(q.x, 0, q.y); if l.x < -0.05 or l.x > s.o.W + 0.05 or l.z < -0.1 or l.z > s.o.L + 0.05: continue
 		var up: float = s.y + Stairs.high(s.o, Vector2(l.x, l.z)); if absf(up - y) < 0.9: return up
 	for s in shell.shape: if absf(s.y - y) < 1.6 and Geometry2D.is_point_in_polygon(q, s.poly): return s.y
+	return outside(q)
+func in_open(i: Dictionary) -> bool:
+	var p := Vector3(i.pos[0], i.pos[1], i.pos[2]); if Craft.INFO.has(i.key) and Craft.INFO[i.key].place == "yard": return true
+	return i.get("room", "") == "" and p.y < 1.5 and p != Vector3.ZERO and not shell.shape.is_empty() and not shell.shape.any(func(s): return Rect2(s.lo, s.hi - s.lo).grow(0.2).has_point(Vector2(p.x, p.z)))
+func outside(q: Vector2, but: Piece = null, solid := false) -> float: # solid: what furniture can stand on, so not the floor of a pool
+	var on := NAN
+	for p: Piece in pieces.values():
+		if p == but or p.info.get("place", "") != "yard" or not is_instance_valid(p) or solid and p.it.key in ["y_pool", "y_steps"]: continue
+		var l: Vector3 = p.transform.affine_inverse() * Vector3(q.x, p.position.y, q.y); var t := Yard.high(p.it, Vector2(l.x, l.z)); if is_nan(t): continue
+		var up: float = p.position.y + t; if is_nan(on) or p.it.key == "y_pool" or up > on: on = up
+		if p.it.key == "y_pool" and t < -0.2: return up
+	if not is_nan(on): return on
 	return 0.0 if shell.decked(q) else world.garden.foot(q.x, q.y) if world.garden else -0.3
 func _rest() -> void: await get_tree().process_frame
 ## Makes the room match the saved house again, touching only what differs. Used by every edit, and by undo.
 func sync(h: Dictionary) -> void:
-	house = h; var want := {}
+	house = h; shell.h = h; var want := {}
 	for i in h.items: want[i.id] = i
 	for id in pieces.keys(): if not want.has(id): pieces[id].gone(); pieces.erase(id)
 	if shell.planned != House.words(shell.plan(h)): shell.build(h); enter(room.get("id", ""), false)
@@ -54,9 +67,10 @@ func sync(h: Dictionary) -> void:
 		var p: Piece = pieces.get(i.id)
 		if not p: _add(i); continue
 		var a: Dictionary = p.was; p.it = i
-		if a.key != i.key or Craft.INFO.has(i.key) and (not Craft.same(a, i) or p.cuts != Kitchen.holes(shell, i)): p.gone(); _add(i); continue
+		if a.key != i.key or Craft.INFO.has(i.key) and (not Craft.same(a, i) or p.cuts != shell.cuts_for(i)) or p.out != in_open(i): p.gone(); _add(i); continue
 		p.place(); p.paint(); p.was = i.duplicate(true)
-	shell.h = h
+	shell.h = h; if shell.dig_again(): rig.first = false
+	shell.spare_plants(pieces); world.light_yard()
 	if shell.moved: shell.moved = false; time(h.time)
 	elif world.tod != h.time and pending != h.time: time(h.time, false)
 	else: relight()
@@ -110,6 +124,7 @@ func even() -> void:
 			for r in n.get_meta("rooms"): if r: k += log(lift.get(r, 1.0)); m += 1
 		elif n.get_parent() is Piece: k = log(lift.get((n.get_parent() as Piece).home, 1.0)); m = 1
 		rig.g.set_lift(i, exp(k / m) if m else 1.0)
+	for p: Piece in pieces.values(): if p.stand_in >= 0: p.feel()
 ## The light the camera is set for. Walking, it goes mostly by the light all round, which changes little by little through a doorway, and less by where one happens to look.
 var walking := false
 func seen(eye: Transform3D, aspect: float) -> float:

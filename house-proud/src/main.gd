@@ -219,7 +219,7 @@ func add(key: String) -> void:
 		var c := cam.global_position - cam.global_basis.z * 3.0; var n := Blind.near(stage.shell, c, stage.room.id)
 		if n.is_empty(): hud.toast("This room has no window for it. Blinds and shutters go in a window."); return
 		Blind.fit(it, n); air.play("place"); edit(func(): house.items.append(it)); choose(stage.pieces[it.id]); stage.relight(true, 0.05); return
-	air.play("place"); var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
+	air.play("place"); var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top", "yard"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
 	if Kitchen.is_run(key) and key != "k_island" and wall_of(p): var r := hand.room_for(p, wall_of(p)); if Kitchen.total(it.units) > r[1] - r[0] + 0.004: units(p, it.units); past.pop_back()
 ## A piece that comes out of the catalogue under a finger. It is in the room while it is carried, and in the history only once it is let go
 var carried: Piece; var carried_was := ""; var carried_g := {}
@@ -335,6 +335,13 @@ func _within(x: float, a: float, b: float) -> float: return clampf(x, a + 0.05, 
 ## Where a piece would go for a finger at this place on the glass
 func put(p: Piece, at: Vector2, g: Dictionary) -> Dictionary:
 	var o := cam.project_ray_origin(at); var d := cam.project_ray_normal(at); var pl := hand.place_of(p); var rot: float = p.it.rot
+	if pl == "yard" or hand.outdoors and pl in ["floor", "rug", "top"]: # where the finger meets the lawn, or the deck that lies higher
+		var into := _into(p, o, d) if pl == "top" else {}; if into: return into
+		if d.y > -0.03: return {"pos": p.position, "rot": rot}
+		var y1 := p.position.y if p.position.y > -10.0 else -0.3; var q1 := Vector3.ZERO
+		for k in 3: q1 = o + d * minf((y1 - o.y) / d.y, 45.0) + g.get("off", Vector3.ZERO); y1 = stage.outside(Vector2(q1.x, q1.z), p, true) if p.info.get("kind", "") != "ground" and p.it.key != "y_pool" else -0.3
+		if pl == "top": var h1 := hand.pick(o, d, p, "top"); if h1.has("piece"): return {"pos": h1.pos, "rot": rot, "on": h1.piece.it.id}
+		return hand.stand(p, Vector2(q1.x, q1.z), rot, false)
 	match pl:
 		"floor", "rug":
 			var y: float = g.get("y", 0.0); if absf(d.y) < 0.02: return {"pos": p.position, "rot": rot}
@@ -571,7 +578,7 @@ func bounds() -> Rect2:
 	var r := Rect2(); var n := 0
 	for s in stage.shell.shape: var q := Rect2(s.lo, s.hi - s.lo); r = r.merge(q) if n else q; n += 1
 	return r
-func _held_in(s: Vector3) -> Vector3: var r := bounds().grow(3.0 if stage.shell.shape.size() > 1 else 5.0); var y: float = stage.room.get("y", 0.0); return Vector3(clampf(s.x, r.position.x, r.end.x), clampf(s.y, y + 0.2, y + (2.4 if view == "free" else 5.0)), clampf(s.z, r.position.y, r.end.y))
+func _held_in(s: Vector3) -> Vector3: var r := bounds().grow(14.0 if view == "out" else 3.0 if stage.shell.shape.size() > 1 else 5.0); var y: float = stage.room.get("y", 0.0); return Vector3(clampf(s.x, r.position.x, r.end.x), clampf(s.y, y + 0.2, y + (2.4 if view == "free" else 5.0)), clampf(s.z, r.position.y, r.end.y))
 ## To another room, seen the same way as this one
 func go(id: String) -> void:
 	for s in stage.shell.shape:
@@ -650,7 +657,10 @@ func tap(at: Vector2) -> void:
 
 # ---- walking about
 func walk() -> void:
-	drop(); mode = "walk"; back_mode = "walk"; var s := hand.room_at(Vector2(cam.position.x, cam.position.z)); var q := Vector2(cam.position.x, cam.position.z).clamp(s.lo + Vector2(0.5, 0.5), s.hi - Vector2(0.5, 0.5)); body.position = Vector3(q.x, s.y + 0.02, q.y); head = Vector2(yaw, clampf(pitch, -0.2, 0.1)); seat = null; back_off = 0.0; _meet(); hud.walk(); _free_spot(); if third: _room_behind()
+	drop(); var garden := view == "out"; mode = "walk"; back_mode = "walk"; var s := hand.room_at(Vector2(cam.position.x, cam.position.z)); var q := Vector2(cam.position.x, cam.position.z).clamp(s.lo + Vector2(0.5, 0.5), s.hi - Vector2(0.5, 0.5)); body.position = Vector3(q.x, s.y + 0.02, q.y); head = Vector2(yaw, clampf(pitch, -0.2, 0.1)); seat = null;
+	if garden: # from outside you start in the garden, between the camera and the house
+		for i in range(2, 60): var g := Vector2(target.x, target.z) + Vector2(sin(yaw), cos(yaw)) * i * 0.4; if not stage.shell.shape.any(func(r): return Rect2(r.lo, r.hi - r.lo).grow(0.8).has_point(g)) and stage.floor_at(g) > -0.6: body.position = Vector3(g.x, stage.floor_at(g) + 0.02, g.y); break
+	back_off = 0.0; _meet(); hud.walk(); _free_spot(); if third: _room_behind()
 ## The person you are. In third person the camera follows them; in first person only the mirrors show them.
 var me: Person; var third := false; var back_off := 0.0; var facing := 0.0
 func _meet() -> void:
@@ -673,8 +683,8 @@ func _room_behind() -> void:
 func _follow(dt: float, e: Vector3) -> Vector3:
 	var v := Vector2(body.velocity.x, body.velocity.z); var fast := v.length() if not seat else 0.0; var k := 1.0 - exp(-dt * 10.0)
 	if seat and is_instance_valid(seat):
-		facing = lerp_angle(facing, seat.rotation.y, k); var z := maxf(seat.box.end.z - 0.42, 0.0); var p := seat.transform * Vector3(0, 0, z); p.y = stage.room.get("y", 0.0) if stage.room else 0.0; var top := stage.rig.g.ray(seat.transform * Vector3(0, 0, z + 0.08) + Vector3.UP * 0.95, Vector3.DOWN, 1.2, -1)
-		me.seat_y = clampf(seat.position.y + 0.95 - float(top.get("t", 0.5)) - p.y, 0.28, 0.85); me.floor_y = p.y; me.position = me.position.lerp(p, k) if me.sat > 0.0 else p; me.sat = move_toward(me.sat, 1.0, dt * 1.8)
+		var sp := Yard.seat(seat.it); facing = lerp_angle(facing, seat.rotation.y + sp.yaw, k); var z := maxf(seat.box.end.z - 0.42, 0.0) if sp.hip == 0.0 else 0.0; var p: Vector3 = seat.transform * (sp.at + Vector3(0, 0, z)); p.y = (stage.room.get("y", 0.0) if stage.room else 0.0) if sp.hip == 0.0 else seat.position.y; var top := stage.rig.g.ray(seat.transform * Vector3(0, 0, z + 0.08) + Vector3.UP * 0.95, Vector3.DOWN, 1.2, -1)
+		me.seat_y = clampf(seat.position.y + 0.95 - float(top.get("t", 0.5)) - p.y, 0.28, 0.85) if sp.hip == 0.0 else float(sp.hip); me.floor_y = p.y; me.position = me.position.lerp(p, k) if me.sat > 0.0 else p; me.sat = move_toward(me.sat, 1.0, dt * 1.8)
 	else:
 		me.sat = move_toward(me.sat, 0.0, dt * 2.5); if not third: facing = head.x + PI
 		elif fast > 0.12: facing = lerp_angle(facing, atan2(v.x, v.y), 1.0 - exp(-dt * 8.0))
@@ -690,7 +700,8 @@ func _free_spot() -> void: # not inside a sofa
 	var s := hand.room_at(Vector2(body.position.x, body.position.z)); var start := body.position
 	for r in 40:
 		if not body.test_move(body.transform.translated(Vector3.UP * 0.05), Vector3(0.001, 0, 0)): return
-		var a := r * 2.4; var q := Vector2(start.x, start.z) + Vector2(cos(a), sin(a)) * 0.12 * r; q = q.clamp(s.lo + Vector2(0.4, 0.4), s.hi - Vector2(0.4, 0.4)); body.position = Vector3(q.x, start.y, q.y)
+		var a := r * 2.4; var q := Vector2(start.x, start.z) + Vector2(cos(a), sin(a)) * 0.12 * r; if _room_of(start + Vector3.UP * 0.5): q = q.clamp(s.lo + Vector2(0.4, 0.4), s.hi - Vector2(0.4, 0.4))
+		body.position = Vector3(q.x, start.y, q.y)
 ## Doors open as you come to them and close behind you
 ## Doors open for whoever comes near and shut behind them. One that was tapped stays as it is until you have walked away from it, whichever way you go.
 func _doors(dt: float) -> void:
@@ -739,10 +750,10 @@ func _tap_walk(at: Vector2) -> void:
 	elif p and (p.info.get("kind", "") in ["lamp", "light"] or p.it.key == "k_wall"): var l: Dictionary = p.it.get("lamp", {}).duplicate(); l["on"] = not l.get("on", true); var it := p.it; edit(func(): it["lamp"] = l)
 	elif p and can_sit(p): sit(p)
 	elif r: swing(r)
-func can_sit(p: Piece) -> bool: return SEAT.has(p.info.get("kind", "")) and not p.it.key.begins_with("dine")
-func sit(p: Piece) -> void: seat = p; head = Vector2(p.rotation.y + PI, -0.05); hud.walk()
+func can_sit(p: Piece) -> bool: return p.info.has("sit") or p.it.key == "y_spa" or SEAT.has(p.info.get("kind", "")) and not p.it.key.begins_with("dine")
+func sit(p: Piece) -> void: seat = p; head = Vector2(p.rotation.y + PI + Yard.seat(p.it).yaw, -0.05); hud.walk()
 func stand_up() -> void:
-	if seat: var q := seat.transform * Vector3(0, 0, seat.box.end.z + 0.4); body.position = Vector3(q.x, 0.02, q.z)
+	if seat: var q := seat.transform * Vector3(0, 0, seat.box.end.z + 0.4); body.position = Vector3(q.x, stage.floor_at(Vector2(q.x, q.z), seat.position.y) + 0.02, q.z)
 	seat = null; _free_spot(); hud.walk()
 func design() -> void:
 	if mode == "walk" or mode == "photo" and back_mode == "walk": view = "free"; want = [cam.position - cam.global_basis.z * 2.0, head.x, clampf(head.y, -0.6, 0.2), 2.0]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = 2.0
@@ -847,7 +858,7 @@ func _camera(dt: float) -> void:
 	hand.outdoors = view == "out" and mode == "design"; stage.walking = mode == "walk" or mode == "photo" and back_mode == "walk"
 	if mode == "walk" or mode == "photo" and back_mode == "walk":
 		var e: Vector3
-		if seat and is_instance_valid(seat): e = seat.transform * Vector3(0, 0, 0.05); e.y = seat.position.y + SEAT[seat.info.kind]; _doors(dt)
+		if seat and is_instance_valid(seat): var sp := Yard.seat(seat.it); e = seat.transform * (sp.at + Vector3(0, 0, 0.05)); e.y = seat.position.y + (sp.eye if sp.eye > 0.0 else float(SEAT.get(seat.info.kind, 1.1))); _doors(dt)
 		else:
 			var v := Basis(Vector3.UP, head.x) * Vector3(stick_v.x, 0, stick_v.y) * (1.5 if third else 1.9); body.velocity = body.velocity.lerp(v, 1.0 - exp(-dt * 9.0)); body.velocity.y = 0; body.move_and_slide(); var fy := stage.floor_at(Vector2(body.position.x, body.position.z), body.position.y); hand.on = maxf(0.0, _storey(body.position.y)); body.position.y = lerpf(body.position.y, fy + 0.02, 1.0 - exp(-dt * 12.0)); e = body.position + Vector3.UP * 1.62; _doors(dt); var here := _room_of(body.position + Vector3.UP); if here and here != stage.room.id: stage.enter(here); house["at"] = here
 		if me: e = _follow(dt, e)

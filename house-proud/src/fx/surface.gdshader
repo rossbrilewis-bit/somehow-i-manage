@@ -23,10 +23,14 @@ uniform float bump = 1.0;
 uniform float metal = 0.0;
 instance uniform float picked = 0.0;
 instance uniform float outside = 0.0;
-varying vec3 wn0;
+instance uniform float under = -1000.0; // how high the water stands that this lies in
+global uniform float clock;
+varying vec3 wn0; varying vec3 wp0;
+// Light that ripples over the floor of a pool
+float ripples(vec2 p, float t) { vec2 i = p; float c = 1.0; for (int n = 0; n < 3; n++) { float a = t * (1.0 - 0.35 * float(n)); i = p + vec2(cos(a - i.x) + sin(a + i.y), sin(a - i.y) + cos(a + i.x)); c += 1.0 / length(vec2(p.x / (sin(i.x + a) * 200.0), p.y / (cos(i.y + a) * 200.0)) + 1e-4) * 0.0; c += abs(sin(i.x * 0.9) * cos(i.y * 0.9)); } return pow(clamp(1.35 - c * 0.42, 0.0, 1.0), 3.0); }
 float h1(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h2(vec2 p) { return vec2(h1(p + 17.3), h1(p * 1.7 + 71.9)); }
-void vertex() { vec3 be, bd; bake_fetch(VERTEX_ID, be, bd); bake_e = be; bake_d = bd; wn0 = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
+void vertex() { vec3 be, bd; bake_fetch(VERTEX_ID, be, bd); bake_e = be; bake_d = bd; wn0 = normalize(MODEL_NORMAL_MATRIX * NORMAL); wp0 = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 p = UV; float ct = cos(turn), st = sin(turn); p = mat2(vec2(ct, -st), vec2(st, ct)) * p;
 	float w = piece.x, l = piece.y, edge = 1.0; vec2 id = vec2(0.0), c = p, en = vec2(0.0); float rot = 0.0, rib = 0.0, rao = 1.0;
@@ -47,6 +51,7 @@ void fragment() {
 	if (pattern == 10) { vec3 k = texture(ta, vec2(UV.x, -UV.y) * s).rgb; k = pow(k, vec3(1.0 / 2.2)); al = mix(mix(tint, tint2, k.r), joint, k.g); ro = clamp(rough_k, 0.05, 1.0) - k.g * 0.12; ao = 1.0; float w1 = fract(UV.x / 0.53); float sm = 1.0 - smoothstep(0.0, 0.0012 + fwidth(UV.x) * 0.7, min(w1, 1.0 - w1) * 0.53); al *= 1.0 - 0.05 * sm; nm = vec3((h1(floor(UV * 1400.0)) - 0.5) * 0.05, 0.0, 1.0); } /* printed paper, with the joins between the rolls just showing */
 	nm.x += rib; mat2 back = mat2(vec2(ct, st), vec2(-st, ct)); nm.xy = back * nm.xy; nm.z = sqrt(max(0.05, 1.0 - min(0.95, dot(nm.xy, nm.xy))));
 	vec3 n = normalize(TANGENT * nm.x + BINORMAL * nm.y + normalize(NORMAL) * nm.z); NORMAL = n; ro = bake_soft(ro, n); mat3 iv = mat3(INV_VIEW_MATRIX); vec3 wn = iv * n, V = iv * VIEW;
+	if (wp0.y < under) { float dp = under - wp0.y; float way = dp * (1.0 + 1.0 / max(0.35, V.y)); al *= exp(-way * vec3(0.55, 0.075, 0.045)) * (0.92 + 1.1 * ripples(wp0.xz * 3.1 + wp0.y, clock * 0.8) * smoothstep(0.0, 0.25, dp)); al += vec3(0.0, 0.012, 0.018) * min(way, 3.0); ro = 0.6; }
 	float ob = mix(1.0, bal, outside); ALBEDO = al * ob; ROUGHNESS = ro; METALLIC = metal; AO = ao; AO_LIGHT_AFFECT = 0.25; SPECULAR = mix(0.5, 0.24, smoothstep(0.25, 0.6, ro)); /* the sky's blue must not lie over pale matt paint */ vec3 li = bake_light(normalize(wn0), wn); IRRADIANCE = vec4(li * expo, 1.0);
 	EMISSION = bake_shine(wn, V, ro, mix(vec3(0.04), al, metal)) * mix(1.0, 0.3, max(metal, 1.0 - smoothstep(0.12, 0.2, ro))) /* glossy things mirror the room itself */ * ao * expo * ob + vec3(0.95, 0.72, 0.35) * picked * 0.04;
 }

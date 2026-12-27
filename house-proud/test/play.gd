@@ -49,6 +49,7 @@ func run() -> void:
 	for r in ["host", "guest", "back"]: if r in parts: await duel_part(r); return done()
 	if "site" in parts: await site_part(); return done()
 	if "open" in parts: await open_part(); return done()
+	if "garden" in parts: await garden_part(); return done()
 	await press("New"); await rest(1); await pic("new")
 	if "house" in parts or "doors" in parts: await press("WholeHouse"); await rest(3)
 	if "fronts" in parts: await press("KitchenAndDining"); await rest(3)
@@ -254,6 +255,35 @@ func gaze(from: Vector3, at: Vector3) -> void: # stands there and looks at it
 func frames(f: Callable, most: int) -> void: # by pictures, not by the clock: they come slowly here
 	var t := Time.get_ticks_msec(); while not f.call() and (most > 0 and Time.get_ticks_msec() - t < 4000): await rest(1)
 ## Walls out, dividers in, sloping ceilings, skylights and everything that hangs in a window
+## The garden: everything from the catalogue, moved with a finger, walked on, swum in and sat on
+func aim(eye: Vector3, at: Vector3) -> void: main.glide = 0.0; main.target = at; main.want = [at, atan2(-(at - eye).x, -(at - eye).z), atan2((at - eye).y, Vector2((at - eye).x, (at - eye).z).length()), at.distance_to(eye)]; main.yaw = main.want[1]; main.pitch = main.want[2]; main.dist = main.want[3]; await rest(4)
+func garden_part() -> void:
+	var home := Homes.make("bach"); home.id = "gardentest"; home.name = "Garden"; main.enter(home); if not await until(func(): return main.mode == "design", "the house opens", 100): return
+	get_viewport().disable_3d = true; await rest(4); fast = true; RenderingServer.render_loop_enabled = false; var st: Stage = main.stage; st.rig.quality = 0
+	await rest(6); say(find("Garden") != null and find("Garden").is_visible_in_tree(), "there is a page for the garden"); var had: int = main.house.items.size(); var steps: int = main.past.size()
+	await press("Garden"); await rest(8); say(main.view == "out", "which takes you outside"); await pic("menu"); var box := main.bounds(); var c := box.get_center()
+	await press("Add_y_deck"); await rest(6); say(main.house.items.size() == had + 1 and main.chosen != null and main.chosen.it.key == "y_deck", "a tap on a deck puts one in the garden"); if not main.chosen: return
+	var deck: String = main.chosen.it.id; var clear := func(p: Piece) -> bool: var b := Rect2(p.position.x - p.box.size.x * 0.5, p.position.z - p.box.size.z * 0.5, p.box.size.x, p.box.size.z).grow(-0.05); return not st.shell.shape.any(func(s): return Rect2(s.lo, s.hi - s.lo).intersects(b))
+	say(clear.call(main.chosen), "beside the house, not in it"); say(st.shell.level.size.x > box.size.x + 18.0, "and the level part of the garden is larger now")
+	main.hud.open_tab(-1); await rest(4); await light(); await pic("deck")
+	var put := func(key: String, at: Vector3, rot: float, more := {}) -> Piece: main.drop(); main.add(key); var p: Piece = main.chosen; var id: String = p.it.id; main.edit(func(): p.it.merge(more, true); p.it.pos = [at.x, at.y, at.z]; p.it.rot = rot); return main.stage.pieces[id]
+	var z0: float = box.position.y; var x0: float = box.position.x # the front of the house looks to -z
+	var pool: Piece = put.call("y_pool", Vector3(c.x - 1.0, -0.3, z0 - 7.6), PI); await rest(4); say(st.shell.pits.size() == 1, "a pool makes a hole in the lawn"); say(st.outside(Vector2(c.x - 1.0, z0 - 7.6)) < -1.0, "and it is deep: %.2f" % st.outside(Vector2(c.x - 1.0, z0 - 7.6)))
+	var hit := st.rig.g.ray(Vector3(c.x - 1.0, 3, z0 - 7.6), Vector3.DOWN, 9.0, -1); say(not hit.is_empty() and float(hit.t) > 3.8, "light falls to its floor: %.2f" % hit.get("t", 0.0))
+	var spa: Piece = put.call("y_spa", Vector3(c.x + 5.4, -0.3, z0 - 6.6), PI); put.call("y_lounger", Vector3(c.x - 4.2, -0.3, z0 - 5.0), PI * 0.9); put.call("y_lounger", Vector3(c.x - 5.4, -0.3, z0 - 5.0), PI * 0.9); put.call("y_brolly", Vector3(c.x - 6.4, -0.3, z0 - 5.4), 0.0)
+	put.call("y_hedge", Vector3(c.x - 1.0, -0.3, z0 - 12.4), 0.0, {"w": 6.0}); put.call("y_tree", Vector3(c.x + 7.6, -0.3, z0 - 10.4), 0.0); put.call("y_bed", Vector3(c.x + 4.5, -0.3, z0 - 11.6), PI); put.call("y_fire", Vector3(c.x - 8.0, -0.3, z0 - 9.4), 0.0); put.call("y_bollard", Vector3(c.x + 3.6, -0.3, z0 - 9.8), 0.0); put.call("y_pergola", Vector3(c.x + 5.4, -0.3, z0 - 6.6), PI)
+	main.drop(); await rest(4); await light(); await aim(Vector3(c.x - 9.5, 4.6, z0 - 17.0), Vector3(c.x + 0.6, -0.2, z0 - 5.6)); await pic("day"); await aim(Vector3(c.x - 7.0, 1.6, z0 - 9.4), Vector3(c.x - 4.6, 0.1, z0 - 5.0)); await pic("chairs"); await aim(Vector3(c.x - 9.5, 4.6, z0 - 17.0), Vector3(c.x + 0.6, -0.2, z0 - 5.6)); await pic("day2"); print("  wild ", main.stage.world.garden.cut.size(), " kinds ", main.stage.world.garden.grown.map(func(g): return [g[1].size(), g[1].filter(func(q): return main.stage.world.garden.cut.any(func(k): return Geometry2D.is_point_in_polygon(Vector2(q[0], q[1]), k))).size(), g[0].instance_count])); if "looks" in parts: return
+	# moved with a finger
+	var p: Piece = pool; p = st.pieces[pool.it.id]; main.choose(p); await rest(3); var was := p.position; var a := where(p); await drag(a, a + Vector2(-60, 10), 8); p = st.pieces[p.it.id]; say(p.position.distance_to(was) > 0.2 and st.shell.pits.size() == 1 and absf(float(st.shell.pits[0][0]) - p.position.x) < 0.01, "a finger drags the pool, and its hole comes along: %.2f m" % p.position.distance_to(was)); await press("Undo"); await rest(3); p = st.pieces[pool.it.id]; say(p.position.distance_to(was) < 0.01, "undo puts it back")
+	main.drop(); p = put.call("y_low", Vector3(0, 0, 0), 0.0); p = st.pieces[p.it.id]; var dk: Piece = st.pieces[deck]; var g := main.hand.stand(p, Vector2(dk.position.x, dk.position.z), 0.0, false); say(absf(g.pos.y - dk.position.y - float(dk.it.h)) < 0.01 and g.on == deck, "a table stands on the deck, not in it"); g = main.hand.stand(p, Vector2(c.x, c.y), 0.0, false); p.it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.place(); say(clear.call(p), "and not in the house"); main.remove(false)
+	for k in ["Colour", "Style", "SizeAndAngle"]: main.choose(st.pieces[pool.it.id]); await rest(3); await press(k); await rest(3); say(main.hud.pop != null, k + " opens for a pool"); await pic("pop_" + k); main.hud.close_pop()
+	main.drop(); main.time("night"); await rest(4); await light(); await aim(Vector3(c.x - 9.5, 4.6, z0 - 17.0), Vector3(c.x + 0.6, -0.2, z0 - 5.6)); await pic("night"); await aim(Vector3(c.x + 1.8, 1.5, z0 - 11.0), Vector3(c.x + 5.0, 0.2, z0 - 6.6)); await pic("spa")
+	# on foot
+	await press("WalkAround"); await rest(10); say(main.mode == "walk" and not st.shell.shape.any(func(s): return Rect2(s.lo, s.hi - s.lo).has_point(Vector2(main.body.position.x, main.body.position.z))), "walking begins in the garden")
+	dk = st.pieces[deck]; main.body.position = Vector3(dk.position.x, dk.position.y + float(dk.it.h) + 0.05, dk.position.z); await rest(20); say(absf(main.body.position.y - dk.position.y - float(dk.it.h)) < 0.08, "you stand on the deck: %.2f" % main.body.position.y)
+	p = st.pieces[pool.it.id]; main.body.position = Vector3(p.position.x, -0.2, p.position.z); await rest(40); say(main.body.position.y < -1.0, "you go into the pool: %.2f" % main.body.position.y); await pic("pool")
+	spa = st.pieces[spa.it.id]; main.sit(spa); await rest(30); say(main.cam.position.y > 0.0 and main.cam.position.distance_to(spa.position) < 2.0, "sitting in the hot tub, eyes at %.2f" % main.cam.position.y); await pic("tub"); main.stand_up(); await rest(5)
+	print("  steps ", main.past.size() - steps, "  items ", main.house.items.size())
 func open_part() -> void:
 	var home := Homes.make("bach"); home.id = "opentest"; home.name = "Open"; var living: Dictionary = home.storeys[0].rooms[0]; living.finish.walls = {"all": {"f": "paint", "c": "#e6dfd2"}}; main.enter(home); if not await until(func(): return main.mode == "design", "the room opens", 100): return
 	get_viewport().disable_3d = true; await rest(4); fast = true; RenderingServer.render_loop_enabled = false
