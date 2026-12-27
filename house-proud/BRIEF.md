@@ -171,3 +171,5 @@ APK AND GITHUB
 > (later) "Ok, prioritise the fixed I mentioned and do new releases after each stage. Do 4, 8 then 7"
 
 > (later) "You dont need to release current fixes include in stage 4 release"
+
+> (later) "You can ignore neighbourhood stage. I'll add that in next week"

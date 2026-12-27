@@ -16,4 +16,4 @@
 
 First person comes in stage 1 and third person in stage 3.
 
-**The order (owner, 26 Dec 2026, latest word):** 1, 2, 3, 6, 5, 9, 8, 4, 7. Nothing is on hold any more. Stage 3 is finished whole, inside and outside, first. Career (6) comes before building your own house, landscaping and the new places, so make its jobs plain data that new kinds can be added to: after 5, 8 and 4 go back and add jobs that use them (gardens, decks, pools, own houses, new locations). Stage 9 should reuse the WiFi code of the other games.  Release an APK after every stage, and certainly once stage 9 is done (owner, 26 Dec 2026).
+**The order (owner, 27 Dec 2026, latest word):** 4, then 8, with a release after each. The repairs the owner asked for after 0.1.24 come out with stage 4. **Stage 7 (My Neighbourhood) is on hold: the owner will add it next week. Do not start it.** Career jobs are extended with each stage.

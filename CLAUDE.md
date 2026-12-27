@@ -200,7 +200,13 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Two libraries built for different Android versions do not share a thread's own memory.** House Proud's C++ light library was built for Android 10 and godot-cpp for Android 7, so the game closed as soon as it made the first object, on Android only. `native/build.sh` in `house-proud` now compares the two and stops the build.
 
-**In GDScript, `else` belongs to the last `if` on the line above it.** `if a: if b: c()` followed by `else:` ran the wrong way and silenced sounds kept starting again. Nothing complains.
+**In GDScript, `else` belongs to the last `if` on the line above it.** `if a: if b: c()` followed by `else:` ran the wrong way and silenced sounds kept starting again. Nothing complains. `for` and `if` on one line also swallow everything after them: `for i in l: a(); return b` returns in the first round. House Proud's `dev/check.sh` finds the first kind only.
+
+**A test that keeps its saved files can fail the second time only.** House Proud's garden job was reopened with the garden of the run before in it, and money piled up. Clear what a test saves at its start.
+
+**Outdoors, set the camera's brightness by the sky.** House Proud measured the few surfaces in view, so a dark doorway made white cushions glow (`_expose` in `house-proud/src/stage.gd`).
+
+**If only the room in view gets its light worked out, nothing in the garden has any.** Lamps, fires and pools stayed dark out there until going outside switched everything on (`in_air` in `house-proud/src/stage.gd`).
 
 **Godot on the emulator.** Frame pacing (Swappy) froze House Proud after its first picture on every emulator, so it is off (`enable_frame_pacing=false`). Of the emulator's kinds of graphics only `-gpu lavapipe` could draw the room; the others got stuck on one picture for minutes. When an app hangs, print what each thread is doing (`why` in `house-proud/test/android.mjs`), and try several kinds side by side in one run.
 

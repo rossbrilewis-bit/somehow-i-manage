@@ -39,6 +39,15 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - Four copies of the app at once run this machine out of memory (each takes up to 3.8 GB without a graphics chip). Two are fine.
 
 
+## Stage 4: gardens (27 Dec 2026)
+- **Things**: `src/yard.gd` (34 kinds of thing, all keys begin with `y_`; `y_plant~rose` means a rose), `src/flora.gd` (16 plants, 11 trees, 6 hedges, 11 beds). Shaders `plant`, `pool`, `flame`, `steam`, `mown`. Pools cut a hole in the land (`pits`).
+- **Placing**: `Hand.garden`. Things on a deck go with it. `Stage.in_air` works out light for everything while you are outside; indoors only the room in view is done.
+- **Exposure**: outside in daylight the camera goes by the sky (`Stage._expose`), or white cushions glowed.
+- **By itself**: `src/plot.gd` lays a garden out ("Lay a garden out for me", fair budgets, testing jobs). In jobs the garden is a room called `garden` with no walls: `House.room` and `House.outline` answer for it.
+- **Career**: seven new clients (Ana, George, Nico, Marina, the Fujimotos, Tui and Rob, the Vanes); made-up clients ask for gardens too. `dev/worth.tscn -- id` prints what a job ought to cost. Garden jobs are left out of duels.
+- **Tests**: `garden`, `yard`, `yardjob` (`test/play.sh <folder> yard`). `dev/plot.tscn` draws garden things on their own.
+- **Repairs in the same release**: doors that would not shut, cupboard doors and drawers, sloping ceilings and skylights, walls out or in part with dividers, blinds, curtains and sheers, dragging out of the catalogue, budgets by size of job.
+
 ## Stages 6, 5 and 9 (26 Dec 2026, night)
 - **Career**: `src/jobs.gd` (clients), `career.gd` (reputation, new clients), `score.gd` (stars), `desk.gd` (screens). To do after stage 4: jobs with gardens; also jobs in drawn houses.
 - **Build a house**: `src/plans.gd` makes the plans, `builder.gd` shows them, `draft.gd` and `architect.gd` change them, `section.gd` puts the house on its land (`house.site`; the land moves round the house, `World.settle`). Not built: sloping ceilings.
