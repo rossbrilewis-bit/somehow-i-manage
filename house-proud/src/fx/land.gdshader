@@ -36,6 +36,7 @@ void fragment() {
 	if (near_k > 0.0) {
 		float r = grass_r(wp.xz), k = near_k * (1.0 - smoothstep(26.0, 46.0, r));
 		if (k > 0.001) { a = mix(a, grass(wp.xz, r, d), k); lit = mix(lit, dot(vec4(1.0), tod), k); n = normalize(mix(n, vec3(0.0, 1.0, 0.0), k * 0.4)); }
+		vec2 e = max(abs(wp.xz - pad.xy) - pad.zw, vec2(0.0)); n = normalize(mix(vec3(0.0, 1.0, 0.0), n, smoothstep(0.5, 18.0, length(e)))); /* made level here, so the slopes of the real hillside no longer count */
 	}
 	vec3 c = a * (sun_col * max(0.0, dot(n, sun_dir)) * lit + sky_col * (0.55 + 0.45 * n.y));
 	float f = 1.0 - exp(-d / haze_far * (1.0 - 0.45 * smoothstep(0.0, 1400.0, wp.y))); ALBEDO = mix(c, haze, f) * out_k;
