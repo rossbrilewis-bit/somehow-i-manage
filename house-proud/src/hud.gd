@@ -293,7 +293,7 @@ func _pop(k: String) -> void:
 			elif p.info.place not in ["wall", "drop"]: _slider(c, "Angle", 0, 360, fposmod(rad_to_deg(p.it.rot), 360.0), func(v): _shape({}, deg_to_rad(roundf(v))), "°")
 			_say(c, "Or tap Resize in the bar below and put two fingers on it: apart and together for the size%s." % ("" if p.info.place in ["wall", "drop"] and not Main.leans(p) else ", round for the angle"))
 			if not p.info.has("lim"): return
-			var names := {"deep": "Water", "w": "Length" if p.info.place == "yard" and p.info.lim.has("d") else "Width", "h": "Drop" if p.info.place == "ceil" else "Height", "d": "Length" if p.it.key == "downlight" else "Size" if p.info.get("lum", 0) > 0 else "Depth"}
+			var names := {"deep": "Water", "w": "Length" if p.info.place == "yard" and p.info.lim.has("d") else "Width", "h": "Drop" if p.info.place == "ceil" else "Height", "d": "Length" if p.it.key == "downlight" else "Width" if p.info.place == "yard" else "Size" if p.info.get("lum", 0) > 0 else "Depth"}
 			for q in p.info.lim: _slider(c, names[q], p.info.lim[q][0], p.info.lim[q][1], p.it.get(q, p.info.set[q]), func(v): _size(id, {q: 2.75 if q == "h" and p.info.place == "drop" and v > 2.6 and p.info.lim.h[1] > 2.7 else snappedf(v, 0.05 if p.info.lim[q][1] > 1 else 0.01)}), "m")
 func _repeat(p: Piece) -> void:
 	var u: Piece = main.stage.pieces.get(p.it.on); if not u: return
@@ -613,7 +613,10 @@ func _fill() -> void:
 	if kind not in ["made", "joinery", "kitchen", "cookware", "bath", "laundry", "garage"] + Yard.KINDS.keys(): body.add_child(_chips(st, style, func(s): style = s; _fill()))
 	var s := UI.scroll(); s.size_flags_vertical = SIZE_EXPAND_FILL; s.name = "Goods"; body.add_child(s); var g := GridContainer.new(); g.columns = 3; g.add_theme_constant_override("h_separation", 8); g.add_theme_constant_override("v_separation", 8); g.mouse_filter = MOUSE_FILTER_PASS; s.add_child(g); var n := 0
 	if true:
-		for k in Craft.INFO: if Craft.INFO[k].kind == kind and not style: g.add_child(_ware(k, Craft.INFO[k].name, "Any size" if Craft.INFO[k].has("lim") else UI.money(Craft.INFO[k].price), _thumb(k), Craft.INFO[k].icon)); n += 1
+		for k in Craft.INFO: if Craft.INFO[k].kind == kind and Craft.INFO[k].place == "yard":
+			var l := Yard.kin(k); if l.is_empty(): l = {"": [Craft.INFO[k].name]}
+			for q in l: var id: String = k + ("~" + q if q else ""); g.add_child(_ware(id, l[q][0], UI.money(Craft.price(Yard.fresh(id))), _thumb(id), Craft.INFO[k].icon)); n += 1
+		for k in Craft.INFO: if Craft.INFO[k].kind == kind and Craft.INFO[k].place != "yard" and not style: g.add_child(_ware(k, Craft.INFO[k].name, "Any size" if Craft.INFO[k].has("lim") else UI.money(Craft.INFO[k].price), _thumb(k), Craft.INFO[k].icon)); n += 1
 		for k in Cat.order:
 			var it: Dictionary = Cat.items[k]
 			if it.kind != kind or style and style not in it.styles: continue

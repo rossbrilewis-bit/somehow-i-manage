@@ -211,9 +211,8 @@ func lay_out(shape: String) -> bool:
 		house.items = house.items.filter(func(i): return not gone.has(i.id) and not gone.has(i.get("on", "")))
 		for i in list: i["id"] = "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000000]; i["room"] = stage.room.id; house.items.append(i))
 	hud.toast("%s kitchen in place. Undo brings the old one back." % Planner.SHAPES[shape]); return true
-func add(key: String) -> void:
-	var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "key": key, "room": "", "pos": [0, 0, 0], "rot": 0.0}
-	if Craft.INFO.has(key): it.merge(Craft.INFO[key].set.duplicate(true))
+func add(key: String) -> void: # key may be a kind of something, such as y_plant~rose
+	var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "room": "", "pos": [0, 0, 0], "rot": 0.0}; it.merge(Yard.fresh(key)); key = it.key
 	if Kitchen.is_run(key): Planner.dress(it, kitchen_look())
 	if key in Blind.FITTED:
 		var c := cam.global_position - cam.global_basis.z * 3.0; var n := Blind.near(stage.shell, c, stage.room.id)
@@ -225,8 +224,7 @@ func add(key: String) -> void:
 var carried: Piece; var carried_was := ""; var carried_g := {}
 func carry(key: String, at: Vector2) -> void:
 	if carried == null or not is_instance_valid(carried):
-		drop(); carried_was = JSON.stringify(house); var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "key": key, "room": "", "pos": [0, -50, 0], "rot": 0.0}
-		if Craft.INFO.has(key): it.merge(Craft.INFO[key].set.duplicate(true))
+		drop(); carried_was = JSON.stringify(house); var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "room": "", "pos": [0, -50, 0], "rot": 0.0}; it.merge(Yard.fresh(key)); key = it.key
 		if Kitchen.is_run(key): Planner.dress(it, kitchen_look())
 		if key in Blind.FITTED:
 			var n := _window_at(at)
@@ -282,6 +280,7 @@ func _set_place(p: Piece, g: Dictionary, old: Transform3D, grown := 1.0) -> void
 	for i in house.items: if i.get("on", "") == p.it.id and i.id != p.it.id: var t := new * old.affine_inverse() * Transform3D(Basis(Vector3.UP, i.rot), Vector3(i.pos[0], i.pos[1], i.pos[2])); i.pos = [t.origin.x, t.origin.y, t.origin.z]; i.rot = t.basis.orthonormalized().get_euler().y
 ## Something else in the place of the chosen piece
 func swap(key: String) -> void:
+	var whole := key; key = key.get_slice("~", 0)
 	if not chosen: return
 	if chosen.it.get("keep", false): hud.toast("This has to stay. The client asked for it."); return
 	var old := chosen.it; var pl: String = chosen.info.place; var info: Dictionary = Cat.items.get(key, Craft.INFO.get(key, {}))
@@ -290,7 +289,7 @@ func swap(key: String) -> void:
 	var it := {"id": old.id, "key": key, "room": old.get("room", ""), "pos": old.pos.duplicate(), "rot": old.rot}
 	for k in ["on", "lamp"]: if old.has(k): it[k] = old[k]
 	if Craft.INFO.has(key):
-		it.merge(Craft.INFO[key].set.duplicate(true))
+		it.merge(Yard.fresh(whole))
 		for k in ["metal", "fin", "top", "front", "knob"]: if old.has(k) and it.has(k): it[k] = old[k]
 	edit(func(): house.items[i] = it); choose(stage.pieces[it.id]); _tidy(chosen)
 ## After a change of size: back inside the walls
@@ -855,7 +854,7 @@ func _camera(dt: float) -> void:
 	if dt < 1.0: dt = minf(dt, 0.1)
 	var off: float = -aside * 0.5 * 2.0 * dist * tan(deg_to_rad(cam.fov) * 0.5) * get_viewport().get_visible_rect().size.aspect() if aside > 0.0 and mode == "design" else 0.0
 	if absf(cam.h_offset - off) > 0.0005: cam.h_offset = off # setting it again, even to the same, draws the whole picture again
-	hand.outdoors = view == "out" and mode == "design"; stage.walking = mode == "walk" or mode == "photo" and back_mode == "walk"
+	hand.outdoors = view == "out" and mode == "design"; stage.in_air(hand.outdoors or mode == "walk" and _room_of(body.position + Vector3.UP * 0.5).is_empty()); stage.walking = mode == "walk" or mode == "photo" and back_mode == "walk"
 	if mode == "walk" or mode == "photo" and back_mode == "walk":
 		var e: Vector3
 		if seat and is_instance_valid(seat): var sp := Yard.seat(seat.it); e = seat.transform * (sp.at + Vector3(0, 0, 0.05)); e.y = seat.position.y + (sp.eye if sp.eye > 0.0 else float(SEAT.get(seat.info.kind, 1.1))); _doors(dt)

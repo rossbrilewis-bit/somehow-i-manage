@@ -24,7 +24,7 @@ var room := {}
 func enter(id: String, again := true) -> void:
 	var was: String = room.get("id", ""); room = shell.shape[0]
 	for s in shell.shape: if s.id == id: room = s
-	rig.focus = AABB(Vector3(room.lo.x - 0.15, room.y - 0.1, room.lo.y - 0.15), Vector3(room.hi.x - room.lo.x + 0.3, room.h + 0.2, room.hi.y - room.lo.y + 0.3)) if shell.shape.size() > 1 else AABB()
+	_focus()
 	if again and was != room.id and rig.rest: rig.ask(true, 0.02)
 ## Draws only what can be seen from the camera. cut: looking into the room from outside it
 func sight(cut: bool, from: String) -> void:
@@ -38,6 +38,14 @@ func floor_at(q: Vector2, y := 0.0) -> float: # how high feet stand at this plac
 		var up: float = s.y + Stairs.high(s.o, Vector2(l.x, l.z)); if absf(up - y) < 0.9: return up
 	for s in shell.shape: if absf(s.y - y) < 1.6 and Geometry2D.is_point_in_polygon(q, s.poly): return s.y
 	return outside(q)
+## Which part of the light comes first: the room being worked on, or everything when the camera is in the garden
+var airy := false
+func in_air(on: bool) -> void:
+	if on == airy: return
+	airy = on; _focus(); if on and house and not house.items.is_empty(): relight()
+func _focus() -> void:
+	if airy: rig.focus = AABB(); return
+	rig.focus = AABB(Vector3(room.lo.x - 0.15, room.y - 0.1, room.lo.y - 0.15), Vector3(room.hi.x - room.lo.x + 0.3, room.h + 0.2, room.hi.y - room.lo.y + 0.3)) if shell.shape.size() > 1 else AABB()
 func in_open(i: Dictionary) -> bool:
 	var p := Vector3(i.pos[0], i.pos[1], i.pos[2]); if Craft.INFO.has(i.key) and Craft.INFO[i.key].place == "yard": return true
 	return i.get("room", "") == "" and p.y < 1.5 and p != Vector3.ZERO and not shell.shape.is_empty() and not shell.shape.any(func(s): return Rect2(s.lo, s.hi - s.lo).grow(0.2).has_point(Vector2(p.x, p.z)))

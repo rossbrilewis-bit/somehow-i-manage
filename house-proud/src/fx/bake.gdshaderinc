@@ -18,6 +18,7 @@ void bake_fetch(int id, out vec3 e, out vec3 d) {
 	e = mix(texelFetch(bake_a, c, 0).rgb, texelFetch(bake_b, c, 0).rgb, bake_mix);
 	d = mix(texelFetch(bake_da, c, 0).rgb, texelFetch(bake_db, c, 0).rgb, bake_mix) * 2.0 - 1.0;
 }
+float bake_lamps(int id) { if (bake_at < 0) return 0.0; int k = bake_at + id; ivec2 c = ivec2(k & 2047, k >> 11); return clamp(mix(texelFetch(bake_a, c, 0).a, texelFetch(bake_b, c, 0).a, bake_mix), 0.0, 200.0); } // the lamps' share of it, as brightness
 vec3 bake_E() { return clamp(bake_e, vec3(0.0), vec3(200.0)); }
 vec3 bake_D() { float l = dot(bake_d, bake_d); return l > 0.98 ? bake_d * inversesqrt(l) * 0.99 : bake_d; } // one longer than 1 would make the shine below divide by nothing
 // n0: the smooth surface, n: with its bumps. Both in the world.

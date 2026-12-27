@@ -19,8 +19,8 @@ const INFO := {
 	"y_spa": {"name": "Hot tub", "kind": "water", "price": 7200, "lum": 420.0, "block": true, "set": {"w": 2.0, "h": 0.85, "d": 2.0, "model": "square", "steam": "yes", "fin": {"f": "deckcedar"}, "tint": "#e9e7e1"}, "lim": {"w": [1.4, 3.0], "h": [0.3, 1.0], "d": [1.4, 3.0]}, "mats": {"fin": WOODS + ["satin", "schist", "concrete"]}, "opts": {"model": ["Shape", {"square": "Square", "round": "Round"}], "steam": ["Steam", YES]}},
 	"y_sauna": {"name": "Sauna", "kind": "water", "price": 8900, "lum": 260.0, "block": true, "set": {"w": 2.2, "h": 2.2, "d": 2.2, "model": "barrel", "fin": {"f": "deckcedar"}}, "lim": {"w": [1.6, 3.4], "h": [2.0, 2.5], "d": [1.6, 3.6]}, "mats": {"fin": ["deckcedar", "deckdark", "deck", "decksilver"]}, "opts": {"model": ["Shape", {"barrel": "Barrel", "cabin": "Cabin"}]}},
 	"y_shower": {"name": "Outdoor shower", "kind": "water", "price": 980, "set": {"w": 0.9, "h": 2.15, "fin": {"f": "deckcedar"}, "metal": "#2a2826"}, "lim": {"w": [0.7, 1.6], "h": [1.9, 2.3]}, "mats": {"fin": WOODS + ["schist", "render"]}},
-	"y_fire": {"name": "Fire pit", "kind": "fire", "price": 890, "lum": 700.0, "flame": true, "block": true, "set": {"w": 0.9, "h": 0.4, "model": "bowl", "fin": {"f": "concrete"}, "metal": "#3a3431"}, "lim": {"w": [0.6, 1.8], "h": [0.2, 0.7]}, "mats": {"fin": ["concrete", "schist", "brickred", "bluestone"]}, "opts": {"model": ["Style", {"bowl": "Steel bowl", "ring": "Stone ring", "table": "Fire table"}]}},
-	"y_hearth": {"name": "Outdoor fireplace", "kind": "fire", "price": 4200, "lum": 900.0, "flame": true, "block": true, "set": {"w": 1.8, "h": 2.6, "d": 0.75, "fin": {"f": "schist"}, "top": {"f": "bluestone"}}, "lim": {"w": [1.2, 3.6], "h": [1.4, 3.4], "d": [0.6, 1.0]}, "mats": {"fin": ["schist", "brickred", "render", "concrete"], "top": ["bluestone", "concrete", "travertine", "deck"]}},
+	"y_fire": {"name": "Fire pit", "kind": "fire", "price": 890, "lum": 2600.0, "flame": true, "block": true, "set": {"w": 0.9, "h": 0.4, "model": "bowl", "fin": {"f": "concrete"}, "metal": "#3a3431"}, "lim": {"w": [0.6, 1.8], "h": [0.2, 0.7]}, "mats": {"fin": ["concrete", "schist", "brickred", "bluestone"]}, "opts": {"model": ["Style", {"bowl": "Steel bowl", "ring": "Stone ring", "table": "Fire table"}]}},
+	"y_hearth": {"name": "Outdoor fireplace", "kind": "fire", "price": 4200, "lum": 3000.0, "flame": true, "block": true, "set": {"w": 1.8, "h": 2.6, "d": 0.75, "fin": {"f": "schist"}, "top": {"f": "bluestone"}}, "lim": {"w": [1.2, 3.6], "h": [1.4, 3.4], "d": [0.6, 1.0]}, "mats": {"fin": ["schist", "brickred", "render", "concrete"], "top": ["bluestone", "concrete", "travertine", "deck"]}},
 	"y_cook": {"name": "Outdoor kitchen", "kind": "fire", "price": 2600, "grow": "w", "block": true, "set": {"w": 2.8, "h": 0.92, "d": 0.7, "oven": "no", "sink": "yes", "fin": {"f": "deckdark"}, "top": {"f": "concrete"}, "metal": "#8c8d8f"}, "lim": {"w": [1.4, 6.0], "h": [0.85, 1.0], "d": [0.6, 0.9]}, "mats": {"fin": WOODS + ["schist", "brickred", "render", "concrete"], "top": ["concrete", "terrazzo", "travertine", "bluestone", "top_granite", "top_steel"]}, "opts": {"oven": ["Pizza oven", YES], "sink": ["Sink", YES]}},
 	"y_pergola": {"name": "Pergola", "kind": "shade", "price": 420, "grow": "area", "set": {"w": 4.0, "h": 2.5, "d": 3.2, "model": "slats", "vine": "no", "fin": {"f": "deckcedar"}, "tint": "#efe8da"}, "lim": {"w": [1.8, 8.0], "h": [2.1, 3.4], "d": [1.8, 6.0]}, "mats": {"fin": WOODS + ["satin"]}, "opts": {"model": ["Roof", {"slats": "Slats", "open": "Beams", "cloth": "Shade cloth", "louvre": "Louvres"}], "vine": ["Climbing plant", {"no": "None", "rose": "Roses", "wisteria": "Wisteria", "grape": "Grape vine"}]}},
 	"y_brolly": {"name": "Parasol", "kind": "shade", "price": 360, "set": {"w": 2.8, "h": 2.5, "tint": "#efe8da", "fin": {"f": "deckcedar"}}, "lim": {"w": [1.8, 4.0], "h": [2.1, 3.0]}, "mats": {"fin": WOODS + ["satin"]}},
@@ -32,13 +32,35 @@ const INFO := {
 	"y_bench": {"name": "Garden bench", "kind": "rest", "price": 420, "sit": 1.18, "block": true, "set": {"w": 1.6, "h": 0.45, "d": 0.5, "back": "yes", "fin": {"f": "deck"}}, "lim": {"w": [0.6, 4.0], "h": [0.4, 0.5], "d": [0.35, 0.6]}, "mats": {"fin": WOODS + ["satin", "concrete"]}, "opts": {"back": ["Back", YES]}},
 	"y_egg": {"name": "Hanging chair", "kind": "rest", "price": 690, "sit": 1.12, "block": true, "set": {"h": 1.95, "tint": "#ece6da", "metal": "#2a2826"}, "lim": {"h": [1.8, 2.1]}},
 	"y_hammock": {"name": "Hammock", "kind": "rest", "price": 340, "sit": 0.9, "lie": true, "set": {"w": 3.2, "h": 1.2, "tint": "#d8c7a4", "fin": {"f": "deckcedar"}}, "lim": {"w": [2.8, 4.0], "h": [1.0, 1.4]}, "mats": {"fin": WOODS}},
-	"y_bollard": {"name": "Path lights", "kind": "glow", "price": 95, "lum": 170.0, "down": true, "set": {"w": 0.1, "h": 0.6, "metal": "#2a2826"}, "lim": {"w": [0.1, 12.0], "h": [0.25, 1.1]}},
-	"y_spot": {"name": "Garden spotlight", "kind": "glow", "price": 85, "lum": 420.0, "set": {"metal": "#2a2826"}},
-	"y_string": {"name": "String lights", "kind": "glow", "price": 160, "lum": 60.0, "set": {"w": 5.0, "h": 2.6, "metal": "#2a2826"}, "lim": {"w": [2.0, 10.0], "h": [2.1, 3.4]}},
-	"y_lantern": {"name": "Lantern", "kind": "glow", "price": 90, "lum": 160.0, "set": {"h": 0.45, "metal": "#2a2826"}, "lim": {"h": [0.25, 0.9]}},
+	"y_bollard": {"name": "Path lights", "kind": "glow", "price": 95, "lum": 700.0, "down": true, "set": {"w": 0.1, "h": 0.6, "metal": "#2a2826"}, "lim": {"w": [0.1, 12.0], "h": [0.25, 1.1]}},
+	"y_spot": {"name": "Garden spotlight", "kind": "glow", "price": 85, "lum": 1050.0, "set": {"metal": "#2a2826"}},
+	"y_string": {"name": "String lights", "kind": "glow", "price": 160, "lum": 260.0, "set": {"w": 5.0, "h": 2.6, "metal": "#2a2826"}, "lim": {"w": [2.0, 10.0], "h": [2.1, 3.4]}},
+	"y_lantern": {"name": "Lantern", "kind": "glow", "price": 90, "lum": 650.0, "set": {"h": 0.45, "metal": "#2a2826"}, "lim": {"h": [0.25, 0.9]}},
 	"y_font": {"name": "Water feature", "kind": "water", "price": 760, "block": true, "set": {"w": 0.9, "h": 0.7, "model": "bowl", "fin": {"f": "concrete"}}, "lim": {"w": [0.5, 2.4], "h": [0.3, 1.4]}, "mats": {"fin": ["concrete", "bluestone", "schist", "render"]}, "opts": {"model": ["Style", {"bowl": "Bowl", "wall": "Water wall"}]}},
 	"y_rocks": {"name": "Boulders", "kind": "green", "price": 180, "set": {"w": 1.2, "h": 0.55, "fin": {"f": "render", "c": "#8a867c"}}, "lim": {"w": [0.4, 3.0], "h": [0.2, 1.4]}, "mats": {"fin": ["render", "concrete"]}}}
 const KINDS := {"ground": ["Decks and paving", "grid-2x2"], "green": ["Planting", "flower-2"], "fence": ["Fences and walls", "fence"], "water": ["Pools and spas", "waves"], "fire": ["Fire and cooking", "flame"], "shade": ["Shade", "umbrella"], "rest": ["Outdoor furniture", "armchair"], "glow": ["Garden lights", "lamp"]}
+## Kinds that have a tile of their own in the catalogue, as key~kind: what they are called and how they differ from the plain one
+const KIN := {
+	"y_pool": {"": ["Swimming pool", {}], "lap": ["Lap pool", {"w": 13.0, "d": 2.5, "deep": 1.3}], "infinity": ["Infinity pool", {"w": 9.0, "d": 3.8, "edge": "back"}], "plunge": ["Plunge pool", {"w": 3.0, "d": 2.2, "deep": 1.3, "step": "corner"}], "round": ["Round pool", {"w": 4.6, "d": 4.6, "model": "round", "step": "none"}]},
+	"y_spa": {"": ["Hot tub", {}], "round": ["Cedar tub", {"model": "round", "w": 1.9, "d": 1.9, "h": 0.95}]}, "y_sauna": {"": ["Barrel sauna", {}], "cabin": ["Sauna cabin", {"model": "cabin", "w": 2.6, "d": 2.2}]},
+	"y_fire": {"": ["Fire bowl", {}], "ring": ["Stone fire pit", {"model": "ring", "w": 1.2, "fin": {"f": "schist"}}], "table": ["Fire table", {"model": "table", "w": 1.4}]},
+	"y_patio": {"": ["Patio", {}], "round": ["Round patio", {"model": "round"}], "brick": ["Brick terrace", {"fin": {"f": "brickpave"}}], "gravel": ["Gravel court", {"fin": {"f": "pebble"}}]},
+	"y_wall": {"": ["Slat screen", {}], "paling": ["Paling fence", {"model": "paling", "h": 1.8}], "picket": ["Picket fence", {"model": "picket", "h": 1.0, "fin": {"f": "satin", "c": "#f1efe8"}}], "rail": ["Post and rail", {"model": "rail", "h": 1.2, "fin": {"f": "decksilver"}}], "glass": ["Glass pool fence", {"model": "glass", "h": 1.2}], "wire": ["Wire balustrade", {"model": "wire", "h": 1.0}], "wall": ["Stone wall", {"model": "wall", "h": 0.9, "fin": {"f": "schist"}}]},
+	"y_pot": {"": ["Topiary in a pot", {}], "lavender": ["Lavender in a pot", {"model": "lavender", "fin": {"f": "terra"}}], "flax": ["Flax in a pot", {"model": "flax", "w": 0.6, "h": 0.6, "pot": "square"}], "succulent": ["Succulent bowl", {"model": "succulent", "pot": "low", "w": 0.6, "h": 0.25}]}}
+static func kin(key: String) -> Dictionary: # {kind: [name, what differs]}
+	var o := {}
+	match key:
+		"y_plant": for q in Flora.PLANTS: o[q] = [Flora.PLANTS[q][0], {"model": q, "h": Flora.PLANTS[q][1]}]
+		"y_tree": for q in Flora.TREES: o[q] = [Flora.TREES[q][0], {"model": q, "h": Flora.TREES[q][1]}]
+		"y_hedge": for q in Flora.HEDGES: o[q] = [Flora.HEDGES[q][0].get_slice(" (", 0) + " hedge", {"model": q}]
+		"y_bed": for q in Flora.BEDS: o[q] = [Flora.BEDS[q][0], {"model": q}]
+		_: o = KIN.get(key, {})
+	return o
+## What a key from the catalogue, plain or with a kind, puts into a new piece
+static func fresh(key: String) -> Dictionary:
+	var k := key.get_slice("~", 0); var o := {"key": k}; if not Craft.INFO.has(k): return o
+	o.merge(Craft.INFO[k].set.duplicate(true)); var q: Dictionary = kin(k); var how := key.get_slice("~", 1) if "~" in key else ""; if q.has(how): o.merge(q[how][1].duplicate(true), true)
+	return o
 static func all() -> Dictionary: # filled in: what every one of them has
 	var o := INFO.duplicate(true)
 	for k in o:
@@ -165,10 +187,10 @@ func _patio(holes: Array) -> void:
 	if it.model == "round":
 		var o := f.p.size(); var n := 40; f.point(Vector3(0, y, 0), Vector3.UP, Vector2.ZERO)
 		for ring in range(1, 7): for i in n + 1: var g := TAU * i / n; var p := Vector3(cos(g) * x, 0, sin(g) * z) * ring / 6.0; f.point(Vector3(p.x, y, p.z), Vector3.UP, Vector2(p.x, p.z))
-		for i in n: f.i.append_array([o, o + 1 + i, o + 2 + i])
-		for ring in 5: for i in n: var a := o + 1 + ring * (n + 1) + i; f.quad(a, a + n + 1, a + n + 2, a + 1)
+		for i in n: f.i.append_array([o, o + 2 + i, o + 1 + i])
+		for ring in 5: for i in n: var a := o + 1 + ring * (n + 1) + i; f.quad(a, a + 1, a + n + 2, a + n + 1)
 		for i in n + 1: var g := TAU * i / n; var m := Vector3(cos(g), 0, sin(g)); f.point(Vector3(cos(g) * x, y, sin(g) * z), m, Vector2(g * x, 0)); f.point(Vector3(cos(g) * x, -0.03, sin(g) * z), m, Vector2(g * x, 0.06))
-		var e := f.p.size() - (n + 1) * 2; for i in n: f.quad(e + i * 2, e + i * 2 + 1, e + i * 2 + 3, e + i * 2 + 2)
+		var e := f.p.size() - (n + 1) * 2; for i in n: f.quad(e + i * 2, e + i * 2 + 2, e + i * 2 + 3, e + i * 2 + 1)
 		return
 	var cut := holes.map(func(r): return Rect2(r.position.x + x, z - r.end.y, r.size.x, r.size.y)); var sx := []; var sz := []; for r in cut: sx.append_array([r.position.x, r.end.x]); sz.append_array([r.position.y, r.end.y])
 	f.sheet(Vector3(-x, y, z), Vector3.RIGHT, Vector3.FORWARD, Buf.lines(0, w, sx, 0.4), Buf.lines(0, d, sz, 0.4), cut); f.box(ONE, Vector3(-x, -0.03, -z), Vector3(x, y - 0.0005, z), "xXzZ", 0.5)

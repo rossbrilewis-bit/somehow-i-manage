@@ -90,9 +90,9 @@ tileroof | Concrete tiles | r | plaster | cl ad mc co | 110 | 5 | piece=.33,.32 
 shingleroof | Cedar shingles | r | smoked | cs cl sc | 165 | 5 | piece=.14,.19 gap=.006 bevel=.01 vary=.28 rough=1 tint=#a8907a joint=#120d09
 deck | Timber deck | o | teakdeck | mi mo co sc cs mc cl in ab ad | 230 | 1 | piece=.14,3.6 gap=.006 bevel=.004 joint=#0c0a08 rough=1 vary=.13
 grass | Lawn | o | lawn | mi mo co ad ab sc mc in cs cl | 12 | 0 | rough=1
-deckdark | Dark-stained boards | y | teakdeck | mo in mi co | 260 | 1 | piece=.14,3.6 gap=.006 bevel=.004 joint=#050505 rough=1 vary=.10 tint=#5a4a40
-decksilver | Weathered boards | y | teakdeck | cs sc co | 240 | 1 | piece=.14,3.6 gap=.006 bevel=.004 joint=#0c0a08 rough=1 vary=.12 tint=#c9c6bf desat=1
-deckcedar | Cedar boards | y | oak | sc co cs | 280 | 1 | piece=.14,3.6 gap=.005 bevel=.004 joint=#1a0f08 rough=1 vary=.14 tint=#c08a5a
+deckdark | Dark-stained boards | yo | teakdeck | mo in mi co | 260 | 1 | piece=.14,3.6 gap=.006 bevel=.004 joint=#050505 rough=1 vary=.10 tint=#5a4a40
+decksilver | Weathered boards | yo | teakdeck | cs sc co | 240 | 1 | piece=.14,3.6 gap=.006 bevel=.004 joint=#0c0a08 rough=1 vary=.12 tint=#c9c6bf desat=1
+deckcedar | Cedar boards | yo | oak | sc co cs | 280 | 1 | piece=.14,3.6 gap=.005 bevel=.004 joint=#1a0f08 rough=1 vary=.14 tint=#c08a5a
 bluestone | Bluestone | y | concrete | mo mi co cl | 190 | 5 | piece=.8,.4 gap=.005 bevel=.002 joint=#3c3f42 rough=1 vary=.08 tint=#8d9399
 brickpave | Brick paving | y | paint | cl cs co | 130 | 2 | piece=.11,.22 gap=.005 bevel=.005 joint=#6d6258 rough=1.1 vary=.26 tint=#a35f45
 pebble | Gravel | y | gravel | cs co cl | 45 | 0 | rough=1

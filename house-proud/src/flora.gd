@@ -134,7 +134,7 @@ func tree(kind: String, h: float, tint := "") -> void:
 		if fc and kind != "maple":
 			match kind:
 				"pohutukawa": for q in int(17 * k): var d := Vector3(r(-1, 1), r(0.0, 1.2), r(-1, 1)).normalized(); leaf(e + d * s * 0.76, d + Vector3.UP * 0.6, 0.17, 0.17, BRUSH, col(fc), d, 0.9, 1.0, 1, 0.0, r(0, TAU))
-				"kowhai": for q in int(26 * k): var d := Vector3(r(-1, 1), r(-0.6, 1.0), r(-1, 1)).normalized(); leaf(e + d * s * 0.85, Vector3(d.x * 0.3, -1.0, d.z * 0.3), 0.13, 0.10, SPIKE, col(fc), d, 1.0, 1.0, 1, 0.0, r(0, TAU))
+				"kowhai": for q in int(60 * k): var d := Vector3(r(-1, 1), r(-0.6, 1.0), r(-1, 1)).normalized(); leaf(e + d * s * 0.85, Vector3(d.x * 0.3, -1.0, d.z * 0.3), 0.21, 0.15, SPIKE, col(fc), d, 1.0, 1.0, 1, 0.0, r(0, TAU))
 				"lemon": for q in 4: var d := Vector3(r(-1, 1), r(-0.5, 0.6), r(-1, 1)).normalized(); ball(e + d * s * 0.95, 0.038, col(fc))
 				"magnolia": blooms(e, s, 7, 0.24, ROSE, fc)
 
