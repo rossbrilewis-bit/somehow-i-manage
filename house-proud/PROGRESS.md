@@ -57,6 +57,15 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Not tried**: two real phones on real WiFi.
 - **The owner's fixes after stage 3** (in the same release): rooms black on entering and the garage (`Stage.even`, `Stage.seen`, `Glow.meter`), two fingers change a piece only after Resize (`Main.sizing`), the first button on the right follows the room (`Hud.ROOMS`, `T_ROOM`).
 
+## The owner's list after 0.1.30 (27 Dec): NOT STARTED. Do nothing on it until they say so
+Played on a Pixel 10a: runs well overall, a bit slow, gets hot.
+1. **Ready-made kitchen went into the lounge**, they think because of added doors and too little space. Wanted: choosing a layout asks which kitchen wall, shows it, and the player confirms. Seen in the code: `Planner.plan` tries the walls and takes the best one.
+2. **Rooms sometimes black** (a hallway, an added room) while others are fine; closing and opening the house repairs it. Suspect, not proven: `Stage.even` skips a room whose meter reads 0, so a new or changed room keeps no extra light. Reproduce first: add rooms, move walls and doors, then read `lift` for every room.
+3. **Less strain and heat**, with little or no change to what the player sees. Ideas given to the owner, none chosen yet: steady middle sharpness in place of climbing to the top; notice heat and ease off early; fewer pictures while walking as a setting; less light work at once after a change; draw less of the garden and land from indoors.
+4. **Floor plan full screen, with zoom.**
+5. **Push a hallway through a room.**
+6. **Add rooms inside the house**, not only against an outside wall (`Draft`, "A new room against an outside wall"). Their case: a storage room at the end of the hallway.
+
 ## Stage 8: places and weather
 - **Nine places** (`src/places.gd`): Queenstown, Takapuna, Northcote Point (city), Mount Maunganui, Tukituki, Taupō, Russell, Piha, Aoraki. Add one: a line in `LOCS` of `tools/terrain.py`, run it, copy the `.import` files (`keep` for `_a`, `_n`, `_s`), then `dev/env.tscn` and `tools/env.py` twice (the water reflects the picture of the first round), a picture `assets/ui/place_<key>.jpg` from `dev/view.tscn`, and a line in `Places.ALL`.
 - `_w.png` says how near the shore is (surf and shallows), `_r0.json` and `_r1.json` are river water that slopes. Trees within 150 m are real ones (`Garden.grove`), further off pictures.
