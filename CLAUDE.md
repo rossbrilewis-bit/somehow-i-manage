@@ -39,6 +39,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **A timer can overtake a finger.** Moves are handed to the page with the next picture, so on a stutter a "held still" timer fires before the move that was already waiting. In Warhorn a drag became a selection box. Look again after `requestAnimationFrame` before deciding. In a test, send a drag as one `input swipe`, not as separate `adb` commands.
 
+**A report from the phone can be older than the last swipe.** House Proud's emulator test read a button's place from the log, swiped, and tapped the old place: one swipe off, so another list opened. Wait for three reports in a row that agree (`still` in `house-proud/test/android.mjs`).
+
 **Before a test presses a button, wait until it is showing.** A hidden button measures as 0 wide at the top left corner, so the press lands on nothing and looks like broken controls.
 
 **Lower the sharpness in menus too, not only in play.** Crux's menu always drew at full sharpness, and frames slower than 1.5 seconds were skipped as loading gaps, so the slowest phones never got help. The pacing rule copied from Low Pass still did this: it waited for nine pictures and forgot gaps over 6 seconds, so Last Seen crawled on the emulator at full sharpness and Android called it not responding. Time one picture behind the loading screen and start from that (`measured` in `last-seen/src/app/pace.ts`, tested by `last-seen/test/pace.ts`). `backspin`, `last-ups`, `low-pass`, `rubber-match`, `untagged` and `warhorn` have the old rule.

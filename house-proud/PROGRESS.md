@@ -44,7 +44,7 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Build a house**: `src/plans.gd` makes the plans, `builder.gd` shows them, `draft.gd` and `architect.gd` change them, `section.gd` puts the house on its land (`house.site`; the land moves round the house, `World.settle`). Not built: sloping ceilings.
 - **Design Duel**: `src/link.gd` (WiFi, ports 48020 and 48021), `duel.gd` (what happens, saved in `user://duel.json`), `duelpage.gd` (screens). No QR code, which would need the camera: the short code does it. Both phones need the same version. Raising the version is enough; there is no other number to raise.
 - **Tests**: `dev/link.tscn`, `test/duel.sh <folder> plain|stop|kill` (two copies on one computer), `test/bot` (a second player for the emulator). In CI the app parts run as four jobs (`test/play.sh <folder> rooms|house|homes|duel`).
-- **Release**: run 21 on `main` (0.1.21), started 27 Dec about 01:00 Swedish time.
+- **Release**: run 22 on `main` (0.1.22), started 27 Dec about 01:00 Swedish time.
 - **Not tried**: two real phones on real WiFi.
 - **The owner's fixes after stage 3** (in the same release): rooms black on entering and the garage (`Stage.even`, `Stage.seen`, `Glow.meter`), two fingers change a piece only after Resize (`Main.sizing`), the first button on the right follows the room (`Hud.ROOMS`, `T_ROOM`).
 
