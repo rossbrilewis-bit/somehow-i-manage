@@ -91,7 +91,7 @@ void Glow::look2(V3 o, V3 d, Rng &r, V3 &day, V3 &lamp) const {
 }
 template <class T> void Glow::spread(std::vector<T> &s) { for (size_t ik = 0; ik < inst.size(); ik++) { auto &i = inst[ik]; if (!i.on || !i.bake || !i.shown || i.mesh < 0 || !act[ik]) continue; const Mesh &m = *meshes[i.mesh]; if (m.rep.empty()) continue; int n = (int)m.p.size(); std::vector<T> o(n); for (int v = 0; v < n; v++) { T q{}; float sw = 0; for (int k = 0; k < 4; k++) { float w = m.part[v * 4 + k]; int u = i.at + m.from[v * 4 + k]; if (w <= 0 || (bur[u] && !hid[i.at + v])) continue; sw += w; const T &x = s[u]; if constexpr (std::is_same_v<T, Smp>) { q.e += x.e * w; q.d += x.d * w; } else q += x * w; } if (sw > 0 && sw < .999f) { if constexpr (std::is_same_v<T, Smp>) { q.e = q.e * (1.f / sw); q.d = q.d * (1.f / sw); } else q = q * (1.f / sw); } o[v] = q; } std::copy(o.begin(), o.end(), s.begin() + i.at); } }
 void Glow::gather() {
-	act.assign(inst.size(), 1); if (foc) for (size_t k = 0; k < inst.size(); k++) { const Box &q = inst[k].box; bool in = q.a.x < fbox.b.x && q.b.x > fbox.a.x && q.a.y < fbox.b.y && q.b.y > fbox.a.y && q.a.z < fbox.b.z && q.b.z > fbox.a.z; float over = std::max(std::max(fbox.a.x - q.a.x, q.b.x - fbox.b.x), std::max(fbox.a.z - q.a.z, q.b.z - fbox.b.z)); act[k] = in && over < 1.5f; }
+	act.assign(inst.size(), 1); if (foc) for (size_t k = 0; k < inst.size(); k++) { const Box &q = inst[k].box; auto in = [&](const Box &f) { bool t = q.a.x < f.b.x && q.b.x > f.a.x && q.a.y < f.b.y && q.b.y > f.a.y && q.a.z < f.b.z && q.b.z > f.a.z; float over = std::max(std::max(f.a.x - q.a.x, q.b.x - f.b.x), std::max(f.a.z - q.a.z, q.b.z - f.b.z)); return t && over < 1.5f; }; bool any = in(fbox) || (with_new && !inst[k].lit); for (auto &f : more_focus) any = any || in(f); act[k] = any; }
 	pts.clear(); pts.reserve(total); for (size_t k = 0; k < inst.size(); k++) { const Inst &i = inst[k]; if (!i.on || !i.bake || !i.shown || i.mesh < 0 || !act[k]) continue; const Mesh &m = *meshes[i.mesh]; size_t c = m.rep.empty() ? m.p.size() : m.rep.size(); for (size_t j = 0; j < c; j++) { size_t v = m.rep.empty() ? j : m.rep[j]; Pt p; p.n = i.m.nrm(m.n[v]); V3 at = m.p[v]; if (m.rep.empty()) { V3 c; int near = 0; for (uint32_t e = m.nb0[v]; e < m.nb0[v + 1]; e++) if (dot(m.n[v], m.n[m.nb[e]]) > .85f) { c += m.p[m.nb[e]]; near++; } if (near > 1) { V3 to = c * (1.f / near) - at; float l = len(to); if (l > 1e-4f) at = at + to * (std::min(.012f, l * .35f) / l); } } /* a corner right on the edge of a wall would look over the top of it */ p.p = i.m.pt(at) + p.n * .004f; p.inst = (int)k; p.v = i.at + (int)v; pts.push_back(p); } }
 	// corners pressed against something, such as a wall behind a picture, see only darkness; they are found here and take their light from beside it
 	hid.resize(total, 0); for (auto &q : pts) hid[q.v] = 0; each((int)pts.size(), 512, [&](int a, int b) { for (int i = a; i < b; i++) { const Pt &q = pts[i]; V3 t, bt; frame(q.n, t, bt); int c = 0, bk = 0; for (int j = 0; j < 7; j++) { float an = j * 1.0472f, s = j == 6 ? 0 : .6f; V3 d = t * (s * std::cos(an)) + bt * (s * std::sin(an)) + q.n * (j == 6 ? 1 : .8f); Hit h; h.t = .4f; if (!closest(q.p, d, h)) continue; if (h.t < .045f) c++;
@@ -143,7 +143,45 @@ void Glow::job(int passes, int rays, bool warm) {
 	busy = false;
 }
 // Work only on what is in this part of the house; the rest keeps the light it has. lo above hi: everything
-void Glow::set_focus(Vector3 lo, Vector3 hi) { stop(); foc = lo.x < hi.x; fbox.a = g(lo); fbox.b = g(hi); }
+void Glow::set_focus(Vector3 lo, Vector3 hi) { stop(); foc = lo.x < hi.x; fbox.a = g(lo); fbox.b = g(hi); more_focus.clear(); with_new = false; }
+void Glow::add_focus(Vector3 lo, Vector3 hi) { stop(); Box b; b.a = g(lo); b.b = g(hi); more_focus.push_back(b); }
+
+// ---- Light that is worked out is kept: while a wall is moved, and with the saved house. A piece is known again by its shape and where it stands.
+uint64_t Glow::key(const Inst &i) const {
+	const Mesh &m = *meshes[i.mesh]; uint64_t h = 1469598103934665603ull; auto mix = [&](int64_t v) { h = (h ^ (uint64_t)v) * 1099511628211ull; h ^= h >> 29; }; int n = (int)m.p.size(); mix(n); mix((int64_t)m.idx.size());
+	int step = std::max(1, n / 97); for (int v = 0; v < n; v += step) { V3 p = i.m.pt(m.p[v]); for (int k = 0; k < 3; k++) mix((int64_t)std::floor(p[k] * 200.f + .5f)); } return h;
+}
+void Glow::stash() {
+	stop(); store.clear(); for (auto &i : inst) { if (!i.on || !i.bake || !i.lit || i.mesh < 0 || i.at < 0) continue; int n = (int)meshes[i.mesh]->p.size(); if ((int)keep[0].size() < i.at + n || (int)keep[1].size() < i.at + n) continue; Kept k;
+		for (int q = 0; q < 2; q++) { k.e[q].resize(n); k.d[q].resize(n * 3); for (int v = 0; v < n; v++) { const Smp &s = keep[q][i.at + v]; float l = lum(s.e); k.e[q][v] = s.e; for (int c = 0; c < 3; c++) k.d[q][v * 3 + c] = l > 1e-9f ? (int8_t)std::lround(std::max(-1.f, std::min(1.f, s.d[c] / l)) * 127) : 0; } }
+		k.sun.resize(n); k.tight.resize(n); for (int v = 0; v < n; v++) { k.sun[v] = cache[0][i.at + v] - keep[0][i.at + v].e; k.tight[v] = (int)tight.size() > i.at + v ? tight[i.at + v].e.x : 1.f; } store.emplace(key(i), std::move(k)); }
+}
+int Glow::unstash(bool empty) { // returns how many pieces are still without light
+	stop(); { std::lock_guard<std::mutex> l(mu); fresh = false; } Smp one{}; one.e = V3(1); tight.resize(total, one); for (int q = 0; q < 2; q++) keep[q].resize(total); int left = 0;
+	for (auto &i : inst) { if (!i.on || !i.bake || i.mesh < 0 || i.at < 0 || i.lit) continue; int n = (int)meshes[i.mesh]->p.size(); auto f = store.find(key(i)); if (f == store.end() || (int)f->second.sun.size() != n) { if (n) left++; continue; } const Kept &k = f->second;
+		for (int v = 0; v < n; v++) { int a = i.at + v; tight[a].e = V3(k.tight[v]); for (int q = 0; q < 2; q++) { Smp s; s.e = k.e[q][v]; float l = lum(s.e) / 127.f; s.d = V3(k.d[q][v * 3] * l, k.d[q][v * 3 + 1] * l, k.d[q][v * 3 + 2] * l); keep[q][a] = s; cache[q][a] = q ? s.e : s.e + k.sun[v]; s.e = s.e * k.tight[v]; out[q][a] = s; } }
+		i.lit = true; store.erase(f); }
+	if (left) { // until they are worked out: much as the rest of the house, never black
+		V3 m[2]; double n = 0; for (auto &i : inst) if (i.on && i.bake && i.lit && !i.open && i.mesh >= 0) for (int v = i.at, e = v + (int)meshes[i.mesh]->p.size(); v < e; v += 7) { m[0] += out[0][v].e; m[1] += out[1][v].e; n++; }
+		if (n > 0) for (auto &i : inst) if (i.on && i.bake && !i.lit && i.mesh >= 0) for (int v = i.at, e = v + (int)meshes[i.mesh]->p.size(); v < e; v++) for (int q = 0; q < 2; q++) { V3 c = m[q] * (float)(.7 / n); out[q][v] = Smp{c, V3(0)}; cache[q][v] = c; } }
+	if (empty) store.clear(); return left;
+}
+PackedInt32Array Glow::unlit() const { PackedInt32Array o; for (size_t k = 0; k < inst.size(); k++) { const Inst &i = inst[k]; if (i.on && i.bake && !i.lit && i.shown && i.mesh >= 0 && meshes[i.mesh]->p.size()) o.push_back((int)k); } return o; }
+static inline uint16_t half(float f); static inline float whole(uint16_t h) { int e = h >> 10 & 31, m = h & 1023; return e ? std::ldexp(1.f + m / 1024.f, e - 15) : m / 16777216.f; }
+PackedByteArray Glow::save_light() { // for each piece: its key, how many corners, then 24 bytes a corner
+	stash(); size_t z = 8; for (auto &e : store) z += 12 + e.second.sun.size() * 26; PackedByteArray b; b.resize((int64_t)z); uint8_t *w = b.ptrw(); auto put = [&](const void *p, size_t n) { memcpy(w, p, n); w += n; }; uint32_t head[2] = {0x31474c48u, (uint32_t)store.size()}; put(head, 8);
+	for (auto &e : store) { const Kept &k = e.second; uint32_t n = (uint32_t)k.sun.size(); put(&e.first, 8); put(&n, 4); // one kind of number after another packs better
+		for (int q = 0; q < 2; q++) for (int c = 0; c < 3; c++) for (uint32_t v = 0; v < n; v++) { uint16_t h = half(k.e[q][v][c]); put(&h, 2); } for (int c = 0; c < 3; c++) for (uint32_t v = 0; v < n; v++) { uint16_t h = half(k.sun[v][c]); put(&h, 2); }
+		for (int q = 0; q < 2; q++) put(k.d[q].data(), n * 3); for (uint32_t v = 0; v < n; v++) { uint16_t h = half(k.tight[v]); put(&h, 2); } }
+	store.clear(); return b;
+}
+int Glow::load_light(PackedByteArray b) { // -1: not to be used
+	stop(); store.clear(); const uint8_t *r = b.ptr(), *end = r + b.size(); uint32_t head[2]; if (b.size() < 8) return -1; memcpy(head, r, 8); r += 8; if (head[0] != 0x31474c48u) return -1;
+	for (uint32_t j = 0; j < head[1]; j++) { uint64_t id; uint32_t n; if (end - r < 12) { store.clear(); return -1; } memcpy(&id, r, 8); memcpy(&n, r + 8, 4); r += 12; if (n > 4000000u || (size_t)(end - r) < (size_t)n * 26) { store.clear(); return -1; } Kept k; auto num = [&]() { uint16_t h; memcpy(&h, r, 2); r += 2; return whole(h & 0x7fff); };
+		for (int q = 0; q < 2; q++) { k.e[q].resize(n); for (int c = 0; c < 3; c++) for (uint32_t v = 0; v < n; v++) (&k.e[q][v].x)[c] = num(); } k.sun.resize(n); for (int c = 0; c < 3; c++) for (uint32_t v = 0; v < n; v++) (&k.sun[v].x)[c] = num();
+		for (int q = 0; q < 2; q++) { k.d[q].resize(n * 3); if (n) memcpy(k.d[q].data(), r, n * 3); r += n * 3; } k.tight.resize(n); for (uint32_t v = 0; v < n; v++) k.tight[v] = num(); store.emplace(id, std::move(k)); }
+	return unstash(true);
+}
 void Glow::bake(int passes, int rays, bool warm) { stop(); { std::lock_guard<std::mutex> l(mu); fresh = false; } if (!warm) for (auto &i : inst) i.lit = false; top_build(); passNo = 0; busy = true; boss = std::thread([=, this]() { job(passes, rays, warm); }); }
 bool Glow::take() { if (!fresh) return false; std::lock_guard<std::mutex> l(mu); fresh = false; for (int k = 0; k < 2; k++) if (pub[k].size() == (size_t)total) out[k] = pub[k]; return true; }
 
@@ -181,6 +219,7 @@ void Glow::_bind_methods() {
 #define B(n, ...) ClassDB::bind_method(D_METHOD(#n, ##__VA_ARGS__), &Glow::n)
 	B(read_model, "b", "surf", "start"); B(stop); B(clear); B(add_mesh, "p", "n", "uv", "idx", "col"); B(set_focus, "lo", "hi"); B(set_open, "id"); B(set_mesh, "id", "p", "n", "uv", "idx", "col"); B(free_mesh, "id"); B(add_inst, "mesh", "xf", "bake"); B(free_inst, "id"); B(move_inst, "id", "xf"); B(look_inst, "id", "tint", "glass", "shown", "mat"); B(inst_at, "id");
 	B(set_env, "rgb", "w", "h", "k"); B(set_sun, "dir", "c", "k", "r"); B(set_lamps, "a"); B(set_portals, "a"); B(add_tex, "im"); B(set_mat, "id", "d"); B(bake, "passes", "rays", "warm"); B(is_busy); B(take); B(pass_count); B(pass_ms); B(light_bytes, "day", "lamp"); B(dir_bytes, "day", "lamp"); B(rows); B(count);
+	B(stash); B(unstash, "empty"); B(unlit); B(save_light); B(load_light, "b"); B(add_focus, "lo", "hi"); B(focus_new);
 	B(ray, "o", "d", "far", "skip"); B(probe, "p", "day", "lamp", "rays"); B(set_lift, "id", "k"); B(set_plenty, "e"); B(meter, "p", "day", "lamp", "rays", "lifted"); B(view_light, "cam", "fov", "aspect", "day", "lamp", "rays"); B(photo, "cam", "fov", "w", "h", "spp", "day", "lamp"); B(view_tint, "cam", "fov", "aspect", "day", "lamp", "rays"); B(photo_busy); B(photo_done); B(photo_image, "exposure", "outside"); B(set_threads, "n"); ClassDB::bind_static_method("Glow", D_METHOD("grab", "im"), &Glow::grab); ClassDB::bind_static_method("Glow", D_METHOD("pack", "im", "colour", "threads"), &Glow::pack);
 }
 

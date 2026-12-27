@@ -13,6 +13,7 @@
 #include <mutex>
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <thread>
+#include <unordered_map>
 
 using namespace godot;
 
@@ -45,6 +46,7 @@ class Glow : public RefCounted {
 	struct Pt { V3 p, n; int inst, v; }; std::vector<Pt> pts; void gather();
 	V3 tx(int id, float u, float v) const; void photo_job(int spp); V3 shade_photo(V3 o, V3 d, Rng &r, int depth, V3 *alb, V3 *nrm, float *dep, V3 *first) const;
 	int alloc(int n);
+	struct Kept { std::vector<V3> e[2]; std::vector<int8_t> d[2]; std::vector<V3> sun; std::vector<float> tight; }; std::unordered_multimap<uint64_t, Kept> store; uint64_t key(const Inst &i) const; std::vector<Box> more_focus; bool with_new = false;
 
 protected:
 	static void _bind_methods();
@@ -57,6 +59,7 @@ public:
 	int add_inst(int mesh, Transform3D xf, bool bake); void free_inst(int id); void move_inst(int id, Transform3D xf); void look_inst(int id, Color tint, float glass, bool shown, int mat); int inst_at(int id) const { return inst[id].at; }
 	void set_env(PackedFloat32Array rgb, int w, int h, float k); void set_sun(Vector3 dir, Color c, float k, float r); void set_lamps(PackedFloat32Array a); void set_portals(PackedFloat32Array a);
 	int add_tex(Ref<Image> im); void set_mat(int id, Dictionary d);
+	void stash(); int unstash(bool empty); PackedInt32Array unlit() const; PackedByteArray save_light(); int load_light(PackedByteArray b); void add_focus(Vector3 lo, Vector3 hi); void focus_new() { stop(); with_new = true; }
 	void set_open(int id) { inst[id].open = true; } void set_focus(Vector3 lo, Vector3 hi); void bake(int passes, int rays, bool warm); bool is_busy() const { return busy; } bool take(); int pass_count() const { return passNo; } float pass_ms() const { return msPass; }
 	PackedByteArray light_bytes(float day, float lamp); PackedByteArray dir_bytes(float day, float lamp); int rows() const { return (total + width - 1) / width; } int count() const { return total; }
 	Dictionary ray(Vector3 o, Vector3 d, float far, int skip); PackedFloat32Array probe(Vector3 p, float day, float lamp, int rays); float plenty = 0; /* so much light needs nothing on top */ static float more(float k, float e, float enough) { return k <= 1.f || enough <= 0 ? k : 1 + (k - 1) / (1 + e * k / enough); }

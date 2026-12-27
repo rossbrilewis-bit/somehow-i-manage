@@ -57,15 +57,25 @@ static func _above(w: Dictionary, x0: float, x1: float, base: Array, base_x0: fl
 		else: units = [["doors", b - a]]
 		o.append(_piece("k_wall", w, (a + b) * 0.5, 1.45, units, look))
 	return o
-## Every piece of a ready-made kitchen, or an empty list when it does not fit. The best wall is found by trying them all.
-static func plan(shape: String, shell: Shell, look: Dictionary) -> Array:
-	var best := []; var top := -1.0; var all := []; for v in shell.walls.values(): if not all.any(func(q): return q.wall == v.wall and q.n == v.n): all.append(v)
+## The walls of a room that can carry this kitchen, the best first: [{wall, items, score}]. Runs are as long as the doors, windows and corners let them be.
+static func options(shape: String, shell: Shell, look: Dictionary, room: String) -> Array:
+	var all := []; for v in shell.walls.values(): if v.key.get_slice(":", 1) == room and not all.any(func(q): return q.wall == v.wall and q.n == v.n): all.append(v)
+	var found := []
 	for w in all:
+		var best := {}
 		for flip in [false, true]:
-			for trim in [[0.0, 0.0], [0.0, 0.95], [0.95, 0.0]]: # a little shorter at one end can keep a door free
+			for trim in [[0.0, 0.0], [0.0, 0.5], [0.5, 0.0], [0.0, 0.95], [0.95, 0.0], [0.95, 0.95]]: # a little shorter at one end can keep a door free
 				var r := _try(shape, w, flip, all, look, trim)
-				if r and not _shuts(r.items, all) and r.score > top: top = r.score; best = r.items
-	return best
+				if r and not _shuts(r.items, all) and (best.is_empty() or r.score > best.score): best = r
+		if best: best["wall"] = w; found.append(best)
+	found.sort_custom(func(a, b): return a.score > b.score); return found
+## Makes a row of units this wide: first everything a little narrower, then without the plain cupboards, then without the rest
+static func squeeze(units: Array, wide: float) -> Array:
+	var o := Kitchen.stretch(units, wide)
+	while Kitchen.total(o) > wide + 0.004 and o.size() > 1:
+		var k := -1; for i in o.size(): if o[i].k in ["drawers", "doors", "glass", "gap", "wine"] and (k < 0 or o[i].w < o[k].w): k = i
+		o.remove_at(k if k >= 0 else o.size() - 1); o = Kitchen.stretch(o, wide)
+	return o
 ## Does anything stand where a door opens?
 static func _shuts(items: Array, all: Array) -> bool:
 	for w in all:
@@ -96,7 +106,7 @@ static func _try(shape: String, w: Dictionary, right: bool, all: Array, look: Di
 		for q in list: if right and q[1] > w.len - 0.03 or not right and q[0] < 0.03: run = q
 	else: run = _best(list)
 	if run.is_empty(): return {}
-	run = [run[0] + (trim[0] if not need_corner or right else 0.0), run[1] - (trim[1] if not need_corner or not right else 0.0)]; if run[1] - run[0] < 1.8: return {}
+	run = [run[0] + (trim[0] if not need_corner or right else 0.0), run[1] - (trim[1] if not need_corner or not right else 0.0)]; if run[1] - run[0] < (1.26 if shape == "one" else 1.8): return {}
 	var side := {}; var srun := []; var side2 := {}; var srun2 := []
 	if need_corner:
 		side = _next(all, w, right); if side.is_empty(): return {}
@@ -124,6 +134,7 @@ static func _try(shape: String, w: Dictionary, right: bool, all: Array, look: Di
 	var oven := tall_ok and tw > 1.0; var hob := ["hob" if oven else "cook", 0.8 if oven else 0.6]; var wet := [["dish_in", 0.6], ["sink", 0.8]]; var alone := shape in ["one", "line"]
 	var must := [hob] if not alone else ([["sink", 0.6], ["dish_in", 0.6], hob] if b - a < 2.9 else [["dish_in", 0.6], ["sink", 0.6], ["drawers", 0.6], hob])
 	if alone and must[1][0] == "sink": must = [["dish_in", 0.6], ["sink", 0.6], hob] if b - a < 2.6 else must
+	if alone and b - a < 1.85: must = [["sink", 0.6], ["cook", 0.6]]
 	var units := _row(b - a, must, need_corner and not right or shape == "u", need_corner and right or shape == "u")
 	if units.is_empty(): return {}
 	o.append(_piece("k_base", w, (a + b) * 0.5, 0.0, units, look)); o.append_array(_above(w, a, b, units, a, look))

@@ -99,6 +99,73 @@ static func add(l: Array, id: String, k: int, new: String, kind: String, name: S
 				if sound(o): return o
 	return []
 
+## The part of a rectangle's room that is left when the rectangle is taken out of it, as pieces
+static func _cut(p: PackedVector2Array, box: PackedVector2Array) -> Array:
+	return Geometry2D.clip_polygons(p, box).map(func(x): return _like(x, signed(p))).filter(func(x): return x.size() > 3 and absf(signed(x)) > 0.03)
+static func _wide(p: PackedVector2Array) -> bool: return not Geometry2D.offset_polygon(p, -0.42).is_empty()
+static func _strip(e: Dictionary, by: float) -> PackedVector2Array:
+	var a := Vector2(e.c, e.a) if e.up else Vector2(e.a, e.c); var b := Vector2(e.c, e.b) if e.up else Vector2(e.b, e.c); var n := Vector2(by, 0) if e.up else Vector2(0, by); return PackedVector2Array([a, b, b + n, a + n])
+## Pushes a room on through its neighbours, as wide as the side e: what is cut in two becomes two rooms. new: names for the parts cut off
+static func push(l: Array, id: String, e: Dictionary, by: float, new: Array) -> Array:
+	var r := find(l, id); if r.is_empty() or absf(by) < 0.05: return []
+	var box := _strip(e, by); var mine: PackedVector2Array = r.poly; var o := []; var n := 0; var more := []
+	for q in l:
+		if q.id == id: o.append(q.duplicate()); continue
+		var left := _cut(q.poly, box); var c: Dictionary = q.duplicate(); if Geometry2D.intersect_polygons(q.poly, box).all(func(x): return absf(signed(x)) < 0.02): o.append(c); continue
+		left.sort_custom(func(a, b): return absf(signed(a)) > absf(signed(b)))
+		for p in left.duplicate(): if not _wide(p): more.append(p); left.erase(p) # a strip too narrow to stand in goes with the hallway
+		if left.is_empty(): return []
+		c.poly = left[0]; o.append(c)
+		for p in left.slice(1):
+			if n >= new.size(): return []
+			o.append({"id": new[n], "kind": q.kind if q.kind != "ensuite" else "bath", "name": "New room", "poly": p, "from": q.id}); n += 1
+	for p in [box] + more:
+		var m := Geometry2D.merge_polygons(mine, p); if m.size() != 1: return []
+		mine = m[0]
+	find(o, id).poly = _like(mine, signed(r.poly)); return o if sound(o) else []
+## How far a room can be pushed from side e until it meets the far wall of what lies there: a distance with its sign, or 0
+static func through(l: Array, id: String, e: Dictionary) -> float:
+	var r := find(l, id); var m: float = (e.a + e.b) * 0.5; var at := func(t: float) -> Vector2: return Vector2(e.c + t, m) if e.up else Vector2(m, e.c + t)
+	var way := -1.0 if Geometry2D.is_point_in_polygon(at.call(0.2), r.poly) else 1.0; var there := {}; for q in l: if q.id != id and Geometry2D.is_point_in_polygon(at.call(way * 0.2), q.poly): there = q
+	if there.is_empty(): return 0.0
+	var best := 1e9
+	for k in there.poly.size(): var s := side(there, k); if s.up == e.up and s.a < m and s.b > m and (s.c - e.c) * way > 0.2: best = minf(best, (s.c - e.c) * way)
+	return best * way if best < 1e8 else 0.0
+## The side of a room that lies on this line, near this place
+static func side_at(l: Array, id: String, q: Vector2) -> int:
+	var r := find(l, id); var best := -1; var bd := 0.12
+	for k in r.get("poly", []).size(): var d := Geometry2D.get_closest_point_to_segment(q, r.poly[k], r.poly[(k + 1) % r.poly.size()]).distance_to(q); if d < bd: bd = d; best = k
+	return best
+const SIZES := {"store": [[1.8, 1.6], [1.5, 1.3], [1.2, 1.0]], "bedroom": [[3.4, 3.0], [3.0, 2.6], [2.6, 2.2]], "bath": [[2.6, 2.0], [2.2, 1.7], [1.8, 1.4]], "ensuite": [[2.4, 1.8], [2.0, 1.6], [1.8, 1.2]], "hall": [[2.4, 1.2], [1.6, 1.1]]}
+## A new room cut out of this one, against its walls: several ways, the best first. at: near here; k: along this side, or -1 for any
+static func inside(l: Array, id: String, at: Vector2, k: int, new: String, kind: String, name: String) -> Array:
+	var r := find(l, id); var found := []; var p: PackedVector2Array = r.poly
+	var sizes: Array = SIZES.get(kind, [[3.0, 2.6], [2.4, 2.0], [1.9, 1.6]]) + [[1.4, 1.2], [1.1, 1.0]]
+	for i in (range(p.size()) if k < 0 else [k]):
+		var a: Vector2 = p[i]; var b: Vector2 = p[(i + 1) % p.size()]; var L := a.distance_to(b); var u := (b - a).normalized(); var n := -Vector2(u.y, -u.x) * signf(signed(p))
+		for z in sizes.size():
+			for way in [[sizes[z][0], sizes[z][1]], [sizes[z][1], sizes[z][0]]]:
+				var w: float = way[0]; var full := L <= w + 0.95 # the whole end of a hallway
+				if full: w = L
+				for x in [0.0, L - w, clampf((at - a).dot(u) - w * 0.5, 0.0, L - w)]:
+					var c := a + u * snappedf(x, 0.05); var box := PackedVector2Array([c, c + u * w, c + u * w + n * way[1], c + n * way[1]]); var held := 0.0; for q in Geometry2D.intersect_polygons(box, p): held += absf(signed(q))
+					if held < w * way[1] * 0.98: continue
+					var left := _cut(p, box); if left.size() != 1 or _narrow(left[0]) < 0.9: continue
+					var o := l.map(func(q): return q.duplicate()); find(o, id).poly = left[0]; o.append({"id": new, "kind": kind, "name": name, "poly": _like(box, signed(p))}); if not sound(o): continue
+					found.append([z * 3.0 + (box[0] + box[2]).distance_to(at * 2.0) * 0.5 + (0.0 if x == 0.0 or x == L - w or full else 0.7), o])
+	found.sort_custom(func(a, b): return a[0] < b[0]); return found.map(func(f): return f[1])
+## Takes the wall between two rooms out. Returns [what is wrong, how many pieces went to storage, the opening]
+static func open_up(h: Dictionary, st: Dictionary, wl: Dictionary, at: float, fill: String, whole_: bool) -> Array:
+	if House.outer(st, wl): return ["That is an outside wall. Only a wall between two rooms can go.", 0, {}]
+	var L := House.long(st, wl); if L < 0.7: return ["That piece of wall is too short to open up.", 0, {}]
+	var n := {"id": "o%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "wall": wl.id, "type": "door", "model": "gap", "at": at, "w": L if whole_ else minf(L * 0.55, 3.2), "h": st.height if whole_ else minf(2.4, st.height - 0.2), "sill": 0.0, "swing": 1, "gx": 1, "gy": 1, "frame": "#f2f0ea", "fill": fill}
+	if whole_: n.full = 1
+	var had: Array = st.openings.filter(func(q): return q.wall == wl.id); if not whole_: had = had.filter(func(q): return absf(q.at - n.at) < (q.w + n.w) * 0.5 + 0.1)
+	var left: Array = st.openings.filter(func(q): return q not in had); if not House.settle({"openings": left, "walls": st.walls, "corners": st.corners, "height": st.height}, n): return ["There is no room for that on this wall.", 0, {}]
+	var gone := House.on_wall(h, st, wl, n); for q in had: st.openings.erase(q)
+	st.openings.append(n); for i in gone: h.items.erase(i); i.erase("on"); h.storage.append(i)
+	return ["", gone.size(), n]
+
 # ---- building it
 static func _dirs(p: PackedVector2Array) -> Array: return range(p.size()).map(func(i): return ((p[(i + 1) % p.size()] - p[i]).normalized() * 2.0).round())
 ## How far each wall of a room moved, as [old outline, new outline turned so that the same sides have the same numbers], or nothing if it has another shape now

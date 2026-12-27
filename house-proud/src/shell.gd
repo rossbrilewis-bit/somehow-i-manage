@@ -42,7 +42,7 @@ static func holes_in(house: Dictionary, s: int) -> Array: # the holes that stair
 	if s <= 0 or s > house.storeys.size(): return []
 	var st: Dictionary = house.storeys[s - 1]; return st.get("stairs", []).map(func(a): return Stairs.hole(a, st.height))
 func build(house: Dictionary) -> void:
-	wipe(); h = house; moved = world.settle(h.get("site", {})) or moved; planned = House.words(plan(house)); if not solid.is_inside_tree(): add_child(solid)
+	rig.g.stash(); wipe(); h = house; moved = world.settle(h.get("site", {})) or moved; planned = House.words(plan(house)); if not solid.is_inside_tree(): add_child(solid)
 	var y := 0.0
 	for s in h.storeys.size():
 		var st: Dictionary = h.storeys[s]
@@ -50,6 +50,9 @@ func build(house: Dictionary) -> void:
 		rooms = [""]; _outside(st, y, s == h.storeys.size() - 1, h.storeys[s + 1] if s < h.storeys.size() - 1 else {}); y += float(st.height) + House.SLAB
 	for s in h.storeys.size() - 1: for a in h.storeys[s].get("stairs", []): _stair(a, h.storeys[s], h.storeys[s + 1])
 	_ground(); rig.g.set_portals(ports); lift(h)
+	if not rig.first: # what is still the same keeps its light; only the rest is worked out
+		rig.g.unstash(true); var left := {}; for i in rig.g.unlit(): left[i] = true
+		rig.show(left)
 ## Lamps go up and down with their ceiling
 func lift(house: Dictionary) -> void:
 	for i in house.items:

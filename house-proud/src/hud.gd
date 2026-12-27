@@ -10,6 +10,7 @@ const ROOMS := {"living": ["armchair", ["sofa", "armchair", "coffee table", "sid
 	"laundry": ["washing-machine", ["laundry", "kitchen", "joinery", "shelf", "light", "decor"]],
 	"study": ["lamp-desk", ["desk", "shelf", "joinery", "armchair", "tech", "lamp", "light", "rug", "art", "plant", "made"]],
 	"hall": ["door-open", ["storage", "mirror", "rug", "light", "joinery", "art", "plant", "decor", "ottoman"]],
+	"store": ["warehouse", ["shelf", "storage", "joinery", "light", "laundry", "garage", "decor"]],
 	"garage": ["warehouse", ["garage", "shelf", "storage", "tech", "light", "joinery"]]}
 const T_YARD := 8; const T_ROOM := 9; const OUTSIDE := [0, 1, 3, 5, 6, 8]; ## pages of the catalogue that are there in the garden
 var b_room: Button; var now_kind := ""
@@ -51,6 +52,7 @@ func home() -> void:
 	_wipe("home"); var bg := TextureRect.new(); bg.texture = Cat.pic("res://assets/ui/home.jpg"); bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.set_anchors_and_offsets_preset(PRESET_FULL_RECT); bg.mouse_filter = MOUSE_FILTER_IGNORE; bg.name = "Backdrop"; veil = bg; add_child(bg); move_child(bg, 0)
 	var left := UI.sheet(30, 24); left.name = "Welcome"; left.set_anchors_and_offsets_preset(PRESET_LEFT_WIDE); left.custom_minimum_size.x = 440; page.add_child(left); var c := UI.col(6); left.add_child(c); c.add_child(UI.label("House Proud", 58, UI.INK, UI.serif)); var sub := UI.label("Homes all over New Zealand", 19, UI.SOFT); c.add_child(sub); var gap := Control.new(); gap.size_flags_vertical = SIZE_EXPAND_FILL; gap.mouse_filter = MOUSE_FILTER_IGNORE; c.add_child(gap)
 	var l: Array = Store.list(); var b1: Button
+	if Report.crashed(): var bc := UI.pill("It closed by itself. See the report", ask_report, false, "file-text"); bc.name = "SeeCrash"; c.add_child(bc)
 	if l: b1 = UI.pill("Carry on with " + str(l[0].name).left(22), func(): main.enter(Store.load_house(l[0].id)), true, "", 60); b1.name = "CarryOn"; c.add_child(b1)
 	var b0 := UI.pill("Career", desk.board, false, "star", 60); b0.name = "Career"; var bd := UI.pill("Design Duel", duel.page.front, false, "wifi", 60); bd.name = "Duel"; for b in [b0, bd]: b.size_flags_horizontal = SIZE_EXPAND_FILL
 	var two := UI.row(8); two.add_child(b0); two.add_child(bd); c.add_child(two)
@@ -117,14 +119,22 @@ func _backup_from(ok: bool, paths: PackedStringArray) -> void:
 	var n: int = Store.unpack(FileAccess.get_file_as_string(paths[0])); close_ask(); home(); toast("That file is not a House Proud backup" if n < 0 else "%d house%s brought back" % [n, "" if n == 1 else "s"])
 func ask_settings() -> void:
 	var c := _ask("Settings", 640); _say(c, "Picture quality. Automatic keeps things smooth and is best for most phones."); var r := UI.row(8); c.add_child(r)
-	for q in [["Automatic", -1], ["Light", 1], ["High", 2], ["Highest", 3]]: r.add_child(UI.pill(q[0], func(): Store.prefs.quality = q[1]; Store.keep_prefs(); main.level = q[1] if q[1] >= 0 else 3; main._level(); ask_settings(), int(Store.prefs.quality) == q[1]))
+	for q in [["Automatic", -1], ["Light", 1], ["High", 2], ["Highest", 3]]: r.add_child(UI.pill(q[0], func(): Store.prefs.quality = q[1]; Store.keep_prefs(); main.cool.set_level(q[1] if q[1] >= 0 else 2); ask_settings(), int(Store.prefs.quality) == q[1]))
+	var q4 := UI.row(8); c.add_child(q4); q4.add_child(UI.label("Battery saver", 17, UI.INK))
+	for q in [["Off", false], ["On: cooler, a little less smooth", true]]: var sv := UI.pill(q[0], func(): Store.prefs["saver"] = q[1]; Store.keep_prefs(); main.cool.set_level(main.cool.level); ask_settings(), main.cool.saver() == q[1]); sv.name = "Saver" + str(q[1]); q4.add_child(sv)
 	var q2 := UI.row(8); c.add_child(q2); q2.add_child(UI.label("Sound", 17, UI.INK))
 	for q in [["Sound on", true], ["Sound off", false]]: q2.add_child(UI.pill(q[0], func(): Store.prefs.sound = q[1]; Store.keep_prefs(); ask_settings(), bool(Store.prefs.get("sound", true)) == q[1]))
 	var q3 := UI.row(8); c.add_child(q3); q3.add_child(UI.label("Doors, when you walk", 17, UI.INK))
 	for q in [["Open by themselves", "auto"], ["Tap to open and close", "tap"]]: q3.add_child(UI.pill(q[0], func(): Store.prefs["doors"] = q[1]; Store.keep_prefs(); ask_settings(), Store.prefs.get("doors", "auto") == q[1]))
 	_say(c, "Version %s. Furniture from Amazon Berkeley Objects (CC BY 4.0) and Poly Haven, surfaces from Poly Haven and ambientCG, land from LINZ (CC BY 4.0)." % ProjectSettings.get_setting("application/config/version"))
+	var rp := UI.pill("Crash report", ask_report, false, "file-text"); rp.name = "CrashReport"; c.add_child(rp)
 	if main.mode != "home": c.add_child(UI.pill("Back to my houses", func(): close_ask(); main.leave(), false, "house"))
 
+func ask_report() -> void:
+	Report.seen(); var s := Report.text(main.house); var c := _ask("Crash report", 760); _say(c, "What Android remembers about how the game was closed, and the last lines the game wrote. Nothing is sent until you choose where.")
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(0, 230); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; c.add_child(sc); var l := UI.label(s, 13, UI.INK); l.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY; l.size_flags_horizontal = SIZE_EXPAND_FILL; l.name = "ReportText"; sc.add_child(l)
+	var r := UI.row(8); c.add_child(r); var b := UI.pill("Send", func(): if not Report.send(s): DisplayServer.clipboard_set(s); toast("Copied. Paste it where you like."), true); b.name = "SendReport"; r.add_child(b)
+	var k := UI.pill("Copy", func(): DisplayServer.clipboard_set(s); toast("Copied.")); k.name = "CopyReport"; r.add_child(k); r.add_child(UI.pill("Close", close_ask))
 # ---- loading
 func show_loading(n: String) -> void:
 	_wipe("loading"); var p := ColorRect.new(); p.color = UI.PAPER; p.set_anchors_and_offsets_preset(PRESET_FULL_RECT); p.name = "Loading"; veil = p; add_child(p); var c := UI.col(16); c.custom_minimum_size.x = 420; pin(c, 0.5, 0.5); p.add_child(c); var t := UI.label(n, 44, UI.INK, UI.serif); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(t); bar_full = Control.new(); bar_full.custom_minimum_size = Vector2(420, 5); c.add_child(bar_full); var b0 := ColorRect.new(); b0.color = UI.LINE; b0.set_anchors_and_offsets_preset(PRESET_FULL_RECT); bar_full.add_child(b0); bar = ColorRect.new(); bar.color = UI.GREEN; bar.size = Vector2(0, 5); bar_full.add_child(bar); words = UI.label("Opening the front door", 17, UI.SOFT); words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; c.add_child(words)
@@ -161,6 +171,12 @@ func design() -> void:
 	for i in TABS.size(): var b := UI.round(TABS[i][0], TABS[i][1], func(): open_tab(-1 if tab == i else i), 52); b.name = "Kitchen" if i == 2 else b.name; rv.add_child(b); tabs.append(b)
 	refresh()
 	desk.start_work(); duel.page.work()
+## Which wall is the kitchen to go on?
+func laying(i: int, n: int) -> void:
+	_wipe("laying"); var c := UI.sheet(14, 22); c.name = "KitchenWall"; pin(c, 0.5, 1.0); page.add_child(c); var v := UI.col(8); c.add_child(v); var t := UI.label("Is this the wall for the kitchen?", 20, UI.INK, UI.bold); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(t)
+	var r := UI.row(8); v.add_child(r); var no := UI.pill("Cancel", func(): main.lay_end(false)); no.name = "LayCancel"; r.add_child(no)
+	if n > 1: var o := UI.pill("Another wall (%d of %d)" % [i + 1, n], func(): main.lay_show(main.laying.i + 1), false, "refresh-cw"); o.name = "AnotherWall"; r.add_child(o)
+	var y := UI.pill("Yes, put it here", func(): main.lay_end(true), true, "check"); y.name = "LayConfirm"; r.add_child(y); if n > 1: _say(v, "Or tap the wall you want.").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 ## The list of camera angles, under its button. It stays open, so that tapping "Corner view" again goes on to the next corner.
 func _cams() -> void:
 	desk.close()
@@ -237,7 +253,7 @@ func _hours() -> void: for t in hours: UI.lit(hours[t], main.house.time == t); v
 func quiet(on: bool) -> void: page.modulate.a = 0.25 if on else 1.0 # while a piece is being dragged
 func refresh() -> void:
 	if which == "section" and section.board and section.board.held == "": section.show.call_deferred(); return
-	if which == "architect" and architect.board and architect.board.held.is_empty(): architect.board.h = main.house; architect.show.call_deferred(); return
+	if which == "architect": return
 	if which != "design" or not b_undo: return
 	b_undo.disabled = main.past.is_empty(); b_redo.disabled = main.future.is_empty(); b_undo.modulate.a = 0.45 if b_undo.disabled else 1.0; b_redo.modulate.a = 0.45 if b_redo.disabled else 1.0; _hours(); desk.tick()
 	if main.view == "out" and tab >= 0 and tab not in OUTSIDE or main.view != "out" and tab == T_YARD: open_tab(-1); return

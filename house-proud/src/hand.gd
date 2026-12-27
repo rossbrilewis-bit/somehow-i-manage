@@ -107,6 +107,36 @@ func room_for(p: Piece, w: Dictionary) -> Array:
 		if along < x: lo = maxf(lo, along + reach)
 		else: hi = minf(hi, along - reach)
 	return [lo, hi]
+## The free stretches of a wall for something this deep, between two heights: not across doors or windows, nor where a door opens, nor where other things stand
+func gaps(p: Piece, w: Dictionary, low: float, high: float, deep: float) -> Array:
+	var o := Planner.spaces(w, low + 0.02, high); var block := [] # [from, to] along the wall
+	var a := Vector2(w.a.x, w.a.z); var u := Vector2(w.u.x, w.u.z); var n := Vector2(w.n.x, w.n.z); var band := PackedVector2Array([a + n * 0.04, a + u * w.len + n * 0.04, a + u * w.len + n * deep, a + n * deep])
+	var along := func(poly: PackedVector2Array) -> void:
+		for q in Geometry2D.intersect_polygons(poly, band):
+			var x0 := 1e9; var x1 := -1e9
+			for v in q: x0 = minf(x0, (v - a).dot(u)); x1 = maxf(x1, (v - a).dot(u))
+			if x1 - x0 > 0.03: block.append([x0, x1])
+	if low < 1.9: for v in stage.shell.walls.values(): if absf(v.a.y - w.a.y) < 0.3 and v.key.get_slice(":", 1) == w.key.get_slice(":", 1): for d in Planner._doorways(v): along.call(d.area)
+	for q: Piece in stage.pieces.values():
+		if q == p or q.it.get("on", "") or q.info.get("kind") == "rug" or q.it.key in Blind.ALL or q.it.key in ["panel", "arch", "downlight"]: continue
+		var pl := place_of(q); if pl not in ["floor", "drop"] and not (pl == "wall" and q.info.get("kind") in ["kitchen", "joinery"]): continue
+		var y0: float = q.position.y + q.box.position.y - w.a.y; if y0 + q.box.size.y < low + 0.03 or y0 > high - 0.03 or y0 < -1.0: continue
+		if not q.info.get("kind") in ["kitchen", "joinery", "storage", "shelf", "dresser", "bath", "laundry"]: continue # a chair can be moved, a cupboard is there to stay
+		along.call(Planner._foot(q))
+	for b in block:
+		var l := []
+		for q in o:
+			if b[0] > q[0]: l.append([q[0], minf(q[1], b[0])])
+			if b[1] < q[1]: l.append([maxf(q[0], b[1]), q[1]])
+		o = l
+	return o.filter(func(q): return q[1] - q[0] > 0.2)
+## The best stretch for something this wide at x: the one it is in, if it can be made to fit there; else the nearest that can take it. [from, to] or nothing
+static func stretch_at(l: Array, x: float, wide: float, least: float) -> Array:
+	var best := []; var bd := 1e9
+	for q in l:
+		var L: float = q[1] - q[0]; if L < least: continue
+		var d := maxf(0.0, maxf(q[0] - x, x - q[1])) + maxf(0.0, wide - L) * 0.3; if d < bd: bd = d; best = q
+	return best
 ## On a wall: w is the entry in shell.walls, at the point under the finger
 func hang(p: Piece, w: Dictionary, at: Vector3, floor_up: bool) -> Dictionary:
 	var x: float = clampf((at - w.a).dot(w.u), -p.box.position.x + 0.01, maxf(-p.box.position.x + 0.01, w.len - p.box.end.x - 0.01)); var y: float = 0.0 if floor_up else clampf(at.y - w.a.y, -p.box.position.y + 0.12, w.h - p.box.end.y - 0.03)

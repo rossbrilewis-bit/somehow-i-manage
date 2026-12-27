@@ -4,7 +4,7 @@ var hud: Hud; var main: Main; var q := Plans.ask(); var list := []; var one := 0
 func _init(h: Hud) -> void: hud = h; main = h.main
 ## A plan drawn on paper: rooms, doors, windows and stairs.
 class Sheet extends Control:
-	var h: Dictionary; var level := 0; var names := true; var lit := ""; var k := 10.0; var o := Vector2.ZERO
+	var h: Dictionary; var level := 0; var names := true; var big_words := 13; var lit := ""; var k := 10.0; var o := Vector2.ZERO
 	func _init(house: Dictionary, l: int, words := true) -> void: h = house; level = l; names = words; mouse_filter = MOUSE_FILTER_IGNORE; resized.connect(queue_redraw)
 	func fit() -> void: # the whole house fills the sheet, both floors at the same scale
 		var lo := Vector2(1e9, 1e9); var hi := -lo
@@ -26,8 +26,8 @@ class Sheet extends Control:
 		if not names: return
 		for r in st.rooms:
 			var big := Rect2(); for b: Rect2 in Roof.rects(House.outline(st, r).poly): if b.get_area() > big.get_area(): big = b
-			var m := at(big.get_center()); var f: Font = UI.sans; var fs := 13; var l: Array = str(r.name).split(" and ") if str(r.name).length() > 12 else [r.name]; if l.size() == 1 and str(l[0]).length() > 9 and " " in str(l[0]): l = str(l[0]).split(" ")
-			var over := l.any(func(x): return f.get_string_size(x, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > big.size.x * k - 4.0); if over: fs = 10
+			var m := at(big.get_center()); var f: Font = UI.sans; var fs := big_words; var l: Array = str(r.name).split(" and ") if str(r.name).length() > 12 else [r.name]; if l.size() == 1 and str(l[0]).length() > 9 and " " in str(l[0]): l = str(l[0]).split(" ")
+			var over := l.any(func(x): return f.get_string_size(x, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > big.size.x * k - 4.0); if over: fs = big_words - 3
 			for i in l.size(): var z := f.get_string_size(str(l[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs); draw_string(f, m + Vector2(-z.x * 0.5, fs * 0.35 + (i - (l.size() - 1) * 0.5) * (fs + 2.0)), str(l[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE if r.id == lit else UI.INK)
 
 # ---- what should it have?

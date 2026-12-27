@@ -33,22 +33,44 @@ func probe(at: Vector3, rays: int) -> PackedFloat32Array:
 func flat(node: GeometryInstance3D, at: Vector3) -> void: # a good guess until the real light is ready
 	var p := probe(at, 96); node.set_instance_shader_parameter("bake_flat", Vector3(p[0], p[1], p[2]))
 
-func ask(is_warm := true, soon := 0.0) -> void: want = maxf(0.001, soon); warm = is_warm and not first
+## Light is worked out when something changes, for the room that changed and then for those open to it, and after that it stays as it is.
+## everything: the whole house needs it (another hour, another sky, a house without saved light)
+var everything := true; var around := Callable() ## the rooms open to the one being worked on, as boxes
+signal finished ## nothing more will change
+func ask(is_warm := true, soon := 0.0) -> void: want = maxf(0.001, soon); warm = is_warm and not first; everything = everything or not warm
 ## Has something come in whose own light is not worked out yet? Judging the brightness now would make the room flash.
 var had_new := false
 func raw() -> bool: return not new_ones.is_empty() or warm and had_new and last_pass < 3 and working()
 func working() -> bool: return want > 0 or g.is_busy()
+func done() -> bool: return not working() and not rest and not going
 
-func _go(from_here: bool, everywhere: bool) -> void:
-	var near := focus.size.x > 0 and not everywhere; var q: Array = [[5, 48], [7, 72], [9, 128]][quality]; g.set_focus(focus.position if near else Vector3.ONE, focus.end if near else Vector3.ZERO); g.bake(q[0] if not from_here else q[0] - 2, q[1], from_here); passes = q[0]; rest = near; idle = 0.1 if not from_here else 2.5
-	if not everywhere: last_pass = 0
+var going := false
+func _go(from_here: bool, second: bool) -> void:
+	var q: Array = [[5, 48], [7, 72], [9, 128]][quality]; var near := focus.size.x > 0 and not (second and everything); g.set_focus(focus.position if near else Vector3.ONE, focus.end if near else Vector3.ZERO); var l: Array = around.call() if near and around.is_valid() else []
+	if near and not everything:
+		g.focus_new(); for b: AABB in l: g.add_focus(b.position, b.end)
+	g.set_threads(OS.get_processor_count() if first_time else mini(3, maxi(1, OS.get_processor_count() - 2))); first_time = false
+	runs += 1; g.bake(q[0] if not from_here else q[0] - 2, q[1], from_here); passes = q[0]; rest = near and everything and not second; idle = 0.1 if not from_here else 2.5; going = true
+	if not second: last_pass = 0
+var hold := false ## something is only being looked at: no work yet
+var runs := 0 ## how often light was worked out: the tests count it
+var first_time := true ## behind the loading screen it may use all there is; later it goes gently, so that the phone stays cool
 func _process(dt: float) -> void:
+	if hold: return
 	if want > 0:
 		want -= dt
 		if want <= 0: want = 0.0; had_new = not new_ones.is_empty(); first = false; _go(warm, false)
 	elif rest and not g.is_busy() and last_pass > 0: idle -= dt; if idle <= 0: _go(true, true)
 	if (want <= 0 or new_ones.is_empty()) and g.take(): _push() # an answer from before the change knows nothing about what has just come in
+	if going and not rest and want <= 0 and not g.is_busy():
+		going = false; everything = false
+		if last_pass > 0: finished.emit()
 	if mixed < 1.0: mixed = minf(1.0, mixed + dt / fade); RenderingServer.global_shader_parameter_set("bake_mix", smoothstep(0.0, 1.0, mixed))
+func show(left: Dictionary) -> void: _push(); new_ones = left
+## Light from before is put back: true if every piece has its own again
+func again(b: PackedByteArray) -> bool:
+	if b.is_empty() or g.load_light(b) != 0: return false
+	first = false; first_time = false; going = false; everything = false; rest = false; want = 0.0; last_pass = 0; new_ones.clear(); _push(); return true
 
 func _push() -> void:
 	var n := maxi(1, g.rows())

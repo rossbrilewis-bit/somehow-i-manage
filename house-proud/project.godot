@@ -14,6 +14,12 @@ boot_splash/show_image=false
 Cat="*res://src/cat.gd"
 Store="*res://src/store.gd"
 
+[debug]
+
+file_logging/enable_file_logging=true
+file_logging/enable_file_logging.pc=false
+file_logging/max_log_files=4
+
 [display]
 
 window/frame_pacing/android/enable_frame_pacing=false

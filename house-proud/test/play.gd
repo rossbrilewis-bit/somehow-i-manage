@@ -2,7 +2,7 @@ extends Node
 # Plays the real app with made-up fingers and looks at what happened. gdx --path . res://test/play.tscn --resolution 1386x640 -- <where to put pictures> [words to choose parts]
 var main: Main; var out := ""; var bad := 0; var n := 0; var parts := PackedStringArray(); var fast := false ## only pictures are drawn, not what lies between them
 func _ready() -> void:
-	var a := OS.get_cmdline_user_args(); out = a[0]; parts = a.slice(1); main = load("res://src/main.tscn").instantiate(); main.tests = true; add_child(main); main.level = 0; main._level(); get_viewport().msaa_3d = Viewport.MSAA_DISABLED; get_viewport().scaling_3d_scale = 1.0; run()
+	var a := OS.get_cmdline_user_args(); out = a[0]; parts = a.slice(1); main = load("res://src/main.tscn").instantiate(); main.tests = true; add_child(main); main.cool.set_level(0); get_viewport().msaa_3d = Viewport.MSAA_DISABLED; get_viewport().scaling_3d_scale = 1.0; run()
 func say(ok: bool, what: String) -> void:
 	n += 1; print("%s %s (%.1f s)" % ["ok    " if ok else "FAILED", what, Time.get_ticks_msec() / 1000.0])
 	if not ok: bad += 1
@@ -16,7 +16,7 @@ func until(f: Callable, what: String, secs := 60.0) -> bool:
 	return true
 func pic(name: String) -> void: # the room is only drawn for pictures: without a graphics chip each one takes seconds
 	if "quick" in parts: return
-	var v := get_viewport(); v.disable_3d = main.mode in ["home", "loading"]; await rest(3); main.wake(); RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; Glow.grab(v.get_texture().get_image()).save_png("%s/%s.png" % [out, name]); v.disable_3d = true; RenderingServer.render_loop_enabled = not fast
+	var v := get_viewport(); v.disable_3d = main.mode in ["home", "loading"] or main.hud.which == "architect"; await rest(3); main.wake(); RenderingServer.render_loop_enabled = true; await RenderingServer.frame_post_draw; Glow.grab(v.get_texture().get_image()).save_png("%s/%s.png" % [out, name]); v.disable_3d = true; RenderingServer.render_loop_enabled = not fast
 func finger(at: Vector2, down: bool, i := 0) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = at * scale(); e.pressed = down; Input.parse_input_event(e)
 func slide(from: Vector2, to: Vector2, i := 0) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = to * scale(); e.relative = (to - from) * scale(); Input.parse_input_event(e)
 func scale() -> float: return DisplayServer.window_get_size().x / get_viewport().get_visible_rect().size.x
@@ -44,6 +44,7 @@ func run() -> void:
 	await rest(5); say(main.mode == "home", "starts on the first screen"); await pic("home")
 	if "career" in parts: await career_part(); return done()
 	if "build" in parts: await build_part(); return done()
+	if "plans" in parts: plans_part(); return done()
 	if "plan" in parts: await plan_part(); return done()
 	if "hitch" in parts: await hitch_part(); return done()
 	for r in ["host", "guest", "back"]: if r in parts: await duel_part(r); return done()
@@ -52,6 +53,9 @@ func run() -> void:
 	if "garden" in parts: await garden_part(); return done()
 	if "yardjob" in parts: await yardjob_part(); return done()
 	if "yard" in parts: await yard_part(); return done()
+	if parts[0] == "fit": await fit_part(); return done()
+	if parts[0] == "cool": await cool_part(); return done()
+	if parts[0] == "lit": await lit_part(); return done()
 	if parts[0] == "big": await big_part(); return done()
 	if parts[0] == "owner": await owner_part(); return done()
 	if "outlook" in parts: await outlook_part(); return done()
@@ -63,7 +67,7 @@ func run() -> void:
 	await rest(3); await pic("loading")
 	if not await until(func(): return main.mode == "design", "the room opens", 220): return done()
 	say(true, "the room opens"); get_viewport().disable_3d = true; await rest(4); await light(); fast = "doors" in parts or "fronts" in parts; RenderingServer.render_loop_enabled = not fast; if "doors" in parts: main.stage.rig.set_process(false)
-	await rest(10); await pic("design"); main._pace(0.0)
+	await rest(10); await pic("design"); main.cool._pace(0.0)
 	if want("carry"): await carry_part()
 	if want("edit"): await edit_part()
 	if want("tools"): await tools_part()
@@ -158,7 +162,9 @@ func kitchen_part() -> void:
 		if room == "living room": main.edit(func(): main.house.items.clear()); await rest(3)
 		await press("Kitchen"); await rest(4); var made := 0; if room == "kitchen": await pic("plan")
 		for k in Planner.SHAPES:
-			var was := JSON.stringify(main.house); await press("Plan_" + k); await rest(4)
+			var was := JSON.stringify(main.house); await press("Plan_" + k); await rest(4); var ways: int = main.laying.get("opts", []).size()
+			if ways and k == "one": await press("LayCancel"); await rest(3); say(JSON.stringify(main.house) == was, "Cancel leaves the old kitchen"); await press("Plan_" + k); await rest(4); say(find("LayConfirm") != null, "it asks which wall"); await pic("wall_" + room.left(4)); if ways > 1: var w0: String = main.laying.opts[main.laying.i].wall.key; await press("AnotherWall"); await rest(4); say(main.laying.opts[main.laying.i].wall.key != w0, "and shows another one"); await press("AnotherWall") if ways == 2 else null; await rest(3)
+			if ways: await press("LayConfirm"); await rest(4); say(runs().all(func(r): return r.room == main.stage.room.id), "%s stays in its own room, %d walls to choose from" % [k, ways])
 			if JSON.stringify(main.house) == was: print("      %s does not fit in the %s" % [k, room]); continue
 			made += 1; var bad: Array = Planner.check(main.stage).filter(func(q): return q.bad).map(func(q): return q.text); var all := []; for r in runs(): all.append_array(r.units.map(func(u): return u.k))
 			say(bad.is_empty() and touching() == "" and Kitchen.SINKS.any(func(q): return q in all) and Kitchen.HOBS.any(func(q): return q in all) and Kitchen.COLD.any(func(q): return q in all), "%s in the %s: %s %s %s" % [k, room, ", ".join(all), bad, touching()])
@@ -335,6 +341,82 @@ func owner_part() -> void:
 	var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("OWNER"))); var h: Dictionary = Store.mend(b.houses[0]); await main.enter(h)
 	if not await until(func(): return main.mode == "design", "the house opens", 300): return
 	await rest(5); say(true, "%d rooms" % main.stage.shell.shape.size()); await rest(12); room_used("before"); await press("Rooms"); await rest(6); await pic("map"); room_used("map"); say(main.hud.plan_ != null, "the map opens"); await press("ChangeThePlan"); await rest(8); await pic("plan"); room_used("plan"); say(main.hud.which == "architect", "and the plan")
+## Light is worked out once and kept: nothing changes while walking, a change redoes only what it touches, no room is ever black, and a saved house opens with its light.
+func _levels() -> Dictionary:
+	var o := {}; for s in main.stage.shell.shape: o[s.id] = main.stage._light_in(s, true)
+	return o
+func _middle(o: Dictionary) -> float: var l: Array = o.values(); l.sort(); return l[l.size() / 2]
+func calm() -> void: await until(func(): return absf(main.stage.lens / main.stage.lens_want - 1.0) < 0.003, "the brightness comes to rest", 20)
+func _home() -> void: RenderingServer.render_loop_enabled = true; main.leave(); await until(func(): return main.mode == "home", "back on the first screen", 60); RenderingServer.render_loop_enabled = false
+func lit_part() -> void:
+	var h: Dictionary
+	if OS.get_environment("OWNER"): h = Store.mend(JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("OWNER"))).houses[0])
+	else: var q := Plans.ask(); q.merge({"size": 0, "beds": 2, "baths": 1, "garage": "none", "extras": []}, true); h = Plans.offers(q)[0][1]; h.merge({"id": "lit", "name": "Lit", "style": "co"}, true); h.time = "day"; for r in House.rooms(h): Auto.new(h, r.id, "co", 0.2).furnish()
+	h.id = "lit"; DirAccess.remove_absolute(Stage.light_file("lit")); get_viewport().disable_3d = true; RenderingServer.render_loop_enabled = false; fast = true; var st: Stage = main.stage; var rg := st.rig; rg.quality = 0; seed(4)
+	await main.enter(h); if not await until(func(): return main.mode == "design" and rg.done(), "the house opens and its light is finished", 200): return
+	var sum := {}; for i in rg.things: var nd: MeshInstance3D = rg.things[i]; var kd: String = nd.get_meta("key", "").get_slice(":", 0) if nd.has_meta("key") else ("piece " + (nd.get_meta("piece") as Piece).it.key if nd.has_meta("piece") else "?"); var vn := 0; for sf in nd.mesh.get_surface_count(): vn += (nd.mesh as ArrayMesh).surface_get_array_len(sf); sum[kd] = sum.get(kd, 0) + vn
+	var ks := sum.keys(); ks.sort_custom(func(a, b): return sum[a] > sum[b]); print("      %d corners of light: " % rg.g.count(), ", ".join(ks.slice(0, 14).map(func(a): return "%s %dk" % [a, sum[a] / 1000]))); var was := _levels(); say(was.values().min() > _middle(was) * 0.4, "no room is dark: %.2f of the middling one, the brightest %.2f" % [was.values().min() / _middle(was), was.values().max() / _middle(was)])
+	if "walls" in parts: await _lit_walls(h); return
+	await until(func(): return st.keep_in <= 0.0, "the light is kept", 20); await calm(); var n := rg.runs; var l0 := st.lens; var w0 := st.world.wb; var most := 0.0
+	for r in House.rooms(main.house): main.go(r.id); for i in 5: await get_tree().process_frame; most = maxf(most, absf(st.lens / l0 - 1.0) + (st.world.wb - w0).length())
+	say(rg.runs == n and most < 0.001, "going through all the rooms changes nothing: worked out %d times, brightness off by %.4f" % [rg.runs - n, most]); main.look_from("out"); await rest(3); await calm(); var o0 := st.lens; main.look_from("free"); await rest(3); await calm(); say(rg.runs == n and absf(st.lens / l0 - 1.0) < 0.02, "nor does going outside and in again (%.2f, outside %.2f, %.2f)" % [l0, o0, st.lens])
+	main.edit(func(): main.house.name = "Other"); await rest(0.5); say(rg.runs == n, "nor another name"); var far := {}; var room: String = main.house.items.filter(func(q): return q.get("room", "") and not q.has("on") and q.key != "downlight")[0].room; main.go(room); await rest(2)
+	main.edit(func(): var i: Dictionary = main.house.items.filter(func(q): return q.get("room", "") == room and not q.has("on") and q.key != "downlight")[0]; i.pos[0] += 0.05); var part: int = st._around().size(); await until(func(): return rg.done(), "a piece is moved", 60); var t := _levels(); var worst := 0.0; var open_ := {room: 1}; for z in st.shell.links: if not z.solid and z.a and z.b and room in [z.a, z.b]: open_[z.a] = 1; open_[z.b] = 1
+	for k in was: if not open_.has(k): worst = maxf(worst, absf(t[k] / was[k] - 1.0))
+	say(rg.runs == n + 1, "moving a piece works the light out once (%d), %d of %d rooms, passes %d" % [rg.runs - n, part, was.size(), rg.passes]); say(worst < 0.12, "and rooms with a wall between stay as they were: %.3f" % worst)
+	await until(func(): return st.keep_in <= 0.0, "it is kept again", 20); var before := _levels(); var saved := main.house.duplicate(true); await rest(2); await _home()
+	n = rg.runs; var t0 := Time.get_ticks_msec(); await main.enter(saved); await until(func(): return main.mode == "design", "it opens again", 60); await rest(2); var again := _levels(); worst = 0.0; var whose := ""; for k in before: var x := absf(again[k] / before[k] - 1.0); if x > worst: worst = x; whose = k
+	say(rg.runs == n, "a saved house opens without working out its light (%d times, %d ms)" % [rg.runs - n, Time.get_ticks_msec() - t0]); say(worst < 0.1, "with the same light: off by %.3f in %s" % [worst, whose])
+func _lit_walls(h: Dictionary) -> void:
+	var st: Stage = main.stage; var rg := st.rig; var t := {}; var worst := 0.0; var before := {}; var again := {}; var saved := {}
+	for turn in 4: # walls are moved, rooms cut, joined and added: none may go black
+		var l := Draft.rooms(main.house.storeys[0]); var o := []; var tries := 0; var what := ""
+		while o.is_empty() and tries < 40:
+			tries += 1; var r: Dictionary = l.pick_random(); var k := randi() % (r.poly as PackedVector2Array).size(); what = ["split", "pull", "add", "pull"][(turn + tries) % 4]
+			if what == "split": o = Draft.split(l, r.id, Draft.fresh(main.house))
+			elif what == "add": o = Draft.add(l, r.id, k, Draft.fresh(main.house), "bedroom", "New room")
+			else: var p := Draft.pull(l, Draft.whole(l, Draft.side(r, k)), [-0.6, 0.6, 0.4].pick_random()); o = p if Draft.sound(p, l) else []
+		if o.is_empty(): continue
+		main.edit(func(): Draft.apply(main.house, 0, o)); await get_tree().process_frame; var now := _levels(); var low: float = now.values().min() / _middle(now); await until(func(): return rg.done(), "light after a change", 90); t = _levels()
+		say(t.values().min() > _middle(t) * 0.4 and low > 0.2, "%s: %d rooms, the darkest %.2f of the middling one, %.2f straight after" % [what, t.size(), t.values().min() / _middle(t), low])
+	saved = main.house.duplicate(true); before = _levels(); var bl := st.lens; await _home(); DirAccess.remove_absolute(Stage.light_file("lit")); await main.enter(saved); await until(func(): return main.mode == "design" and rg.done(), "opened afresh", 200); again = _levels(); worst = 0.0; var where := ""
+	for k in before: var x := absf(log(again[k] * st.lens / (before[k] * bl))); if x > worst: worst = x; where = k
+	say(worst < 0.45, "and all of it looks as it does when worked out afresh: off by %.2f in %s" % [worst, where])
+## Keeping the phone cool: steady while something moves, one sharp picture when nothing does, easing off when it warms up and coming back after.
+func cool_part() -> void:
+	var k := main.cool; say(Cool.fits(31.0) == 0 and Cool.fits(16.0) == 1 and Cool.fits(5.0) == 2, "it starts from what the phone can do, never at the sharpest"); await press("New"); await rest(1); await press("Furnished"); if not await until(func(): return main.mode == "design" and not main.busy, "the room opens", 220): return
+	await light(); await until(func(): return main.stage.rig.done(), "all light", 60); k.trying = true; k.set_level(1); var v := get_viewport()
+	await until(func(): return k.crisp, "a picture that stands still is drawn sharp", 40); await rest(4); var d := Engine.get_frames_drawn(); await rest(90); say(Engine.get_frames_drawn() - d <= 2 and v.scaling_3d_scale == 1.0, "once, and then nothing more is drawn (%d)" % (Engine.get_frames_drawn() - d))
+	await drag(Vector2(600, 300), Vector2(700, 320)); say(not k.crisp or k.crisp_at > d, "a finger brings the light way of drawing back"); k.crisp = false; k._scale(); say(is_equal_approx(v.scaling_3d_scale, 0.7), "at the steady sharpness")
+	k.feel(0.7); say(k.warm == 0, "a cool phone is left alone"); k.feel(0.82); k._scale(); say(k.warm == 1 and Engine.max_fps == 60, "a warm one gets a little less"); k.feel(0.95); say(k.warm == 2 and k.now() == 0 and Engine.max_fps < 60, "a hot one fewer pictures"); k.feel(0.84); say(k.warm == 1, "it comes back a step"); k.feel(0.76); say(k.warm == 1, "not too soon"); k.feel(0.6); say(k.warm == 0 and k.now() == 1 and Engine.max_fps == 60, "and all the way"); k.feel(-1.0, 3); say(k.warm == 2, "Android's own alarm counts too"); k.feel(-1.0, 0); say(k.warm == 0, "and its all-clear")
+	Store.prefs["saver"] = true; k.set_level(2); say(k.now() == 1 and Engine.max_fps in [30, 40], "the battery saver: %d pictures a second" % Engine.max_fps); Store.prefs["saver"] = false; k.set_level(0); k.trying = false; say(Engine.max_fps == 60, "and off again")
+	var st := main.stage; var hid := 0; var n := 0
+	var bad := 0; for i in 24:
+		main.cam.global_transform = Transform3D(Basis(Vector3.UP, i * TAU / 24.0), st.middle(st.room)); st.sight(false, st.room.id); n += 1; var out_: bool = st.shell.seen(main.cam, st.room.id).has(""); hid += int(main.cam.cull_mask & 2 == 0); bad += int(out_ == (main.cam.cull_mask & 2 == 0))
+	say(bad == 0, "the land is there whenever a window is in view"); main._camera(1.0)
+	say(hid > 0 and hid < n, "the land is not drawn when no window is in view: %d of %d ways to look" % [hid, n]); await pic("cool"); var t := Report.text(main.house); say(t.contains("House Proud") and t.contains("rooms") and not t.contains(str(main.house.name)), "the crash report says what is needed and no names")
+	say(Report.clean("from 192.168.1.20 joined") == "from (address) joined", "nor addresses"); say(Report.words("xx\u0001Abort message: 'FATAL: Index p_index = -1'\u0002junk".to_utf8_buffer()).contains("p_index"), "the reason is found in Android's file"); main.hud.ask_report(); await rest(6); await pic("report"); say(main.hud.over.find_child("SendReport", true, false) != null, "it can be sent")
+## Cupboards, benches and shelves are put on every wall of a house, at three places each: none may cross a door or a window, or stick out past the wall
+func fit_part() -> void:
+	var q := Plans.ask(); q.merge({"size": 1, "beds": 3}, true); var h: Dictionary = Plans.offers(q)[0][1]; h.merge({"id": "fit", "name": "Fit", "style": "co"}, true); h.time = "day"; get_viewport().disable_3d = true; RenderingServer.render_loop_enabled = false; fast = true; var st := main.stage; st.rig.quality = 0
+	await main.enter(h); if not await until(func(): return main.mode == "design" and st.rig.done(), "the house opens", 100): return
+	st.rig.hold = true; var n := {}; var bad := []; var small := 0; var t0 := Time.get_ticks_msec(); var walls := st.shell.walls.values().filter(func(w): return w.len > 1.0 and not w.holes.is_empty())
+	for w in walls: for key in ["k_base", "k_wall", "k_tall", "cab_low", "cab_tall", "bookcase"]: for f in [0.1, 0.5, 0.9]:
+		if Time.get_ticks_msec() - t0 > 45000: continue
+		var it := {"id": "t1", "room": w.key.get_slice(":", 1), "rot": atan2(w.n.x, w.n.z)}; it.merge(Yard.fresh(key)); it.key = key; var up := 1.45 if key == "k_wall" else 0.0; var wide: float = Kitchen.total(it.units) if it.has("units") else it.w; var c: Vector3 = w.a + w.u * w.len * f + Vector3.UP * up + w.n * 0.001; it.pos = [c.x, c.y, c.z]
+		main.edit(func(): main.house.items.append(it)); main.fit_in(st.pieces.t1); var p: Piece = st.pieces.t1; var now: float = Kitchen.total(p.it.units) if p.it.has("units") else p.it.w; var x: float = (p.position - w.a).dot(w.u); var y0: float = up + 0.02; var y1: float = up + p.box.size.y; n[key] = n.get(key, 0) + 1; small += int(now < wide - 0.01)
+		var free := main.hand.gaps(p, w, up, y1, p.box.end.z); if free.any(func(g): return g[1] - g[0] >= (0.6 if p.it.has("units") else Craft.INFO[key].lim.w[0])):
+			if x - now * 0.5 < -0.01 or x + now * 0.5 > w.len + 0.01: bad.append("%s past the end of %s" % [key, w.key])
+			for r: Rect2 in w.rects: if r.position.y < y1 and r.end.y > y0 and r.position.x < x + now * 0.5 - 0.01 and r.end.x > x - now * 0.5 + 0.01: bad.append("%s across an opening of %s" % [key, w.key])
+		main.drop(); main.edit(func(): main.house.items.pop_back())
+	say(bad.is_empty() and n.size() == 6, "pieces keep clear of doors and windows %s, tried %s, made narrower %d times" % [bad.slice(0, 4), n, small])
+	# a door right behind the bench, and undo in one go
+	var u: int = main.past.size(); st.rig.hold = false; main.hud.design(); main.go("living"); await rest(2); main.add("cab_low"); await rest(2); say(main.past.size() == u + 1, "one Undo for a new cupboard"); var a: Piece = main.chosen; main.add("cab_low"); await rest(2); var b: Piece = main.chosen; say(a.it.id != b.it.id and touching_two(a, b) < 0.01, "two cupboards do not stand in one another")
+	for shape in Planner.SHAPES: var o := Planner.options(shape, st.shell, Kitchen.LOOKS.marble.d, "kitchen"); print("      %s: %d walls in the kitchen" % [shape, o.size()])
+	say(not Planner.options("one", st.shell, Kitchen.LOOKS.marble.d, "kitchen").is_empty(), "the kitchen has a wall for a kitchen")
+func touching_two(a: Piece, b: Piece) -> float:
+	var s := 0.0; for z in Geometry2D.intersect_polygons(Planner._foot(a), Planner._foot(b)): s += absf(Planner._area(z))
+	return s
 func _drawn(n: int) -> void: for i in n: main.wake(); await RenderingServer.frame_post_draw
 ## The biggest house Quick Build makes, every room looked at in one sitting. The engine keeps 16 pictures for reflections, never gives one back and closes the game at the 17th: that is how the map button crashed.
 func big_part() -> void:
@@ -660,9 +742,9 @@ func duel_part(who: String) -> void:
 	await rest(10); await press("PlayAgain"); await until(func(): return main.hud.which == "duel_room" and du.table.get("job", "") != "", "another round", 200); await rest(4); await pic("again"); await rest(60)
 func plan_part() -> void:
 	await press("BuildHouse"); await press("storeys_2"); await press("beds_3"); await press("ShowPlans"); await rest(3); await press("BuildThis"); await rest(3); await press("Furnished"); await until(func(): return main.mode == "design" and not main.busy, "the new house opens", 400)
-	await press("Rooms"); await rest(2); await press("ChangeThePlan"); await rest(4); say(main.hud.which == "architect", "the plan opens"); await pic("plan"); var arc: Architect = main.hud.architect
+	await press("Rooms"); await rest(2); await press("ChangeThePlan"); await rest(4); var arc: Architect = main.hud.architect; say(main.hud.which == "architect" and arc.side.size.x > get_viewport().get_visible_rect().size.x * 0.95, "the plan opens and fills the screen"); say(get_viewport().disable_3d, "and the house is not drawn behind it"); await pic("plan"); var real := JSON.stringify(main.house)
 	var at := func(p: Vector2) -> Vector2: return arc.board.global_position + arc.board.at(p)
-	var room := func(id: String) -> Dictionary: return Draft.find(Draft.rooms(main.house.storeys[arc.level]), id)
+	var room := func(id: String) -> Dictionary: return Draft.find(Draft.rooms(arc.draft.storeys[arc.level]), id)
 	var mid := func(id: String) -> Vector2:
 		var big := Rect2()
 		for b: Rect2 in Roof.rects(room.call(id).poly): big = b if b.get_area() > big.get_area() else big
@@ -677,12 +759,42 @@ func plan_part() -> void:
 	var y: float = -1e9; for v in l.poly: y = maxf(y, v.y)
 	await drag(at.call(Vector2(x, y - 0.7)), at.call(Vector2(x + 1.0, y - 0.7)), 10); await rest(4); say(absf((wide.call("living") as Vector2).x - a.x) > 0.8, "a wall can be dragged (%.1f to %.1f m)" % [a.x, wide.call("living").x]); say(absf(wide.call("living").x + wide.call("kitchen").x - a.x - k.x) < 0.02, "the room behind it gives way"); await pic("plan_wall")
 	await press("Undo"); await rest(3); say(absf(wide.call("living").x - a.x) < 0.01, "undo puts it back"); await press("Redo"); await rest(3)
-	await tap(at.call(mid.call("living"))); await rest(2); say(arc.sel.get("is", "") == "room", "a tap chooses a room"); var n: int = main.house.storeys[0].rooms.size(); await press("Split"); await rest(3); say(main.house.storeys[0].rooms.size() == n + 1, "a room can be split"); say(Draft.faults(main.house).filter(func(f): return "no way" in f[0]).is_empty(), "with a door into the new part"); await pic("plan_split")
-	await tap(at.call(mid.call("living"))); await rest(2); await press("Join"); await rest(2); await tap(at.call(mid.call("room1"))); await rest(3); say(main.house.storeys[0].rooms.size() == n, "and joined again")
+	await tap(at.call(mid.call("living"))); await rest(2); say(arc.sel.get("is", "") == "room", "a tap chooses a room"); var n: int = arc.draft.storeys[0].rooms.size(); await press("Split"); await rest(3); say(arc.draft.storeys[0].rooms.size() == n + 1, "a room can be split"); say(Draft.faults(arc.draft).filter(func(f): return "no way" in f[0]).is_empty(), "with a door into the new part"); await pic("plan_split")
+	await tap(at.call(mid.call("living"))); await rest(2); await press("Join"); await rest(2); await tap(at.call(mid.call("room1"))); await rest(3); say(arc.draft.storeys[0].rooms.size() == n, "and joined again")
 	await tap(at.call(mid.call("living"))); await rest(2); await press("Swap"); await rest(2); var was: Vector2 = mid.call("kitchen"); await tap(at.call(was)); await rest(3); say((mid.call("living") as Vector2).distance_to(was) < 0.1, "two rooms can change places")
-	var d: Dictionary = main.house.storeys[0].openings.filter(func(o): return o.type != "door" and House.sides(main.house.storeys[0], House.wall(main.house.storeys[0], o.wall)) == ["living"])[0]; var p := Draft._place(main.house.storeys[0], d); var ow := House.wall(main.house.storeys[0], d.wall); var u := (House.corner(main.house.storeys[0], ow.b) - House.corner(main.house.storeys[0], ow.a)).normalized()
-	await drag(at.call(p), at.call(p + u * 0.4), 8); await rest(3); var q := Draft._place(main.house.storeys[0], House.opening(main.house, d.id)[1]); say(q.distance_to(p) > 0.15, "a window slides along its wall (%.2f)" % q.distance_to(p))
-	await press("Upstairs"); await rest(3); await pic("plan_up"); await press("Done"); await rest(3); say(main.hud.which == "design", "back to decorating"); say(main.cam.h_offset == 0.0, "the picture is in the middle again")
+	var d: Dictionary = arc.draft.storeys[0].openings.filter(func(o): return o.type != "door" and House.sides(arc.draft.storeys[0], House.wall(arc.draft.storeys[0], o.wall)) == ["living"])[0]; var p := Draft._place(arc.draft.storeys[0], d); var ow := House.wall(arc.draft.storeys[0], d.wall); var u := (House.corner(arc.draft.storeys[0], ow.b) - House.corner(arc.draft.storeys[0], ow.a)).normalized()
+	await drag(at.call(p), at.call(p + u * 0.4), 8); await rest(3); var q := Draft._place(arc.draft.storeys[0], House.opening(arc.draft, d.id)[1]); say(q.distance_to(p) > 0.15, "a window slides along its wall (%.2f)" % q.distance_to(p))
+	# closer and further
+	var z0: float = arc.board.k; var c0: Vector2 = arc.board.global_position + arc.board.size * 0.5; var under: Vector2 = arc.board.plan(arc.board.size * 0.5)
+	finger(c0 - Vector2(60, 0), true, 0); await rest(2); finger(c0 + Vector2(60, 0), true, 1); await rest(2)
+	for i in 10: for f in 2: var e := InputEventScreenDrag.new(); e.index = f; e.position = (c0 + Vector2((60 + i * 8) * (1 if f else -1), 0)) * scale(); Input.parse_input_event(e); await rest(1)
+	finger(c0 - Vector2(132, 0), false, 0); finger(c0 + Vector2(132, 0), false, 1); await rest(4); say(arc.board.k > z0 * 1.7, "two fingers bring it closer (%.1f times)" % (arc.board.k / z0)); say((arc.board.plan(arc.board.size * 0.5) as Vector2).distance_to(under) < 0.3, "what is between them stays there"); await pic("plan_close")
+	var s0: Vector2 = arc.slide; var l9 := JSON.stringify(arc.draft); await drag(c0, c0 + Vector2(50, 30), 6); await rest(2); say(arc.slide.distance_to(s0) > 30.0 or arc.draft and JSON.stringify(arc.draft) != l9, "one finger moves the paper"); await press("WholePlan"); await rest(2); say(absf(arc.board.k - z0) < z0 * 0.1, "and all of it is back")
+	say(JSON.stringify(main.house) == real, "the real house has not been touched yet")
+	await press("CancelPlan"); await rest(2); await press("KeepChanging"); await rest(2); say(main.hud.which == "architect", "Cancel asks first"); await press("CancelPlan"); await rest(2); await press("ThrowAway"); await rest(3); say(main.hud.which == "design" and JSON.stringify(main.house) == real and not get_viewport().disable_3d, "and leaves the house as it was"); get_viewport().disable_3d = true; main.blind = true
+	# a room inside, a hallway through a room, and Confirm
+	await press("Rooms"); await rest(2); await press("ChangeThePlan"); await rest(4); var st0: Dictionary = arc.draft.storeys[0]; n = st0.rooms.size(); await tap(at.call(mid.call("living"))); await rest(2); await press("AddInside"); await rest(2); await press("Kind_store"); await rest(3); say(arc.draft.storeys[0].rooms.size() == n + 1 and arc.draft.storeys[0].rooms[-1].kind == "store", "a storage room is added inside a room"); say(Draft.faults(arc.draft).filter(func(f): return "no way" in f[0]).is_empty(), "with a door"); await pic("plan_inside")
+	var runs := main.stage.rig.runs; var name_: String = arc.draft.storeys[0].rooms[-1].id; await press("ConfirmPlan"); await until(func(): return main.hud.which == "design", "back to decorating", 60); await rest(5); say(not House.room(main.house, name_).is_empty() and main.stage.shell.shape.any(func(q): return q.id == name_), "Confirm builds it"); say(main.stage.rig.runs - runs <= 1, "once (%d)" % (main.stage.rig.runs - runs)); await press("Undo"); await rest(4); say(House.room(main.house, name_).is_empty(), "one Undo takes it all back"); plans_part()
+## Every hallway of every plan is pushed through what lies at its walls, and small rooms are put inside others: what comes out must be a sound house
+func plans_part() -> void:
+	var push := [0, 0]; var ins := [0, 0]; var why := {}
+	for size in 3:
+		for look in Plans.LOOKS:
+			var q := Plans.ask(); q.merge({"size": size, "look": look, "beds": 2 + size}, true)
+			for of in Plans.offers(q).slice(0, 2):
+				var h: Dictionary = of[1]; var l := Draft.rooms(h.storeys[0]); var area := func(x: Array) -> float: return x.reduce(func(t, r): return t + absf(Draft.signed(r.poly)), 0.0)
+				for r in l:
+					for k in (r.poly.size() if r.kind == "hall" else 0):
+						var e := Draft.side(r, k); if e.b - e.a > 2.3 or e.b - e.a < 0.85: continue
+						var by := Draft.through(l, r.id, e); if by == 0.0: continue
+						push[1] += 1; var o := Draft.push(l, r.id, e, by, ["n1", "n2", "n3", "n4", "n5"]); if o.is_empty(): continue
+						if absf(area.call(o) - area.call(l)) > 0.1: why["push %.1f" % (area.call(o) - area.call(l))] = 1
+						var c: Dictionary = h.duplicate(true); Draft.apply(c, 0, o); push[0] += 1; if c.storeys[0].rooms.size() != o.size(): why["rooms"] = 1
+					if absf(Draft.signed(r.poly)) < 7.0: continue
+					ins[1] += 1; var o2 := Draft.inside(l, r.id, r.poly[0], -1, "n1", "store", "Storage"); if o2.is_empty(): why[r.id] = 1; continue
+					if absf(area.call(o2[0]) - area.call(l)) < 0.1: ins[0] += 1
+	say(why.is_empty() and push[1] > 5 and push[0] >= push[1] * 0.5, "hallways go through rooms: %d of %d; nothing is lost %s" % [push[0], push[1], why.keys()]); say(ins[0] == ins[1] and ins[1] > 20, "a storage room fits inside %d of %d rooms" % ins)
+
 
 func career_part() -> void:
 	Career.d = {}; Career.wake(); await press("Career"); await rest(3); say(main.hud.which == "board" and find("Job_tess") != null, "the board shows the clients"); await pic("board"); await press("Job_tess"); await rest(3); say(main.hud.which == "brief", "the brief opens"); await pic("brief"); main.back(); await rest(2); say(main.hud.which == "board", "Back goes to the board"); await press("Job_tess"); await rest(2); await press("TakeJob")

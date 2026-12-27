@@ -5,14 +5,15 @@ var stage := Stage.new(); var cam := Camera3D.new(); var hand: Hand; var hud: Hu
 var past: Array[String] = []; var future: Array[String] = []; var dirty := 0.0; var touches := {}; var held := 0.0; var from := Vector2.ZERO; var drag := ""; var moved := false; var grab := {}; var gap := 0.0; var mid := Vector2.ZERO
 var target := Vector3(0.6, 0.95, 0.9); var yaw := 0.0; var pitch := -0.1; var dist := 4.7; var want := [Vector3(0.6, 0.95, 0.9), 0.0, -0.1, 4.7]; var fov := 62.0
 var body := CharacterBody3D.new(); var head := Vector2.ZERO; var stick := -1; var stick_from := Vector2.ZERO; var stick_v := Vector2.ZERO; var look_id := -1; var seat: Piece; var back_mode := "design"
-var ring := MeshInstance3D.new(); var slow := 0.0; var quick := 0.0; var level := 3; var frames := 0; var busy := false; var tests := false; var air := Air.new()
+var ring := MeshInstance3D.new(); var busy := false; var tests := false; var blind := false; ## blind: a test that needs no pictures
+var air := Air.new()
 
 func _ready() -> void:
 	print("House Proud ", ProjectSettings.get_setting("application/config/version"), " starts")
 	if "--probe" in OS.get_cmdline_args() or "--probe" in OS.get_cmdline_user_args(): var pr := Probe.new(); pr.main = self; add_child(pr)
 	get_tree().auto_accept_quit = false; get_tree().quit_on_go_back = false; Engine.max_fps = 60; OS.low_processor_usage_mode = true; OS.low_processor_usage_mode_sleep_usec = 1000; add_child(stage); add_child(cam); cam.near = 0.05; cam.far = 90000; cam.cull_mask = 0xfffff; stage.cam = cam; air.main = self; add_child(air); hand = Hand.new(stage); var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = 0.24; s.height = 1.5; c.shape = s; c.position.y = 0.95; body.add_child(c); add_child(body); body.position = Vector3(0, -50, 0)
 	var pm := PlaneMesh.new(); var rm := ShaderMaterial.new(); rm.shader = load("res://src/fx/ring.gdshader"); rm.render_priority = 2; ring.mesh = pm; ring.material_override = rm; ring.layers = 4; ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ring.visible = false; add_child(ring)
-	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.main = self; layer.add_child(hud); stage.step.connect(hud.loading); stage.turning.connect(hud.fade_over); level = int(Store.prefs.quality) if int(Store.prefs.quality) >= 0 else 3; _level(); home()
+	var layer := CanvasLayer.new(); add_child(layer); hud = Hud.new(); hud.main = self; layer.add_child(hud); stage.step.connect(hud.loading); stage.turning.connect(hud.fade_over); cool = Cool.new(self); add_child(cool); cool.set_level(int(Store.prefs.quality) if int(Store.prefs.quality) >= 0 else 2); home()
 func home() -> void:
 	mode = "home"; drop(); hud.desk.leave(); get_viewport().disable_3d = true
 	if house.has("duel"): hud.duel.page.front()
@@ -108,17 +109,9 @@ func open_wall(fill: String, whole: bool) -> void:
 	for e in stage.room.edges: for x in e.walls: if x and x.id == w.wall: at = e
 	var by := House.part(st, at, clampf((p - w.a).dot(w.u), 0.05, w.len - 0.05)) if at else [House.wall(st, w.wall), 0.5]; open_part(st, by[0], by[1], fill, whole)
 func open_part(st: Dictionary, wl: Dictionary, at: float, fill := "", whole := true) -> bool:
-	if House.outer(st, wl): hud.toast("That is an outside wall. Only a wall between two rooms can go."); return false
-	var L := House.long(st, wl); if L < 0.7: hud.toast("That piece of wall is too short to open up."); return false
-	var n := {"id": "o%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "wall": wl.id, "type": "door", "model": "gap", "at": at, "w": L if whole else minf(L * 0.55, 3.2), "h": st.height if whole else minf(2.4, st.height - 0.2), "sill": 0.0, "swing": 1, "gx": 1, "gy": 1, "frame": "#f2f0ea", "fill": fill}
-	if whole: n.full = 1
-	var had: Array = st.openings.filter(func(q): return q.wall == wl.id); if not whole: had = had.filter(func(q): return absf(q.at - n.at) < (q.w + n.w) * 0.5 + 0.1)
-	var left: Array = st.openings.filter(func(q): return q not in had); if not House.settle({"openings": left, "walls": st.walls, "corners": st.corners, "height": st.height}, n): hud.toast("There is no room for that on this wall."); return false
-	var gone := House.on_wall(house, st, wl, n); edit(func():
-		for q in had: st.openings.erase(q)
-		st.openings.append(n); for i in gone: house.items.erase(i); i.erase("on"); house.storage.append(i))
-	surface = ""
-	if gone: hud.toast("%d %s hung or stood on that wall and went to storage." % [gone.size(), "piece" if gone.size() == 1 else "pieces"])
+	var r := [[]]; edit(func(): r[0] = Draft.open_up(house, st, wl, at, fill, whole)); if r[0][0]: hud.toast(r[0][0]); return false
+	surface = ""; var n: Dictionary = r[0][2]
+	if r[0][1]: hud.toast("%d %s hung or stood on that wall and went to storage." % [r[0][1], "piece" if r[0][1] == 1 else "pieces"])
 	if mode == "design" and hud.which == "design": choose_opening(n.id)
 	return true
 
@@ -209,16 +202,66 @@ func kitchen_look() -> Dictionary:
 		return o
 	for i in house.items: if i.key in ["k_wall", "k_tall"]: return {"front": i.front, "knob": i.knob, "metal": i.metal, "fin": i.fin.duplicate(), "app": i.app}
 	return {}
-## A ready-made kitchen in place of the one that is there
+## A ready-made kitchen: shows it at the best wall of this room, and waits until somebody says that this is the wall
+var laying := {}
 func lay_out(shape: String) -> bool:
-	var now := kitchen_look(); var look: Dictionary = now if now else Kitchen.LOOKS.marble.d; var list: Array = Planner.plan(shape, stage.shell, look)
-	if list.is_empty(): hud.toast("That shape does not fit in this room. Moving a door or a window can make space."); return false
-	drop(); edit(func():
-		var gone := {}
-		for i in house.items: if Kitchen.is_run(i.key) or Cat.items.get(i.key, {}).get("kind", "") in ["stool", "cookware"]: gone[i.id] = 1
-		house.items = house.items.filter(func(i): return not gone.has(i.id) and not gone.has(i.get("on", "")))
-		for i in list: i["id"] = "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000000]; i["room"] = stage.room.id; house.items.append(i))
-	hud.toast("%s kitchen in place. Undo brings the old one back." % Planner.SHAPES[shape]); return true
+	var now := kitchen_look(); var look: Dictionary = now if now else Kitchen.LOOKS.marble.d; drop(); var was := JSON.stringify(house); var poly: PackedVector2Array = stage.room.poly
+	laying = {"shape": shape, "was": was, "i": 0, "opts": []}; _lay_bare(poly); stage.sync(house); laying.opts = Planner.options(shape, stage.shell, look, stage.room.id)
+	if laying.opts.is_empty(): _lay_back(); laying = {}; hud.toast("That shape does not fit in the %s. Moving a door or a window can make space." % hud._room_name().to_lower()); return false
+	stage.rig.hold = true; lay_show(0); return true
+func _lay_bare(poly: PackedVector2Array) -> void: # the kitchen that is in this room goes, with what stands on it
+	var gone := {}
+	for i in house.items: if (Kitchen.is_run(i.key) or Cat.items.get(i.key, {}).get("kind", "") in ["stool", "cookware"]) and Geometry2D.is_point_in_polygon(Vector2(i.pos[0], i.pos[2]), poly) and absf(House.level(house, i) - stage.room.y) < 0.1: gone[i.id] = 1
+	house.items = house.items.filter(func(i): return not gone.has(i.id) and not gone.has(i.get("on", "")))
+func _lay_back() -> void: house = Store.mend(JSON.parse_string(laying.was)); stage.sync(house)
+func lay_show(n: int) -> void:
+	var l: Array = laying.opts; n = posmod(n, l.size()); laying.i = n; var w: Dictionary = l[n].wall; house = Store.mend(JSON.parse_string(laying.was)); _lay_bare(stage.room.poly); laying["away"] = 0
+	var foot: Array = l[n].items.filter(func(i): return i.has("units") and i.key != "k_wall").map(func(i): var hw: float = Kitchen.total(i.units) * 0.5; var z0: float = -i.d * 0.5 if i.key == "k_island" else 0.0; return PackedVector2Array([Planner._where(i, -hw, z0), Planner._where(i, hw, z0), Planner._where(i, hw, z0 + i.d), Planner._where(i, -hw, z0 + i.d)]))
+	for i in house.items.duplicate(): # what stood there goes to storage
+		if i.get("room", "") != stage.room.id or i.has("on") and i.on or Draft._flat(i) or House.over(house, i) > 0.9: continue
+		var f := Auto.foot(i).grow(-0.04); if f.size.x <= 0.0 or f.size.y <= 0.0: continue
+		var box := PackedVector2Array([f.position, Vector2(f.end.x, f.position.y), f.end, Vector2(f.position.x, f.end.y)]); if not foot.any(func(q): return Planner._hit(q, box)): continue
+		for z in house.items.filter(func(z): return z == i or z.get("on", "") == i.id): house.items.erase(z); z.erase("on"); house.storage.append(z); laying.away += 1
+	for i in l[n].items: var c: Dictionary = i.duplicate(true); c["id"] = "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000000]; c["room"] = stage.room.id; house.items.append(c)
+	stage.sync(house); for p: Piece in stage.pieces.values(): if p.it.get("room", "") == stage.room.id and Kitchen.is_run(p.it.key): for m in p.nodes: stage.rig.flat(m, p.global_transform * p.box.get_center() + p.global_basis.z * 0.5)
+	var c: Vector3 = w.a + w.u * w.len * 0.5; view = "free"; want = [Vector3(c.x, stage.room.y + 1.15, c.z) + w.n * 0.9, atan2(w.n.x, w.n.z), -0.16, 3.6]; hud.laying(n, l.size())
+func lay_end(yes: bool) -> void:
+	if laying.is_empty(): return
+	var away: int = laying.get("away", 0); stage.rig.hold = false
+	if yes: past.append(laying.was); future.clear(); dirty = 0.8; if past.size() > 80: past.pop_front()
+	else: _lay_back()
+	laying = {}; stage.relight(); hud.design(); hud.open_tab(2)
+	if yes: hud.toast("The kitchen is in place. Undo brings the old one back." if away == 0 else "The kitchen is in place. %d %s stood there and went to storage." % [away, "piece" if away == 1 else "pieces"])
+## Which wall is under the finger? The kitchen goes there, if it can
+func _lay_tap(at: Vector2) -> void:
+	var o := cam.project_ray_origin(at); var d := cam.project_ray_normal(at); var best := -1; var bd := 1e9
+	for w in stage.shell.walls.values():
+		if w.key.get_slice(":", 1) != stage.room.id or w.n.dot(d) > -0.02: continue
+		var t: float = (w.a - o).dot(w.n) / d.dot(w.n); var x: float = (o + d * t - w.a).dot(w.u); if t < 0.0 or x < -0.05 or x > w.len + 0.05 or t > bd: continue
+		bd = t; best = -2; for i in laying.opts.size(): if laying.opts[i].wall.key == w.key: best = i
+	if best >= 0 and best != laying.i: lay_show(best)
+	elif best == -2: hud.toast("It does not fit on that wall.")
+## What is put on a wall, or stands with its back to one, makes itself narrower where a door, a window, a corner or another cupboard is in the way
+const FITS := ["storage", "shelf", "dresser"]
+func fit_in(p: Piece) -> void:
+	var it := p.it; var kind: String = p.info.get("kind", ""); var run: bool = Kitchen.is_run(it.key) and it.key != "k_island"; var made: bool = kind == "joinery" and Craft.INFO.has(it.key); if not run and not made and not kind in FITS or it.get("on", ""): return
+	var w := wall_of(p) if run or made else _behind(p); if w.is_empty(): return
+	var wide: float = Kitchen.total(it.units) if run else p.box.size.x; var x: float = (p.position - w.a).dot(w.u); var low: float = p.position.y + p.box.position.y - w.a.y; var least: float = 0.6 if run else float(Craft.INFO[it.key].lim.w[0]) if made else wide * maxf(0.7, float(p.info.get("least", 0.7)))
+	var deep: float = p.box.end.z if run or made else p.box.size.z + 0.05; var l := hand.gaps(p, w, low, low + p.box.size.y, deep); var q := Hand.stretch_at(l, x, wide, least); if q.is_empty(): hud.toast("There is no free wall for it here. It can stand, but it is in the way."); return
+	var L: float = q[1] - q[0]; var now := minf(wide, floorf(L * 100.0) / 100.0); var d := {}
+	if now < wide - 0.004:
+		if run: d["units"] = Planner.squeeze(it.units, now); now = Kitchen.total(d.units); d["w"] = now
+		elif made: d["w"] = now
+		else: var s: float = floorf(float(it.get("s", 1.0)) * now / wide * 100.0) / 100.0; d["s"] = s
+	var to := clampf(x, q[0] + now * 0.5, maxf(q[0] + now * 0.5, q[1] - now * 0.5)); if d.is_empty() and absf(to - x) < 0.004: return
+	var at: Vector3 = p.position + w.u * (to - x); if d.has("s"): at -= w.n * p.box.size.z * 0.5 * (1.0 - now / wide)
+	d["pos"] = [at.x, at.y, at.z]; edit(func(): it.merge(d, true)); past.pop_back(); var id: String = it.id; if stage.pieces.has(id): var n: Piece = stage.pieces[id]; n.place(); n.was = it.duplicate(true); choose(n)
+	if now < wide - 0.02: hud.toast("Made to fit the wall: %.2f m wide." % now)
+func _behind(p: Piece) -> Dictionary: # the wall a cupboard on the floor stands against
+	for w in stage.shell.walls.values():
+		if w.n.dot(p.global_basis.z.normalized()) < 0.99 or absf(w.a.y - p.position.y) > 0.3: continue
+		var back: Vector3 = p.transform * Vector3(0, 0, p.box.position.z); var x: float = (p.position - w.a).dot(w.u); if x > -0.3 and x < w.len + 0.3 and absf((back - w.a).dot(w.n)) < 0.22: return w
+	return {}
 func add(key: String) -> void: # key may be a kind of something, such as y_plant~rose
 	var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "room": "", "pos": [0, 0, 0], "rot": 0.0}; it.merge(Yard.fresh(key)); key = it.key
 	if Kitchen.is_run(key): Planner.dress(it, kitchen_look())
@@ -227,7 +270,7 @@ func add(key: String) -> void: # key may be a kind of something, such as y_plant
 		if n.is_empty(): hud.toast("This room has no window for it. Blinds and shutters go in a window."); return
 		Blind.fit(it, n); air.play("place"); edit(func(): house.items.append(it)); choose(stage.pieces[it.id]); stage.relight(true, 0.05); return
 	air.play("place"); var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top", "yard"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
-	if Kitchen.is_run(key) and key != "k_island" and wall_of(p): var r := hand.room_for(p, wall_of(p)); if Kitchen.total(it.units) > r[1] - r[0] + 0.004: units(p, it.units); past.pop_back()
+	fit_in(p)
 ## A piece that comes out of the catalogue under a finger. It is in the room while it is carried, and in the history only once it is let go
 var carried: Piece; var carried_was := ""; var carried_g := {}
 func carry(key: String, at: Vector2) -> void:
@@ -262,7 +305,7 @@ func carry_end(out: bool, _at: Vector2) -> void:
 	if g.has("s"): it["s"] = floorf(float(g.s) * 100) / 100
 	past.append(carried_was); future.clear(); if past.size() > 80: past.pop_front()
 	stage.sync(house); dirty = 0.8; hud.refresh(); air.play("place"); var p: Piece = stage.pieces[it.id]; choose(p); stage.relight(true, 0.05)
-	if Kitchen.is_run(it.key) and it.key != "k_island" and wall_of(p): var r := hand.room_for(p, wall_of(p)); if Kitchen.total(it.units) > r[1] - r[0] + 0.004: units(p, it.units); past.pop_back()
+	fit_in(p)
 	if not g.has("bay") or not stage.pieces.has(it.id): return
 	if it.key in ["books", "books_set"]: _shelved(stage.pieces[it.id], g)
 	elif stage.pieces.has(g.on): _make_way(stage.pieces[it.id], stage.pieces[g.on])
@@ -493,7 +536,7 @@ func _up(e: InputEventScreenTouch) -> void:
 		return
 	if drag == "pinch": _unhand()
 	elif drag in ["piece", "opening"] and moved: _let_go()
-	elif not moved and drag != "two" and held < 0.45: tap(e.position)
+	elif not moved and drag != "two" and held < 0.45: _lay_tap(e.position) if laying else tap(e.position)
 	if touches.size() <= 1: drag = ""
 	elif drag in ["two", "pinch"]: drag = "rest"
 # ---- two fingers on a piece: apart and together for its size, round for its angle
@@ -791,7 +834,7 @@ func snapshot() -> void: # the little picture on the first screen
 	var s := im.get_size(); var w := mini(s.x, int(s.y * 1.6)); im = im.get_region(Rect2i((s.x - w) / 2, 0, w, s.y)); im.resize(480, 300, Image.INTERPOLATE_BILINEAR); im.save_jpg("%s/%s.jpg" % [Store.DIR, house.id], 0.85)
 func leave() -> void:
 	if busy: return
-	drop(); hud.hush(); hud.visible = false; await get_tree().process_frame; await get_tree().process_frame; wake(); await RenderingServer.frame_post_draw; snapshot(); hud.visible = true; save_now(); home()
+	stage.keep(); drop(); hud.hush(); hud.visible = false; await get_tree().process_frame; await get_tree().process_frame; wake(); await RenderingServer.frame_post_draw; snapshot(); hud.visible = true; save_now(); home()
 func back() -> void: # the phone's own Back button
 	if busy: return
 	if hud.close_top(): return
@@ -803,9 +846,10 @@ func back() -> void: # the phone's own Back button
 		"board", "build": hud.home(); return
 		"plans": hud.builder.ask(); return
 		"section": hud.section.close(); return
+		"laying": lay_end(false); return
 		"architect":
 			if hud.architect.sel: hud.architect.pick({})
-			else: hud.architect.close()
+			else: hud.architect.cancel()
 			return
 	match mode:
 		"photo":
@@ -826,7 +870,7 @@ func _notification(n: int) -> void:
 # ---- every picture
 ## A picture is only drawn when something in it has changed (low_processor_usage_mode): nothing here may set again what is already so.
 ## The hand and the buttons are still looked at sixty times a second, so the first touch counts at once. The water and the leaves have a clock of their own, which runs while walking.
-var clock := 0.0; var drawn := 0
+var cool: Cool; var clock := 0.0;
 func wake() -> void: RenderingServer.global_shader_parameter_set("clock", clock)
 func _process(dt: float) -> void:
 	held += minf(dt, 0.08) # how long the finger has been down; a stutter does not make a quick tap a long one
@@ -834,7 +878,7 @@ func _process(dt: float) -> void:
 	if mode in ["design", "photo", "walk"] and not busy:
 		if hud.desk.step(dt): wake()
 		if dirty > 0: dirty -= dt; if dirty <= 0: save_now()
-		_camera(dt); _in_the_way(); _mark(); _pace(dt); hud.tick(dt)
+		_camera(dt); _in_the_way(); _mark(); cool.step(dt); hud.tick(dt)
 ## From a corner under the ceiling, a tall plant or curtain beside the camera would fill the picture: it is not drawn from there
 func _in_the_way() -> void:
 	for p: Piece in stage.pieces.values():
@@ -896,15 +940,6 @@ func _storey(y: float) -> float: # the floor this height belongs to
 func _room_of(p: Vector3) -> String:
 	for s in stage.shell.shape: if p.y > s.y - 0.05 and p.y < s.top + (0.27 if stage.shell.steps else -0.03) and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), s.poly): return s.id
 	return ""
-## Sharpness follows what the phone can do: down soon when it struggles, up again when it has had room to spare for a while.
-func _pace(dt: float) -> void:
-	var n := Engine.get_frames_drawn(); if n == drawn: return # a picture that was not drawn says nothing about the phone
-	drawn = n; frames += 1; if frames < 30 or stage.rig.working() or int(Store.prefs.quality) >= 0 or tests: return
-	if dt > 1.0 / 50.0: slow += dt; quick = 0.0
-	else: slow = maxf(0.0, slow - dt * 0.7); quick += dt
-	if slow > 1.2 and level > 0: level -= 1; _level(); slow = 0.0; quick = -6.0
-	elif quick > 14.0 and level < 3: level += 1; _level(); quick = -20.0
-## Times this phone behind the loading screen and starts from what it can do, instead of making it struggle first.
 ## Draws the person once, close by and as mirrors see them, while the loading screen is still up. Otherwise their shaders are built when Walk is pressed, and a phone freezes.
 func _rehearse() -> void:
 	if get_viewport().disable_3d: return
@@ -912,14 +947,5 @@ func _rehearse() -> void:
 	for own in [false, true]: me.unseen(own); for i in 2: wake(); await get_tree().process_frame
 	me.visible = false
 func _measure() -> void:
-	var v := get_viewport().get_viewport_rid()
 	for i in 4: await get_tree().process_frame
-	if tests or int(Store.prefs.quality) >= 0: return
-	RenderingServer.viewport_set_measure_render_time(v, true); var a := []
-	for i in 9: var t := Time.get_ticks_usec(); await get_tree().process_frame; var g := RenderingServer.viewport_get_measured_render_time_gpu(v); a.append(g if g > 0.05 else (Time.get_ticks_usec() - t) / 1000.0)
-	RenderingServer.viewport_set_measure_render_time(v, false); a = a.slice(4); a.sort(); timed = a[a.size() / 2]; var cost := [0.36, 0.55, 0.78, 1.0]; var full: float = timed / cost[level]; level = 0
-	for i in 4: if full * cost[i] < 13.0: level = i
-	_level(); print("one picture: %.1f ms, sharpness %d of 3" % [timed, level]); slow = 0.0; quick = 0.0; frames = 0
-var timed := 0.0
-func _level() -> void:
-	var v := get_viewport(); v.scaling_3d_scale = [0.55, 0.7, 0.85, 1.0][level]; v.msaa_3d = Viewport.MSAA_2X if level < 2 else Viewport.MSAA_4X; Mirror.best = [320, 480, 700, 900][level]; stage.rig.quality = 0 if level < 2 else 1; RenderingServer.directional_shadow_atlas_set_size([2048, 3072, 4096, 4096][level], false)
+	await cool.measure(); stage.rig.quality = 0 if cool.level < 1 else 1
