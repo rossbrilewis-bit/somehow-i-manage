@@ -170,7 +170,7 @@ func _photograph(h: Dictionary) -> Array:
 				main.view = "free"; main.go(r); var c := main.corners(); if c.is_empty(): continue
 				var i: int = 0 if s[1] == 0 else c.size() / 2; main.view = "corner"; main.spot = (i + c.size() - 1) % c.size(); main.look_from("corner"); main.glide = 0.0; main.settle(); var stop := Time.get_ticks_msec() + 25000; var n := 0
 				while (st.rig.working() or n < 6) and Time.get_ticks_msec() < stop: n += 1; main.wake(); st.snap = true; await get_tree().process_frame
-				await RenderingServer.frame_post_draw; var im := Glow.grab(get_viewport().get_texture().get_image()); if not im: continue
+				main.wake(); await RenderingServer.frame_post_draw; var im := Glow.grab(get_viewport().get_texture().get_image()); if not im: continue
 				if im.get_width() > 1200: im.resize(1200, int(im.get_height() * 1200.0 / im.get_width()), Image.INTERPOLATE_LANCZOS)
 				var k := "%s_%s%d" % [r, s[0], s[1]]; im.save_jpg(path("mine_%s.jpg" % k), 0.86); o.append(k)
 	main.house.time = was; main.house.at = h.at; main.busy = false; main.dirty = 0.0; hud.visible = true; get_viewport().disable_3d = off; return o
