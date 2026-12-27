@@ -144,7 +144,7 @@ func ask_hand() -> void:
 
 # ---- the client walks round
 const SAYS := {
-	"budget": ["You kept to the money. I checked twice.", "It cost a little more than I like to think about.", "I saw the bill. I need to sit down."],
+	"budget": ["You kept to the money. I checked twice.", "It cost a little more than I like to think about.", "I saw the bill. I need to sit down.", "The money is still here. The room is not."],
 	"wow": ["Everything I touch feels like a treat.", "Good things, though I hoped for a few finer ones.", "I said no limit. This looks like there was one."],
 	"style": ["Oh, this is it. This is what I had in my head.", "I can see where you were going. Some of it is not me.", "Lovely, perhaps. But for somebody else."],
 	"needs": ["You remembered everything I asked for.", "Nearly everything I asked for. I did look.", "I asked for a few things. Where are they?"],
@@ -196,7 +196,7 @@ func hand_over() -> void:
 			else: main.to_garden(9.5)
 			main.glide = 0.0; main.settle(); var eye: Vector3 = main.cam.position if room == "garden" else main.eye; var at := free_spot(room, eye); meet(at, eye); main.wake()
 		for z in box.get_children(): box.remove_child(z); z.queue_free()
-		var r := UI.row(16); r.custom_minimum_size.x = 700; box.add_child(r); r.add_child(face(j.who, 72)); var c := UI.col(4); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(c); var say := words("“%s”" % SAYS[q.k][0 if q.s >= 4.0 else 1 if q.s >= 2.4 else 2], 21, UI.INK, UI.serif); say.custom_minimum_size.x = 610; c.add_child(say); var t := UI.row(12); c.add_child(t); t.add_child(UI.label(q.name, 16, UI.INK, UI.bold)); var st := Stars.new(0.0, 10.0); t.add_child(st); var why := words(q.why, 15, UI.SOFT); why.custom_minimum_size.x = 340; t.add_child(why); box.visible = true; st.to(q.s, 0.6); on[0] = false; var left := 3.6
+		var r := UI.row(16); r.custom_minimum_size.x = 700; box.add_child(r); r.add_child(face(j.who, 72)); var c := UI.col(4); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(c); var say := words("“%s”" % SAYS[q.k][3 if q.k == "budget" and "only counts once" in q.why else 0 if q.s >= 4.0 else 1 if q.s >= 2.4 else 2], 21, UI.INK, UI.serif); say.custom_minimum_size.x = 610; c.add_child(say); var t := UI.row(12); c.add_child(t); t.add_child(UI.label(q.name, 16, UI.INK, UI.bold)); var st := Stars.new(0.0, 10.0); t.add_child(st); var why := words(q.why, 15, UI.SOFT); why.custom_minimum_size.x = 340; t.add_child(why); box.visible = true; st.to(q.s, 0.6); on[0] = false; var left := 3.6
 		while left > 0.0 and not on[0] and not skip and hud.which == "show": await hud.get_tree().process_frame; left -= minf(hud.get_process_delta_time(), 0.1)
 		if hud.which != "show": return
 	result(old)
