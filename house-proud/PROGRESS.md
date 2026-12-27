@@ -4,7 +4,7 @@ Hyper-realistic home design game for Android, played in landscape. The owner's f
 
 ## Stages
 
-See `PLAN.md`: nine stages, each a real download. Stages 1 to 3 are out (0.1.19 is the whole house and the person). Stages 6, 5 and 9 are built and come out together.
+See `PLAN.md`: nine stages, each a real download. Stages 1, 2, 3, 6, 5 and 9 are out (0.1.24, published 27 Dec 2026). **Stopped here on the owner's request: do nothing more until they say to resume.** Then come 8, 4 and 7, and after 4 the career gets gardens too.
 
 ## Key decisions
 
