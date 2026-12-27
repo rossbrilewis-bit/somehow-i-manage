@@ -173,3 +173,7 @@ APK AND GITHUB
 > (later) "You dont need to release current fixes include in stage 4 release"
 
 > (later) "You can ignore neighbourhood stage. I'll add that in next week"
+
+> (27 Dec, after 0.1.30) "I'm hoping it isn't too hard to find the crash error problem, focus on it all" and "only release once all those things are sorted"
+
+> (later) "Make it capable of more than. So crash can't reproduce, I.e can you push to 30 etc?" (rooms in a house)

@@ -242,6 +242,10 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Android does not let Godot write into Pictures.** Ask Android itself (`house-proud/src/album.gd`), and test that the gallery knows the photo.
 
+**Ask the owner for the phone's bug report early; it named the crash in a minute.** House Proud closed when the map button was pressed, and hours of guessing (memory, stack, graphics driver) found nothing. The report's log had the engine's own words. (Settings, System, Developer options, Bug report; it is private, so read only the game's lines and never commit it.)
+- The cause: Godot keeps 16 pictures for reflections (`ReflectionProbe`), never gives one back, and closes the game at the 17th. One per room meant any house of 17 rooms crashed once every room had been seen. Keep a fixed set and hand it on (`_mirrors` in `house-proud/src/shell.gd`).
+- Test the largest thing the game lets people make, and twice that. `big` and `big more` in `test/play.gd` look into every room of houses with 17 and 34.
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.

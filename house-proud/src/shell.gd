@@ -1,6 +1,6 @@
 class_name Shell extends Node3D
 ## Walls, floors, windows and trims, built from the plan and handed to the light tracer.
-var rig: Rig; var world: World; var h: Dictionary; var parts := {}; var ports := PackedFloat32Array(); var glass: Array[MeshInstance3D] = []; var made: Array = []; var outs: Array[MeshInstance3D] = []; var ceils: Array[MeshInstance3D] = []; var walls := {}; var probes: Array[ReflectionProbe] = []; var shape: Array = []; var solid := StaticBody3D.new(); var base := 0.0
+var rig: Rig; var world: World; var h: Dictionary; var parts := {}; var ports := PackedFloat32Array(); var glass: Array[MeshInstance3D] = []; var made: Array = []; var outs: Array[MeshInstance3D] = []; var ceils: Array[MeshInstance3D] = []; var walls := {}; var probes: Array = []; var shape: Array = []; var solid := StaticBody3D.new(); var base := 0.0
 var rooms: Array = [] # whose part the next pieces are; "" is the outside
 var way := ""; var links := []; var doors := {} # the ways from room to room and outdoors, and the doors in them
 const FINE := [0.10, 0.07, 0.055]
@@ -25,8 +25,8 @@ func wipe() -> void:
 	for m in made: rig.remove(m[2]); rig.g.free_mesh(m[1]); if m[0]: m[0].queue_free()
 	shown = ""
 	for g in glass: g.queue_free()
-	for p in probes: p.queue_free()
-	made.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); probes.clear(); shape.clear(); links.clear(); doors.clear(); steps.clear()
+	for p in probes: p.room = ""; p.at.visible = false
+	made.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); shape.clear(); links.clear(); doors.clear(); steps.clear()
 	for c in solid.get_children(): c.queue_free()
 
 var moved := false; var planned := ""; var steps := [] # the stairs, for the feet
@@ -111,7 +111,7 @@ func _room(st: Dictionary, r: Dictionary, y: float, gone := [], above := [], n_ 
 	for q: Rect2 in slabs: _block(Vector3(q.get_center().x, y - 0.1, q.get_center().y), Vector3(q.size.x, 0.2, q.size.y))
 	for q: Rect2 in Roof.rects(poly): if q.get_area() > big.get_area(): big = q
 	lo = big.position; hi = big.end
-	var pr := ReflectionProbe.new(); pr.size = Vector3(hi.x - lo.x + 0.3, shape[-1].top - y + 0.3, hi.y - lo.y + 0.3); pr.position = Vector3((lo.x + hi.x) * 0.5, (y + shape[-1].top) * 0.5, (lo.y + hi.y) * 0.5); pr.origin_offset = Vector3(0, y - (y + shape[-1].top) * 0.5 + 1.35, 0); pr.box_projection = true; pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.max_distance = 60000; pr.blend_distance = 0.0; pr.enable_shadows = true; pr.cull_mask = 0b10011; add_child(pr); probes.append(pr)
+	shape[-1]["mirror"] = [Vector3((lo.x + hi.x) * 0.5, (y + shape[-1].top) * 0.5, (lo.y + hi.y) * 0.5), Vector3(hi.x - lo.x + 0.3, shape[-1].top - y + 0.3, hi.y - lo.y + 0.3), Vector3(0, y - (y + shape[-1].top) * 0.5 + 1.35, 0)]
 
 ## Panelling, and the rail between two finishes
 func _panelling(fin: Dictionary, cutat: float, fr: Transform3D, e: Dictionary, H: float, sk: float, f: Dictionary, key: String) -> void:
@@ -199,7 +199,37 @@ func show_rooms(cut: bool, cur: String, see: Dictionary, near := {}) -> void: # 
 	shown = k
 	for m in made: if m[0]: _show(m[0], cut, see, near)
 	for g in glass: _show(g, cut, see, near)
-	for i in probes.size(): probes[i].visible = see.has(shape[i].id)
+	_mirrors(cur, see)
+## What shiny things reflect: a picture taken from the middle of the room. The engine has places for 16 of them (reflection_count), never gives one back,
+## and closes the game when a 17th is wanted. So there is a fixed set, made once and handed on: the rooms nearest to here have one, however many rooms there are.
+const MIRRORS := 12
+var turn_ := 0; var lens_now := func() -> float: return 1.0
+func _mirrors(cur: String, see: Dictionary) -> void:
+	var c := Vector3.ZERO; var want := []; turn_ += 1
+	for s in shape: if s.id == cur: c = s.mirror[0]
+	for s in shape: if see.has(s.id): want.append([c.distance_squared_to(s.mirror[0]), s])
+	want.sort_custom(func(a, b): return a[0] < b[0]); want.resize(mini(want.size(), MIRRORS)); var ids := want.map(func(w): return w[1].id)
+	for p in probes:
+		if p.room in ids: p.last = turn_
+		elif p.at.visible: p.at.visible = false
+	for w in want:
+		var s: Dictionary = w[1]; var one := {}
+		for p in probes: if p.room == s.id: one = p
+		if one.is_empty():
+			if probes.size() < MIRRORS:
+				var pr := ReflectionProbe.new(); pr.box_projection = true; pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.max_distance = 60000; pr.blend_distance = 0.0; pr.enable_shadows = true; pr.cull_mask = 0b10011; add_child(pr); one = {"at": pr, "room": "", "last": 0, "lens": 1.0, "old": true}; probes.append(one)
+			else:
+				one = probes[0] # the one not looked at for longest
+				for p in probes: if p.last < one.last: one = p
+			one.room = s.id; one.last = turn_; one.old = true
+		if one.old: _snap(one, s)
+		if not one.at.visible: one.at.visible = true
+func _snap(p: Dictionary, s: Dictionary) -> void: # takes the picture again. The engine does so when the place changes, if only by a hair
+	var at: ReflectionProbe = p.at; var hair := 0.0001 if at.position.x <= s.mirror[0].x else -0.0001; p.old = false; p.lens = lens_now.call(); at.size = s.mirror[1]; at.origin_offset = s.mirror[2]; at.position = s.mirror[0] + Vector3(hair, 0, 0); at.intensity = 1.0; at.update_mode = ReflectionProbe.UPDATE_ALWAYS; at.update_mode = ReflectionProbe.UPDATE_ONCE
+func fresh_mirrors() -> void: # the light has changed: those in view now, the others when they come into view
+	for p in probes:
+		p.old = true
+		if p.at.visible: for s in shape: if s.id == p.room: _snap(p, s)
 func _show(m: MeshInstance3D, cut: bool, see: Dictionary, near: Dictionary) -> void:
 	var by: Array = m.get_meta("rooms", [""]); var kind: String = m.get_meta("key", "").get_slice(":", 0); var hull := by == [""] and kind not in ["deck", "ground"]
 	m.visible = by == [""] or by.any(func(b): return see.has(b)); if near.has(m.get_meta("way", "")): m.visible = false

@@ -57,7 +57,9 @@ The long list is in the root `CLAUDE.md`. What shapes this game:
 - **Not tried**: two real phones on real WiFi.
 - **The owner's fixes after stage 3** (in the same release): rooms black on entering and the garage (`Stage.even`, `Stage.seen`, `Glow.meter`), two fingers change a piece only after Resize (`Main.sizing`), the first button on the right follows the room (`Hud.ROOMS`, `T_ROOM`).
 
-## The owner's list after 0.1.30 (27 Dec): NOT STARTED. Do nothing on it until they say so
+## The owner's list after 0.1.30 (27 Dec): STARTED. One release, only when all of it is sorted (the owner)
+Order: crash (**done**: 17th reflection picture, see `_mirrors`; found in the owner's bug report; `big`, `big more` test it), light, walking and heat, floor plan, kitchens. Also a small "Send crash report" button that asks Android why the game last closed. Never commit the owner's backup or bug report. In the report their Pixel 10a drew one picture in 31 ms at the lowest sharpness.
+
 Played on a Pixel 10a: runs well overall, a bit slow, gets hot.
 1. **Ready-made kitchen went into the lounge**, they think because of added doors and too little space. Wanted: choosing a layout asks which kitchen wall, shows it, and the player confirms. Seen in the code: `Planner.plan` tries the walls and takes the best one.
 2. **Rooms sometimes black** (a hallway, an added room) while others are fine; closing and opening the house repairs it. Suspect, not proven: `Stage.even` skips a room whose meter reads 0, so a new or changed room keeps no extra light. Reproduce first: add rooms, move walls and doors, then read `lift` for every room.

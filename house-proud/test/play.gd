@@ -52,6 +52,8 @@ func run() -> void:
 	if "garden" in parts: await garden_part(); return done()
 	if "yardjob" in parts: await yardjob_part(); return done()
 	if "yard" in parts: await yard_part(); return done()
+	if parts[0] == "big": await big_part(); return done()
+	if parts[0] == "owner": await owner_part(); return done()
 	if "outlook" in parts: await outlook_part(); return done()
 	if "places" in parts: await places_part(); return done()
 	await press("New"); await rest(1); await pic("new")
@@ -325,6 +327,31 @@ func places_part() -> void:
 	say(not Cat._pics.keys().any(func(k): return "land/takapuna" in k), "the beach is let go"); say(main.stage.world.place == "aoraki" and main.house.sky == "mist" and main.house.items.size() > 20, "with everything in it"); await press("Weather"); await press("Sky_snow"); await until(func(): return main.stage.world.sky == "snow", "it snows", 60); await light(); await rest(30); await pic("snow"); main.look_from("out"); await rest(8); await light(); await rest(30); await pic("snowout")
 	main.walk(); await rest(4); var c: float = main.clock; await rest(10); say(main.clock > c, "the snow falls while you walk"); main.back(); await rest(4); main.save_now(); var h: Dictionary = Store.load_house(main.house.id); say(h.location == "aoraki" and h.sky == "snow", "place and weather are kept")
 	h.sky = "snow"; h.location = "piha"; say(Store.mend(h.duplicate(true)).sky == "", "snow does not follow to Piha"); h.location = "atlantis"; say(Store.mend(h).location == "queenstown", "a place that is not there becomes Queenstown")
+## A house out of a backup file (OWNER=<file>), heavily changed by its owner: the map button is pressed in every room
+func room_used(w: String) -> void: # how much memory the graphics and the game hold, in MB
+	var m := func(k: int) -> int: return roundi(Performance.get_monitor(k) / 1e6)
+	print("MEM %s: pictures %d, shapes %d, game %d, drawn %d, pieces %d" % [w, m.call(Performance.RENDER_TEXTURE_MEM_USED), m.call(Performance.RENDER_BUFFER_MEM_USED), m.call(Performance.MEMORY_STATIC), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+func owner_part() -> void:
+	var b: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OS.get_environment("OWNER"))); var h: Dictionary = Store.mend(b.houses[0]); await main.enter(h)
+	if not await until(func(): return main.mode == "design", "the house opens", 300): return
+	await rest(5); say(true, "%d rooms" % main.stage.shell.shape.size()); await rest(12); room_used("before"); await press("Rooms"); await rest(6); await pic("map"); room_used("map"); say(main.hud.plan_ != null, "the map opens"); await press("ChangeThePlan"); await rest(8); await pic("plan"); room_used("plan"); say(main.hud.which == "architect", "and the plan")
+func _drawn(n: int) -> void: for i in n: main.wake(); await RenderingServer.frame_post_draw
+## The biggest house Quick Build makes, every room looked at in one sitting. The engine keeps 16 pictures for reflections, never gives one back and closes the game at the 17th: that is how the map button crashed.
+func big_part() -> void:
+	var q: Dictionary = Plans.ask(); q.merge({"size": 2, "beds": 6, "baths": 4, "extras": Plans.EXTRAS.keys()}, true); var h: Dictionary = Plans.offers(q)[0][1]; h.merge({"id": "big", "name": "Big", "style": "co"}, true)
+	for i in (40 if "more" in parts else 0): # rooms cut in two, the largest first, as somebody might who keeps adding rooms
+		var l2 := Draft.rooms(h.storeys[0]); if l2.size() >= 34: break
+		l2.sort_custom(func(a, b): return absf(Draft.signed(a.poly)) > absf(Draft.signed(b.poly)))
+		for r in l2: var o := Draft.split(l2, r.id, Draft.fresh(h)); if o: Draft.apply(h, 0, o); Draft.door(h, 0, r.id, o[-1].id); break
+	await main.enter(h)
+	if not await until(func(): return main.mode == "design", "the big house opens", 200): return
+	RenderingServer.render_loop_enabled = true; get_viewport().disable_3d = false; await until(func(): return main.stage.rig.last_pass > 0 and main.stage.probe_at <= 0, "the light is there", 60)
+	var l: Array = House.rooms(main.house); say(l.size() > (30 if "more" in parts else 16), "it has %d rooms" % l.size()); main.look_from("free"); await rest(2)
+	get_viewport().scaling_3d_scale = 0.2; # quick pictures: only that they are made counts
+	for r in l:
+		main.go(r.id); for p in main.stage.shell.probes: p.at.cull_mask = 1 << 19; p.at.enable_shadows = false
+		await _drawn(10)
+	say(true, "every room was looked at"); main.look_from("out"); await rest(3); await press("Rooms"); await rest(4); await pic("map"); say(main.hud.plan_ != null, "the map opens"); await press("ChangeThePlan"); await rest(4); await pic("plan"); say(main.hud.which == "architect", "and the plan")
 ## Pictures only: a house from outside, and what the shadows on the land come from. outlook [place]
 func outlook_part() -> void: # outlook takapuna.day aoraki.day.snow ...
 	for q in parts.slice(1):

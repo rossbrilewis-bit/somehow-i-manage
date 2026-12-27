@@ -1,7 +1,7 @@
 class_name Stage extends Node3D
 ## The house on its plot: shell, furniture, light, view and the camera's exposure. Everything on the screen hangs from here.
 signal ready_to_see; signal changed
-var rig := Rig.new(); var world := World.new(); var shell := Shell.new(); var pieces := {}; var house := {}; var we := WorldEnvironment.new(); var mir_env: Environment; var cam: Camera3D; var lens := 1.0; var lens_want := 1.0; var bal := 1.0; var bal_want := 1.0; var lamps_on := 1.0; var probe_lens := 1.0; var probe_at := 0.0; var check := 0.0; var snap := true; var bright := 1.0; var wb_want := Vector3.ONE; var peeking := false; var envs := {}
+var rig := Rig.new(); var world := World.new(); var shell := Shell.new(); var pieces := {}; var house := {}; var we := WorldEnvironment.new(); var mir_env: Environment; var cam: Camera3D; var lens := 1.0; var lens_want := 1.0; var bal := 1.0; var bal_want := 1.0; var lamps_on := 1.0; var probe_at := 0.0; var check := 0.0; var snap := true; var bright := 1.0; var wb_want := Vector3.ONE; var peeking := false; var envs := {}
 ## How much a lamp counts at each hour: daylight is far stronger than any bulb.
 const LAMP := {"morning": 0.55, "day": 0.35, "evening": 1.0, "night": 1.0}
 
@@ -9,6 +9,7 @@ func lamp() -> float: var k: float = LAMP[house.time]; var w: Dictionary = World
 var world_sky := ""
 func _ready() -> void:
 	add_child(rig); add_child(world); add_child(shell); shell.rig = rig; shell.world = world; we.environment = world.env; add_child(we); mir_env = world.env.duplicate(); mir_env.tonemap_mode = Environment.TONE_MAPPER_LINEAR; mir_env.glow_enabled = false; mir_env.adjustment_enabled = false; rig.settled.connect(_settled); rig.meter = even; rig.lift_at = lift_at
+	shell.lens_now = func() -> float: return lens
 
 signal step(done: float, words: String)
 func open(h: Dictionary) -> void:
@@ -166,7 +167,7 @@ func _expose(dt: float) -> void:
 		if e <= 0 and not room_at(eye.origin): lens_want = 0.25 / d.sky * bright; bal_want = 1.0 # out of doors. Indoors, no answer means: as it was
 		if e > 0 and house.time != "night" and not peeking and not room_at(eye.origin): var o: float = 0.25 / d.sky * bright * (1.45 if house.get("sky", "") else 1.0); var q: Array = {"morning": [1.2, 3.4, 0.70], "evening": [1.8, 5.5, 1.0]}.get(house.time, [1.0, 2.4, 0.47]); lens_want = clampf(lens_want, o * q[0], o * q[1]); bal_want = clampf(q[2] / (lens_want * d.sky), 0.045, 1.0) # in the open it goes by the sky, not by the one dark doorway in view
 	var k := 1.0 if snap else 1.0 - exp(-dt * (9.0 if lens_want > lens else 4.0)); var a := lerpf(log(lens), log(lens_want), k); var b := lerpf(log(bal), log(bal_want), k)
-	if absf(exp(a) / lens - 1.0) > 0.002 or absf(exp(b) / bal - 1.0) > 0.002 or snap: lens = exp(a); bal = exp(b); world.wb = world.wb.lerp(wb_want, k); world.expose(lens, bal); for p in shell.probes: p.intensity = clampf(lens / probe_lens, 0.05, 20.0)
+	if absf(exp(a) / lens - 1.0) > 0.002 or absf(exp(b) / bal - 1.0) > 0.002 or snap: lens = exp(a); bal = exp(b); world.wb = world.wb.lerp(wb_want, k); world.expose(lens, bal); for p in shell.probes: p.at.intensity = clampf(lens / p.lens, 0.05, 20.0)
 	if rig.last_pass > 0: snap = false
 func _process(dt: float) -> void:
 	if house.is_empty(): return
@@ -174,4 +175,4 @@ func _process(dt: float) -> void:
 	if probe_at > 0: probe_at -= dt; if probe_at <= 0: _probes()
 	if cam: for p in pieces.values(): if p.mirror: p.mirror.see(cam, mir_env)
 func _probes() -> void: # the pictures of the room that shiny things reflect
-	probe_lens = lens; for p in shell.probes: p.intensity = 1.0; p.position.x += 0.0001 if int(p.position.x * 10000) % 2 == 0 else -0.0001; p.update_mode = ReflectionProbe.UPDATE_ALWAYS; p.update_mode = ReflectionProbe.UPDATE_ONCE
+	shell.fresh_mirrors()
