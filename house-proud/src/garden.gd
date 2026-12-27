@@ -4,8 +4,13 @@ class_name Garden extends Node3D
 const N := 72; var ground := PackedFloat32Array(); var mats: Array[ShaderMaterial] = []; var rng := RandomNumberGenerator.new()
 
 ## The height of the land on a grid one metre apart, from its own triangles
-func survey(mesh: Mesh, face: float) -> void:
-	ground.resize((N * 2 + 1) * (N * 2 + 1)); ground.fill(-1e4); var a := mesh.surface_get_arrays(0); var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var b := Basis(Vector3.UP, face); var far := float(N * 2)
+func survey(bits: Array, face: float) -> void: # the land in squares, see Cat.land
+	ground.resize((N * 2 + 1) * (N * 2 + 1)); ground.fill(-1e4)
+	for k in bits: _survey(k[0], k[3], face)
+func _survey(p: PackedVector3Array, ix: PackedInt32Array, face: float) -> void:
+	var b := Basis(Vector3.UP, face); var far := float(N * 2); var all := AABB(p[0], Vector3.ZERO)
+	for q in range(0, p.size(), 7): all = all.expand(p[q])
+	if not all.grow(8.0).intersects(AABB(Vector3(-far, -1e4, -far), Vector3(far * 2, 2e4, far * 2))): return
 	for t in range(0, ix.size(), 3):
 		var q := p[ix[t]]
 		if absf(q.x) > far or absf(q.z) > far: continue
@@ -123,19 +128,26 @@ func _sow(mm: MultiMesh, spots: Array) -> void:
 	for i in spots.size(): var q: Array = spots[i]; mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, q[3]).scaled(Vector3.ONE * q[2]), Vector3(q[0], up(q[0], q[1]) - 0.02, q[1]))); mm.set_instance_custom_data(i, Color(fposmod(q[0] * 7.31, 1.0), fposmod(q[1] * 5.17, 1.0), 0, 0))
 func many(m: Mesh, spots: Array, wind: float, shine: float) -> void: # spots: [x, z, size, turn]
 	if clear: spots = spots.filter(func(q): return not clear.any(func(p): return Geometry2D.is_point_in_polygon(Vector2(q[0], q[1]), p)))
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; _sow(mm, spots)
-	grown.append([mm, spots]); var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.layers = 2; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/strap.gdshader"); q.set_shader_parameter("sway", wind); q.set_shader_parameter("shine", shine); q.set_shader_parameter("twig", _twig()); n.material_override = q; mats.append(q); add_child(n)
-
-var wood: MultiMeshInstance3D
+	var q := ShaderMaterial.new(); q.shader = load("res://src/fx/strap.gdshader"); q.set_shader_parameter("sway", wind); q.set_shader_parameter("shine", shine); q.set_shader_parameter("twig", _twig()); mats.append(q); var beds := {} # in squares, so that only the plants in view are drawn
+	for z in spots: var k := Vector2i(floori(z[0] / 12.0), floori(z[1] / 12.0)); if beds.has(k): beds[k].append(z)
+	else: beds[k] = [z]
+	for l in beds.values(): var mm := _crowd(m, q, self); _sow(mm, l); grown.append([mm, l])
+func _crowd(m: Mesh, q: Material, under_: Node3D) -> MultiMesh:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = m; var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.layers = 2; n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.material_override = q; under_.add_child(n); return mm
+var wood: ShaderMaterial
 func grove(near: Array, turn_: Node3D) -> void: # trees that really stand close by, as the survey saw them
 	if near.is_empty(): return
-	rng.seed = 23; var tall: float = LIKE[like][4]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = beech(tall); mm.instance_count = near.size(); wood = MultiMeshInstance3D.new(); wood.multimesh = mm; wood.layers = 2; wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in near.size(): var t: PackedFloat32Array = near[i]; var k := clampf(t[3] / tall, 0.35, 2.2); mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, _r(0, TAU)).scaled(Vector3(k, k * _r(0.9, 1.1), k)), Vector3(t[0], t[1] - 0.25, t[2]))); mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0, 0))
-	var q := ShaderMaterial.new(); q.shader = load("res://src/fx/strap.gdshader"); q.set_shader_parameter("sway", 0.012); q.set_shader_parameter("shine", 0.1); q.set_shader_parameter("twig", _twig()); wood.material_override = q; turn_.add_child(wood)
+	rng.seed = 23; var tall: float = LIKE[like][4]; var m := beech(tall); wood = ShaderMaterial.new(); wood.shader = load("res://src/fx/strap.gdshader"); wood.set_shader_parameter("sway", 0.012); wood.set_shader_parameter("shine", 0.1); wood.set_shader_parameter("twig", _twig()); var beds := {}
+	for t: PackedFloat32Array in near:
+		var k := clampf(t[3] / tall, 0.35, 2.2); var c := Vector2i(floori(t[0] / 45.0), floori(t[2] / 45.0)); if not beds.has(c): beds[c] = []
+		beds[c].append([Transform3D(Basis(Vector3.UP, _r(0, TAU)).scaled(Vector3(k, k * _r(0.9, 1.1), k)), Vector3(t[0], t[1] - 0.25, t[2])), Color(rng.randf(), rng.randf(), 0, 0)])
+	for l in beds.values():
+		var mm := _crowd(m, wood, turn_); mm.instance_count = l.size()
+		for i in l.size(): mm.set_instance_transform(i, l[i][0]); mm.set_instance_custom_data(i, l[i][1])
 ## lo, hi: the house on the plan; deck: how far the deck reaches past it, in front and on the left
 func plant(lo: Vector2, hi: Vector2, deck: float) -> void:
 	for c in get_children(): remove_child(c); c.queue_free()
-	mats.clear(); grown.clear(); if wood: mats.append(wood.material_override)
+	mats.clear(); grown.clear(); if wood: mats.append(wood)
 	cut = []; rng.seed = 11; var x0 := lo.x - deck; var z0 := lo.y - deck - 0.2; var a := []
 	for i in 46: a.append([_r(x0 - 1.0, hi.x + 1.0), z0 - _r(0.5, 2.6), _r(0.7, 1.1), _r(0, TAU)])
 	for i in 22: a.append([x0 - _r(0.5, 2.4), _r(z0, hi.y + 1.0), _r(0.7, 1.15), _r(0, TAU)])

@@ -365,6 +365,10 @@ func lit_part() -> void:
 	for r in st.shell.shape: for i in 24:
 		main.cam.global_transform = Transform3D(Basis(Vector3.UP, i * TAU / 24.0), st.middle(r)); st.sight(false, r.id); ways += 1; var out_: bool = st.shell.seen(main.cam, r.id).has(""); hid += int(main.cam.cull_mask & 2 == 0); bad += int(out_ == (main.cam.cull_mask & 2 == 0))
 	say(bad == 0 and hid > ways / 5, "the land is not drawn when no window is in view: %d of %d ways to look" % [hid, ways]); main._camera(1.0)
+	Store.prefs["land"] = false; var gone := 0
+	for r in st.shell.shape: for i in 8: main.cam.global_transform = Transform3D(Basis(Vector3.UP, i * TAU / 8.0), st.middle(r)); st.sight(false, r.id); gone += int(main.cam.cull_mask & 2 == 0)
+	st.sight(false, ""); say(gone == st.shell.shape.size() * 8 and main.cam.cull_mask & 2 == 2, "switched off, the land is gone indoors and back outside"); Store.prefs["land"] = true; main._camera(1.0)
+	await press("Settings"); await rest(4); await pic("settings"); await press("Landfalse"); await rest(3); say(Store.prefs.get("land") == false, "a button switches it off"); await press("Landtrue"); await rest(3); say(Store.prefs.get("land") == true, "and on"); main.hud.close_top(); await rest(2)
 	main.edit(func(): main.house.name = "Other"); await rest(0.5); say(rg.runs == n, "nor another name"); var far := {}; var room: String = main.house.items.filter(func(q): return q.get("room", "") and not q.has("on") and q.key != "downlight")[0].room; main.go(room); await rest(2)
 	main.edit(func(): var i: Dictionary = main.house.items.filter(func(q): return q.get("room", "") == room and not q.has("on") and q.key != "downlight")[0]; i.pos[0] += 0.05); var part: int = st._around().size(); await until(func(): return rg.done(), "a piece is moved", 60); var t := _levels(); var worst := 0.0; var open_ := {room: 1}; for z in st.shell.links: if not z.solid and z.a and z.b and room in [z.a, z.b]: open_[z.a] = 1; open_[z.b] = 1
 	for k in was: if not open_.has(k): worst = maxf(worst, absf(t[k] / was[k] - 1.0))

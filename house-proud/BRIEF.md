@@ -177,3 +177,5 @@ APK AND GITHUB
 > (27 Dec, after 0.1.30) "I'm hoping it isn't too hard to find the crash error problem, focus on it all" and "only release once all those things are sorted"
 
 > (later) "Make it capable of more than. So crash can't reproduce, I.e can you push to 30 etc?" (rooms in a house)
+
+> (later) "A way to also tackle this would be have a toggle to turn off outside landscape while inside. Then either toggle back on or go outside. Thoughts? Perhaps do this plus your land into slices idea, which should optimise it."

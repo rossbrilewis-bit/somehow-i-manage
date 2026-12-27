@@ -122,6 +122,8 @@ func ask_settings() -> void:
 	for q in [["Automatic", -1], ["Light", 1], ["High", 2], ["Highest", 3]]: r.add_child(UI.pill(q[0], func(): Store.prefs.quality = q[1]; Store.keep_prefs(); main.cool.set_level(q[1] if q[1] >= 0 else 2); ask_settings(), int(Store.prefs.quality) == q[1]))
 	var q4 := UI.row(8); c.add_child(q4); q4.add_child(UI.label("Battery saver", 17, UI.INK))
 	for q in [["Off", false], ["On: cooler, a little less smooth", true]]: var sv := UI.pill(q[0], func(): Store.prefs["saver"] = q[1]; Store.keep_prefs(); main.cool.set_level(main.cool.level); ask_settings(), main.cool.saver() == q[1]); sv.name = "Saver" + str(q[1]); q4.add_child(sv)
+	var q5 := UI.row(8); c.add_child(q5); q5.add_child(UI.label("Landscape while indoors", 17, UI.INK))
+	for q in [["On", true], ["Off: cooler, only sky in the windows", false]]: var lv := UI.pill(q[0], func(): Store.prefs["land"] = q[1]; Store.keep_prefs(); main.look_again(); ask_settings(), bool(Store.prefs.get("land", true)) == q[1]); lv.name = "Land" + str(q[1]); q5.add_child(lv)
 	var q2 := UI.row(8); c.add_child(q2); q2.add_child(UI.label("Sound", 17, UI.INK))
 	for q in [["Sound on", true], ["Sound off", false]]: q2.add_child(UI.pill(q[0], func(): Store.prefs.sound = q[1]; Store.keep_prefs(); ask_settings(), bool(Store.prefs.get("sound", true)) == q[1]))
 	var q3 := UI.row(8); c.add_child(q3); q3.add_child(UI.label("Doors, when you walk", 17, UI.INK))
@@ -262,7 +264,7 @@ func refresh() -> void:
 	_tools()
 	if tab == T_STORE or tab >= 0 and kind == "plan": _fill()
 func _tools() -> void:
-	var p: Piece = main.chosen; var id: String = p.it.id if p else main.opening
+	var p: Piece = main.chosen; var id: String = p.it.id + " " + str(p.it.get("on", "")) if p else main.opening # on a shelf it has other buttons
 	if tools and is_instance_valid(tools) and tools.get_meta("for", "") == id and id:
 		var pr: Label = tools.find_child("Price", true, false)
 		if pr and p and Craft.INFO.has(p.it.key): pr.text = UI.money(Craft.price(p.it))

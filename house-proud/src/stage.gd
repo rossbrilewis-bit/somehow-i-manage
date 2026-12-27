@@ -62,7 +62,7 @@ func sight(cut: bool, from: String) -> void:
 	if cut: var q := shell.into(cam, room.id, cam.global_basis.z.y < 0.55); see = q[1]; shell.show_rooms(true, room.id, see, q[0])
 	else: see = shell.seen(cam, from); shell.show_rooms(false, room.id, see)
 	for p: Piece in pieces.values(): p.near = see.has(p.home)
-	var mask := 0xfffff if cut or see.has("") else 0xffffd; if cam.cull_mask != mask: cam.cull_mask = mask # no window in view: the land, the town, the sea and the rain need not be drawn
+	var mask := 0xfffff if from == "" or (cut or see.has("")) and Store.prefs.get("land", true) else 0xffffd; if cam.cull_mask != mask: cam.cull_mask = mask # no window in view: the land, the town, the sea and the rain need not be drawn
 func floor_at(q: Vector2, y := 0.0) -> float: # how high feet stand at this place on the plan
 	for s in shell.steps:
 		var l: Vector3 = s.inv * Vector3(q.x, 0, q.y); if l.x < -0.05 or l.x > s.o.W + 0.05 or l.z < -0.1 or l.z > s.o.L + 0.05: continue

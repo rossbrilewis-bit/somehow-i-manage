@@ -40,9 +40,12 @@ func open(name: String) -> void:
 	if place: Cat.forget(place)
 	lands.clear(); water = null; _wets.clear(); place = name; info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/land/%s.json" % name)); face = deg_to_rad(info.face); stands = {}; var turn := Node3D.new(); turn.rotation.y = face; add_child(turn); land = turn
 	for r in info.rings.size():
-		var m: Dictionary = Cat.model("%s_%d" % [name, r], "land"); var mi := MeshInstance3D.new(); mi.mesh = m.mesh[0]; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 2; var q := ShaderMaterial.new(); q.shader = load("res://src/fx/land.gdshader"); var p := "res://assets/land/%s_%d" % [name, r]
-		q.set_shader_parameter("ta", Cat.pic(p + "_a.webp")); q.set_shader_parameter("tn", Cat.pic(p + "_n.webp")); q.set_shader_parameter("ts", Cat.pic(p + "_s.png")); q.set_shader_parameter("snow_line", info.snow); mi.material_override = q; lands.append(q); turn.add_child(mi)
-		if r == 0: q.set_shader_parameter("near_k", 1.0); near = q; q.set_shader_parameter("lawn", Cat.pic("res://assets/surf/lawn_a.webp")); ground = ShaderMaterial.new(); ground.shader = load("res://src/fx/ground.gdshader"); ground.set_shader_parameter("lawn", Cat.pic("res://assets/surf/lawn_a.webp")); lands.append(ground); garden = Garden.new(); garden.like = info.get("trees_like", "beech"); garden.survey(mi.mesh, face); add_child(garden)
+		var bits: Array = Cat.land("%s_%d" % [name, r], 10); var q := ShaderMaterial.new(); q.shader = load("res://src/fx/land.gdshader"); var p := "res://assets/land/%s_%d" % [name, r]
+		q.set_shader_parameter("ta", Cat.pic(p + "_a.webp")); q.set_shader_parameter("tn", Cat.pic(p + "_n.webp")); q.set_shader_parameter("ts", Cat.pic(p + "_s.png")); q.set_shader_parameter("snow_line", info.snow); lands.append(q)
+		for k in bits:
+			var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = k[0]; a[Mesh.ARRAY_NORMAL] = k[1]; a[Mesh.ARRAY_TEX_UV] = k[2]; a[Mesh.ARRAY_INDEX] = k[3]; var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			var mi := MeshInstance3D.new(); mi.mesh = am; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.layers = 2; mi.material_override = q; turn.add_child(mi)
+		if r == 0: q.set_shader_parameter("near_k", 1.0); near = q; q.set_shader_parameter("lawn", Cat.pic("res://assets/surf/lawn_a.webp")); ground = ShaderMaterial.new(); ground.shader = load("res://src/fx/ground.gdshader"); ground.set_shader_parameter("lawn", Cat.pic("res://assets/surf/lawn_a.webp")); lands.append(ground); garden = Garden.new(); garden.like = info.get("trees_like", "beech"); garden.survey(bits, face); add_child(garden)
 	town = Town.new(); turn.add_child(town); town.make(name, info); if garden: garden.grove(town.near, turn)
 	if info.has("water"):
 		var tex := func(q: ShaderMaterial) -> void:

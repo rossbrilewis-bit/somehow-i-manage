@@ -4,7 +4,7 @@ Hyper-realistic home design game for Android, played in landscape. The owner's f
 
 ## Stages
 
-See `PLAN.md`: nine stages, each a real download. Stages 1, 2, 3, 6, 5 and 9 are out (0.1.24, published 27 Dec 2026). **Stopped here on the owner's request: do nothing more until they say to resume.** Then come 8, 4 and 7, and after 4 the career gets gardens too.
+See `PLAN.md`: nine stages, each a real download. Stages 1, 2, 3, 6, 5, 9, 4 and 8 are out (0.1.30, 27 Dec 2026). After that come the owner's list of fixes, in one release. Stage 7 (My Neighbourhood) waits until the owner asks for it.
 
 ## Key decisions
 
@@ -65,6 +65,9 @@ Played on a Pixel 10a: ran well overall, a bit slow, got hot, closed at the map 
    - The first light used to stop too soon (20% too dark, so what was relit later came out brighter). `Glow::job` now guesses the rest of the bouncing after three rounds.
    - An edit took 0.3 seconds because every wall was painted again; now only what differs (`worn` in `src/shell.gd`).
 3. **Cooler** (`src/cool.gd`): steady sharpness while moving and one sharp picture when still, the phone's own temperature watched, fewer threads after loading, land and sea not drawn when no window is in view, a Battery saver in Settings (40 or 30 pictures a second). Test `cool`. How much cooler a real Pixel gets is unknown.
+   - **The land was 1.19 of the 1.38 million triangles in every picture**, drawn all round, also behind the camera. It is now cut into squares (`Cat.land`, `Glow::read_land`), and the plants and trees into beds (`Garden._crowd`). The town is still one piece (94,000).
+   - Settings has "Landscape while indoors" (the owner's idea): off, windows show sky, haze, lawn and deck (`Stage.sight`).
+   - Nothing is worked out while another app is on the screen (`Glow.sleep`) or once the house is left (`Rig.quiet`).
 4. **Floor plan full screen with zoom** (`src/architect.gd`): works on a copy (`draft`), the house is not drawn meanwhile and is built once on Confirm. Cancel asks first. Test `plan`.
 5. **Hallways through rooms** (`Draft.push`, `through`) and **rooms inside rooms** (`Draft.inside`, new kind Storage). Test `plans`: every room of every ready-made home.
 6. **Kitchens ask which wall** (`Main.lay_out`, `Hud.laying`), always in the room chosen (`Planner.options`). Test `kitchen`.

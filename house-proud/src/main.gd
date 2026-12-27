@@ -855,6 +855,9 @@ func snapshot() -> void: # the little picture on the first screen
 	var im := Glow.grab(get_viewport().get_texture().get_image())
 	if not im: return
 	var s := im.get_size(); var w := mini(s.x, int(s.y * 1.6)); im = im.get_region(Rect2i((s.x - w) / 2, 0, w, s.y)); im.resize(480, 300, Image.INTERPOLATE_BILINEAR); im.save_jpg("%s/%s.jpg" % [Store.DIR, house.id], 0.85)
+func look_again() -> void: # what is drawn may have changed though nothing moved
+	if mode in ["design", "walk"]: _camera(1.0)
+	wake()
 func leave() -> void:
 	if busy: return
 	stage.keep(); drop(); hud.hush(); hud.visible = false; await get_tree().process_frame; await get_tree().process_frame; wake(); await RenderingServer.frame_post_draw; snapshot(); hud.visible = true; save_now(); home()

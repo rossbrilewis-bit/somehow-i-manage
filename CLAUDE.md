@@ -256,6 +256,12 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Never let two runs of one test write to one log.** The older run went on after its time was up and mixed its lines in; an afternoon's results were worthless.
 
+**Count the triangles by kind before saving anywhere.** House Proud's furniture and walls were trimmed for weeks; the land outside was 85% of every picture, because one big piece all round the player is never left out. Cut anything large into squares, and plants into beds. Hide one kind at a time and read `viewport_get_render_info`.
+
+**The emulator's own reporter needs a test on the computer.** `src/probe.gd` asked for a value that had moved, so the app "never started" for a whole 40-minute run. `house-proud/test/play.gd` now runs it once at the start of every part.
+
+**Pictures taken by a script of your own can lie about brightness.** Save them the way the tests do (`Glow.grab` in House Proud), or the room looks far too dark. If the buttons are darker as well, it is the picture and not the room.
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.

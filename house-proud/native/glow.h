@@ -55,7 +55,7 @@ protected:
 public:
 	Glow(); ~Glow();
 	void stop(); void clear(); void sleep(bool yes) { asleep = yes; } // the game is not on the screen
-	Array read_model(PackedByteArray b, Array surf, int start);
+	Array read_land(PackedByteArray b, Dictionary s, int start, int side); Array read_model(PackedByteArray b, Array surf, int start);
 	int add_mesh(PackedVector3Array p, PackedVector3Array n, PackedVector2Array uv, PackedInt32Array idx, PackedByteArray col); void set_mesh(int id, PackedVector3Array p, PackedVector3Array n, PackedVector2Array uv, PackedInt32Array idx, PackedByteArray col); void free_mesh(int id);
 	int add_inst(int mesh, Transform3D xf, bool bake); void free_inst(int id); void move_inst(int id, Transform3D xf); void look_inst(int id, Color tint, float glass, bool shown, int mat); int inst_at(int id) const { return inst[id].at; }
 	void set_env(PackedFloat32Array rgb, int w, int h, float k); void set_sun(Vector3 dir, Color c, float k, float r); void set_lamps(PackedFloat32Array a); void set_portals(PackedFloat32Array a);

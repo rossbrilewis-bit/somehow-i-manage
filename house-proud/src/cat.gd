@@ -63,6 +63,9 @@ func model(key: String, folder := "items") -> Dictionary:
 		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods); out.mesh.append(m)
 	_models[key] = out; return out
 
+## The land, cut into squares, so that only those in view are drawn
+func land(key: String, side: int) -> Array:
+	var b := FileAccess.get_file_as_bytes("res://assets/land/%s.hpm" % key); var n := b.decode_u32(4); var head: Dictionary = JSON.parse_string(b.slice(8, 8 + n).get_string_from_utf8()); return Glow.new().read_land(b, head.surf[0], 8 + n, side)
 static func _flip(i: PackedInt32Array) -> PackedInt32Array: # Godot wants the front of a triangle clockwise
 	var o := i.duplicate()
 	for k in range(0, o.size(), 3): var t := o[k + 1]; o[k + 1] = o[k + 2]; o[k + 2] = t
