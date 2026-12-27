@@ -10,7 +10,7 @@ var draft := {}; var begun := ""; var past: Array[String] = []; var future: Arra
 ## The plan under the finger
 class Board extends Builder.Sheet:
 	var arc: Architect; var from := Vector2.ZERO; var held := {}; var pre := []; var by := 0.0; var moved := false; var down := false; var last := Vector2.ZERO
-	func _init(a: Architect) -> void: super(a.draft, a.level); arc = a; mouse_filter = MOUSE_FILTER_STOP
+	func _init(a: Architect) -> void: super(a.draft, a.level); arc = a; clip_contents = true; mouse_filter = MOUSE_FILTER_STOP
 	func st() -> Dictionary: return h.storeys[level]
 	func fit() -> void:
 		super(); arc.zoom = clampf(arc.zoom, 1.0, 6.0); var room := (arc.zoom - 1.0) * 0.5; arc.slide = arc.slide.clamp(-size * room, size * room); k *= arc.zoom; o = (o - size * 0.5) * arc.zoom + size * 0.5 + arc.slide; big_words = clampi(roundi(k * 0.3), 13, 22)
@@ -177,7 +177,7 @@ func push(id: String) -> void:
 	sel = {"is": "room", "id": id}; build(o, {}, id)
 func show() -> void:
 	if hud.which != "architect":
-		hud._wipe("architect"); side = UI.sheet(14, 0); side.name = "PlanSheet"; side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hud.page.add_child(side)
+		hud._wipe("architect"); var bg := ColorRect.new(); bg.color = UI.PAPER; bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); bg.name = "Paper"; hud.veil = bg; hud.add_child(bg); hud.move_child(bg, 0); side = UI.sheet(14, 0); side.name = "PlanSheet"; side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); hud.page.add_child(side)
 	level = mini(level, draft.storeys.size() - 1); UI.clear(side); var v := UI.col(8); side.add_child(v); var t := UI.row(8); v.add_child(t); var no := UI.pill("Cancel", cancel, false, "", 50); no.name = "CancelPlan"; t.add_child(no); var n := UI.label("Floor plan", 24, UI.INK, UI.serif); n.size_flags_horizontal = Control.SIZE_EXPAND_FILL; n.size_flags_vertical = Control.SIZE_SHRINK_CENTER; t.add_child(n)
 	if draft.storeys.size() > 1: for i in 2: t.add_child(UI.pill(["Ground floor", "Upstairs"][i], func(): level = i; sel = {}; show(), level == i, "", 46))
 	var u := UI.round("undo-2", "Undo", func(): _swap(past, future), 50); u.disabled = past.is_empty(); u.modulate.a = 0.45 if u.disabled else 1.0; t.add_child(u); var w := UI.round("redo-2", "Redo", func(): _swap(future, past), 50); w.disabled = future.is_empty(); w.modulate.a = 0.45 if w.disabled else 1.0; t.add_child(w)
@@ -257,7 +257,7 @@ func hole(kind: String) -> void:
 func out(whole: bool) -> void: # the wall between two rooms goes, all of it or a wide part
 	var s := st(); var q := Vector2(sel.at[0], sel.at[1]); var best := {}; var bd := 1e9
 	for w in s.walls: if sel.id in House.sides(s, w): var d := Geometry2D.get_closest_point_to_segment(q, House.corner(s, w.a), House.corner(s, w.b)).distance_to(q); if d < bd: bd = d; best = w
-	if best: var r := [[]]; change(func(): r[0] = Draft.open_up(draft, s, best, q.distance_to(House.corner(s, best.a)), "", whole)); if r[0][0]: hud.toast(r[0][0])
+	if best: var r := [[]]; change(func(): r[0] = Draft.open_up(draft, s, best, q.distance_to(House.corner(s, best.a)), "", whole)); if r[0][0]: hud.toast(r[0][0]) # inner
 	else: sel = {}; hud.toast("The wall is out. After you confirm, tap the opening in the room to put a half wall, slats, glass, shelves, columns or an arch there.")
 	show()
 func unhole() -> void: var id: String = sel.id; sel = {}; change(func(): var l: Array = st().openings; for o in l.duplicate(): if o.id == id: l.erase(o)); show()
@@ -274,7 +274,9 @@ func grow() -> void:
 	for k in KINDS: var b := UI.pill(KINDS[k], func(): hud.close_ask(); add(k, where)); b.name = "Kind_" + k; g.add_child(b)
 func add(kind: String, into: String) -> void:
 	var l := Draft.rooms(st()); var id := Draft.fresh(draft); var tries := []; var from: String = into if into else sel.id
-	if into == "": var o := Draft.add(l, sel.id, int(sel.k), id, kind, KINDS[kind]); if o: tries = [o]
+	if into == "":
+		var o := Draft.add(l, sel.id, int(sel.k), id, kind, KINDS[kind])
+		if o: tries = [o]
 	else: # of the best few, the one that spoils fewest doors
 		var r := Draft.find(l, into); var at: Vector2 = Vector2(sel.at[0], sel.at[1]) if sel.has("at") else board.plan(board.from) if Geometry2D.is_point_in_polygon(board.plan(board.from), r.poly) else r.poly[0]; tries = Draft.inside(l, into, at, Draft.side_at(l, into, at) if sel.is == "wall" else -1, id, kind, KINDS[kind])
 		if tries.is_empty(): tries = Draft.inside(l, into, at, -1, id, kind, KINDS[kind])

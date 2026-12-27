@@ -156,7 +156,7 @@ static func addresses() -> PackedStringArray: # this phone's own on the WiFi, th
 			else: o.append(a)
 	return o
 static func code(ip := "") -> String: # four letters: the last two numbers of the address, and four bits to catch a slip
-	if ip == "": var l := addresses(); if l.is_empty(): return ""
+	if ip == "": var l := addresses(); if l.is_empty(): return "" # inner
 	else: ip = l[0]
 	var p := ip.split("."); var v := int(p[2]) * 256 + int(p[3]); v = v * 16 + (v * 7 + v / 251 + 5) % 16; var o := ""; for i in 4: o = LETTERS[v % 32] + o; v /= 32
 	return o
@@ -165,7 +165,7 @@ static func from_code(c: String, mine := "") -> String: # the address, or "" whe
 	var v := 0; for x in c: var k := LETTERS.find(x); if k < 0: return ""
 	else: v = v * 32 + k
 	var w := v / 16; if (w * 7 + w / 251 + 5) % 16 != v % 16: return ""
-	if mine == "": var l := addresses(); if l.is_empty(): return ""
+	if mine == "": var l := addresses(); if l.is_empty(): return "" # inner
 	else: mine = l[0]
 	var p := mine.split("."); return "%s.%s.%d.%d" % [p[0], p[1], w / 256, w % 256]
 

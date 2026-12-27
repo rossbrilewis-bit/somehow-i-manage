@@ -208,7 +208,7 @@ func lay_out(shape: String) -> bool:
 	var now := kitchen_look(); var look: Dictionary = now if now else Kitchen.LOOKS.marble.d; drop(); var was := JSON.stringify(house); var poly: PackedVector2Array = stage.room.poly
 	laying = {"shape": shape, "was": was, "i": 0, "opts": []}; _lay_bare(poly); stage.sync(house); laying.opts = Planner.options(shape, stage.shell, look, stage.room.id)
 	if laying.opts.is_empty(): _lay_back(); laying = {}; hud.toast("That shape does not fit in the %s. Moving a door or a window can make space." % hud._room_name().to_lower()); return false
-	stage.rig.hold = true; lay_show(0); return true
+	lay_show(0); return true
 func _lay_bare(poly: PackedVector2Array) -> void: # the kitchen that is in this room goes, with what stands on it
 	var gone := {}
 	for i in house.items: if (Kitchen.is_run(i.key) or Cat.items.get(i.key, {}).get("kind", "") in ["stool", "cookware"]) and Geometry2D.is_point_in_polygon(Vector2(i.pos[0], i.pos[2]), poly) and absf(House.level(house, i) - stage.room.y) < 0.1: gone[i.id] = 1
@@ -227,9 +227,11 @@ func lay_show(n: int) -> void:
 	var c: Vector3 = w.a + w.u * w.len * 0.5; view = "free"; want = [Vector3(c.x, stage.room.y + 1.15, c.z) + w.n * 0.9, atan2(w.n.x, w.n.z), -0.16, 3.6]; hud.laying(n, l.size())
 func lay_end(yes: bool) -> void:
 	if laying.is_empty(): return
-	var away: int = laying.get("away", 0); stage.rig.hold = false
-	if yes: past.append(laying.was); future.clear(); dirty = 0.8; if past.size() > 80: past.pop_front()
-	else: _lay_back()
+	var away: int = laying.get("away", 0)
+	if not yes: _lay_back()
+	else:
+		past.append(laying.was); future.clear(); dirty = 0.8
+		if past.size() > 80: past.pop_front()
 	laying = {}; stage.relight(); hud.design(); hud.open_tab(2)
 	if yes: hud.toast("The kitchen is in place. Undo brings the old one back." if away == 0 else "The kitchen is in place. %d %s stood there and went to storage." % [away, "piece" if away == 1 else "pieces"])
 ## Which wall is under the finger? The kitchen goes there, if it can
@@ -246,7 +248,7 @@ const FITS := ["storage", "shelf", "dresser"]
 func fit_in(p: Piece) -> void:
 	var it := p.it; var kind: String = p.info.get("kind", ""); var run: bool = Kitchen.is_run(it.key) and it.key != "k_island"; var made: bool = kind == "joinery" and Craft.INFO.has(it.key); if not run and not made and not kind in FITS or it.get("on", ""): return
 	var w := wall_of(p) if run or made else _behind(p); if w.is_empty(): return
-	var wide: float = Kitchen.total(it.units) if run else p.box.size.x; var x: float = (p.position - w.a).dot(w.u); var low: float = p.position.y + p.box.position.y - w.a.y; var least: float = 0.6 if run else float(Craft.INFO[it.key].lim.w[0]) if made else wide * maxf(0.7, float(p.info.get("least", 0.7)))
+	var wide: float = Kitchen.total(it.units) if run else p.box.size.x; var x: float = (p.position - w.a).dot(w.u); var low: float = p.position.y + p.box.position.y - w.a.y; var least: float = Planner.least(it.units) if run else float(Craft.INFO[it.key].lim.w[0]) if made else wide * maxf(0.7, float(p.info.get("least", 0.7)))
 	var deep: float = p.box.end.z if run or made else p.box.size.z + 0.05; var l := hand.gaps(p, w, low, low + p.box.size.y, deep); var q := Hand.stretch_at(l, x, wide, least); if q.is_empty(): hud.toast("There is no free wall for it here. It can stand, but it is in the way."); return
 	var L: float = q[1] - q[0]; var now := minf(wide, floorf(L * 100.0) / 100.0); var d := {}
 	if now < wide - 0.004:

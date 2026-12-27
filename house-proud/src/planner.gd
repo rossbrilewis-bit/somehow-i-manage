@@ -69,11 +69,14 @@ static func options(shape: String, shell: Shell, look: Dictionary, room: String)
 				if r and not _shuts(r.items, all) and (best.is_empty() or r.score > best.score): best = r
 		if best: best["wall"] = w; found.append(best)
 	found.sort_custom(func(a, b): return a.score > b.score); return found
+static func least(units: Array) -> float: # the narrowest it can become
+	return maxf(0.4, units.reduce(func(m, u): return minf(m, Kitchen.UNITS[u.k].lim[0] if Kitchen.UNITS[u.k].get("flex", false) else u.w), 9.0))
 ## Makes a row of units this wide: first everything a little narrower, then without the plain cupboards, then without the rest
 static func squeeze(units: Array, wide: float) -> Array:
 	var o := Kitchen.stretch(units, wide)
 	while Kitchen.total(o) > wide + 0.004 and o.size() > 1:
 		var k := -1; for i in o.size(): if o[i].k in ["drawers", "doors", "glass", "gap", "wine"] and (k < 0 or o[i].w < o[k].w): k = i
+		if k < 0: for i in o.size(): if o[i].w > wide + 0.004: k = i
 		o.remove_at(k if k >= 0 else o.size() - 1); o = Kitchen.stretch(o, wide)
 	return o
 ## Does anything stand where a door opens?
