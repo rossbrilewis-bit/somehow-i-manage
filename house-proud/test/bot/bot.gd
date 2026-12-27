@@ -13,10 +13,10 @@ func hear(m: Dictionary) -> void:
 		"sync": if going and not m.done: sync(false)
 		"go": print("BOT go"); l.say({"t": "how", "id": going.id, "rooms": 0, "of": going.job.scope.size(), "spent": 1200.0, "wishes": 1}); hand()
 		"done": print("BOT done ", m.res.stars, " stars, ", m.house.items.size(), " things"); going["got"] = true
-		"pic": print("BOT pic ", m.k, " ", m.b.size()); sync(true)
+		"pic": print("BOT pic ", m.k, " ", m.b.size()); if not pics.has(m.k): pics.append(m.k)
 		"again": print("BOT again")
 var pics := []
-func sync(done: bool) -> void: l.say({"t": "sync", "id": going.id, "ready": true, "end": 0.0, "have": going.has("got"), "pics": ["none"], "done": done})
+func sync(done: bool) -> void: l.say({"t": "sync", "id": going.id, "ready": true, "end": 0.0, "have": going.has("got"), "pics": pics, "done": done})
 func hand() -> void:
 	if going.has("handed"): return
 	going["handed"] = true; await create_timer(4.0).timeout; var cats := []

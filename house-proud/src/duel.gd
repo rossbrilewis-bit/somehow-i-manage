@@ -97,6 +97,7 @@ func _hold(at_once: bool) -> void:
 	if link.rooms.has(cur.pal.id): cur.ip = link.rooms[cur.pal.id].ip; cur.port = link.rooms[cur.pal.id].port
 	if cur.ip and (at_once or not link.sock): link.join(cur.ip, int(cur.port))
 func _joined(who: Dictionary) -> void:
+	given.clear()
 	said = ""
 	if on(): cur.pal.name = who.name if who.id == cur.pal.id else cur.pal.name; sync()
 	elif link.hosting: link.say({"t": "table", "minutes": table.get("minutes", 15), "job": table.get("job", "")})
@@ -140,9 +141,13 @@ func _heard(m: Dictionary) -> void:
 			if again_me: rematch()
 			else: hud.toast("%s wants to play again" % friend()); page.changed()
 		"bye": page.gone()
+var given := {}
+func _once(what: String) -> bool: # big things are not sent again while they are still on their way, however often the other phone asks
+	var t := Time.get_ticks_msec(); if t - int(given.get(what, -99999)) < 15000: return false
+	given[what] = t; return true
 func _give(m: Dictionary) -> void: # what the other does not have yet
 	if not m.have: link.say({"t": "done", "id": cur.id, "res": cur.mine.res, "house": Store._read(path("mine.json"))})
-	for k in cur.mine.get("pics", []): if not m.pics.has(k): var b := FileAccess.get_file_as_bytes(path("mine_%s.jpg" % k)); if b.size(): link.say({"t": "pic", "id": cur.id, "k": k, "b": b})
+	for k in cur.mine.get("pics", []): if not m.pics.has(k) and _once(str(cur.id) + k): var b := FileAccess.get_file_as_bytes(path("mine_%s.jpg" % k)); if b.size(): link.say({"t": "pic", "id": cur.id, "k": k, "b": b})
 
 # ---- handing in
 func ask() -> void:

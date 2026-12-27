@@ -219,6 +219,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **A handshake must work whichever phone is first.** In House Proud's duel the clock started only if the guest's home opened after the host's. Work the answer out from what both have said, each time either says anything, and repeat it until it is settled (`_go` in `house-proud/src/duel.gd`). Two copies of the game on one computer find this (`test/duel.sh`); one of them is also stopped or closed in the middle.
 
+**Do not answer every request for something big.** In House Proud's duel each phone says which pictures it has, and the other sends the rest. A pretend player that said "none" after every picture got 312,414 of them in two minutes, and the game hung. The same thing is now sent once in 15 seconds at most (`_once` in `house-proud/src/duel.gd`). A very slow page in the emulator was the only sign, and more patience in the test hid it.
+
 **The WiFi code needs no Java in Godot.** `house-proud/src/link.gd` is the whole of it: finding, codes, rejoining. Closing a line right after the last word can throw that word away, so close it a few seconds later.
 
 **One brightness for a whole house makes rooms black.** House Proud set its brightness by the view, and the garage has 1/27 of the light of a sunny bedroom. So every dim room was black when you walked in, until the camera caught up. Now each room is given extra light before anything is drawn (`even` in `house-proud/src/stage.gd`), more in its dim corners than its bright ones, and `doorways` in `test/play.gd` walks through every door with the brightness frozen.
