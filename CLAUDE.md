@@ -262,6 +262,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Pictures taken by a script of your own can lie about brightness.** Save them the way the tests do (`Glow.grab` in House Proud), or the room looks far too dark. If the buttons are darker as well, it is the picture and not the room.
 
+**A new `ReflectionProbe` shows leftover memory until its picture is finished:** about 13 drawn pictures for each, one after the other. On the emulator House Proud's fridge had purple streaks for seconds. Keep its `intensity` at 0 until then (`polish` in `house-proud/src/shell.gd`). All 57 checks had passed; only looking at the picture showed it.
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.

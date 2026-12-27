@@ -140,6 +140,9 @@ func idle_part() -> void:
 		var d := Engine.get_frames_drawn() - a; say(d <= most, "%s: %d pictures drawn in 2.5 seconds, while the hand was looked at %d times" % [what, d, k])
 		if d > most: await blame()
 	await still.call("nobody touches it", 2)
+	var mir: Array = main.stage.shell.probes; for q in mir: q.blank = 1
+	main.stage.shell.fresh_mirrors(); say(mir.all(func(q): return q.at.intensity == 0.0 or not q.at.visible), "a mirror reflects nothing before its picture is finished"); var m0 := Engine.get_frames_drawn()
+	await until(func(): return mir.any(func(q): return q.at.visible and q.at.intensity == 1.0), "and then it does, without anybody touching the phone", 60); say(Engine.get_frames_drawn() - m0 >= 14, "after %d pictures" % (Engine.get_frames_drawn() - m0)); await rest(60); await still.call("with the mirrors finished", 2)
 	var d0 := Engine.get_frames_drawn(); var c := v.get_visible_rect().size * Vector2(0.5, 0.45); var yaw0: float = main.yaw; finger(c, true); await rest(1); slide(c, c + Vector2(60, 0)); await rest(3)
 	say(Engine.get_frames_drawn() - d0 >= 2 and absf(main.yaw - yaw0) > 0.001, "the first move of a finger is drawn at once (%d pictures in 4 looks)" % (Engine.get_frames_drawn() - d0)); finger(c + Vector2(60, 0), false); await rest(150)
 	var p: Piece = main.stage.pieces.values()[2]; main.choose(p); await rest(60); await still.call("a piece is chosen", 2); main.drop(); await rest(30)

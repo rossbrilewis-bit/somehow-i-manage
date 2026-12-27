@@ -903,6 +903,7 @@ func _process(dt: float) -> void:
 	held += minf(dt, 0.08) # how long the finger has been down; a stutter does not make a quick tap a long one
 	if mode == "walk" or mode == "photo" and back_mode == "walk": clock += minf(dt, 0.1); wake()
 	if mode in ["design", "photo", "walk"] and not busy:
+		if stage.shell.polish(cam): wake()
 		if hud.desk.step(dt): wake()
 		if dirty > 0: dirty -= dt; if dirty <= 0: save_now()
 		_camera(dt); _in_the_way(); _mark(); cool.step(dt); hud.tick(dt)

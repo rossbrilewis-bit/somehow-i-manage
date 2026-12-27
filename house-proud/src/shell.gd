@@ -220,15 +220,28 @@ func _mirrors(cur: String, see: Dictionary) -> void:
 		for p in probes: if p.room == s.id: one = p
 		if one.is_empty():
 			if probes.size() < MIRRORS:
-				var pr := ReflectionProbe.new(); pr.box_projection = true; pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.max_distance = 60000; pr.blend_distance = 0.0; pr.enable_shadows = true; pr.cull_mask = 0b10011; add_child(pr); one = {"at": pr, "room": "", "last": 0, "lens": 1.0, "old": true}; probes.append(one)
+				var pr := ReflectionProbe.new(); pr.box_projection = true; pr.interior = true; pr.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; pr.update_mode = ReflectionProbe.UPDATE_ONCE; pr.max_distance = 60000; pr.blend_distance = 0.0; pr.enable_shadows = true; pr.cull_mask = 0b10011; add_child(pr); one = {"at": pr, "room": "", "last": 0, "lens": 1.0, "old": true, "blank": 1}; probes.append(one)
 			else:
 				one = probes[0] # the one not looked at for longest
 				for p in probes: if p.last < one.last: one = p
-			one.room = s.id; one.last = turn_; one.old = true
+			one.room = s.id; one.last = turn_; one.old = true; one.blank = 1
 		if one.old: _snap(one, s)
 		if not one.at.visible: one.at.visible = true
 func _snap(p: Dictionary, s: Dictionary) -> void: # takes the picture again. The engine does so when the place changes, if only by a hair
-	var at: ReflectionProbe = p.at; var hair := 0.0001 if at.position.x <= s.mirror[0].x else -0.0001; p.old = false; p.lens = lens_now.call(); at.size = s.mirror[1]; at.origin_offset = s.mirror[2]; at.position = s.mirror[0] + Vector3(hair, 0, 0); at.intensity = 1.0; at.update_mode = ReflectionProbe.UPDATE_ALWAYS; at.update_mode = ReflectionProbe.UPDATE_ONCE
+	var at: ReflectionProbe = p.at; var hair := 0.0001 if at.position.x <= s.mirror[0].x else -0.0001; p.old = false; p.lens = lens_now.call(); at.size = s.mirror[1]; at.origin_offset = s.mirror[2]; at.position = s.mirror[0] + Vector3(hair, 0, 0); at.intensity = 0.0 if p.blank > 0 else 1.0; if p.blank > 0: p.blank = 16 * (probes.filter(func(q): return q.at.visible).size() + 1)
+	at.update_mode = ReflectionProbe.UPDATE_ALWAYS; at.update_mode = ReflectionProbe.UPDATE_ONCE
+## A new mirror shows whatever was left in the phone's memory, as coloured streaks, until its picture is finished: some 13 drawn pictures, one mirror after the other,
+## and only while its room is in view. So it reflects nothing until then. True: more pictures must be drawn.
+var drawn_ := 0
+func polish(cam: Camera3D) -> bool:
+	var n := Engine.get_frames_drawn(); var more := false; var step := n - drawn_; drawn_ = n
+	for p in probes:
+		if p.blank <= 0 or not p.at.visible: continue
+		var box := AABB(p.at.position - p.at.size * 0.5, p.at.size)
+		if cam.get_frustum().any(func(f): return f.distance_to(box.get_support(-f.normal)) > 0.0): continue
+		p.blank -= clampi(step, 0, 2); more = true
+		if p.blank <= 0: p.at.intensity = 1.0
+	return more
 func fresh_mirrors() -> void: # the light has changed: those in view now, the others when they come into view
 	for p in probes:
 		p.old = true

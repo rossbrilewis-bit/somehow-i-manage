@@ -4,7 +4,7 @@ Hyper-realistic home design game for Android, played in landscape. The owner's f
 
 ## Stages
 
-See `PLAN.md`: nine stages, each a real download. Stages 1, 2, 3, 6, 5, 9, 4 and 8 are out (0.1.30, 27 Dec 2026). After that come the owner's list of fixes, in one release. Stage 7 (My Neighbourhood) waits until the owner asks for it.
+See `PLAN.md`: nine stages, each a real download. Stages 1, 2, 3, 6, 5, 9, 4 and 8 are out (0.1.30, 27 Dec 2026), and the owner's list of fixes with them (0.1.33, same day; emulator 57 of 57). On the branch, not released: mirrors stay blank until their picture is finished (`Shell.polish`). Stage 7 (My Neighbourhood) waits until the owner asks for it.
 
 ## Key decisions
 
