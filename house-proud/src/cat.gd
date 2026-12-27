@@ -9,9 +9,9 @@ var _models := {}; var _mats := {}; var _surf := {}
 func _init() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/catalog.json"))
 	for i in d.items:
-		items[i.key] = i; order.append(i.key)
+		items[i.key] = i; order.append(i.key); i.price = Craft.fair(i.price)
 		if i.kind == "bed": i["opts"] = {"made": ["Bedding", {"full": "Duvet and throw", "duvet": "Duvet", "bare": "None"}]}
-	for f in d.finishes: finishes[f.key] = f
+	for f in d.finishes: finishes[f.key] = f; f.price = Craft.fair(f.price)
 	paint = d.paint; sets = d.sets
 
 ## Pictures travel as small WebP files. The first time one is needed the phone turns it into ASTC, which its graphics chip draws straight from,
@@ -102,8 +102,8 @@ func parts(it: Dictionary) -> Array:
 	if info.is_empty():
 		var s: Dictionary = Craft.INFO[it.key].set
 		if s.has("fin"): o.append(["fin", "Colour"])
-		if s.has("tint") or it.key == "books": o.append(["tint", "Cloth" if it.key in ["curtain", "sheer"] else "Books" if it.key == "books" else "Paper" if it.key == "b_paper" else "Towels" if Bath.INFO.has(it.key) else "Cushion"])
-		if it.key in ["curtain", "sheer"]: o.append(["rod", "Rail"])
+		if s.has("tint") or it.key == "books": o.append(["tint", "Cloth" if it.key in Blind.ALL else "Books" if it.key == "books" else "Paper" if it.key == "b_paper" else "Towels" if Bath.INFO.has(it.key) else "Cushion"])
+		if s.has("rod") or it.key in ["curtain", "sheer"]: o.append(["rod", "Rail"])
 		if s.has("metal"): o.append(["metal", "Fitting" if info.is_empty() and Craft.INFO[it.key].has("lum") else "Metal"])
 		return o
 	var t := tones(it.key); var all := [0, 0, 0]; var kind: String = info.kind; var soft: bool = t.whole[0] < 0.5

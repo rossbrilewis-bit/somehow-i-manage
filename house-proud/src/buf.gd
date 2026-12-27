@@ -71,3 +71,13 @@ func surf(c: Color, through := 0.0) -> Array:
 func mesh() -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = p; a[Mesh.ARRAY_NORMAL] = n; a[Mesh.ARRAY_TANGENT] = t; a[Mesh.ARRAY_TEX_UV] = uv; a[Mesh.ARRAY_INDEX] = Cat._flip(i); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); return m
 func empty() -> bool: return i.is_empty()
+
+## Corners at the same place that face the same way become one, so that light runs smoothly over a surface made of odd pieces
+func weld() -> void:
+	var seen := {}; var to := PackedInt32Array(); var P := PackedVector3Array(); var N := PackedVector3Array(); var T := PackedFloat32Array(); var U := PackedVector2Array()
+	for k in p.size():
+		var key := [Vector3i((p[k] * 1000.0).round()), Vector3i((n[k] * 50.0).round())]; var at: int = seen.get(key, -1)
+		if at < 0: at = P.size(); seen[key] = at; P.append(p[k]); N.append(n[k]); T.append_array(t.slice(k * 4, k * 4 + 4)); U.append(uv[k])
+		to.append(at)
+	var I := PackedInt32Array(); for k in range(0, i.size(), 3): var a := to[i[k]]; var b := to[i[k + 1]]; var c := to[i[k + 2]]; if a != b and b != c and a != c: I.append_array([a, b, c])
+	p = P; n = N; t = T; uv = U; i = I

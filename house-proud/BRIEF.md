@@ -154,3 +154,20 @@ APK AND GITHUB
 > Also I assume there's exterior landscaping design included also, like hedges, flowers/planting, decks, outdoor furniture, pools/hottubs etc
 
 (Stage 3. The owner was told that the first version has a ready-made garden and deck that cannot be changed yet.)
+
+## Added while stages 8, 4 and 7 were being built (the owner's words)
+
+> Ok progress 8,4,7 as discussed now. Fix the ceiling option and cupboard doors etc. Also can you make sure that doors can be recorded [closed] as well, found that some opened but not close again. Release once final app built
+
+> Next release, also allow wall removal in make your own home, so that you can create open feeling. Also part wall removal, and part walls can be replaced with various things like dividers etc, more aesthetic way to break up a room without a full wall.
+> Make automatic door open/close a setting, or do people prefer tap open and close
+
+> Also sky lights should be an option too. Blinds, types of curtains, drapes etc, sheer nets
+
+> (later) "Also objects should be added from catalogue by dragging and releasing into area wanted"
+
+> (later) "Also budget in career mode looks too high for single bedroom rooms etc, refine budgets in career mode based on client, and importantly size of scope"
+
+> (later) "Ok, prioritise the fixed I mentioned and do new releases after each stage. Do 4, 8 then 7"
+
+> (later) "You dont need to release current fixes include in stage 4 release"

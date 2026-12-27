@@ -59,7 +59,14 @@ func refit(id: String, d: Dictionary, fresh := false) -> bool:
 	var n: Dictionary = f[1].duplicate(true); n.merge(d, true)
 	if fresh: House.panes(n)
 	if not House.settle(f[0], n): hud.toast("There is no room for that on this wall"); return false
-	edit(func(): f[1].merge(n, true)); return true
+	var l := _blinds(f[1]); edit(func(): f[1].merge(n, true)); if l: _refit_blinds(l, id)
+	return true
+## Blinds go with their window
+func _blinds(o: Dictionary) -> Array:
+	return house.items.filter(func(i): return i.key in Blind.FITTED and Blind.near(stage.shell, Vector3(i.pos[0], i.pos[1] + float(i.h) * 0.5, i.pos[2]), "", 0.4).get("o", {}).get("id", "") == o.id)
+func _refit_blinds(l: Array, id: String) -> void:
+	for i in l: for w in stage.shell.walls.values(): for h in w.holes: if h.o.id == id and w.key.get_slice(":", 1) == i.room: Blind.fit(i, {"wall": w, "rect": h.rect})
+	stage.sync(house)
 ## Another kind of window or door in the same place
 func restyle(id: String, type: String, model := "") -> bool:
 	var f := House.opening(house, id)
@@ -85,9 +92,56 @@ func add_opening(type: String, model := "") -> void:
 	if not House.settle(st, n): hud.toast("There is no room for that on this wall. Tap another wall first."); return
 	if model == "gap" and House.outer(st, wl): hud.toast("An open doorway needs a room on the other side"); return
 	edit(func(): st.openings.append(n)); choose_opening(n.id)
+## Takes out the wall you look at, all of it or a part, and puts something lighter there if asked
+func open_wall(fill: String, whole: bool) -> void:
+	var o := cam.global_position; var d := -cam.global_basis.z; var w: Dictionary = stage.shell.walls.get(surface, {})
+	if w.is_empty() or w.outer:
+		for q in stage.shell.walls.values(): if not q.outer and q.key.get_slice(":", 1) == stage.room.id and q.n.dot(d) < -0.05 and (w.is_empty() or w.outer or q.n.dot(d) < w.n.dot(d)): w = q
+	if w.is_empty() or w.outer: hud.toast("That is an outside wall. Only a wall between two rooms can go."); return
+	var t: float = (w.a - o).dot(w.n) / minf(-0.05, d.dot(w.n)); var p: Vector3 = o + d * clampf(t, 0.0, 30.0); var st: Dictionary = House.floor_of(house, stage.room.id); var at := {}
+	for e in stage.room.edges: for x in e.walls: if x and x.id == w.wall: at = e
+	var by := House.part(st, at, clampf((p - w.a).dot(w.u), 0.05, w.len - 0.05)) if at else [House.wall(st, w.wall), 0.5]; open_part(st, by[0], by[1], fill, whole)
+func open_part(st: Dictionary, wl: Dictionary, at: float, fill := "", whole := true) -> bool:
+	if House.outer(st, wl): hud.toast("That is an outside wall. Only a wall between two rooms can go."); return false
+	var L := House.long(st, wl); if L < 0.7: hud.toast("That piece of wall is too short to open up."); return false
+	var n := {"id": "o%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "wall": wl.id, "type": "door", "model": "gap", "at": at, "w": L if whole else minf(L * 0.55, 3.2), "h": st.height if whole else minf(2.4, st.height - 0.2), "sill": 0.0, "swing": 1, "gx": 1, "gy": 1, "frame": "#f2f0ea", "fill": fill}
+	if whole: n.full = 1
+	var had: Array = st.openings.filter(func(q): return q.wall == wl.id); if not whole: had = had.filter(func(q): return absf(q.at - n.at) < (q.w + n.w) * 0.5 + 0.1)
+	var left: Array = st.openings.filter(func(q): return q not in had); if not House.settle({"openings": left, "walls": st.walls, "corners": st.corners, "height": st.height}, n): hud.toast("There is no room for that on this wall."); return false
+	var gone := House.on_wall(house, st, wl, n); edit(func():
+		for q in had: st.openings.erase(q)
+		st.openings.append(n); for i in gone: house.items.erase(i); i.erase("on"); house.storage.append(i))
+	surface = ""
+	if gone: hud.toast("%d %s hung or stood on that wall and went to storage." % [gone.size(), "piece" if gone.size() == 1 else "pieces"])
+	if mode == "design" and hud.which == "design": choose_opening(n.id)
+	return true
+
+# ---- ceilings and skylights
+func _floor_no() -> int: return house.storeys.find(House.floor_of(house, stage.room.id))
+func ceil_shape(on: bool) -> void:
+	var r := House.room(house, stage.room.id); var t := Vault.roof(house, _floor_no(), r)
+	if on and t.is_empty(): hud.toast("There is another floor above this room."); return
+	if on and t.flat: hud.toast("This house has a flat roof. Give it a sloping one first: Walls and floors, from outside, Roof."); return
+	edit(func(): r["slope"] = 1 if on else 0)
+func add_sky() -> void:
+	var r := House.room(house, stage.room.id); var n := _floor_no(); var st: Dictionary = house.storeys[n]; var o := cam.global_position; var d := -cam.global_basis.z; var m := Vector2(stage.room.lo + stage.room.hi) * 0.5
+	if d.y > 0.1: var t: float = (stage.room.y + stage.room.h - o.y) / d.y; m = Vector2(o.x + d.x * t, o.z + d.z * t).clamp(stage.room.lo, stage.room.hi)
+	var k := {"id": "s%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "room": r.id, "x": snappedf(m.x, 0.01), "z": snappedf(m.y, 0.01), "w": 0.9, "l": 1.4, "n": 1, "frame": "#1f1f1f"}
+	if Vault.roof(house, n, r).is_empty(): hud.toast("There is another floor above this room, so no light can come in from the roof."); return
+	for z in [[0.9, 1.4], [0.7, 1.0], [0.5, 0.6]]:
+		k.w = z[0]; k.l = z[1]
+		if Vault.settle(house, n, k): edit(func(): st.get_or_add("sky", []).append(k)); return
+	hud.toast("There is no room for a skylight in this ceiling.")
+func set_sky(id: String, d: Dictionary) -> void:
+	var n := _floor_no(); for k: Dictionary in house.storeys[n].get("sky", []): if k.id == id:
+		var m := k.duplicate(); m.merge(d, true)
+		if Vault.settle(house, n, m): edit(func(): k.merge(m, true))
+		else: hud.toast("It does not fit there. A skylight must stay clear of the walls and the ridge.")
+		return
+func drop_sky(id: String) -> void: var l: Array = house.storeys[_floor_no()].get("sky", []); edit(func(): for k in l.duplicate(): if k.id == id: l.erase(k))
 func remove_opening() -> void:
 	var f := House.opening(house, opening); if f.is_empty(): return
-	drop(); edit(func(): f[0].openings.erase(f[1])); hud.toast("Removed. Undo brings it back.")
+	var l := _blinds(f[1]); drop(); edit(func(): f[0].openings.erase(f[1]); for i in l: house.items.erase(i); house.storage.append(i)); hud.toast("Removed. Undo brings it back.")
 func undo() -> void: _swap(past, future)
 func redo() -> void: _swap(future, past)
 func _swap(a: Array[String], b: Array[String]) -> void:
@@ -161,10 +215,54 @@ func add(key: String) -> void:
 	var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "key": key, "room": "", "pos": [0, 0, 0], "rot": 0.0}
 	if Craft.INFO.has(key): it.merge(Craft.INFO[key].set.duplicate(true))
 	if Kitchen.is_run(key): Planner.dress(it, kitchen_look())
+	if key in Blind.FITTED:
+		var c := cam.global_position - cam.global_basis.z * 3.0; var n := Blind.near(stage.shell, c, stage.room.id)
+		if n.is_empty(): hud.toast("This room has no window for it. Blinds and shutters go in a window."); return
+		Blind.fit(it, n); air.play("place"); edit(func(): house.items.append(it)); choose(stage.pieces[it.id]); stage.relight(true, 0.05); return
 	air.play("place"); var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
 	if Kitchen.is_run(key) and key != "k_island" and wall_of(p): var r := hand.room_for(p, wall_of(p)); if Kitchen.total(it.units) > r[1] - r[0] + 0.004: units(p, it.units); past.pop_back()
+## A piece that comes out of the catalogue under a finger. It is in the room while it is carried, and in the history only once it is let go
+var carried: Piece; var carried_was := ""; var carried_g := {}
+func carry(key: String, at: Vector2) -> void:
+	if carried == null or not is_instance_valid(carried):
+		drop(); carried_was = JSON.stringify(house); var it := {"id": "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000], "key": key, "room": "", "pos": [0, -50, 0], "rot": 0.0}
+		if Craft.INFO.has(key): it.merge(Craft.INFO[key].set.duplicate(true))
+		if Kitchen.is_run(key): Planner.dress(it, kitchen_look())
+		if key in Blind.FITTED:
+			var n := _window_at(at)
+			if n.is_empty(): return
+			Blind.fit(it, n)
+		house.items.append(it); stage.sync(house); carried = stage.pieces[it.id]; carried_g = {}
+		if hand.place_of(carried) in ["floor", "rug", "top"]: carried.it.rot = snappedf(want[1], PI / 4)
+	var p := carried; wake()
+	if key in Blind.FITTED:
+		var n := _window_at(at); if n.is_empty() or absf(float(p.it.w) - n.rect.size.x) < 0.01 and absf(p.position.x - (n.wall.a + n.wall.u * n.rect.get_center().x).x) + absf(p.position.z - (n.wall.a + n.wall.u * n.rect.get_center().x).z) < 0.01: return
+		var id: String = p.it.id; Blind.fit(p.it, n); stage.sync(house); carried = stage.pieces[id]; carried_g = {"pos": carried.position, "rot": carried.it.rot}; return
+	p.visible = true; var g := put(p, at, {"turn": true}); p.resize(float(g.get("s", p.it.get("s", 1.0)))); p.transform = p.frame(g.rot, g.pos); p.it.rot = g.rot; carried_g = g
+func _window_at(at: Vector2) -> Dictionary:
+	var o := cam.project_ray_origin(at); var d := cam.project_ray_normal(at); var best := {}; var bd := 1e9
+	for w in stage.shell.walls.values():
+		if w.n.dot(d) > -0.05: continue
+		var t: float = (w.a - o).dot(w.n) / d.dot(w.n); if t < 0.0: continue
+		var n := Blind.near(stage.shell, o + d * t, w.key.get_slice(":", 1), 1.2); if n and n.wall.key == w.key and t < bd: bd = t; best = n
+	return best
+func carry_hide() -> void: if carried and is_instance_valid(carried): carried.visible = false; wake()
+func carry_end(out: bool, _at: Vector2) -> void:
+	if carried == null or not is_instance_valid(carried): carried = null; if out: hud.toast("Let go over a window: blinds and shutters sit in one.")
+	if carried == null: return
+	var it := carried.it; var g := carried_g; carried = null
+	if not out or g.is_empty(): house.items.erase(it); stage.sync(house); stage.relight(true, 0.05); return
+	it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); if g.has("room"): it.room = g.room
+	if g.has("s"): it["s"] = floorf(float(g.s) * 100) / 100
+	past.append(carried_was); future.clear(); if past.size() > 80: past.pop_front()
+	stage.sync(house); dirty = 0.8; hud.refresh(); air.play("place"); var p: Piece = stage.pieces[it.id]; choose(p); stage.relight(true, 0.05)
+	if Kitchen.is_run(it.key) and it.key != "k_island" and wall_of(p): var r := hand.room_for(p, wall_of(p)); if Kitchen.total(it.units) > r[1] - r[0] + 0.004: units(p, it.units); past.pop_back()
+	if not g.has("bay") or not stage.pieces.has(it.id): return
+	if it.key in ["books", "books_set"]: _shelved(stage.pieces[it.id], g)
+	elif stage.pieces.has(g.on): _make_way(stage.pieces[it.id], stage.pieces[g.on])
 func patch(p: Piece, d: Dictionary) -> void:
-	var it := p.it; edit(func(): it.merge(d, true)); if stage.pieces.has(it.id) and (not is_instance_valid(p) or chosen != stage.pieces[it.id]): choose(stage.pieces[it.id])
+	var it := p.it; if d.get("hem", "") == "sill": var n := Blind.near(stage.shell, p.position + Vector3.UP * 1.2, "", 1.2); d["up"] = snappedf(clampf(n.rect.position.y - 0.1, 0.0, 1.6), 0.01) if n else 0.85
+	edit(func(): it.merge(d, true)); if stage.pieces.has(it.id) and (not is_instance_valid(p) or chosen != stage.pieces[it.id]): choose(stage.pieces[it.id])
 	if Craft.INFO.has(it.key) and stage.pieces.has(it.id): _tidy(stage.pieces[it.id])
 	if it.has("fill") and it.fill is Dictionary and ["w", "h", "d", "lay", "s"].any(func(k): return d.has(k)): _refill(it.id)
 func turn(by: float) -> void:
@@ -178,6 +276,7 @@ func _set_place(p: Piece, g: Dictionary, old: Transform3D, grown := 1.0) -> void
 	p.it.erase("fill") if p.it.get("fill") is bool else null
 	if g.has("s") and absf(float(g.s) - float(p.it.get("s", 1.0))) > 0.001: p.it["s"] = floorf(float(g.s) * 100) / 100
 	var new := Transform3D(Basis(Vector3.UP, g.rot).scaled_local(Vector3.ONE * grown), g.pos); p.it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.it.rot = g.rot
+	if p.it.key in Blind.FITTED: var n := Blind.near(stage.shell, g.pos + Vector3.UP * float(p.it.h) * 0.5); if n: Blind.fit(p.it, n)
 	if g.has("on"): p.it["on"] = g.on
 	if g.has("room"): p.it.room = g.room
 	for i in house.items: if i.get("on", "") == p.it.id and i.id != p.it.id: var t := new * old.affine_inverse() * Transform3D(Basis(Vector3.UP, i.rot), Vector3(i.pos[0], i.pos[1], i.pos[2])); i.pos = [t.origin.x, t.origin.y, t.origin.z]; i.rot = t.basis.orthonormalized().get_euler().y
@@ -198,17 +297,19 @@ func swap(key: String) -> void:
 func _tidy(p: Piece) -> void:
 	var g := {}; var pl := hand.place_of(p)
 	if pl in ["wall", "drop"]:
-		for w in stage.shell.walls.values(): if w.n.dot(p.transform.basis.z) > 0.9 and absf((p.position - w.a).dot(w.n)) < 0.25: g = hand.hang(p, w, p.position, pl == "drop")
+		for w in stage.shell.walls.values(): if w.n.dot(p.transform.basis.z) > 0.9 and absf((p.position - w.a).dot(w.n)) < 0.25 and _along(w, p.position): g = hand.hang(p, w, p.position, pl == "drop")
 	elif pl == "floor": g = hand.stand(p, Vector2(p.position.x, p.position.z), p.it.rot, false)
 	elif pl == "ceil": var s := hand.room_at(Vector2(p.position.x, p.position.z)); g = {"pos": _under(p, s, p.position, p.it.rot), "rot": p.it.rot}
 	if g and g.pos.distance_to(p.position) > 0.001: p.it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.place(); p.was = p.it.duplicate(true); stage.relight(true, 0.05)
-func _under(p: Piece, s: Dictionary, q: Vector3, rot: float) -> Vector3: return Vector3(_within(q.x, s.lo.x + Hand.half(p.box, rot, Vector2(1, 0)), s.hi.x - Hand.half(p.box, rot, Vector2(-1, 0))), s.y + s.h, _within(q.z, s.lo.y + Hand.half(p.box, rot, Vector2(0, 1)), s.hi.y - Hand.half(p.box, rot, Vector2(0, -1))))
+## Is a place in front of this wall, and not of the next one in line with it or of the one upstairs?
+func _along(w: Dictionary, q: Vector3) -> bool: var x: float = (q - w.a).dot(w.u); return x > -0.02 and x < w.len + 0.02 and q.y > w.a.y - 0.1 and q.y < w.a.y + w.h + 0.1
+func _under(p: Piece, s: Dictionary, q: Vector3, rot: float) -> Vector3: var o := Vector3(_within(q.x, s.lo.x + Hand.half(p.box, rot, Vector2(1, 0)), s.hi.x - Hand.half(p.box, rot, Vector2(-1, 0))), 0.0, _within(q.z, s.lo.y + Hand.half(p.box, rot, Vector2(0, 1)), s.hi.y - Hand.half(p.box, rot, Vector2(0, -1)))); o.y = stage.shell.over(s, Vector2(o.x, o.z)); return o
 func copy() -> void:
 	if not chosen: return
 	var it := chosen.it.duplicate(true); it.id = "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000]; var side := chosen.transform.basis.x * (chosen.box.size.x + 0.08); var pl := hand.place_of(chosen); var q := chosen.position + side; edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; var g := {"pos": q, "rot": it.rot}
 	if pl in ["floor", "rug"]: g = hand.stand(p, Vector2(q.x, q.z), it.rot, false)
 	elif pl in ["wall", "drop"]:
-		for w in stage.shell.walls.values(): if w.n.dot(chosen.transform.basis.z) > 0.9 and absf((q - w.a).dot(w.n)) < 0.2: g = hand.hang(p, w, q, pl == "drop")
+		for w in stage.shell.walls.values(): if w.n.dot(chosen.transform.basis.z) > 0.9 and absf((q - w.a).dot(w.n)) < 0.2 and _along(w, chosen.position): g = hand.hang(p, w, q, pl == "drop")
 	it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
 func remove(keep: bool) -> void:
 	if not chosen: return
@@ -591,24 +692,53 @@ func _free_spot() -> void: # not inside a sofa
 		if not body.test_move(body.transform.translated(Vector3.UP * 0.05), Vector3(0.001, 0, 0)): return
 		var a := r * 2.4; var q := Vector2(start.x, start.z) + Vector2(cos(a), sin(a)) * 0.12 * r; q = q.clamp(s.lo + Vector2(0.4, 0.4), s.hi - Vector2(0.4, 0.4)); body.position = Vector3(q.x, start.y, q.y)
 ## Doors open as you come to them and close behind you
+## Doors open for whoever comes near and shut behind them. One that was tapped stays as it is until you have walked away from it, whichever way you go.
 func _doors(dt: float) -> void:
+	var tap: bool = Store.prefs.get("doors", "auto") == "tap" # they stay as they were left
+	var me_at := seat.position if seat and is_instance_valid(seat) else body.position
 	for d in stage.shell.doors.values():
-		if mode == "design": d.want = 0.0
+		if mode == "design": d.want = 0.0; d.erase("held")
 		else:
-			var q: Vector3 = body.position - d.at; q.y = 0; var side: float = absf(q.dot(d.n)); var along: float = absf(q.dot((d.fr as Transform3D).basis.x))
-			if d.has("held") and side > 2.4: d.erase("held")
-			if not d.has("held"): d.want = 1.0 if side < (1.35 if d.want < 0.5 else 2.0) and along < d.w * 0.5 + (0.1 if d.want < 0.5 else 0.9) else 0.0
+			var q: Vector3 = me_at - d.at; var up := absf(q.y) > 1.6; q.y = 0; var side: float = absf(q.dot(d.n)); var along: float = maxf(0.0, absf(q.dot((d.fr as Transform3D).basis.x)) - d.w * 0.5); var away := 99.0 if up else Vector2(side, along).length()
+			if tap: d.held = true
+			elif d.has("held") and (away > 2.4 or d.want < 0.5 and away < 0.7 and stick_v.length() > 0.4 and body.velocity.dot(-q) > 0.0): d.erase("held") # walked off, or walked into one that was shut by hand
+			if not d.has("held"): d.want = 1.0 if away < (1.35 if d.want < 0.5 else 1.7) and along < (0.1 if d.want < 0.5 else 0.9) else 0.0
+			if d.want < d.k and side < 0.45 and along < 0.25 and not up: continue # somebody stands in the doorway
 		if d.k != d.want: stage.shell.ajar(d, move_toward(d.k, d.want, dt * 1.7) if dt < 1.0 else d.want)
-func _tap_walk(at: Vector2) -> void:
-	var h := hand.pick(cam.project_ray_origin(at), cam.project_ray_normal(at)); var p: Piece = h.get("piece")
-	if p and (p.info.get("kind", "") in ["lamp", "light"] or p.it.key == "k_wall"): var l: Dictionary = p.it.get("lamp", {}).duplicate(); l["on"] = not l.get("on", true); var it := p.it; edit(func(): it["lamp"] = l)
-	elif p and can_sit(p): sit(p)
-	else: _knock(cam.project_ray_origin(at), cam.project_ray_normal(at), float(h.get("t", 99.0)))
-## A tap on a door opens or shuts it, and it stays so until you have walked away
-func _knock(o: Vector3, d: Vector3, far: float) -> void:
+	if mode == "design": return
+	look_t -= dt
+	if look_t > 0.0: return
+	look_t = 0.2; var c := get_viewport().get_visible_rect().size * 0.5; reach = {} if seat or mode != "walk" else _reach(cam.project_ray_origin(c), cam.project_ray_normal(c), 2.6); hud.door_button(reach)
+	for p: Piece in stage.pieces.values(): if p.fronts and p.fronts.is_open() and p.position.distance_to(me_at) > 4.5: p.fronts.shut()
+var look_t := 0.0; var reach := {}
+## The door or cupboard a ray meets first, where it stands now: open ones too. {door} or {piece, i}, with t and open
+func _reach(o: Vector3, d: Vector3, most: float) -> Dictionary:
+	var h := hand.pick(o, d); var far := float(h.get("t", 99.0)); var best := {"t": most}
 	for x in stage.shell.doors.values():
-		var t: float = (x.at - o).dot(x.n) / d.dot(x.n) if absf(d.dot(x.n)) > 0.01 else -1.0; var at := o + d * t; var fr: Transform3D = x.fr; var q := fr.affine_inverse() * at
-		if t > 0.0 and t < minf(far + 0.3, 6.0) and absf((at - x.at).dot(fr.basis.x)) < x.w * 0.5 + 0.1 and q.y > -0.05 and q.y < 2.5: x.held = true; x.want = 0.0 if x.want > 0.5 else 1.0; return
+		if (x.at as Vector3).distance_to(o) > most + 3.0: continue
+		var fr: Transform3D = x.fr; var inv := fr.affine_inverse(); var hit := inv * (o + d * far); var own: bool = absf(hit.z) < 0.25 and (x.R as Rect2).grow(0.1).has_point(Vector2(hit.x, hit.y)) # the light still sees every door shut: that must not hide the open leaf behind it
+		var t := 99.0
+		for i in x.leaves.size(): var l: Dictionary = x.leaves[i]; var m := (fr * Joinery.moved(x.o, x.leaves.size(), i, l.x0, l.x1, l.z, smoothstep(0.0, 1.0, x.k), x.R)).affine_inverse(); t = minf(t, _meets(m * o, m.basis * d, l.z, Rect2(l.x0, x.R.position.y, l.x1 - l.x0, x.R.size.y)))
+		if t > 90.0 and x.k > 0.5: t = _meets(inv * o, inv.basis * d, 0.0, x.R) # the open doorway itself
+		if t < best.t and (own or t < far + 0.3): best = {"t": t, "door": x, "open": x.want > 0.5}
+	for p: Piece in stage.pieces.values():
+		if not p.fronts or p.position.distance_to(o) > most + 4.0: continue
+		var f := p.fronts.meets(o, d)
+		if f and f[0] < best.t and f[0] < far + 0.12: best = {"t": f[0], "piece": p, "i": f[1], "open": p.fronts.wanted(f[1])}
+	return best if best.size() > 1 else {}
+func _meets(o: Vector3, d: Vector3, z: float, r: Rect2) -> float:
+	if absf(d.z) < 1e-4: return 99.0
+	var t := (z - o.z) / d.z; return t if t > 0.0 and r.grow(0.03).has_point(Vector2(o.x + d.x * t, o.y + d.y * t)) else 99.0
+func swing(r: Dictionary) -> void: # opens or shuts what _reach found
+	if r.has("door"): r.door.held = true; r.door.want = 0.0 if r.door.want > 0.5 else 1.0
+	elif r.has("piece") and is_instance_valid(r.piece): (r.piece as Piece).fronts.toggle(r.i)
+	look_t = 0.0; wake()
+func _tap_walk(at: Vector2) -> void:
+	var o := cam.project_ray_origin(at); var d := cam.project_ray_normal(at); var r := _reach(o, d, 6.0); var h := hand.pick(o, d); var p: Piece = h.get("piece")
+	if r.has("piece") or r.has("door") and (not p or r.t < float(h.get("t", 99.0)) - 0.05): swing(r)
+	elif p and (p.info.get("kind", "") in ["lamp", "light"] or p.it.key == "k_wall"): var l: Dictionary = p.it.get("lamp", {}).duplicate(); l["on"] = not l.get("on", true); var it := p.it; edit(func(): it["lamp"] = l)
+	elif p and can_sit(p): sit(p)
+	elif r: swing(r)
 func can_sit(p: Piece) -> bool: return SEAT.has(p.info.get("kind", "")) and not p.it.key.begins_with("dine")
 func sit(p: Piece) -> void: seat = p; head = Vector2(p.rotation.y + PI, -0.05); hud.walk()
 func stand_up() -> void:
@@ -618,6 +748,7 @@ func design() -> void:
 	if mode == "walk" or mode == "photo" and back_mode == "walk": view = "free"; want = [cam.position - cam.global_basis.z * 2.0, head.x, clampf(head.y, -0.6, 0.2), 2.0]; target = want[0]; yaw = want[1]; pitch = want[2]; dist = 2.0
 	body.position.y = -50; seat = null; mode = "design"
 	if me: me.visible = false; me.shade.visible = false
+	for p: Piece in stage.pieces.values(): if p.fronts and p.fronts.live: p.fronts.shut(true)
 	_doors(1.0); stick = -1; look_id = -1; mode = "design"; back_mode = "design"; hand.on = -1.0; hud.desk.leave()
 	if house.has("visit"): hud.duel.out()
 	else: hud.design()
@@ -696,11 +827,11 @@ func _mark() -> void:
 	var now := [chosen.get_instance_id() if chosen != null and is_instance_valid(chosen) else 0, chosen.transform if chosen != null and is_instance_valid(chosen) else Transform3D(), chosen.box if chosen != null and is_instance_valid(chosen) else AABB(), mode, opening, drag, str(grab) if drag else "", hud.pop_kind, hud.unit, past.size(), future.size()]
 	if now == marked: return
 	marked = now
-	var on := chosen != null and is_instance_valid(chosen) and mode == "design"; ring.visible = on
+	var on := chosen != null and is_instance_valid(chosen) and mode == "design"; ring.visible = on; ring.material_override.set_shader_parameter("wash", 0.10)
 	if opening and mode == "design":
 		var f := House.opening(house, opening); if f.is_empty(): return
 		for w in stage.shell.walls.values(): for h in w.holes: if h.o.id == opening:
-			var r: Rect2 = h.rect; var g := Vector2(grab.x, grab.y) if drag == "opening" and grab.has("from") else Vector2.ZERO; var z := Vector2(r.size.x + 0.16, r.size.y + 0.16); ring.visible = true; (ring.mesh as PlaneMesh).size = z; ring.material_override.set_shader_parameter("size", z); var m := r.get_center() + g; ring.global_transform = Transform3D(Basis(w.u, Vector3.UP, w.n), w.a + w.u * m.x + Vector3.UP * m.y + w.n * 0.03) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO)
+			var r: Rect2 = h.rect; var g := Vector2(grab.x, grab.y) if drag == "opening" and grab.has("from") else Vector2.ZERO; var z := Vector2(r.size.x + 0.16, r.size.y + 0.16); ring.visible = true; ring.material_override.set_shader_parameter("wash", 0.02 if h.o.get("model", "") == "gap" else 0.10); (ring.mesh as PlaneMesh).size = z; ring.material_override.set_shader_parameter("size", z); var m := r.get_center() + g; ring.global_transform = Transform3D(Basis(w.u, Vector3.UP, w.n), w.a + w.u * m.x + Vector3.UP * m.y + w.n * 0.03) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO)
 		return
 	if not on: return
 	var b := chosen.box; var pl := hand.place_of(chosen); var flat := pl in ["wall", "drop"]; var m := 0.14 if not flat else 0.10; var s := Vector2(b.size.x + m, (b.size.y if flat else b.size.z) + m); var c := b.get_center()
@@ -716,7 +847,7 @@ func _camera(dt: float) -> void:
 	hand.outdoors = view == "out" and mode == "design"; stage.walking = mode == "walk" or mode == "photo" and back_mode == "walk"
 	if mode == "walk" or mode == "photo" and back_mode == "walk":
 		var e: Vector3
-		if seat and is_instance_valid(seat): e = seat.transform * Vector3(0, 0, 0.05); e.y = seat.position.y + SEAT[seat.info.kind]
+		if seat and is_instance_valid(seat): e = seat.transform * Vector3(0, 0, 0.05); e.y = seat.position.y + SEAT[seat.info.kind]; _doors(dt)
 		else:
 			var v := Basis(Vector3.UP, head.x) * Vector3(stick_v.x, 0, stick_v.y) * (1.5 if third else 1.9); body.velocity = body.velocity.lerp(v, 1.0 - exp(-dt * 9.0)); body.velocity.y = 0; body.move_and_slide(); var fy := stage.floor_at(Vector2(body.position.x, body.position.z), body.position.y); hand.on = maxf(0.0, _storey(body.position.y)); body.position.y = lerpf(body.position.y, fy + 0.02, 1.0 - exp(-dt * 12.0)); e = body.position + Vector3.UP * 1.62; _doors(dt); var here := _room_of(body.position + Vector3.UP); if here and here != stage.room.id: stage.enter(here); house["at"] = here
 		if me: e = _follow(dt, e)
@@ -741,7 +872,7 @@ func _storey(y: float) -> float: # the floor this height belongs to
 	for s in stage.shell.shape: if s.y < y + 0.9 and s.y > b: b = s.y
 	return b
 func _room_of(p: Vector3) -> String:
-	for s in stage.shell.shape: if p.y > s.y - 0.05 and p.y < s.y + s.h + (0.27 if stage.shell.steps else -0.03) and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), s.poly): return s.id
+	for s in stage.shell.shape: if p.y > s.y - 0.05 and p.y < s.top + (0.27 if stage.shell.steps else -0.03) and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), s.poly): return s.id
 	return ""
 ## Sharpness follows what the phone can do: down soon when it struggles, up again when it has had room to spare for a while.
 func _pace(dt: float) -> void:

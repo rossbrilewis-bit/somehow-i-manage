@@ -132,7 +132,7 @@ static func _way(st: Dictionary, id: String, w: Dictionary) -> Vector2: # the di
 		for i in r.loop.size():
 			var p: String = r.loop[i]; var q: String = r.loop[(i + 1) % r.loop.size()]; if p == w.a and q == w.b or p == w.b and q == w.a: return (House.corner(st, q) - House.corner(st, p)).normalized()
 	return Vector2.ZERO
-static func _flat(i: Dictionary) -> bool: return Score.info(i).get("place", "") in ["rug", "wall", "ceil", "top"] or i.key in ["curtain", "sheer", "panel", "arch", "b_mat", "b_paper", "b_rail"]
+static func _flat(i: Dictionary) -> bool: return Score.info(i).get("place", "") in ["rug", "wall", "ceil", "top"] or (i.key in Blind.ALL or i.key in ["panel", "arch", "b_mat", "b_paper", "b_rail"])
 ## Lays storey n anew. into: rooms that became part of another one. Returns how many pieces went to storage and how many windows and doors were lost.
 static func apply(h: Dictionary, n: int, l: Array, into := {}) -> Dictionary:
 	var st: Dictionary = h.storeys[n]; var old := rooms(st); var y := 0.0; for i in n: y += float(h.storeys[i].height) + House.SLAB
@@ -160,9 +160,10 @@ static func apply(h: Dictionary, n: int, l: Array, into := {}) -> Dictionary:
 			var p := Geometry2D.get_closest_point_to_segment(c, House.corner(new, q.a), House.corner(new, q.b)); var d := p.distance_to(c) + (3.0 if House.long(new, q) < float(o.w) + 0.3 else 0.0); if d < bd: bd = d; best = q; put = p
 		if best.is_empty(): gone += 1; continue
 		var x: Dictionary = o.duplicate(true); x.wall = best.id; x.at = put.distance_to(House.corner(new, best.a)); if (House.corner(new, best.b) - House.corner(new, best.a)).dot(House.corner(st, w.b) - House.corner(st, w.a)) < 0 and x.has("swing"): x.swing = -int(x.swing)
-		if not House.settle(new, x) or x.w < float(o.w) * 0.6: gone += 1; continue
+		if not House.settle(new, x) or x.w < float(o.w) * 0.6 and not x.get("full", 0): gone += 1; continue
 		new.openings.append(x); hung.append([c, float(o.w), _place(new, x) - c])
-	h.storeys[n] = new; var spot := {}; var move := {}
+	h.storeys[n] = new; new["sky"] = []; for k in st.get("sky", []): var c_: Dictionary = k.duplicate(true); c_.room = into.get(k.room, k.room); if Vault.settle(h, n, c_): new.sky.append(c_)
+	var spot := {}; var move := {}
 	for i in h.items.duplicate():
 		if absf(House.level(h, i) - y) > 0.1: continue
 		var q := Vector2(i.pos[0], i.pos[2]); var home := ""; for r in old: if r.id == i.get("room", ""): home = r.id
@@ -175,8 +176,8 @@ static func apply(h: Dictionary, n: int, l: Array, into := {}) -> Dictionary:
 		if i.key == "downlight" and changed: spot[home] = i; h.items.erase(i); continue
 		if not changed: continue
 		var by := Vector2.ZERO; var pair := _pair(a.poly, b.poly); var sill := false
-		if i.key in ["curtain", "sheer"]: for w in hung: if (w[0] as Vector2).distance_to(q) < w[1] * 0.5 + 0.75: by = w[2]; sill = true; break
-		if not sill and pair: by = _shift(pair, q, Auto.foot(i) if not _flat(i) or i.key in ["curtain", "sheer"] else Rect2(q, Vector2.ZERO))
+		if i.key in Blind.ALL: for w in hung: if (w[0] as Vector2).distance_to(q) < w[1] * 0.5 + 0.75: by = w[2]; sill = true; break
+		if not sill and pair: by = _shift(pair, q, Auto.foot(i) if not _flat(i) or i.key in Blind.ALL else Rect2(q, Vector2.ZERO))
 		move[i.id] = by; i.room = home
 		if not pair: for r in l: if Geometry2D.is_point_in_polygon(q, r.poly): i.room = r.id
 	for i in h.items: # what stands on something goes where that goes
@@ -200,9 +201,9 @@ static func apply(h: Dictionary, n: int, l: Array, into := {}) -> Dictionary:
 				else: kept.append(s)
 	var last := -1; while last != away.size(): last = away.size(); var ids := away.map(func(i): return i.id); for i in h.items: if i.get("on", "") in ids and i not in away: away.append(i)
 	for i in away:
-		h.items.erase(i); if i.key in ["curtain", "sheer", "downlight"]: continue
+		h.items.erase(i); if (i.key in Blind.ALL or i.key in ["downlight"]): continue
 		i.erase("on"); h.storage.append(i)
-	return {"away": away.filter(func(i): return i.key not in ["curtain", "sheer", "downlight"]).size(), "gone": gone}
+	return {"away": away.filter(func(i): return (i.key not in Blind.ALL and i.key not in ["downlight"])).size(), "gone": gone}
 static func _name(h: Dictionary, i: Dictionary, n: int) -> void: # spots names lamps by counting; a house that has lost pieces may have that name already
 	var k := n; while h.items.any(func(q): return q != i and q.id == "i%d" % k) or h.items.any(func(q): return not is_same(q, i) and q.id == "i%d" % k): k += 1
 	i.id = "i%d" % k

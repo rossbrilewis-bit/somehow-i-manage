@@ -29,7 +29,7 @@ static func _see_to(h: Dictionary, w: Array, job: Dictionary) -> void:
 		"big": for r in rooms: for e in House.outline(House.floor_of(h, r), House.room(h, r)).edges: for q in e.holes: if q.o.type == "slider": q.o.w = minf(e.len - 0.6, q.o.w + 1.4); q.o.h = minf(House.floor_of(h, r).height - 0.1, 2.6)
 static func _add(h: Dictionary, room: String, k: String, job: Dictionary) -> bool:
 	var a := Auto.new(h, room, job.style, job.lux, 5); var k0 := k.get_slice("*", 0)
-	for i in Score.inside(h, room): if House.over(h, i) < 0.3 and Score.info(i).get("place", "") not in ["rug", "wall"] and i.key not in ["curtain", "b_mat"]: a.taken.append(Auto.foot(i))
+	for i in Score.inside(h, room): if House.over(h, i) < 0.3 and Score.info(i).get("place", "") not in ["rug", "wall"] and i.key not in Blind.ALL and i.key != "b_mat": a.taken.append(Auto.foot(i))
 	if Craft.INFO.has(k0) and Craft.INFO[k0].set.has("w"):
 		var s: Dictionary = Craft.INFO[k0].set
 		if k0.begins_with("k_"): return _unit(h, a, k0, job)
@@ -78,7 +78,7 @@ static func _unit(h: Dictionary, a: Auto, k: String, job: Dictionary) -> bool:
 ## Takes out what the client did not ask for, the biggest first
 static func _make_room(h: Dictionary, room: String, w: Array, job: Dictionary) -> void:
 	var need := []; for q in job.needs: if q[0] in ["have", "faces"] and q[2] is Array: need += q[2]
-	var kind: String = House.room(h, room).kind; var must: Array = Score.ROOMS.get(kind, []); var l := Score.inside(h, room).filter(func(i): return not i.get("keep", false) and House.over(h, i) < 0.3 and Score.info(i).get("place", "") not in ["rug", "wall"] and i.key not in ["curtain", "b_mat"])
+	var kind: String = House.room(h, room).kind; var must: Array = Score.ROOMS.get(kind, []); var l := Score.inside(h, room).filter(func(i): return not i.get("keep", false) and House.over(h, i) < 0.3 and Score.info(i).get("place", "") not in ["rug", "wall"] and i.key not in Blind.ALL and i.key != "b_mat")
 	l = l.filter(func(i): return Score.counts(i, need) == 0.0 and must.all(func(m): return Score.counts(i, m[1]) == 0.0 or Score.many(h, room, m[1]) - Score.counts(i, m[1]) >= m[2] - 0.01))
 	if "bunk" in w[2] if w[2] is Array else false: var b := Score.inside(h, room).filter(func(i): return Score.info(i).get("kind", "") == "bed" and i.key != "bunk"); if b: l = b
 	if l.is_empty(): l = Score.inside(h, room).filter(func(i): return not i.get("keep", false) and Score.info(i).get("kind", "") in ["armchair", "dresser", "plant", "lamp", "ottoman", "side table"] and House.over(h, i) < 0.3 and Score.counts(i, w[2] if w[2] is Array else []) == 0.0)
@@ -88,6 +88,6 @@ static func _make_room(h: Dictionary, room: String, w: Array, job: Dictionary) -
 	for i in h.items.duplicate(): if f.has_point(Vector2(i.pos[0], i.pos[2])) and House.over(h, i) > 0.3 and House.over(h, i) < 1.2 and not i.get("keep", false): h.items.erase(i)
 static func _face(h: Dictionary, rooms: Array, w: Array, job: Dictionary) -> void:
 	for r in rooms:
-		var a := Auto.new(h, r, job.style, job.lux, 5); for i in Score.inside(h, r): if House.over(h, i) < 0.3 and Score.info(i).get("place", "") not in ["rug", "wall"] and i.key != "curtain": a.taken.append(Auto.foot(i))
+		var a := Auto.new(h, r, job.style, job.lux, 5); for i in Score.inside(h, r): if House.over(h, i) < 0.3 and Score.info(i).get("place", "") not in ["rug", "wall"] and i.key not in Blind.ALL: a.taken.append(Auto.foot(i))
 		var i := a.pick("armchair"); var z := Auto.size(i); var c := _middle(a, Vector2(z.x + 0.1, z.z + 0.1)); if c != Vector2.INF: a.put(i.key, c, 0.0, PI); return
 		_make_room(h, r, w, job); a = Auto.new(h, r, job.style, job.lux, 5); c = _middle(a, Vector2(z.x + 0.1, z.z + 0.1)); if c != Vector2.INF: a.put(i.key, c, 0.0, PI); return

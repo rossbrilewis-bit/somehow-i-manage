@@ -114,7 +114,8 @@ func show() -> void:
 		"room":
 			b.add_child(UI.pill("Name", rename)); b.add_child(UI.pill("Split", split)); b.add_child(UI.pill("Join", func(): ask_ = "" if ask_ == "join" else "join"; show(), ask_ == "join")); b.add_child(UI.pill("Swap", func(): ask_ = "" if ask_ == "swap" else "swap"; show(), ask_ == "swap")); b.add_child(UI.pill("Remove", remove)); b.add_child(UI.pill("Look inside", look, false, "", 46))
 		"wall":
-			b.add_child(UI.pill("Whole wall", func(): just = false; show(), not just)); b.add_child(UI.pill("Just this part", func(): just = true; show(), just)); b.add_child(UI.pill("Add door", func(): hole("door"))); if outside(): b.add_child(UI.pill("Add window", func(): hole("window"))); b.add_child(UI.pill("Add room", grow))
+			b.add_child(UI.pill("Whole wall", func(): just = false; show(), not just)); b.add_child(UI.pill("Just this part", func(): just = true; show(), just)); b.add_child(UI.pill("Add door", func(): hole("door"))); if not outside(): b.add_child(UI.pill("Take out wall", func(): out(true))); b.add_child(UI.pill("Take out part", func(): out(false)))
+			if outside(): b.add_child(UI.pill("Add window", func(): hole("window"))); b.add_child(UI.pill("Add room", grow))
 		"opening": b.add_child(UI.pill("Remove", unhole))
 		"stairs":
 			b.add_child(UI.pill("Turn", turn)); var s: Dictionary = main.house.storeys[0].stairs[0]
@@ -168,6 +169,11 @@ func look() -> void: var id: String = sel.id; main.look_from("free"); main.go(id
 func outside() -> bool: return Draft.outside(Draft.rooms(st()), sel.id, int(sel.k), Vector2(sel.at[0], sel.at[1]))
 func hole(kind: String) -> void:
 	var done := [false]; main.edit(func(): done[0] = Draft.hole(main.house, level, sel.id, Vector2(sel.at[0], sel.at[1]), kind)); if not done[0]: hud.toast("There is no room for it here.")
+	show()
+func out(whole: bool) -> void: # the wall between two rooms goes, all of it or a wide part
+	var s := st(); var q := Vector2(sel.at[0], sel.at[1]); var best := {}; var bd := 1e9
+	for w in s.walls: if sel.id in House.sides(s, w): var d := Geometry2D.get_closest_point_to_segment(q, House.corner(s, w.a), House.corner(s, w.b)).distance_to(q); if d < bd: bd = d; best = w
+	if best and main.open_part(s, best, q.distance_to(House.corner(s, best.a)), "", whole): sel = {}; hud.toast("The wall is out. Tap the opening in the room to put a half wall, slats, glass, shelves, columns or an arch there.")
 	show()
 func unhole() -> void: var id: String = sel.id; sel = {}; main.edit(func(): var l: Array = st().openings; for o in l.duplicate(): if o.id == id: l.erase(o)); show()
 func grow() -> void:

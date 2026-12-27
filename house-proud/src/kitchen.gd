@@ -91,6 +91,7 @@ func b(k: String) -> Buf:
 	if not s.has(k): s[k] = Buf.new()
 	return s[k]
 static func make(item: Dictionary, holes := []) -> Array: var k := Kitchen.new(); return k._make(item, holes)
+var keeps := "any" ## what the cupboards being built hold
 func _make(item: Dictionary, holes: Array) -> Array:
 	it = item; w = total(it.units); h = it.h; d = it.d; x0 = -w * 0.5; x1 = w * 0.5
 	match it.key:
@@ -99,18 +100,23 @@ func _make(item: Dictionary, holes: Array) -> Array:
 		_: _base(holes)
 	var fins := {"fin": it.fin, "top": it.get("top", it.fin), "splash": it.get("splash", {"f": "paint"}), "hand": {"f": "metal", "c": it.metal}, "tap": {"f": "metal", "c": it.get("tap", "#c9c9c6")}, "dark": {"f": "paint", "c": "#1d1b19"}, "steel": {"f": "metal", "c": "#8f9091"}, "app": {"steel": {"f": "metal", "c": "#8c8d8f"}, "black": {"f": "metal", "c": "#3a3a3c"}, "white": {"f": "glaze", "c": "#efeee9"}}[it.get("app", "steel")], "black": {"f": "glaze", "c": "#0c0c0d"}, "china": {"f": "glaze", "c": "#f2f0ea"}, "iron": {"f": "satin", "c": "#1c1c1d"}, "mark": {"f": "satin", "c": "#6b6e70"}, "drum": {"f": "metal", "c": "#6f7174"}, "wood": {"f": "v_oak"}}
 	var o := []; var mid := (float(it.d) + 0.035 - float(it.get("over", 0.0))) * 0.5
+	if it.key == "k_island": for f in Fronts.log: f.z -= mid
 	for k in s:
 		var q: Buf = s[k]
 		if q.empty(): continue
 		if it.key == "k_island": for i in q.p.size(): q.p[i].z -= mid
 		match k:
 			"lit": var g := ShaderMaterial.new(); g.shader = load("res://src/fx/lit.gdshader"); g.set_shader_parameter("bright", 4.0); o.append(Craft._pack(q, g, Color(0.75, 0.74, 0.72)))
-			"see": o.append({"mesh": q.mesh(), "mat": Shell.glass_mat(), "see": true})
-			_: o.append(Craft._pack(q, Cat.surface(fins[k]), Cat.average(fins[k])))
+			"see": o.append({"mesh": q.mesh(), "mat": Shell.glass_mat(), "see": true, "buf": q})
+			_: o.append(Craft._pack(q, Cat.surface(fins[k]), Cat.average(fins[k])).merged({"k": k}))
 	return o
 
 ## A cupboard front with its handle. base: how high the bottom of the unit is, which decides where the handle goes
 func _front(x: float, y: float, W: float, H: float, drawer := false, left := false, base := 0.1, pull := true, z := -1.0) -> void:
+	var deep := (d if z < 0 else z) - 0.02; var what := keeps; if what == "pots": what = "drawer_pans" if H > 0.2 else "drawer"
+	if not pull: _panel(x, y, W, H, drawer, left, base, pull, z)
+	else: Fronts.note(s, Rect2(x + G, y + G, W - G * 2, H - G * 2), (d if z < 0 else z) + 0.0005, "down" if what == "dish" else "drawer" if drawer else "right" if left else "left", what, deep, _panel.bind(x, y, W, H, drawer, left, base, pull, z))
+func _panel(x: float, y: float, W: float, H: float, drawer: bool, left: bool, base: float, pull: bool, z: float) -> void:
 	var z0 := (d if z < 0 else z) + 0.0005; var z1 := z0 + 0.0195; var q := Rect2(x + G, y + G, W - G * 2, H - G * 2); var e := minf(0.062, minf(q.size.x, q.size.y) * 0.24); var f := b("fin")
 	match it.front:
 		"shaker": Joinery.leaf(f, ONE, q, z0, z1, Joinery.cells(q, e, e, e, 1, 1, e), 0.008, false, false, 0.1)
@@ -133,6 +139,7 @@ func _base(holes: Array) -> void:
 	for q in sp:
 		var a: float = q.x0; var W: float = q.x1 - q.x0; var c := a + W * 0.5
 		if q.k == "range": _range(a, W); cut.append(Rect2(a, -9, W, 18)); continue
+		keeps = {"drawers": "pots", "hob": "pots", "gas": "pots", "cook": "pots", "sink": "sink", "sink2": "sink", "butler": "sink", "dish_in": "dish"}.get(q.k, "pans" if q.x1 - q.x0 > 0.7 else "food")
 		solid.append([a, q.x1]); b("dark").box(ONE, Vector3(a, 0, 0), Vector3(q.x1, FOOT, d - 0.05), "Z", 0.2)
 		if q.k != "open": b("dark").box(ONE, Vector3(a, FOOT, 0), Vector3(q.x1, top, d - 0.001), "Z", 0.3)
 		match q.k:
@@ -150,7 +157,8 @@ func _base(holes: Array) -> void:
 			"gas": _drawers(a, FOOT, W, H); _gas(c, minf(W - 0.02, 0.9), h, d * 0.5 + 0.005, 0.50)
 			"cook": _oven(a, FOOT + 0.14, W, H - 0.14); _front(a, FOOT, W, 0.14, true, false, 0.1, false); _hob(c, minf(W - 0.02, 0.9))
 			"dish":
-				Form.soft(b("app"), ONE, Vector3(a + G, FOOT, d - 0.02), Vector3(q.x1 - G, top - 0.004, d + 0.02), 0.004, "xXyYZ", 0.1); Form.soft(b("black"), ONE, Vector3(a + 0.01, top - 0.075, d + 0.018), Vector3(q.x1 - 0.01, top - 0.012, d + 0.0215), 0.002, "xXyYZ", 0.1); _bar("app", Vector3(a + 0.05, top - 0.12, d + 0.02), Vector3(q.x1 - 0.05, top - 0.12, d + 0.02))
+				Fronts.note(s, Rect2(a + G, FOOT, W - G * 2, top - 0.004 - FOOT), d - 0.021, "down", "dish", d - 0.05, func():
+					Form.soft(b("app"), ONE, Vector3(a + G, FOOT, d - 0.02), Vector3(q.x1 - G, top - 0.004, d + 0.02), 0.004, "xXyYZ", 0.1); Form.soft(b("black"), ONE, Vector3(a + 0.01, top - 0.075, d + 0.018), Vector3(q.x1 - 0.01, top - 0.012, d + 0.0215), 0.002, "xXyYZ", 0.1); _bar("app", Vector3(a + 0.05, top - 0.12, d + 0.02), Vector3(q.x1 - 0.05, top - 0.12, d + 0.02)))
 			"dish_in": _front(a, FOOT, W, H, true)
 			"wine": _wine(a, W, top)
 			"washer", "dryer": _drum(c, 0.0, q.k == "dryer")
@@ -225,19 +233,22 @@ func _gas(c: float, W: float, y: float, z: float, D: float, knobs := true) -> vo
 	if knobs: for k in 5 if n == 3 else 4: _knob(Transform3D(Basis.IDENTITY, Vector3(c - 0.13 + k * 0.065, y1, z + D * 0.5 - 0.035)), 0.016)
 func _knob(f: Transform3D, r: float) -> void: b("steel").lathe(f, [Vector2(r * 1.15, 0), Vector2(r * 1.15, 0.003), Vector2(r, 0.005), Vector2(r * 0.94, 0.022), Vector2(r * 0.8, 0.025), Vector2(0.0001, 0.025)], 22)
 func _oven(x: float, y: float, W: float, H: float, z := -1.0) -> void:
-	var z0 := (d if z < 0 else z); Form.soft(b("app"), ONE, Vector3(x + G, y + G, z0 - 0.02), Vector3(x + W - G, y + H - G, z0 + 0.018), 0.003, "xXyYZ", 0.1); var top := y + H - 0.115
-	Form.soft(b("black"), ONE, Vector3(x + 0.004, top + 0.008, z0 + 0.016), Vector3(x + W - 0.004, y + H - 0.006, z0 + 0.0215), 0.002, "xXyYZ", 0.1); Form.soft(b("black"), ONE, Vector3(x + 0.022, y + 0.03, z0 + 0.016), Vector3(x + W - 0.022, top - 0.055, z0 + 0.0215), 0.002, "xXyYZ", 0.1)
+	var z0 := (d if z < 0 else z); var top := y + H - 0.115; Form.soft(b("app"), ONE, Vector3(x + G, top + 0.002, z0 - 0.02), Vector3(x + W - G, y + H - G, z0 + 0.018), 0.003, "xXyYZ", 0.1)
+	Form.soft(b("black"), ONE, Vector3(x + 0.004, top + 0.008, z0 + 0.016), Vector3(x + W - 0.004, y + H - 0.006, z0 + 0.0215), 0.002, "xXyYZ", 0.1)
 	var turn := Basis(Vector3.RIGHT, PI / 2); for q in [0.16, 0.84]: _knob(Transform3D(turn, Vector3(x + W * q, y + H - 0.058, z0 + 0.0212)), 0.017)
-	b("mark").box(ONE, Vector3(x + W * 0.5 - 0.05, y + H - 0.070, z0 + 0.0212), Vector3(x + W * 0.5 + 0.05, y + H - 0.046, z0 + 0.0220), "Z", 0.1); _bar("steel", Vector3(x + 0.05, top - 0.024, z0 + 0.018), Vector3(x + W - 0.05, top - 0.024, z0 + 0.018), 0.008, 0.042)
+	b("mark").box(ONE, Vector3(x + W * 0.5 - 0.05, y + H - 0.070, z0 + 0.0212), Vector3(x + W * 0.5 + 0.05, y + H - 0.046, z0 + 0.0220), "Z", 0.1)
+	Fronts.note(s, Rect2(x + G, y + G, W - G * 2, top - y - G), z0 - 0.021, "down", "oven", z0 - 0.06, func():
+		Form.soft(b("app"), ONE, Vector3(x + G, y + G, z0 - 0.02), Vector3(x + W - G, top, z0 + 0.018), 0.003, "xXyYzZ", 0.1); Form.soft(b("black"), ONE, Vector3(x + 0.022, y + 0.03, z0 + 0.016), Vector3(x + W - 0.022, top - 0.055, z0 + 0.0215), 0.002, "xXyYZ", 0.1); _bar("steel", Vector3(x + 0.05, top - 0.024, z0 + 0.018), Vector3(x + W - 0.05, top - 0.024, z0 + 0.018), 0.008, 0.042))
 func _range(x: float, W: float) -> void:
-	var a := b("app"); var dd := d + 0.03; var top := h - 0.004; Form.soft(a, ONE, Vector3(x + 0.003, 0.1, 0.01), Vector3(x + W - 0.003, top, dd - 0.02), 0.003, "xXYZ", 0.1); b("dark").box(ONE, Vector3(x + 0.03, 0.0, 0.02), Vector3(x + W - 0.03, 0.1, dd - 0.08), "xXZ", 0.2)
+	var a := b("app"); var dd := d + 0.03; var top := h - 0.004; Form.soft(a, ONE, Vector3(x + 0.003, 0.1, 0.01), Vector3(x + W - 0.003, top, dd - 0.02), 0.003, "xXY", 0.1); b("dark").box(ONE, Vector3(x + 0.004, 0.1, 0.02), Vector3(x + W - 0.004, top - 0.11, dd - 0.031), "Z", 0.2); b("dark").box(ONE, Vector3(x + 0.03, 0.0, 0.02), Vector3(x + W - 0.03, 0.1, dd - 0.08), "xXZ", 0.2)
 	for q in [x + 0.05, x + W - 0.05]: b("steel").lathe(Transform3D(Basis.IDENTITY, Vector3(q, 0, dd - 0.07)), [Vector2(0.022, 0), Vector2(0.018, 0.02), Vector2(0.018, 0.1)], 16)
 	Form.soft(a, ONE, Vector3(x + 0.003, top - 0.115, dd - 0.03), Vector3(x + W - 0.003, top - 0.002, dd + 0.02), 0.008, "xXyYZ", 0.1); var n := 6; for k in n: _knob(Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(x + W * (k + 0.8) / (n + 0.6), top - 0.06, dd + 0.0195)), 0.021)
 	var split := x + W * 0.62; var y0 := 0.255; var y1 := top - 0.125
 	for q in [[x + 0.006, split - 0.003, y0, y1], [split + 0.003, x + W - 0.006, y0, y1], [x + 0.006, x + W - 0.006, 0.11, y0 - 0.008]]:
-		Form.soft(a, ONE, Vector3(q[0], q[2], dd - 0.03), Vector3(q[1], q[3], dd + 0.006), 0.005, "xXyYZ", 0.1)
-		if q[3] - q[2] > 0.3: Form.soft(b("black"), ONE, Vector3(q[0] + 0.06, q[2] + 0.09, dd + 0.004), Vector3(q[1] - 0.06, q[3] - 0.13, dd + 0.0085), 0.002, "xXyYZ", 0.1)
-		_bar("steel", Vector3(q[0] + 0.03, q[3] - 0.045, dd + 0.005), Vector3(q[1] - 0.03, q[3] - 0.045, dd + 0.005), 0.009, 0.045)
+		Fronts.note(s, Rect2(q[0], q[2], q[1] - q[0], q[3] - q[2]), dd - 0.03, "down" if q[3] - q[2] > 0.3 else "drawer", "oven" if q[3] - q[2] > 0.3 else "drawer_pans", dd - 0.06, func():
+			Form.soft(a, ONE, Vector3(q[0], q[2], dd - 0.03), Vector3(q[1], q[3], dd + 0.006), 0.005, "xXyYzZ", 0.1)
+			if q[3] - q[2] > 0.3: Form.soft(b("black"), ONE, Vector3(q[0] + 0.06, q[2] + 0.09, dd + 0.004), Vector3(q[1] - 0.06, q[3] - 0.13, dd + 0.0085), 0.002, "xXyYZ", 0.1)
+			_bar("steel", Vector3(q[0] + 0.03, q[3] - 0.045, dd + 0.005), Vector3(q[1] - 0.03, q[3] - 0.045, dd + 0.005), 0.009, 0.045))
 	_gas(x + W * 0.5, W - 0.012, top, dd * 0.5 + 0.0, 0.54, false)
 func _drum(x: float, y: float, dry: bool) -> void: # one machine, 60 cm wide and 85 tall
 	var a := b("app"); var z := 0.6; var c := Vector3(x, y + 0.40, z); var turn := Basis(Vector3.RIGHT, PI / 2); a.box(ONE, Vector3(x - 0.2975, y + 0.012, 0.03), Vector3(x + 0.2975, y + 0.85, z), "xXyY", 0.08); a.box(ONE, Vector3(x - 0.2975, y + 0.722, z - 0.01), Vector3(x + 0.2975, y + 0.85, z), "Z", 0.05)
@@ -248,7 +259,9 @@ func _drum(x: float, y: float, dry: bool) -> void: # one machine, 60 cm wide and
 		o.append(g)
 	Form.loft(a, o, Vector3(x, y + 0.4, z + 5))
 	b("dark").box(ONE, Vector3(x - 0.27, y, 0.05), Vector3(x + 0.27, y + 0.012, z - 0.03), "xXZ", 0.2); b("mark").box(ONE, Vector3(x - 0.297, y + 0.7225, z - 0.002), Vector3(x + 0.297, y + 0.7245, z + 0.0006), "Z", 0.2)
-	b("drum").lathe(Transform3D(turn, c), [Vector2(0.222, 0), Vector2(0.222, 0.010), Vector2(0.214, 0.022), Vector2(0.186, 0.026), Vector2(0.176, 0.020)], 56, true); b("black").lathe(Transform3D(turn, c), [Vector2(0.177, 0.021), Vector2(0.150, 0.030), Vector2(0.10, 0.034), Vector2(0.0001, 0.036)], 48, true); Form.soft(b("drum"), ONE, c + Vector3(0.178, -0.05, 0.018), c + Vector3(0.206, 0.05, 0.036), 0.006, "xXyYZ", 0.05)
+	b("dark").box(ONE, Vector3(x - 0.2, y + 0.2, 0.05), Vector3(x + 0.2, y + 0.6, z - 0.005), "Z", 0.2)
+	Fronts.note(s, Rect2(x - 0.215, y + 0.185, 0.43, 0.43), z - 0.001, "left", "drum", z - 0.12, func():
+		b("drum").lathe(Transform3D(turn, c), [Vector2(0.222, 0), Vector2(0.222, 0.010), Vector2(0.214, 0.022), Vector2(0.186, 0.026), Vector2(0.176, 0.020)], 56, true); b("black").lathe(Transform3D(turn, c), [Vector2(0.177, 0.021), Vector2(0.150, 0.030), Vector2(0.10, 0.034), Vector2(0.0001, 0.036)], 48, true); Form.soft(b("drum"), ONE, c + Vector3(0.178, -0.05, 0.018), c + Vector3(0.206, 0.05, 0.036), 0.006, "xXyYZ", 0.05))
 	Form.soft(b("black"), ONE, Vector3(x + 0.06, y + 0.755, z - 0.01), Vector3(x + 0.245, y + 0.812, z + 0.002), 0.002, "xXyYZ", 0.1); b("drum").lathe(Transform3D(turn, Vector3(x, y + 0.785, z)), [Vector2(0.032, 0), Vector2(0.032, 0.004), Vector2(0.027, 0.006), Vector2(0.025, 0.024), Vector2(0.0001, 0.026)], 30)
 	if not dry: Form.soft(a, ONE, Vector3(x - 0.285, y + 0.745, z - 0.01), Vector3(x - 0.085, y + 0.83, z + 0.0025), 0.002, "xXyYZ", 0.1)
 	else: b("mark").box(ONE, Vector3(x - 0.26, y + 0.04, z), Vector3(x + 0.26, y + 0.085, z + 0.0015), "xXyYZ", 0.1)
@@ -271,17 +284,20 @@ func _tall() -> void:
 		if q.k != "fridge" and q.k != "open": b("dark").box(ONE, Vector3(x, FOOT, 0), Vector3(q.x1, h - t, d - 0.001), "Z", 0.3)
 		match q.k:
 			"open": _shelves(x, FOOT, W, h - FOOT, d + 0.018)
-			"fridge_in": _doors2(x, 0.80, W, up - 0.80, 0.80); _doors2(x, FOOT, W, 0.70, 0.1); if top - up > 0.12: _doors2(x, up, W, top - up, up)
-			"tower": _front(x, FOOT, W, 0.30, true); _front(x, FOOT + 0.30, W, 0.24, true); _oven(x, 0.64, W, 0.60); _oven(x, 1.24, W, 0.46); _doors(x, 1.70, W, top - 1.70, 1.7)
-			"fridge": _fridge(x, W); if h > 1.98: b("dark").box(ONE, Vector3(x, 1.88, 0), Vector3(q.x1, h - t, d - 0.001), "Z", 0.3); _doors(x, 1.89, W, top - 1.89, 1.89)
+			"fridge_in": keeps = "fridge"; _doors2(x, 0.80, W, up - 0.80, 0.80); keeps = "freezer"; _doors2(x, FOOT, W, 0.70, 0.1); keeps = "boxes"; if top - up > 0.12: _doors2(x, up, W, top - up, up)
+			"tower": keeps = "pots"; _front(x, FOOT, W, 0.30, true); _front(x, FOOT + 0.30, W, 0.24, true); _oven(x, 0.64, W, 0.60); _oven(x, 1.24, W, 0.46); keeps = "boxes"; _doors(x, 1.70, W, top - 1.70, 1.7)
+			"fridge": _fridge(x, W); keeps = "boxes"; if h > 1.98: b("dark").box(ONE, Vector3(x, 1.88, 0), Vector3(q.x1, h - t, d - 0.001), "Z", 0.3); _doors(x, 1.89, W, top - 1.89, 1.89)
 			_:
-				_doors(x, FOOT, W, up - FOOT); if top - up > 0.12: _doors(x, up, W, top - up, up)
+				keeps = "food"; _doors(x, FOOT, W, up - FOOT); keeps = "boxes"; if top - up > 0.12: _doors(x, up, W, top - up, up)
 func _doors2(x: float, y: float, W: float, H: float, base: float) -> void: _front(x, y, W, H, false, false, base)
 func _fridge(x: float, W: float) -> void:
 	var a := b("app"); var X := x + 0.022; var E := x + W - 0.022; var c := (X + E) * 0.5; var z := d + 0.045; for q in [x, x + W - 0.018]: b("fin").box(ONE, Vector3(q, 0, 0), Vector3(q + 0.018, 1.88, d + 0.02), "xXZ", 0.12)
 	b("dark").box(ONE, Vector3(X, 0.0, 0.03), Vector3(E, 1.84, z - 0.062), "xXYZ", 0.14); var g := 0.003
-	for q in [[X, c - g, 0.76, 1.84], [c + g, E, 0.76, 1.84], [X, E, 0.42, 0.75], [X, E, 0.06, 0.41]]: Form.soft(a, ONE, Vector3(q[0], q[2], z - 0.06), Vector3(q[1], q[3], z), 0.007, "xXyYZ", 0.09)
-	_bar("steel", Vector3(c - 0.045, 0.98, z - 0.001), Vector3(c - 0.045, 1.62, z - 0.001), 0.009, 0.045); _bar("steel", Vector3(c + 0.045, 0.98, z - 0.001), Vector3(c + 0.045, 1.62, z - 0.001), 0.009, 0.045); for y in [0.70, 0.36]: _bar("steel", Vector3(X + 0.1, y, z - 0.001), Vector3(E - 0.1, y, z - 0.001), 0.009, 0.045)
+	for q in [[X, c - g, 0.76, 1.84, "left"], [c + g, E, 0.76, 1.84, "right"], [X, E, 0.42, 0.75, "drawer"], [X, E, 0.06, 0.41, "drawer"]]:
+		Fronts.note(s, Rect2(q[0], q[2], q[1] - q[0], q[3] - q[2]), z - 0.061, q[4], "fridge" if q[4] != "drawer" else "drawer_cold", z - 0.1, func():
+			Form.soft(a, ONE, Vector3(q[0], q[2], z - 0.06), Vector3(q[1], q[3], z), 0.007, "xXyYzZ", 0.09)
+			if q[4] == "drawer": var y: float = q[3] - 0.05; _bar("steel", Vector3(X + 0.1, y, z - 0.001), Vector3(E - 0.1, y, z - 0.001), 0.009, 0.045)
+			else: var x_: float = c + (-0.045 if q[4] == "left" else 0.045); _bar("steel", Vector3(x_, 0.98, z - 0.001), Vector3(x_, 1.62, z - 0.001), 0.009, 0.045))
 
 func _wall() -> void:
 	var f := b("fin"); var t := 0.018; var sp := spans(it); var led: bool = it.get("led", true)
@@ -294,7 +310,7 @@ func _wall() -> void:
 				Form.soft(b("app"), ONE, Vector3(x + 0.004, 0.05, 0.0), Vector3(q.x1 - 0.004, 0.105, 0.50), 0.003, "xXyYZ", 0.08); Form.soft(b("app"), ONE, Vector3(c - 0.15, 0.104, 0.0), Vector3(c + 0.15, maxf(h, 0.3), 0.27), 0.003, "xXYZ", 0.1); b("mark").box(ONE, Vector3(x + 0.04, 0.045, 0.05), Vector3(q.x1 - 0.04, 0.0505, 0.44), "yxXzZ", 0.1); _spots(c, W, 0.044, 0.40); continue
 			"mantel":
 				f.box(ONE, Vector3(x + 0.02, 0.0, 0), Vector3(q.x1 - 0.02, h, 0.46), "xXYZ", 0.1); Form.soft(f, ONE, Vector3(x, 0.0, 0), Vector3(q.x1, 0.10, 0.485), 0.004, "xXYZ", 0.1); Form.soft(f, ONE, Vector3(x + 0.008, 0.10, 0), Vector3(q.x1 - 0.008, 0.122, 0.473), 0.004, "xXYZ", 0.1); f.box(ONE, Vector3(x, 0.0, 0), Vector3(q.x1, 0.002, 0.485), "y", 0.1); b("steel").box(ONE, Vector3(c - W * 0.36, -0.004, 0.07), Vector3(c + W * 0.36, 0.001, 0.42), "yxXzZ", 0.1); _spots(c, W * 0.8, -0.005, 0.38); continue
-		var y := 0.0
+		keeps = "plates"; var y := 0.0
 		if q.k == "hood": y = 0.05; b("app").box(ONE, Vector3(x + 0.004, 0.012, 0.03), Vector3(q.x1 - 0.004, 0.05, d - 0.01), "xXyZ", 0.1); _spots(c, W, 0.0115, d - 0.07)
 		if q.k != "open": f.box(ONE, Vector3(x, y, 0), Vector3(q.x1, y + t, d), "yZ", 0.12); f.box(ONE, Vector3(x, h - t, 0), Vector3(q.x1, h, d), "YZ", 0.14); f.box(ONE, Vector3(x, y, 0), Vector3(x + t, h, d), "xXZ", 0.12); f.box(ONE, Vector3(q.x1 - t, y, 0), Vector3(q.x1, h, d), "xXZ", 0.12)
 		match q.k:

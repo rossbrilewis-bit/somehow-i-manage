@@ -72,7 +72,7 @@ static func invent(lv: int, from := {}) -> Dictionary:
 	var pool := []
 	for r in scope: pool += _wishes(r, House.room(h, r), g)
 	while o.needs.size() < mini(1 + o.hard + scope.size() / 2, 5) and pool: var w: Array = pool.pop_at(g.randi() % pool.size()); o.needs.append(w)
-	o["budget"] = Jobs.worth(o); return o
+	o["means"] = snappedf(g.randf_range(0.96, 1.12), 0.01); o["budget"] = Jobs.worth(o); return o # some clients count every dollar, some do not
 static func _wishes(r: String, room: Dictionary, g: RandomNumberGenerator) -> Array:
 	var n: String = str(room.name).to_lower(); var hue: String = ["blue", "green", "yellow", "red", "orange"][g.randi() % 5]; var all := [["colour", r, hue, 1, "Something %s in the %s" % [hue, n]]]
 	match room.kind:

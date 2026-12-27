@@ -42,16 +42,16 @@ func _all(item: Dictionary) -> Array:
 		if q.empty(): continue
 		if it.key == "b_tub": for i in q.p.size(): q.p[i].z += 0.0
 		match k:
-			"see": o.append({"mesh": q.mesh(), "mat": Shell.glass_mat(), "see": true})
+			"see": o.append({"mesh": q.mesh(), "mat": Shell.glass_mat(), "see": true, "buf": q})
 			"cloth": o.append(Craft._pack(q, Cat.cloth(it.tint), Color(it.tint)))
-			_: o.append(Craft._pack(q, Cat.surface(fins[k]), Cat.average(fins[k])))
+			_: o.append(Craft._pack(q, Cat.surface(fins[k]), Cat.average(fins[k])).merged({"k": k}))
 	return o
 
 func _vanity() -> void:
 	var hung: bool = it.hung == "yes"; var y0 := h - 0.5 if hung else 0.08; var top := h - 0.03; var two: bool = it.basin in ["two", "bowls"] and w >= 1.1; var bowl: bool = it.basin in ["bowl", "bowls"]; var n := 2 if two else 1; var f := b("fin"); var cut := []
 	f.box(ONE, Vector3(x0, y0, 0), Vector3(x0 + 0.018, top, d + 0.02), "xXyZ", 0.1); f.box(ONE, Vector3(x1 - 0.018, y0, 0), Vector3(x1, top, d + 0.02), "xXyZ", 0.1); f.box(ONE, Vector3(x0 + 0.018, y0, 0), Vector3(x1 - 0.018, y0 + 0.018, d), "yZ", 0.1); b("dark").box(ONE, Vector3(x0 + 0.018, y0 + 0.018, 0), Vector3(x1 - 0.018, top, d - 0.001), "Z", 0.2)
 	if not hung: b("dark").box(ONE, Vector3(x0 + 0.02, 0, 0.02), Vector3(x1 - 0.02, y0, d - 0.05), "xXZ", 0.2)
-	var W := (w - 0.036) / maxi(1, roundi(w / 0.62)); var H := top - y0
+	var W := (w - 0.036) / maxi(1, roundi(w / 0.62)); var H := top - y0; keeps = "sink" if it.lay == "doors" else "drawer_cloth"
 	for i in maxi(1, roundi(w / 0.62)):
 		var x := x0 + 0.018 + W * i
 		match it.lay:

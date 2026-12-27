@@ -20,6 +20,7 @@ class Sheet extends Control:
 		for d in st.openings:
 			var w := House.wall(st, d.wall); var a := House.corner(st, w.a); var u := (House.corner(st, w.b) - a).normalized(); var x := at(a + u * (d.at - d.w * 0.5)); var y := at(a + u * (d.at + d.w * 0.5)); var door: bool = d.type == "door"
 			draw_line(x, y, UI.PAPER if door else Color("#7fb2c4"), thin * 1.5)
+			if door and d.get("fill", "") not in ["", "arch"]: for z in Gap.parts(d, d.w) if d.fill != "columns" else []: draw_line(at(a + u * (d.at - d.w * 0.5 + z[0])), at(a + u * (d.at - d.w * 0.5 + z[1])), UI.SOFT, thin * 0.6)
 			if door and d.get("model", "") not in ["gap", "garage"]: var n := Vector2(-u.y, u.x) * (1.0 if d.get("swing", 1) == 1 else -1.0); draw_line(x, x + n * x.distance_to(y), Color(UI.INK, 0.5), 1.0, true); draw_arc(x, x.distance_to(y), (y - x).angle(), (y - x).angle() + wrapf(n.angle() - (y - x).angle(), -PI, PI), 10, Color(UI.INK, 0.35), 1.0, true)
 		for s in (h.storeys[0].get("stairs", []) if h.storeys.size() > 1 else []): var z := Stairs.shape(s, h.storeys[0].height); var t := Stairs.frame(s, z); for i in ceili(z.L / Stairs.GO): var a := t * Vector3(0, 0, i * Stairs.GO); var b := t * Vector3(z.W, 0, i * Stairs.GO); draw_line(at(Vector2(a.x, a.z)), at(Vector2(b.x, b.z)), Color(UI.INK, 0.5), 1.0)
 		if not names: return

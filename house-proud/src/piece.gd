@@ -1,16 +1,18 @@
 class_name Piece extends Node3D
 ## One piece of furniture in the room: its pictures, its place in the light tracer, its lamp.
-var stage: Node; var it: Dictionary; var was: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var raw := AABB(); var size := 1.0; var mirror: Mirror; var solid: StaticBody3D; var cuts := []; var home := ""; var near := true; static var traced := {}
+var stage: Node; var it: Dictionary; var was: Dictionary; var info: Dictionary; var insts: Array[int] = []; var nodes: Array[MeshInstance3D] = []; var bulbs: Array = []; var box := AABB(); var raw := AABB(); var size := 1.0; var mirror: Mirror; var solid: StaticBody3D; var cuts := []; var home := ""; var near := true; static var traced := {}; var fronts: Fronts ## doors and drawers that open
 const TEMPS := {"warm": 2700.0, "soft": 3000.0, "neutral": 4000.0, "cool": 5500.0}
 
+func _process(dt: float) -> void: if not fronts or not fronts.step(minf(dt, 0.1)): set_process(false)
 func make(s: Node, item: Dictionary) -> void:
-	stage = s; it = item; was = item.duplicate(true); info = Cat.items.get(it.key, Craft.INFO.get(it.key, {})); var rig: Rig = stage.rig
+	set_process(false); stage = s; it = item; was = item.duplicate(true); info = Cat.items.get(it.key, Craft.INFO.get(it.key, {})); var rig: Rig = stage.rig
 	if Craft.INFO.has(it.key): # made to measure: curtains, panels
 		cuts = Kitchen.holes(stage.shell, it)
-		for q in Craft.make(it, cuts):
-			var mi := MeshInstance3D.new(); mi.mesh = q.mesh; mi.material_override = q.mat; add_child(mi)
+		var made := Craft.make(it, cuts); if made and made[0].get("fronts"): fronts = Fronts.new(self, made[0].fronts)
+		for q in made:
+			var mi := MeshInstance3D.new(); mi.set_meta("made", 1); mi.mesh = q.mesh; mi.material_override = q.mat; add_child(mi)
 			if q.has("see"): mi.layers = 4; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; continue # glass: light goes through it
-			nodes.append(mi); q.id = rig.add_mesh(q.surf); insts.append(rig.add(mi, q.id, Transform3D.IDENTITY)); mi.set_meta("own", q.id); box = box.merge(mi.mesh.get_aabb()) if nodes.size() > 1 else mi.mesh.get_aabb()
+			nodes.append(mi); q.id = rig.add_mesh(q.surf); insts.append(rig.add(mi, q.id, Transform3D.IDENTITY)); mi.set_meta("own", q.id); mi.set_meta("inst", insts[-1]); box = box.merge(mi.mesh.get_aabb()) if nodes.size() > 1 else mi.mesh.get_aabb()
 		bulbs = Craft.bulbs(it)
 	else:
 		var m: Dictionary = Cat.model(it.key); var lo: Array = m.head.lo; var hi: Array = m.head.hi; box = AABB(Vector3(lo[0], lo[1], lo[2]), Vector3(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])); bulbs = m.head.bulbs
@@ -31,10 +33,11 @@ func frame(rot: float, pos: Vector3, lean := NAN) -> Transform3D:
 	if a == 0.0: return t
 	var c := box.get_center(); return t * Transform3D(Basis(Vector3.BACK, a), c) * Transform3D(Basis.IDENTITY, -c)
 func place() -> void:
-	resize(float(it.get("s", 1.0))); transform = frame(float(it.get("rot", 0.0)), Vector3(it.pos[0], it.pos[1], it.pos[2])); var t := transform * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
+	resize(float(it.get("s", 1.0))); transform = frame(float(it.get("rot", 0.0)), Vector3(it.pos[0], it.pos[1], it.pos[2])); if it.key in ["downlight", "flush", "track"]: var n: Vector3 = stage.shell.lean(transform.origin); if n != Vector3.UP: transform.basis = Basis(Vector3.UP.cross(n).normalized(), Vector3.UP.angle_to(n)) * transform.basis
+	var t := transform * Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3.ZERO)
 	for i in insts: stage.rig.g.move_inst(i, t)
 	var q := transform * Vector3(0, 0, 0.12); home = ""
-	for s in stage.shell.shape: if absf(q.y - s.y - 0.05) < s.h + 0.2 and q.y > s.y - 0.1 and Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), s.poly): home = s.id
+	for s in stage.shell.shape: if absf(q.y - s.y - 0.05) < s.top - s.y + 0.2 and q.y > s.y - 0.1 and Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), s.poly): home = s.id
 	for n in nodes: n.scale = Vector3.ONE * size
 ## Bigger or smaller all over. Its feet, its back or its hook stay where they are.
 func resize(to: float) -> void:

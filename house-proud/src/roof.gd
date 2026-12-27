@@ -90,6 +90,12 @@ static func lay(b: Buf, pl: Plane, poly: PackedVector3Array, most: float, back :
 				for w in z: b.p.append(c + u * w.x + v * w.y); b.n.append(nn); b.t.append_array([u.x, u.y, u.z, 1.0]); b.uv.append(w)
 				for k in range(1, z.size() - 1): b.i.append_array([at, at + k + 1, at + k] if back else [at, at + k, at + k + 1])
 
+## The top slopes of a roof, as [rectangle, planes], for whoever wants to know how high it is somewhere
+static func tops(poly: PackedVector2Array, y: float, x: Dictionary) -> Dictionary:
+	var kind: String = x.get("roof", "flat"); var tilt := 0.0 if kind == "flat" else deg_to_rad(clampf(float(x.get("pitch", 22 if kind != "mono" else 6)), 3.0, 50.0)); var e: float = x.get("eave", 0.6); var thick := THICK if kind != "flat" else 0.28; var rs := rects(poly); var all: Rect2 = rs[0]
+	for r in rs: all = all.merge(r)
+	return {"flat": kind == "flat", "thick": thick, "solids": rs.map(func(r): return [r.grow(e), slopes(r.grow(e), y + 0.05 + thick - e * tan(tilt), kind, tilt, all.grow(e))])}
+
 ## top: the covering. edge: boards along the eaves and up the gables. under: seen from below. wall: the triangles of wall under a gable, down to `sill`
 static func build(poly: PackedVector2Array, y: float, x: Dictionary, top: Buf, edge: Buf, under: Buf, wall: Buf, keep := []) -> void: # keep: the storey above stands here, and the roof is cut away round it
 	var no := []; for q: Rect2 in keep: no.append(sides(q, y - 2.0) + [Plane(Vector3.UP, y + 9.0)])

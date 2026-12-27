@@ -116,7 +116,7 @@ func seen(eye: Transform3D, aspect: float) -> float:
 	var e: float = rig.g.view_light(eye, deg_to_rad(cam.fov), aspect, rig.day, rig.lamp, 220); if not walking or not room_at(eye.origin): return e
 	var a: float = rig.g.meter(eye.origin, rig.day, rig.lamp, 160, true); return a if e <= 0.0 else e if a <= 0.0 else pow(e, 0.35) * pow(a, 0.65)
 func room_at(at: Vector3) -> String:
-	for s in shell.shape: if at.y > s.y - 0.2 and at.y < s.y + s.h + 0.1 and Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), s.poly): return s.id
+	for s in shell.shape: if at.y > s.y - 0.2 and at.y < s.top + 0.1 and Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), s.poly): return s.id
 	return ""
 func lift_at(at: Vector3) -> float: return lift.get(room_at(at), 1.0)
 func relight(warm := true, soon := 0.12) -> void: lamps(); rig.ask(warm, soon)

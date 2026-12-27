@@ -1,10 +1,16 @@
 class_name Craft
 ## Things made to measure instead of modelled: curtains, wall panels, throws. w and h are saved with the piece.
 ## place: drop: stands against a wall. set: what a new one starts as. lim: how far each size may go. lum: brightness of each bulb.
-static var INFO := OWN.merged(Bath.INFO)
+static var INFO := _all()
+const CHEAPER := 0.5 ## what the shops ask, against the first price list, which was that of a very dear shop
+static func fair(p: float) -> int: return maxi(1, roundi(p * CHEAPER)) if p < 100.0 else roundi(p * CHEAPER / 5.0) * 5
+static func _all() -> Dictionary:
+	var o: Dictionary = OWN.merged(Bath.INFO).merged(Blind.INFO).duplicate(true)
+	for k in o: if o[k].kind != "kitchen": o[k].price = fair(o[k].price)
+	return o
 const OWN := {
-	"curtain": {"name": "Curtain", "kind": "made", "place": "drop", "icon": "blinds", "price": 95, "set": {"w": 0.9, "h": 2.6, "tint": "#efe9dd"}, "lim": {"w": [0.4, 4.0], "h": [0.8, 2.72]}},
-	"sheer": {"name": "Sheer curtain", "kind": "made", "place": "drop", "icon": "blinds", "price": 60, "set": {"w": 0.9, "h": 2.6, "tint": "#efe9dd"}, "lim": {"w": [0.4, 4.0], "h": [0.8, 2.72]}},
+	"curtain": {"name": "Curtain", "kind": "made", "place": "drop", "icon": "blinds", "price": 95, "set": {"w": 0.9, "h": 2.6, "tint": "#efe9dd", "head": "wave", "hem": "floor"}, "lim": {"w": [0.4, 4.0], "h": [0.8, 2.72]}, "opts": {"head": ["Heading", Blind.HEAD], "hem": ["Length", Blind.HEM]}},
+	"sheer": {"name": "Sheer curtain", "kind": "made", "place": "drop", "icon": "blinds", "price": 60, "set": {"w": 0.9, "h": 2.6, "tint": "#efe9dd", "head": "wave", "hem": "floor"}, "lim": {"w": [0.4, 4.0], "h": [0.8, 2.72]}, "opts": {"head": ["Heading", Blind.HEAD], "hem": ["Length", Blind.HEM]}},
 	"panel": {"name": "Wall panel", "kind": "made", "place": "drop", "icon": "grid-2x2", "price": 145, "set": {"w": 1.6, "h": 2.2, "fin": {"f": "ribbed", "c": "#d6c4a6"}}, "lim": {"w": [0.4, 4.0], "h": [0.8, 2.72]}},
 	"arch": {"name": "Arched wall panel", "kind": "made", "place": "drop", "icon": "shapes", "price": 165, "set": {"w": 1.6, "h": 2.2, "fin": {"f": "ribbed", "c": "#d6c4a6"}}, "lim": {"w": [0.4, 2.8], "h": [1.4, 2.72]}},
 	"cab_low": {"name": "Low cabinet", "kind": "joinery", "place": "drop", "icon": "archive", "price": 620, "set": {"w": 2.0, "h": 0.55, "d": 0.42, "front": "flat", "lay": "doors", "knob": "none", "metal": "#2a2826", "fin": {"f": "v_oak"}, "top": {"f": "v_oak"}}, "lim": {"w": [0.4, 5.0], "h": [0.3, 1.2], "d": [0.28, 0.7]}},
@@ -31,39 +37,28 @@ const LAYS := {"doors": "Doors", "drawers": "Drawers", "mixed": "Both", "open": 
 const KNOBS := {"none": "None", "bar": "Bars", "knob": "Knobs", "lip": "Edge pulls"}
 static func price(it: Dictionary) -> float: # what one costs at its size, in New Zealand dollars
 	var i: Dictionary = INFO[it.key]; var s: Dictionary = i.set
-	if i.kind == "kitchen": return Kitchen.price(it.merged(s))
+	if i.kind == "kitchen": return Kitchen.price(it.merged(s)) * 0.7
 	if i.has("lum"): return i.price * maxi(1, bulbs(it).size()) if it.key in ["downlight", "pend_opal"] else i.price * lerpf(0.5, 1.0, minf(3.0, it.get("w", 1.0) / s.get("w", 1.0)))
 	return i.price * maxf(0.3, float(it.get("w", 1.0))) * (0.4 + 0.6 * float(it.get("h", 1.0)) / float(s.get("h", 1.0)))
 static func same(a: Dictionary, b: Dictionary) -> bool: # nothing that needs building again
 	for k in INFO[b.key].set.keys() + ["key", "rod", "tint"]: if a.get(k) != b.get(k) and House.words(a.get(k)) != House.words(b.get(k)): return false
 	return true
 static func make(it: Dictionary, holes := []) -> Array:
+	Fronts.log = []; var o := _make(it, holes); if o: o[0].fronts = Fronts.log
+	Fronts.log = []; return o
+static func _make(it: Dictionary, holes: Array) -> Array:
 	it = it.merged(INFO[it.key].set)
 	if INFO[it.key].kind == "kitchen": return Kitchen.make(it, holes)
 	if Bath.INFO.has(it.key): return Bath.craft(it)
+	if it.key in Blind.FITTED: return Blind.craft(it)
 	if INFO[it.key].has("lum"): return _fitting(it)
 	match it.key:
-		"curtain", "sheer": return _curtain(it)
+		"curtain", "sheer", "drape": return Blind.curtain(it)
 		"panel", "arch": return _panel(it)
 		"books": return Shelf.books(it)
 		_: return _joinery(it)
 
-static func _pack(b: Buf, mat: Material, avg: Color, through := 0.0) -> Dictionary: return {"mesh": b.mesh(), "mat": mat, "surf": b.surf(avg, through)}
-
-static func _curtain(it: Dictionary) -> Array:
-	var sheer: bool = it.key == "sheer"; var w: float = it.get("w", 0.9); var h: float = it.get("h", 2.55); var b := Buf.new(); var full: float = 2.0 if sheer else 2.3; var folds := maxi(3, roundi(w / (0.085 if sheer else 0.115))); var nx := folds * 10; var ny := 14; var depth := 0.030 if sheer else 0.047; var r := RandomNumberGenerator.new(); r.seed = hash(it.get("id", 0)); var ph := r.randf() * TAU
-	for j in ny + 1:
-		var y := h * (1.0 - float(j) / ny); var loose := float(j) / ny
-		for i in nx + 1:
-			var s := float(i) / nx; var a := s * folds * TAU; var wob := sin(s * 9.0 + ph) * 0.35 + sin(s * 23.0 + ph * 2.0) * 0.2; var k := depth * lerpf(0.75, 1.15, loose) * (1.0 + 0.25 * sin(s * 17.0 + ph + loose * 1.3)); var x := (s - 0.5) * w + sin(a * 2.0) * w / folds * 0.10 * loose + sin(s * 11.0 + ph) * 0.012 * loose; var z := 0.07 + sin(a + wob * loose) * k
-			b.p.append(Vector3(x, y, z)); b.uv.append(Vector2(s * w * full, y))
-	for j in ny: for i in nx: var q := j * (nx + 1) + i; b.i.append_array([q, q + nx + 1, q + 1, q + 1, q + nx + 1, q + nx + 2])
-	b.n.resize(b.p.size())
-	for k in range(0, b.i.size(), 3): var n := (b.p[b.i[k + 1]] - b.p[b.i[k]]).cross(b.p[b.i[k + 2]] - b.p[b.i[k]]); for e in 3: b.n[b.i[k + e]] += n
-	for k in b.n.size(): b.n[k] = b.n[k].normalized(); var t := Vector3.UP.cross(b.n[k]).normalized(); b.t.append_array([t.x, t.y, t.z, 1.0])
-	var c := Color(it.get("tint", "#efe9dd")); var m := ShaderMaterial.new(); m.shader = load("res://src/fx/sheer.gdshader") if sheer else load("res://src/fx/drape.gdshader"); m.set_shader_parameter("weave", Cat.pic("res://assets/surf/linen_a.webp")); m.set_shader_parameter("weave_n", Cat.pic("res://assets/surf/linen_n.webp")); m.set_shader_parameter("col", c); var l := c.srgb_to_linear()
-	var rod := Buf.new(); var rl := w * 0.5 + 0.06; rod.box(Transform3D(Basis.IDENTITY, Vector3(0, h, 0.07)), Vector3(-rl, 0.0, -0.012), Vector3(rl, 0.024, 0.012), "xXyYzZ", 0.3)
-	return [_pack(b, m, Color(l.r * 0.8, l.g * 0.8, l.b * 0.8) if not sheer else Color(l.r, l.g, l.b), 0.58 if sheer else 0.0), _pack(rod, Cat.surface({"f": "satin", "c": it.get("rod", "#2a2826")}), Color(0.03, 0.03, 0.03))]
+static func _pack(b: Buf, mat: Material, avg: Color, through := 0.0) -> Dictionary: return {"mesh": b.mesh(), "mat": mat, "surf": b.surf(avg, through), "buf": b}
 
 static func _panel(it: Dictionary) -> Array:
 	var w: float = it.get("w", 1.6); var h: float = it.get("h", 2.2); var fin: Dictionary = it.get("fin", {"f": "ribbed", "c": "#d9c7a8"}); var b := Buf.new(); var d := 0.03
@@ -100,7 +95,7 @@ static func _joinery(it: Dictionary) -> Array:
 	var o := [_pack(fb, Cat.surface(it.fin), Cat.average(it.fin))]
 	if not tb.empty(): o.append(_pack(tb, Cat.surface(it.get("top", it.fin)), Cat.average(it.get("top", it.fin))))
 	if not hb.empty(): var m := {"f": "metal", "c": it.get("metal", "#2a2826")}; o.append(_pack(hb, Cat.surface(m), Cat.average(m)))
-	if not dark.empty(): o.append(_pack(dark, Cat.surface({"f": "paint", "c": "#1d1b19"}), Color(0.012, 0.011, 0.01)))
+	if not dark.empty(): o.append(_pack(dark, Cat.surface({"f": "paint", "c": "#1d1b19"}), Color(0.012, 0.011, 0.01)).merged({"k": "dark"}))
 	if not soft.empty(): var c := Color(it.get("tint", "#c9bda8")); var m := ShaderMaterial.new(); m.shader = load("res://src/fx/drape.gdshader"); m.set_shader_parameter("weave", Cat.pic("res://assets/surf/linen_a.webp")); m.set_shader_parameter("weave_n", Cat.pic("res://assets/surf/linen_n.webp")); m.set_shader_parameter("col", c); var l := c.srgb_to_linear(); o.append(_pack(soft, m, Color(l.r * 0.85, l.g * 0.85, l.b * 0.85)))
 	return o
 ## A seat cushion with rounded edges
@@ -132,12 +127,14 @@ static func _bay(it: Dictionary, b: Buf, hb: Buf, dark: Buf, r: Rect2, d: float,
 		var drawers := lay == "drawers" or lay == "mixed" and (c % 3 == 1 or n < 3 and c == 0); var rows := maxi(1, roundi(r.size.y / 0.21)) if drawers else 1; var H := r.size.y / rows
 		for j in rows:
 			var q := Rect2(a.x + W * c + gap, a.y + H * j + gap, W - gap * 2, H - gap * 2); var s := minf(0.062, minf(q.size.x, q.size.y) * 0.24)
-			match it.front:
-				"shaker": Joinery.leaf(b, one, q, z0, z1, Joinery.cells(q, s, s, s, 1, 1, s), 0.008, false, false, 0.1)
-				"groove": Joinery.leaf(b, one, q, z0, z1, Joinery.grooves(q, 0.075, 0.004), 0.004, false, false, 0.12)
-				"slat": Joinery.leaf(b, one, q, z0, z1, Joinery.grooves(q, 0.034, 0.012), 0.011, false, false, 0.14)
-				_: Joinery.leaf(b, one, q, z0, z1, [], 0.0, false, false, 0.1)
-			_pull(it, hb, q, z1, drawers, c % 2 == 1 or c == n - 1 and c > 0 and n % 2 == 1, a.y)
+			var back := c % 2 == 1 or c == n - 1 and c > 0 and n % 2 == 1
+			Fronts.note({"fin": b, "hand": hb}, q, z0, "drawer" if drawers else "right" if back else "left", "any", d - 0.02, func():
+				match it.front:
+					"shaker": Joinery.leaf(b, one, q, z0, z1, Joinery.cells(q, s, s, s, 1, 1, s), 0.008, false, false, 0.1)
+					"groove": Joinery.leaf(b, one, q, z0, z1, Joinery.grooves(q, 0.075, 0.004), 0.004, false, false, 0.12)
+					"slat": Joinery.leaf(b, one, q, z0, z1, Joinery.grooves(q, 0.034, 0.012), 0.011, false, false, 0.14)
+					_: Joinery.leaf(b, one, q, z0, z1, [], 0.0, false, false, 0.1)
+				_pull(it, hb, q, z1, drawers, back, a.y))
 static func _pull(it: Dictionary, h: Buf, q: Rect2, z: float, drawer: bool, left: bool, base: float) -> void:
 	var one := Transform3D.IDENTITY; var c := q.get_center(); var x := q.position.x + 0.035 if left else q.end.x - 0.035; var y := q.end.y - 0.05 if base < 0.5 and q.end.y < 1.2 else q.position.y + 0.05 if base > 1.0 else 1.05
 	match it.knob:

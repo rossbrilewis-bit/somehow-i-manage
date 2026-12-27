@@ -22,7 +22,7 @@ static func _in(i: Dictionary, p: PackedVector2Array) -> bool:
 static func counts(i: Dictionary, kinds: Array) -> float:
 	var f := info(i); var best := 0.0
 	for k: String in kinds:
-		var w := float(k.get_slice("*", 1)) if "*" in k else 1.0; var n := k.get_slice("*", 0); var hit: bool = i.key == n or f.get("kind", "") == n or n == "dine" and i.key.begins_with("dine")
+		var w := float(k.get_slice("*", 1)) if "*" in k else 1.0; var n := k.get_slice("*", 0); var hit: bool = i.key == n or f.get("kind", "") == n or n == "curtain" and i.key in Blind.ALL or n == "dine" and i.key.begins_with("dine")
 		if n.begins_with("u:") and i.has("units"): var l: Array = {"u:sink": Kitchen.SINKS, "u:hob": Kitchen.HOBS, "u:cold": Kitchen.COLD, "u:wash": WASH}[n]; hit = i.units.any(func(u): return u.k in l)
 		if hit: best = maxf(best, w)
 	return best
@@ -62,7 +62,7 @@ static func walks(h: Dictionary, room: String) -> Array:
 	var c := 0.12; var nx := int((hi.x - lo.x) / c) + 1; var nz := int((hi.y - lo.y) / c) + 1; var free := PackedInt32Array(); free.resize(nx * nz); var solid := []
 	for i in inside(h, room):
 		var f := info(i); var tall: float = Auto._v(f.hi).y * float(i.get("s", 1.0)) if f.has("hi") else 1.0
-		if House.over(h, i) > 1.2 or f.get("place", "") in ["rug", "wall", "ceil", "top"] or i.key in ["curtain", "sheer", "panel", "arch", "b_mat", "b_paper", "b_rail"] or tall < 0.08: continue
+		if House.over(h, i) > 1.2 or f.get("place", "") in ["rug", "wall", "ceil", "top"] or (i.key in Blind.ALL or i.key in ["panel", "arch", "b_mat", "b_paper", "b_rail"]) or tall < 0.08: continue
 		if House.over(h, i) < 0.4: solid.append([i, Auto.foot(i), f])
 	for z in nz: for x in nx:
 		var q := lo + Vector2(x, z) * c; var ok := Geometry2D.is_point_in_polygon(q, p)
@@ -98,7 +98,7 @@ static func _hard(s: Array) -> bool: return s[2].get("kind", "") not in ["plant"
 static func turning(h: Dictionary, room: String, wide: float) -> bool:
 	var p: PackedVector2Array = House.outline(House.floor_of(h, room), House.room(h, room)).poly; var lo := p[0]; var hi := p[0]; var l := []
 	for q in p: lo = lo.min(q); hi = hi.max(q)
-	for i in inside(h, room): if info(i).get("place", "") not in ["rug", "wall", "ceil", "top"] and i.key not in ["curtain", "sheer", "panel", "arch", "b_mat", "b_paper", "b_rail"] and House.over(h, i) < 0.6: l.append(Auto.foot(i))
+	for i in inside(h, room): if info(i).get("place", "") not in ["rug", "wall", "ceil", "top"] and (i.key not in Blind.ALL and i.key not in ["panel", "arch", "b_mat", "b_paper", "b_rail"]) and House.over(h, i) < 0.6: l.append(Auto.foot(i))
 	var y := lo.y + wide * 0.5
 	while y <= hi.y - wide * 0.5:
 		var x := lo.x + wide * 0.5
@@ -192,8 +192,8 @@ static func rate(h: Dictionary, job: Dictionary, was := {}, extra := []) -> Dict
 		c.append({"k": "budget", "name": "Budget", "s": s, "why": why})
 	else:
 		var q := 0.0; var n := 0
-		for r in job.scope: for i in inside(h, r): if price(i) > 150.0: q += price(i); n += 1
-		q = q / maxi(n, 1); c.append({"k": "wow", "name": "Quality and wow", "s": _ramp(q, [[200.0, 1.0], [700.0, 2.6], [1300.0, 4.2], [1800.0, 5.0]]) * clampf(part * 1.1, 0.0, 1.0), "why": "Pieces cost %s on average. %s" % [UI.money(q), "It feels like luxury." if q > 1300.0 else "With no limit, they hoped for finer things."]})
+		for r in job.scope: for i in inside(h, r): if price(i) > 75.0: q += price(i); n += 1
+		q = q / maxi(n, 1); c.append({"k": "wow", "name": "Quality and wow", "s": _ramp(q, [[100.0, 1.0], [350.0, 2.6], [650.0, 4.2], [900.0, 5.0]]) * clampf(part * 1.1, 0.0, 1.0), "why": "Pieces cost %s on average. %s" % [UI.money(q), "It feels like luxury." if q > 650.0 else "With no limit, they hoped for finer things."]})
 	var su := _suits(h, job); c.append({"k": "style", "name": "Style", "s": _ramp(su[0], [[0.2, 0.5], [0.45, 2.0], [0.7, 3.9], [0.88, 5.0]]) * clampf(part * 1.4, 0.0, 1.0), "why": "There is too little in the rooms to tell." if part < 0.3 else ("Just the %s home they dreamt of." if su[0] > 0.85 else "Mostly %s." if su[0] > 0.6 else "They asked for %s and see little of it.") % low(job.style) + (" The %s belongs in another house." % str(su[1].name).to_lower() if su[1] and su[0] <= 0.85 else "")})
 	var no := []; var got := 0; for w in job.needs: if met(h, w, job): got += 1
 	else: no.append(w[-1])
@@ -205,7 +205,7 @@ static func rate(h: Dictionary, job: Dictionary, was := {}, extra := []) -> Dict
 	var own := 0; var fins := {}; var art := 0; var rare := []; var made := 0; var keys := {}; var big := 0
 	for r in job.scope:
 		for q in House.room(h, r).finish.walls.values() + [House.room(h, r).finish.floor]: fins[House.words(q)] = 1
-		for i in inside(h, r): var f := info(i); keys[i.key] = 1; own += 1 if i.has("tint") or i.has("shade") else 0; art += 1 if f.get("kind", "") in ["art", "mirror"] else 0; made += 1 if Craft.INFO.has(i.key) and not i.key.begins_with("k_") and not i.key.begins_with("b_") and i.key not in ["curtain", "sheer"] else 0; if f.get("special", false): rare.append(f.name); big += 1
+		for i in inside(h, r): var f := info(i); keys[i.key] = 1; own += 1 if i.has("tint") or i.has("shade") else 0; art += 1 if f.get("kind", "") in ["art", "mirror"] else 0; made += 1 if Craft.INFO.has(i.key) and not i.key.begins_with("k_") and not i.key.begins_with("b_") and i.key not in Blind.ALL else 0; if f.get("special", false): rare.append(f.name); big += 1
 	var u := 1.0 + minf(own, 4) * 0.25 + minf(fins.size() / float(job.scope.size()), 3.0) * 0.4 + minf(art, 3) * 0.2 + minf(made, 2) * 0.35 + minf(keys.size() / 12.0 / job.scope.size(), 1.0) * 0.8 + (minf(big, 2) * 0.9 if x <= 1.0 else 0.0) - maxf(0.0, big - 2 - job.scope.size()) * 0.5
 	c.append({"k": "own", "name": "One of a kind", "s": clampf(u, 0.0, 5.0) * clampf(part * 1.2, 0.0, 1.0), "why": "The %s is what visitors will talk about." % str(rare[0]).to_lower() if rare else "Colours and finishes that are theirs alone." if u > 3.4 else "Pleasant, but they have seen it before. Your own colours, art or a special piece would help."})
 	var w := {"budget": 0.2, "wow": 0.2, "style": 0.25, "needs": 0.25, "use": 0.18, "own": 0.12}; var s := 0.0

@@ -21,9 +21,9 @@ func add(node: MeshInstance3D, mesh: int, xf: Transform3D, tint := Color.WHITE, 
 	if tint != Color.WHITE or glass > 0: g.look_inst(i, tint, glass, true, -1)
 	if node: node.set_instance_shader_parameter("bake_at", -1); things[i] = node; new_ones[i] = true
 	return i
-func remove(i: int) -> void: g.free_inst(i); things.erase(i); new_ones.erase(i)
+func remove(i: int) -> void: twins.erase(i); g.free_inst(i); things.erase(i); new_ones.erase(i)
 var meter := Callable() ## evens out the light between the rooms, before it is handed over
-var plenty := 1.0
+var plenty := 1.0; var twins := {} ## meshes that borrow the light of another: open cupboard doors
 var lift_at := Callable() ## how much was added to the light at a place
 func probe(at: Vector3, rays: int) -> PackedFloat32Array:
 	var p := g.probe(at, day, lamp, rays); var k: float = lift_at.call(at) if lift_at.is_valid() else 1.0
@@ -57,5 +57,5 @@ func _push() -> void:
 	var t := a; a = b; b = t; t = da; da = db; db = t
 	b.update(Image.create_from_data(2048, n, false, Image.FORMAT_RGBAH, g.light_bytes(day, lamp))); db.update(Image.create_from_data(2048, n, false, Image.FORMAT_RGBA8, g.dir_bytes(day, lamp))); _bind()
 	mixed = 0.0 if new_ones.is_empty() and last_pass > 0 else 1.0; last_pass += 1; RenderingServer.global_shader_parameter_set("bake_mix", 0.0 if mixed == 0.0 else 1.0)
-	for i in things: if is_instance_valid(things[i]): things[i].set_instance_shader_parameter("bake_at", g.inst_at(i))
+	for i in things: if is_instance_valid(things[i]): things[i].set_instance_shader_parameter("bake_at", g.inst_at(i)); for tw in twins.get(i, []): if is_instance_valid(tw): tw.set_instance_shader_parameter("bake_at", g.inst_at(i))
 	new_ones.clear(); settled.emit()

@@ -79,7 +79,10 @@ static func outline(st: Dictionary, r: Dictionary, way := 1.0) -> Dictionary:
 		var a := o[i]; var b := o[(i + 1) % n]; var holes := []; var ws: Array = sides[i].ws
 		for w in ws:
 			if not w: continue
-			for q in st.openings: if q.wall == w.id: var wa := corner(st, w.a); var c: Vector2 = wa + (corner(st, w.b) - wa).normalized() * float(q.at); var x: float = (c - a).dot((b - a).normalized()); holes.append({"o": q, "wall": w, "rect": Rect2(x - q.w * 0.5, q.sill, q.w, q.h)})
+			for q in st.openings:
+				if q.wall != w.id: continue
+				var wa := corner(st, w.a); var c: Vector2 = wa + (corner(st, w.b) - wa).normalized() * float(q.at); var x: float = (c - a).dot((b - a).normalized()); var R := Rect2(x - q.w * 0.5, q.sill, q.w, q.h); if q.get("full", 0): var x0 := maxf(0.0, R.position.x) if R.position.x > 0.12 else 0.0; var x1 := R.end.x if R.end.x < a.distance_to(b) - 0.12 else a.distance_to(b); R = Rect2(x0, 0.0, x1 - x0, st.height)
+				holes.append({"o": q, "wall": w, "rect": R})
 		edges.append({"a": a, "b": b, "wall": ws[0], "walls": ws, "holes": holes, "len": a.distance_to(b), "d": sides[i].d})
 	return {"poly": o, "edges": edges}
 ## The outside of a storey: one ring of corners for every separate building on the plot, going the same way round as the rooms
@@ -183,10 +186,18 @@ static func sides(st: Dictionary, w: Dictionary) -> Array:
 static func opening(h: Dictionary, id: String) -> Array: # [the storey, the opening], or nothing
 	for st in h.storeys: for o in st.openings: if o.id == id: return [st, o]
 	return []
+## What hangs on a wall, or stands against it so that it would be left standing in the opening o
+static func on_wall(h: Dictionary, st: Dictionary, w: Dictionary, o: Dictionary) -> Array:
+	var a := corner(st, w.a); var u := (corner(st, w.b) - a).normalized(); var n := Vector2(-u.y, u.x); var l := []; var y := base(h, sides(st, w)[0])
+	for i in h.items:
+		var place: String = Score.info(i).get("place", ""); if absf(level(h, i) - y) > 0.1 or i.has("on") or not (place in ["wall", "drop"] or i.key in ["panel", "arch", "curtain", "sheer"]): continue
+		var q := Vector2(i.pos[0], i.pos[2]) - a; if absf(q.dot(n)) < 0.3 and absf(q.dot(u) - float(o.at)) < float(o.w) * 0.5 + float(i.get("w", 0.3)) * 0.5 - 0.1: l.append(i)
+	return l + h.items.filter(func(i): return l.any(func(k): return i.get("on", "") == k.id))
 static func long(st: Dictionary, w: Dictionary) -> float: return corner(st, w.a).distance_to(corner(st, w.b))
 ## Puts an opening where it fits, as near as possible to where it was asked for. False: there is no room for it on that wall.
 static func settle(st: Dictionary, o: Dictionary) -> bool:
-	var w := wall(st, o.wall); var L := long(st, w); var edge := 0.16; o.w = clampf(o.w, 0.4, L - edge * 2); o.sill = 0.0 if o.type == "door" or o.sill < 0.06 else clampf(o.sill, 0.0, st.height - 0.5); o.h = clampf(o.h, 0.35, st.height - 0.07 - o.sill); var free := [[edge + o.w * 0.5, L - edge - o.w * 0.5]]
+	var w := wall(st, o.wall); var L := long(st, w); var edge := 0.0 if o.get("full", 0) else 0.16; if o.get("full", 0): o.w = L; o.at = L * 0.5; o.sill = 0.0; o.h = st.height; return not st.openings.any(func(q): return q.id != o.id and q.wall == o.wall)
+	o.w = clampf(o.w, 0.4, L - edge * 2); o.sill = 0.0 if o.type == "door" or o.sill < 0.06 else clampf(o.sill, 0.0, st.height - 0.5); o.h = clampf(o.h, 0.35, st.height - 0.07 - o.sill); var free := [[edge + o.w * 0.5, L - edge - o.w * 0.5]]
 	for q in st.openings:
 		if q.id == o.id or q.wall != o.wall: continue
 		var a: float = q.at - (q.w + o.w) * 0.5 - 0.14; var b: float = q.at + (q.w + o.w) * 0.5 + 0.14; var left := []

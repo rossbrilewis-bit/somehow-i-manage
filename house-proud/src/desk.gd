@@ -153,7 +153,7 @@ func free_spot(room: String, by: Vector3) -> Vector3: # where somebody can stand
 	var h := main.house; var p: PackedVector2Array = House.outline(House.floor_of(h, room), House.room(h, room)).poly; var lo := p[0]; var hi := p[0]; var l := []; var best := Vector3.INF; var top := -1e9; var to: Vector3 = main.stage.room.get("lo", Vector2.ZERO).x * Vector3.RIGHT
 	for q in p: lo = lo.min(q); hi = hi.max(q)
 	var mid := (lo + hi) * 0.5; to = Vector3(mid.x, 0, mid.y)
-	for i in Score.inside(h, room): if Score.info(i).get("place", "") not in ["rug", "wall", "ceil", "top"] and i.key not in ["curtain", "sheer", "panel", "arch"] and House.over(h, i) < 0.6: l.append(Auto.foot(i))
+	for i in Score.inside(h, room): if Score.info(i).get("place", "") not in ["rug", "wall", "ceil", "top"] and (i.key not in Blind.ALL and i.key not in ["panel", "arch"]) and House.over(h, i) < 0.6: l.append(Auto.foot(i))
 	var x := lo.x + 0.35
 	while x < hi.x - 0.3:
 		var z := lo.y + 0.35
