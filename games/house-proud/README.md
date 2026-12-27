@@ -32,7 +32,7 @@ The version number is on the [release page](https://github.com/rossbrilewis-bit/
 
 ## What's new
 
-**Version 0.1.20, career, your own house and the WiFi duel**
+**Version 0.1.21, career, your own house and the WiFi duel**
 - **Career:** start as an unknown designer. More than twenty clients to begin with, and new ones keep coming, each with a story, a style, wishes and a budget. They walk through your work and give stars for budget, style, wishes, how easy it is to live in, and how special it is. Stars make your name, and your name brings better homes
 - **Build a house:** choose the look, the size, one or two storeys, bedrooms, bathrooms and garage, then pick a floor plan. It opens empty, or furnished in any of the ten styles
 - **Change the plan:** drag walls, split, join and swap rooms, move doors, windows and stairs, with the real house beside the drawing. Furniture that no longer fits goes to storage
@@ -53,7 +53,7 @@ The version number is on the [release page](https://github.com/rossbrilewis-bit/
 
 **Version 0.1.15, the kitchen, and what the first test asked for**
 - Kitchens: ready-made layouts that fit your walls, or cupboard by cupboard, with islands, sinks, taps, ovens, fridges, tiles and stone, and a check that it would work in real life
-- Pinch a chosen piece to make it bigger or smaller, and twist to turn it (since 0.1.20: after tapping Resize). Feet stay on the floor and pictures stay on the wall
+- Pinch a chosen piece to make it bigger or smaller, and twist to turn it (since 0.1.21: after tapping Resize). Feet stay on the floor and pictures stay on the wall
 - Camera angles at the top right: every corner of the room, straight down, or free, with one tap to reset
 - Bookcases fill themselves: tap Fill the shelves, or drag books onto a shelf
 - Every piece can have another colour, lampshades too, and lamps can be warmer, cooler or coloured
