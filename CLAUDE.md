@@ -268,6 +268,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **A "belongs to" value that is set and not reset is inherited by whatever is built next.** House Proud's deck and lawn took over the rooms of the stairs built just before, and vanished when the stairwell was out of sight. It needed a house with two storeys to show.
 
+**A test must allow for what the game does by itself on a slow computer.** Two House Proud checks failed on GitHub only: the game had lowered its own sharpness in the middle of one, and an autosave had written the time and the camera into the house in the middle of the other. Force the slow case (a wait, forty slow pictures) and see the old check fail in the same way before believing the cause. Doing so also showed that an autosave could keep a kitchen that was only being tried.
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.

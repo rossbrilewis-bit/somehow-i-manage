@@ -153,8 +153,9 @@ func _swap(a: Array[String], b: Array[String]) -> void:
 	hud.refresh()
 func save_now() -> void:
 	if house.is_empty() or mode == "home" or house.has("visit"): return
-	dirty = 0.0; var w: Array = want if view == "free" or free_view.is_empty() else free_view; house.camera = {"x": w[0].x, "y": w[0].y, "z": w[0].z, "yaw": w[1], "pitch": w[2], "dist": w[3]}
-	if not Store.save(house): hud.toast("Could not save. Is the phone full?")
+	var h := house if laying.is_empty() else Store.mend(JSON.parse_string(laying.was)) # a kitchen that is only being tried is not saved
+	dirty = 0.0; var w: Array = want if view == "free" or free_view.is_empty() else free_view; h.camera = {"x": w[0].x, "y": w[0].y, "z": w[0].z, "yaw": w[1], "pitch": w[2], "dist": w[3]}
+	if not Store.save(h): hud.toast("Could not save. Is the phone full?")
 func item(id: String) -> Dictionary:
 	for i in house.items: if i.id == id: return i
 	return {}
