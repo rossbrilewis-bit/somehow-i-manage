@@ -18,7 +18,7 @@ void vertex() {
 	VERTEX.xz += vec2(0.8, 0.6) * g * sway * h * wind; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); COLOR.rgb *= 0.82 + 0.36 * INSTANCE_CUSTOM.y; kind = UV.x > 1.5 ? 1.0 : 0.0;
 }
 void fragment() {
-	vec3 a = COLOR.rgb * 0.36; if (kind > 0.5) { vec4 t = texture(twig, UV - vec2(2.0, 0.0)); if (t.a < 0.42) discard; a *= t.r * 1.9; }
+	vec3 a = COLOR.rgb * 0.36; if (kind > 0.5) { vec4 t = texture(twig, UV - vec2(2.0, 0.0)); float m = clamp(textureQueryLod(twig, UV).x / 4.0, 0.0, 1.0); if (t.a < mix(0.45, 0.33, m)) discard; /* far off the gaps must not eat the leaves */ a *= t.r * 2.15; }
 	a = mix(a, vec3(0.70, 0.74, 0.80), snowed * smoothstep(0.35, 0.9, normalize(wn).y) * 0.75);
 	vec3 V = normalize(CAMERA_POSITION_WORLD - wp), n = normalize(wn); if (kind < 0.5 && dot(n, V) < 0.0) n = -n;
 	float d = dot(n, sun_dir), ao = COLOR.a; vec3 c = a * (sun_col * (max(0.0, d) + max(0.0, -d) * 0.45) * smoothstep(0.0, 0.75, ao) + sky_col * ao * (0.6 + 0.4 * n.y)); c += a * vec3(1.1, 1.2, 0.5) * sun_col * pow(max(0.0, dot(-V, sun_dir)), 4.0) * 0.35 * ao;

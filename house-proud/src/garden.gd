@@ -81,23 +81,30 @@ func beech(tall: float) -> ArrayMesh:
 	var s := Strips.new(); s.tube(Vector3.DOWN * 0.5, Vector3(0.1, tall * 0.8, 0), 0.02 * tall, 0.006 * tall, Color(0.15, 0.13, 0.12), 0.7); var blobs := []
 	for i in 13: var h := _r(0.24, 0.92); var g := i * 2.4; var out := tall * 0.27 * sqrt(maxf(0.05, 1.0 - pow(absf(h - 0.45) / 0.56, 2.0))); var e := Vector3(cos(g) * out * _r(0.5, 1.0), tall * h, sin(g) * out * _r(0.5, 1.0)); blobs.append([e, tall * _r(0.11, 0.17)]); s.tube(Vector3(0.05, tall * h * 0.8, 0), e, 0.006 * tall, 0.002 * tall, Color(0.15, 0.13, 0.12), 0.5)
 	for q in blobs:
-		for i in 46:
-			var d := Vector3(rng.randfn(), rng.randfn() * 0.62, rng.randfn()).normalized() * pow(rng.randf(), 0.4); var p: Vector3 = q[0] + d * q[1] * Vector3(LIKE[like][2], LIKE[like][3], LIKE[like][2]); var soft := (d + (p - Vector3(0, tall * 0.5, 0)).normalized() * 0.8 + Vector3.UP * 0.35).normalized(); var c := (LIKE[like][0] as Color).lerp(LIKE[like][1], rng.randf()); if like == "pohutukawa" and d.y > 0.15 and rng.randf() < 0.16: c = Color(0.125, 0.018, 0.022) # in flower on the sunny top
-			c.a = clampf(0.30 + 0.5 * d.length() * (0.6 + 0.4 * d.y) + 0.25 * d.y, 0.15, 1.0); s.card(p, Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), tall * _r(0.028, 0.05), soft, c, _r(0, TAU))
+		var own := rng.randf()
+		for i in 76:
+			var d := Vector3(rng.randfn(), rng.randfn() * 0.62, rng.randfn()).normalized() * pow(rng.randf(), 0.4); var p: Vector3 = q[0] + d * q[1] * Vector3(LIKE[like][2], LIKE[like][3], LIKE[like][2]); var soft := (d + (p - Vector3(0, tall * 0.5, 0)).normalized() * 0.8 + Vector3.UP * 0.35).normalized(); var c := (LIKE[like][0] as Color).lerp(LIKE[like][1], clampf(own * 0.5 + rng.randf() * 0.5, 0.0, 1.0)); if like == "pohutukawa" and d.y > 0.15 and rng.randf() < 0.16: c = Color(0.125, 0.018, 0.022) # in flower on the sunny top
+			c.a = clampf(0.30 + 0.5 * d.length() * (0.6 + 0.4 * d.y) + 0.25 * d.y, 0.15, 1.0); s.card(p, Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), tall * _r(0.040, 0.062), soft, c, _r(0, TAU))
 	return s.mesh()
 
 static var twig: Texture2D
-static func _twig() -> Texture2D: # small leaves on a sprig, drawn once
+static func _twig() -> Texture2D: # a sprig: thin stems with small leaves on both sides and sky between them, drawn once
 	if twig: return twig
-	var im := Image.create(128, 128, false, Image.FORMAT_RGBA8); im.fill(Color(0.7, 0.7, 0.7, 0)); var r := RandomNumberGenerator.new(); r.seed = 5
-	for i in 58:
-		var c := Vector2(r.randf_range(14, 114), r.randf_range(14, 114))
-		if c.distance_to(Vector2(64, 64)) > 56: continue
-		var g := r.randf() * TAU; var x := Vector2(cos(g), sin(g)); var L := r.randf_range(8, 12.5); var W := L * 0.5; var l := r.randf_range(0.62, 1.0)
-		for v in range(maxi(0, int(c.y - L)), mini(127, int(c.y + L) + 1)):
-			for u in range(maxi(0, int(c.x - L)), mini(127, int(c.x + L) + 1)):
-				var q := Vector2(u, v) - c; var a := q.dot(x) / L; var b := q.dot(Vector2(-x.y, x.x)) / W
-				if a * a + b * b < 1.0: im.set_pixel(u, v, Color(l * (1.0 - 0.22 * absf(b) + (0.12 if absf(b) < 0.12 else 0.0)), 0, 0, 1))
+	var n := 256; var im := Image.create(n, n, false, Image.FORMAT_RGBA8); im.fill(Color(0.6, 0.6, 0.6, 0)); var r := RandomNumberGenerator.new(); r.seed = 5; var stems := []
+	for k in 7: var g := TAU * k / 7.0 + r.randf_range(-0.3, 0.3); stems.append([Vector2(128, 128), g, r.randf_range(78, 116), 0.0])
+	for k in 7: var q: Array = stems[k]; for m in 2: var t := r.randf_range(0.3, 0.7); stems.append([q[0] + Vector2.from_angle(q[1]) * q[2] * t, q[1] + r.randf_range(0.45, 0.95) * (1.0 if m else -1.0), q[2] * r.randf_range(0.35, 0.55), 1.0])
+	for q in stems: # the wood first, the leaves over it
+		for v in int(q[2]): var c: Vector2 = q[0] + Vector2.from_angle(q[1]) * v; im.set_pixelv(Vector2i(c.clamp(Vector2.ONE, Vector2.ONE * (n - 2))), Color(0.22, 0, 0, 1)); im.set_pixelv(Vector2i((c + Vector2(1, 0)).clamp(Vector2.ONE, Vector2.ONE * (n - 2))), Color(0.22, 0, 0, 1))
+	for q in stems:
+		var v := 9.0
+		while v < q[2]:
+			for side in [-1.0, 1.0]:
+				var x := Vector2.from_angle(q[1] + side * r.randf_range(0.5, 1.15)); var L := r.randf_range(7.0, 11.0); var W := L * r.randf_range(0.42, 0.6); var c: Vector2 = q[0] + Vector2.from_angle(q[1]) * v + x * L * 0.95; var l := r.randf_range(0.30, 1.0)
+				for y in range(maxi(1, int(c.y - L)), mini(n - 2, int(c.y + L)) + 1):
+					for u in range(maxi(1, int(c.x - L)), mini(n - 2, int(c.x + L)) + 1):
+						var o := Vector2(u, y) - c; var a := o.dot(x) / L; var b := o.dot(x.orthogonal()) / (W * (1.0 - 0.35 * a))
+						if a * a + b * b < 1.0: im.set_pixel(u, y, Color(l * (0.80 + 0.20 * signf(b) + (0.10 if absf(b) < 0.14 else 0.0)), 0, 0, 1))
+			v += r.randf_range(11.0, 17.0)
 	im.generate_mipmaps(); twig = ImageTexture.create_from_image(im); return twig
 
 var grown := []; var cut := []
