@@ -1,6 +1,8 @@
 class_name Shell extends Node3D
 ## Walls, floors, windows and trims, built from the plan and handed to the light tracer.
 var rig: Rig; var world: World; var h: Dictionary; var parts := {}; var ports := PackedFloat32Array(); var glass: Array[MeshInstance3D] = []; var made: Array = []; var outs: Array[MeshInstance3D] = []; var ceils: Array[MeshInstance3D] = []; var walls := {}; var probes: Array = []; var shape: Array = []; var solid := StaticBody3D.new(); var base := 0.0
+## Floors only stop the camera. How high the feet stand comes from Stage.floor_at; as walls to the body, the edge of a floor kept people out of the garage
+var slabs := StaticBody3D.new()
 var rooms: Array = [] # whose part the next pieces are; "" is the outside
 var way := ""; var links := []; var doors := {} # the ways from room to room and outdoors, and the doors in them
 const FINE := [0.10, 0.07, 0.055]
@@ -27,7 +29,7 @@ func wipe() -> void:
 	for g in glass: g.queue_free()
 	for p in probes: p.room = ""; p.at.visible = false
 	made.clear(); worn.clear(); glass.clear(); parts.clear(); ports.clear(); outs.clear(); ceils.clear(); walls.clear(); shape.clear(); links.clear(); doors.clear(); steps.clear()
-	for c in solid.get_children(): c.queue_free()
+	for c in solid.get_children() + slabs.get_children(): c.queue_free()
 
 var moved := false; var planned := ""; var steps := [] # the stairs, for the feet
 ## The part of a storey that nothing stands on: it needs a roof of its own
@@ -42,14 +44,14 @@ static func holes_in(house: Dictionary, s: int) -> Array: # the holes that stair
 	if s <= 0 or s > house.storeys.size(): return []
 	var st: Dictionary = house.storeys[s - 1]; return st.get("stairs", []).map(func(a): return Stairs.hole(a, st.height))
 func build(house: Dictionary) -> void:
-	rig.g.stash(); wipe(); h = house; moved = world.settle(h.get("site", {})) or moved; planned = House.words(plan(house)); if not solid.is_inside_tree(): add_child(solid)
+	rig.g.stash(); wipe(); h = house; moved = world.settle(h.get("site", {})) or moved; planned = House.words(plan(house)); if not solid.is_inside_tree(): add_child(solid); slabs.collision_layer = 2; add_child(slabs)
 	var y := 0.0
 	for s in h.storeys.size():
 		var st: Dictionary = h.storeys[s]
 		for r in st.rooms: _room(st, r, y, holes_in(h, s), holes_in(h, s + 1) if s < h.storeys.size() - 1 else [], s)
 		rooms = [""]; _outside(st, y, s == h.storeys.size() - 1, h.storeys[s + 1] if s < h.storeys.size() - 1 else {}); y += float(st.height) + House.SLAB
 	for s in h.storeys.size() - 1: for a in h.storeys[s].get("stairs", []): _stair(a, h.storeys[s], h.storeys[s + 1])
-	_ground(); rig.g.set_portals(ports); lift(h)
+	rooms = [""]; way = ""; _ground(); rig.g.set_portals(ports); lift(h) # the deck and the lawn belong to no room: with the stairs' rooms they went whenever the stairwell was out of sight
 	if not rig.first: # what is still the same keeps its light; only the rest is worked out
 		rig.g.unstash(true); var left := {}; for i in rig.g.unlit(): left[i] = true
 		rig.show(left)
@@ -64,7 +66,7 @@ func lean(q: Vector3) -> Vector3: ## which way a ceiling faces up
 	return Vector3.UP
 
 static func at(p: Vector2, y := 0.0) -> Vector3: return Vector3(p.x, y, p.y)
-func _block(c: Vector3, s: Vector3, turn := 0.0) -> CollisionShape3D: var k := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; k.shape = b; k.position = c; k.rotation.y = turn; solid.add_child(k); return k
+func _block(c: Vector3, s: Vector3, turn := 0.0, on: StaticBody3D = solid) -> CollisionShape3D: var k := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; k.shape = b; k.position = c; k.rotation.y = turn; on.add_child(k); return k
 
 func _stair(a: Dictionary, st: Dictionary, over: Dictionary) -> void:
 	var q := Vector2(a.x, a.z); var low := ""; var up := ""; var lines := []; var y := 0.0; var m := Stairs.hole(a, st.height).get_center()
@@ -104,14 +106,15 @@ func _room(st: Dictionary, r: Dictionary, y: float, gone := [], above := [], n_ 
 		for R: Rect2 in hs + [Rect2(e.len + t, 0, 0, 0)]: var walk: bool = R.position.y < 0.3 and R.size.x > 0; if walk or R.size.x == 0: _block(fr * Vector3((solidx - t + R.position.x) * 0.5 if solidx == 0.0 else (solidx + R.position.x) * 0.5, H * 0.5, -t * 0.5), Vector3(maxf(0.01, R.position.x - solidx + (t if solidx == 0.0 else 0.0)), H, t), -atan2(u.z, u.x)); solidx = maxf(solidx, R.end.x)
 		for q in e.holes: _opening(st, r, q, fr, e.d + float(q.wall.t) * 0.5, trim, f)
 	put(trim, f.trim, "trim:" + r.id); var big := Rect2()
-	var slabs := [Rect2(lo - Vector2(0.2, 0.2), hi - lo + Vector2(0.4, 0.4))] if y < 0.1 else Roof.rects(poly).map(func(q): return q.grow(0.05))
+	var flats := [Rect2(lo - Vector2(0.2, 0.2), hi - lo + Vector2(0.4, 0.4))] if y < 0.1 else Roof.rects(poly).map(func(q): return q.grow(0.05))
 	for g: Rect2 in gone:
 		var rest := []
-		for q: Rect2 in slabs:
+		for q: Rect2 in flats:
 			if not q.intersects(g): rest.append(q); continue
 			for z in [Rect2(q.position, Vector2(g.position.x - q.position.x, q.size.y)), Rect2(Vector2(g.end.x, q.position.y), Vector2(q.end.x - g.end.x, q.size.y)), Rect2(q.position, Vector2(q.size.x, g.position.y - q.position.y)), Rect2(Vector2(q.position.x, g.end.y), Vector2(q.size.x, q.end.y - g.end.y))]: if z.size.x > 0.02 and z.size.y > 0.02: rest.append(z)
-		slabs = rest
-	for q: Rect2 in slabs: _block(Vector3(q.get_center().x, y - 0.1, q.get_center().y), Vector3(q.size.x, 0.2, q.size.y))
+		flats = rest
+	var thick := 0.2 if y < 0.1 else House.SLAB
+	for q: Rect2 in flats: _block(Vector3(q.get_center().x, y - thick * 0.5, q.get_center().y), Vector3(q.size.x, thick, q.size.y), 0.0, slabs)
 	for q: Rect2 in Roof.rects(poly): if q.get_area() > big.get_area(): big = q
 	lo = big.position; hi = big.end
 	shape[-1]["mirror"] = [Vector3((lo.x + hi.x) * 0.5, (y + shape[-1].top) * 0.5, (lo.y + hi.y) * 0.5), Vector3(hi.x - lo.x + 0.3, shape[-1].top - y + 0.3, hi.y - lo.y + 0.3), Vector3(0, y - (y + shape[-1].top) * 0.5 + 1.35, 0)]
@@ -139,9 +142,14 @@ func _opening(st: Dictionary, r: Dictionary, q: Dictionary, fr: Transform3D, t: 
 		var ab := Buf.new(); way = o.id; ab.box(fr, Vector3(x0 - arch, 0, 0), Vector3(x0, y1 + arch, 0.016), "xXYZ", 0.15); ab.box(fr, Vector3(x1, 0, 0), Vector3(x1 + arch, y1 + arch, 0.016), "xXYZ", 0.15); ab.box(fr, Vector3(x0, y1, 0), Vector3(x1, y1 + arch, 0.016), "yYZ", 0.15); put(ab, f.trim, "trim:" + r.id); way = ""
 	if not first: return
 	rooms = by if not out else [r.id, ""]; way = o.id # both sides see it
-	var shuts: bool = o.type == "door" and o.get("model", "") not in ["gap", "barn"]; var deep := Buf.lines(0, t, [0.0855, 0.0875] if shuts else [], 0.05); var lb := Buf.new(); lb.sheet(fr * Vector3(x0, y0, 0), -fr.basis.z, Vector3.UP, deep, Buf.lines(0, y1 - y0, [], 0.12)); lb.sheet(fr * Vector3(x1, y0, -t), fr.basis.z, Vector3.UP, deep, Buf.lines(0, y1 - y0, [], 0.12)) # lining of the hole
-	var tb_ := Buf.new() if y1 > st.height - 0.01 else lb; tb_.sheet(fr * Vector3(x0, y1, -t), fr.basis.x, fr.basis.z, Buf.lines(0, W, [], 0.12), Buf.lines(0, t, [], 0.05)); if tb_ != lb: put(tb_, f.ceiling, "ceiling:" + r.id) # a wall that is quite gone: the ceiling runs on
-	var sb := Buf.new(); sb.sheet(fr * Vector3(x0, y0 + 0.001, 0), fr.basis.x, -fr.basis.z, Buf.lines(0, W, [], 0.12), deep); put(lb, f.trim if not o.get("full", 0) else f.walls.all, "trim:" + r.id); put(sb, f.floor if y0 < 0.05 and not out else f.trim, ("sill:" if y0 < 0.05 and not out else "trim:") + r.id)
+	var shuts: bool = o.type == "door" and o.get("model", "") not in ["gap", "barn"]; var lb := Buf.new(); var tb_ := Buf.new() if y1 > st.height - 0.01 else lb; var sb := Buf.new(); var xb := Buf.new() # lining of the hole
+	var parts_ := [[0.0, t, lb, tb_, sb]]; if out and not gap: var m := 0.0865 if shuts else t * 0.5; parts_ = [[0.0, m, lb, tb_, sb], [m, t, xb, xb, xb]] # outside the frame it has the colour of the frame, not the white of the room
+	for q_ in parts_:
+		var a: float = q_[0]; var d: float = q_[1] - a; var by_leaf := [0.0855, 0.0875].filter(func(v): return shuts and a == 0.0 and v < d); var deep := Buf.lines(0, d, by_leaf, 0.05); var high := Buf.lines(0, y1 - y0, [], 0.12); var wide := Buf.lines(0, W, [], 0.12)
+		q_[2].sheet(fr * Vector3(x0, y0, -a), -fr.basis.z, Vector3.UP, deep, high); q_[2].sheet(fr * Vector3(x1, y0, -a - d), fr.basis.z, Vector3.UP, Buf.lines(0, d, by_leaf.map(func(v): return d - v), 0.05), high); q_[3].sheet(fr * Vector3(x0, y1, -a - d), fr.basis.x, fr.basis.z, wide, Buf.lines(0, d, [], 0.05)); q_[4].sheet(fr * Vector3(x0, y0 + 0.001, -a), fr.basis.x, -fr.basis.z, wide, deep)
+	if tb_ != lb: put(tb_, f.ceiling, "ceiling:" + r.id) # a wall that is quite gone: the ceiling runs on
+	put(lb, f.trim if not o.get("full", 0) else f.walls.all, "trim:" + r.id); put(sb, f.floor if y0 < 0.05 and not out else f.trim, ("sill:" if y0 < 0.05 and not out else "trim:") + r.id)
+	if not xb.empty(): put(xb, {"f": "satin", "c": o.get("frame", "#1f1f1f")}, ("door:" if o.type == "door" else "window:") + str(o.id))
 	if shuts and t > 0.1: # the rebate a door closes against, and the seal under it: no daylight round the edges
 		var rb := Buf.new(); rb.box(fr, Vector3(x0, y0, -0.099), Vector3(x0 + 0.016, y1, -0.0865), "XZz", 0.2); rb.box(fr, Vector3(x1 - 0.016, y0, -0.099), Vector3(x1, y1, -0.0865), "xZz", 0.2); rb.box(fr, Vector3(x0 + 0.016, y1 - 0.016, -0.099), Vector3(x1 - 0.016, y1, -0.0865), "yZz", 0.2); put(rb, f.trim, "trim:" + r.id)
 		if out: var tb := Buf.new(); tb.box(fr, Vector3(x0 + 0.016, y0, -0.099), Vector3(x1 - 0.016, y0 + 0.016, -0.0865), "YZz", 0.2); put(tb, {"f": "satin", "c": "#3a3836"}, "trim:" + r.id)

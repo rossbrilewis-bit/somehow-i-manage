@@ -80,7 +80,7 @@ top_steel | Stainless steel | c | paint | in mo | 620 | 0 | rough=.42 bump=.12 m
 glaze | Gloss | m | paint | mo | 0 | 0 | rough=.09 bump=0 own
 metal | Metal | m | paint | mo | 0 | 0 | rough=.42 bump=0 metal=1 own
 weatherboard | Painted weatherboard | x | weatherboard | cs cl sc | 140 | 8 | piece=.18,3 gap=.005 bevel=.012 turn=90 vary=0 rough=.7 own joint=self
-cedar | Black-stained cedar | x | smoked | mo mi co in | 210 | 8 | piece=.14,3 gap=.006 bevel=.003 rough=1 tint=#4a4542 joint=#050505
+cedar | Black-stained cedar | x | smoked | mo mi co in | 210 | 8 | piece=.14,3 gap=.006 bevel=.003 rough=1 tint=#6e655f joint=#050505
 render | Smooth render | x | plaster | mo mi co cs ad | 120 | 0 | rough=1 bump=.8 own
 cedarnat | Oiled cedar | x | oak | mo co sc cs mc | 230 | 8 | piece=.135,3 gap=.006 bevel=.003 rough=1 tint=#b5764a joint=#1a0f08
 boardbatten | Board and batten | x | weatherboard | cs cl sc co | 150 | 8 | piece=.3,3 gap=.012 bevel=.02 vary=0 rough=.75 own joint=self

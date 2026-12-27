@@ -68,6 +68,10 @@ func floor_at(q: Vector2, y := 0.0) -> float: # how high feet stand at this plac
 		var l: Vector3 = s.inv * Vector3(q.x, 0, q.y); if l.x < -0.05 or l.x > s.o.W + 0.05 or l.z < -0.1 or l.z > s.o.L + 0.05: continue
 		var up: float = s.y + Stairs.high(s.o, Vector2(l.x, l.z)); if absf(up - y) < 0.9: return up
 	for s in shell.shape: if absf(s.y - y) < 1.6 and Geometry2D.is_point_in_polygon(q, s.poly): return s.y
+	for l in shell.links: # in a doorway one is in no room, but still on the floor of the two beside it
+		var c: Vector3 = l.c[0]; var d: Vector3 = l.c[1]; if l.n.y != 0.0 or absf(c.y - y) > 1.6: continue
+		var a := Vector2(c.x, c.z); if Geometry2D.get_closest_point_to_segment(q, a, Vector2(d.x, d.z)).distance_to(q) > 0.3: continue
+		for s in shell.shape: if s.id == l.a and absf(c.y - s.y) < 0.12: return s.y
 	return outside(q)
 ## Which part of the light comes first: the room being worked on, or everything when the camera is in the garden
 var airy := false

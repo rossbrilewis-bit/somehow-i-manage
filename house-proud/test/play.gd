@@ -57,6 +57,7 @@ func run() -> void:
 	if parts[0] == "cool": await cool_part(); return done()
 	if parts[0] == "lit": await lit_part(); return done()
 	if parts[0] == "big": await big_part(); return done()
+	if parts[0] == "feet": await feet_part(); return done()
 	if parts[0] == "owner": await owner_part(); return done()
 	if "outlook" in parts: await outlook_part(); return done()
 	if "places" in parts: await places_part(); return done()
@@ -826,3 +827,51 @@ func career_part() -> void:
 	await press("Skip"); await until(func(): return main.hud.which == "result", "the stars", 30); await rest(80); var st: float = main.hud.desk.last.stars; say(st >= 3.5, "good work gets good stars (%.1f)" % st); say(Career.best("tess") == st and Career.d.rep > 0.0, "the stars and the name are kept (%.1f)" % Career.d.rep); await pic("result"); await press("KeepImproving"); await rest(3); say(main.hud.which == "design" and find("Tracker") != null, "the work can go on")
 	await press("WalkAround"); await rest(10); say(main.hud.desk.guest.visible, "the client lives there now"); await pic("lives"); await press("Decorate"); await rest(3); main.leave(); await until(func(): return main.hud.which == "board", "back at the board", 30); await rest(3); say(Career.board().done.size() == 1, "the job is among the finished"); await pic("board_after"); main.back(); await rest(3); say(main.hud.which == "home" and Store.list().any(func(q): return q.job), "the first screen again")
 	var text: String = Store.pack(); var rep: float = Career.d.rep; Career.d = {}; DirAccess.remove_absolute(Career.PATH); DirAccess.remove_absolute(Career.PATH + ".bak"); Career.wake(); say(Career.d.rep == 0.0, "a phone without a career"); Store.unpack(text); say(Career.d.rep == rep and Career.best("tess") == st, "a backup brings it back"); Career.d = {}; Career.wake(); say(Career.d.rep == rep, "and it is written down"); say(Desk.locked({"brief": {"needs": []}}, "clock_tall") != "" and Desk.locked({}, "clock_tall") == "", "rare pieces wait for a better name, but only in the career")
+
+## Walks through every door of houses with two storeys, both ways, and up and down the stairs. The feet have to be on the floor at the end of each way.
+func feet_part() -> void:
+	get_viewport().disable_3d = true; RenderingServer.render_loop_enabled = false; Engine.time_scale = 2.0
+	for look in ["modern", "villa"]:
+		var q := Plans.ask(); q.merge({"look": look, "size": 1, "storeys": 2, "beds": 4, "baths": 2, "garage": "attached"}, true); var h: Dictionary = Plans.offers(q)[0][1]; h.merge({"id": "feet" + look, "name": "Feet", "style": "co"}, true); h.time = "day"; h.items = []
+		await main.enter(h); await until(func(): return main.mode == "design", look + " opens", 120); main.stage.rig.set_process(false); var st := main.stage; var none := []
+		for m in st.shell.made: if m[0] and str(m[0].get_meta("key")).get_slice(":", 0) in ["deck", "ground", "drive", "street"] and m[0].get_meta("rooms", [""]) != [""]: none.append(m[0].get_meta("key"))
+		say(none.is_empty(), "%s: the deck, the lawn and the drive do not go when a room is out of sight %s" % [look, none]); say(_edges(), "%s: the edge of the floor round the stairs faces the stairs" % look)
+		var pl := Hud.Plan.new(); pl.main = main; pl.k = minf(520.0 / main.bounds().size.x, 300.0 / main.bounds().size.y); var out := []
+		for s in st.shell.shape: var n := pl.named(s); if not pl.fits(s, Hud.Plan.middle(s), n[0], n[1]): out.append(n)
+		pl.free(); say(out.size() <= 1, "%s: names stay inside their rooms on the map %s" % [look, out])
+		Store.prefs["third"] = true; main.walk(); await rest(5); var ways := 0; var bad := []
+		for l in st.shell.links:
+			var fo := House.opening(main.house, l.id); if l.n.y != 0.0 or fo.is_empty(): continue
+			var o: Dictionary = {}; for z in fo: if z is Dictionary and z.get("id", "") == l.id: o = z
+			if o.get("type", "") != "door": continue
+			var c: Vector3 = (l.c[0] + l.c[1]) * 0.5
+			for way in [1.0, -1.0]:
+				var a: Vector3 = c + l.n * 1.1 * way; var b: Vector3 = c - l.n * 1.1 * way; a.y = st.floor_at(Vector2(a.x, a.z), c.y); b.y = st.floor_at(Vector2(b.x, b.z), c.y); var r := await _way(a, [b]); ways += 1
+				if not r[0] or absf(r[1] - b.y) > 0.02 or r[2] > 0.03: bad.append("%s %s > %s: %s, %.2f off, %.2f under the floor" % [l.id, l.a if way > 0 else l.b, l.b if way > 0 else l.a, "through" if r[0] else "stuck", r[1] - b.y, r[2]])
+		for s in st.shell.steps:
+			var t: Transform3D = s.inv.affine_inverse(); var p := [Vector3(s.o.w * 0.5, 0, -0.6), Vector3(s.o.w * 0.5, 0, s.o.zl + 0.45), Vector3(s.o.W - s.o.w * 0.5, 0, s.o.zl + 0.45), Vector3(s.o.W - s.o.w * 0.5, 0, s.o.zb - 0.7)].map(func(v): return t * v)
+			for down in [false, true]:
+				if down: p.reverse()
+				p[0].y = s.o.rise if down else 0.0; var r := await _way(p[0], p.slice(1)); ways += 1; var end: float = 0.0 if down else s.o.rise; if not r[0] or absf(r[1] - end) > 0.02: bad.append("stairs %s: %s, %.2f off" % ["down" if down else "up", "through" if r[0] else "stuck", r[1] - end])
+		say(ways > 20 and bad.is_empty(), "%s: %d ways through doors and over the stairs, feet on the floor %s" % [look, ways, bad])
+		var up: Dictionary = st.shell.shape.filter(func(s): return s.y > 1.0)[0]; main.body.position = Vector3(up.lo.x + 0.6, up.y + 0.02, up.lo.y + 0.6); await rest(2); main.body.position += Vector3(-3.0, 0, -9.0); main.stick_v = Vector2(0, -0.01); await rest(10); say(main.body.position.y < 0.5 or main.body.position.y > up.y - 0.1, "%s: nobody hangs between two storeys (%.2f)" % [look, main.body.position.y]); main.stick_v = Vector2.ZERO; main.stage.rig.set_process(true); main.home(); await rest(5)
+	Engine.time_scale = 1.0
+func _way(from: Vector3, to: Array) -> Array: # [got there, height of the feet, how far under the floor on the way]
+	main.body.position = from + Vector3.UP * 0.02; main.body.velocity = Vector3.ZERO; main.me.floor_y = from.y; await rest(2); var ok := true; var under := 0.0
+	for p: Vector3 in to:
+		var n := 0
+		while n < 400:
+			var d := Vector2(p.x - main.body.position.x, p.z - main.body.position.z); if d.length() < 0.15: break
+			main.head.x = atan2(-d.x, -d.y); main.stick_v = Vector2(0, -1); await rest(1); n += 1; var at := main.body.position
+			if to.size() == 1: for s in main.stage.shell.shape: if n > 10 and absf(s.y - from.y) < 0.1 and Geometry2D.is_point_in_polygon(Vector2(at.x, at.z), s.poly): under = maxf(under, s.y - main.me.floor_y)
+		ok = ok and n < 400
+	main.stick_v = Vector2.ZERO; await rest(30); return [ok, main.body.position.y - 0.02, under]
+func _edges() -> bool:
+	var n := 0
+	for s in main.stage.shell.steps:
+		var c: Vector2 = s.hole.get_center(); var H: float = s.o.rise - House.SLAB
+		for m in main.stage.shell.made:
+			if not m[0] or not str(m[0].get_meta("key")).begins_with("stairs:"): continue
+			var a: Array = m[0].mesh.surface_get_arrays(0); var box: AABB = m[0].mesh.get_aabb(); if absf(box.position.y - H) > 0.01 or absf(box.size.y - House.SLAB) > 0.01: continue
+			for i in a[Mesh.ARRAY_VERTEX].size(): var v: Vector3 = a[Mesh.ARRAY_VERTEX][i]; var d: Vector3 = a[Mesh.ARRAY_NORMAL][i]; n += 1; if Vector2(d.x, d.z).dot(c - Vector2(v.x, v.z)) < 0.1: return false
+	return n > 0

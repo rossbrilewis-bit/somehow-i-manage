@@ -129,7 +129,7 @@ func _all(item: Dictionary, holes: Array) -> Array:
 		"y_bollard", "y_spot", "y_string", "y_lantern": _lights()
 		"y_font": _font()
 		"y_rocks": _rocks()
-	var m: String = it.get("metal", "#2a2826"); var tone := {"f": "metal", "c": m} if Color(m).get_luminance() < 0.75 else {"f": "satin", "c": m}; var fins := {"fin": it.get("fin", {"f": "deck"}), "top": it.get("top", {"f": "concrete"}), "metal": tone, "dark": {"f": "paint", "c": "#161413"}, "steel": {"f": "metal", "c": "#8c8d8f"}, "leafy": {"f": "paint", "c": "#1a2210"}, "soil": {"f": "soil"}, "shell": {"f": "glaze", "c": it.get("tint", "#e9e7e1")}, "tile": {"f": "poolblue"}, "globe": {"f": "satin", "c": "#fff4df"}, "logs": {"f": "deckdark"}, "wicker": {"f": "sisal", "c": "#a58a62"}, "ember": {"f": "paint", "c": "#1c1512"}}
+	var m: String = it.get("metal", "#2a2826"); var tone := {"f": "metal", "c": m} if Color(m).get_luminance() < 0.75 else {"f": "satin", "c": m}; var fins := {"fin": it.get("fin", {"f": "deck"}), "top": it.get("top", {"f": "concrete"}), "metal": tone, "dark": {"f": "paint", "c": "#161413"}, "steel": {"f": "metal", "c": "#8c8d8f"}, "leafy": {"f": "paint", "c": "#1a2210"}, "soil": {"f": "soil"}, "shell": {"f": "glaze", "c": it.get("tint", "#e9e7e1")}, "tile": {"f": "poolblue"}, "edge": {"f": "glaze", "c": "#b9d6ca"}, "globe": {"f": "satin", "c": "#fff4df"}, "logs": {"f": "deckdark"}, "wicker": {"f": "sisal", "c": "#a58a62"}, "ember": {"f": "paint", "c": "#1c1512"}}
 	var o := []
 	for k in s:
 		var q: Buf = s[k]
@@ -174,7 +174,9 @@ func _railing(f: Transform3D, long: float, tall: float, kind: String) -> void:
 		else: bx("metal" if kind == "wire" else "fin", x - 0.025, 0, -0.025, x + 0.025, tall, 0.025, f)
 		if i == n: continue
 		match kind:
-			"glass": _pane(f, Rect2(x + 0.02, 0.05, each - 0.04, tall - 0.05))
+			"glass":
+				_pane(f, Rect2(x + 0.02, 0.05, each - 0.04, tall - 0.05)) # the polished edges are pale green, and what one sees of a sheet of glass
+				for e in [[x + 0.02, 0.05, x + 0.032, tall], [x + each - 0.032, 0.05, x + each - 0.02, tall], [x + 0.032, 0.05, x + each - 0.032, 0.062]]: bx("edge", e[0], e[1], -0.006, e[2], e[3], 0.006, f)
 			"wire": for q in 8: bx("metal", x, 0.10 + q * 0.108, -0.003, x + each, 0.106 + q * 0.108, 0.003, f, 0.8)
 			"timber":
 				plank("fin", x, 0.08, -0.02, x + each, 0.13, 0.02, f)

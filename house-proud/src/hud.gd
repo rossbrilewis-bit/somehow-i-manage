@@ -220,12 +220,23 @@ class Plan extends Control:
 		for s in here():
 			var p := PackedVector2Array(); for v in s.poly: p.append((v - lo) * k)
 			var on: bool = s.id == main.stage.room.id and main.view != "out"; draw_colored_polygon(p, UI.GREEN if on else UI.MIST)
-		for s in here():
-			var on: bool = s.id == main.stage.room.id and main.view != "out"; var r := House.room(main.house, s.id); var f := UI.bold; var words: PackedStringArray = str(r.get("name", "")).replace(" and ", " & ").split(" "); var c := (middle(s) - lo) * k; var lines := PackedStringArray([""])
-			for w in words:
-				if lines[-1] and f.get_string_size(lines[-1] + " " + w, 0, -1, 14).x > maxf(70.0, (s.hi.x - s.lo.x) * k - 14.0): lines.append(w)
-				else: lines[-1] = (lines[-1] + " " + w).strip_edges()
-			for i in lines.size(): var w := f.get_string_size(lines[i], 0, -1, 14).x; draw_string(f, c + Vector2(-w * 0.5, 5 + (i - (lines.size() - 1) * 0.5) * 17), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE if on else UI.INK)
+		for s in here(): # each name inside its own room: smaller letters where there is little space
+			var on: bool = s.id == main.stage.room.id and main.view != "out"; var n := named(s); var c := (middle(s) - lo) * k; var f := UI.bold
+			for i in n[1].size(): var w := f.get_string_size(n[1][i], 0, -1, n[0]).x; draw_string(f, c + Vector2(-w * 0.5, n[0] * 0.36 + (i - (n[1].size() - 1) * 0.5) * n[0] * 1.2), n[1][i], HORIZONTAL_ALIGNMENT_LEFT, -1, n[0], Color.WHITE if on else UI.INK)
+	func named(s: Dictionary) -> Array: # [size of the letters, lines]
+		var words: PackedStringArray = str(House.room(main.house, s.id).get("name", "")).replace(" and ", " & ").split(" "); var c := middle(s); var lines := PackedStringArray()
+		for size in [14, 13, 12, 11, 10, 9]:
+			for wide in [70.0, 0.0]: # on one line if it can be, else a word on each
+				lines = PackedStringArray([""])
+				for w in words:
+					if lines[-1] and UI.bold.get_string_size(lines[-1] + " " + w, 0, -1, size).x > maxf(wide, (s.hi.x - s.lo.x) * k - 14.0 if wide else 0.0): lines.append(w)
+					else: lines[-1] = (lines[-1] + " " + w).strip_edges()
+				if fits(s, c, size, lines): return [size, lines]
+		return [9, lines]
+	func fits(s: Dictionary, c: Vector2, size: int, lines: PackedStringArray) -> bool:
+		var h := size * 1.2 * lines.size() * 0.5 / k; var w := 0.0
+		for l in lines: w = maxf(w, UI.bold.get_string_size(l, 0, -1, size).x * 0.5 / k + 2.0 / k)
+		return [Vector2(-w, -h), Vector2(w, -h), Vector2(w, h), Vector2(-w, h), Vector2(0, -h), Vector2(0, h)].all(func(q): return Geometry2D.is_point_in_polygon(c + q, s.poly))
 	func _gui_input(e: InputEvent) -> void:
 		if not (e is InputEventScreenTouch or e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT): return
 		if e.pressed: from = e.position; accept_event(); return

@@ -943,7 +943,9 @@ func _camera(dt: float) -> void:
 		var e: Vector3
 		if seat and is_instance_valid(seat): var sp := Yard.seat(seat.it); e = seat.transform * (sp.at + Vector3(0, 0, 0.05)); e.y = seat.position.y + (sp.eye if sp.eye > 0.0 else float(SEAT.get(seat.info.kind, 1.1))); _doors(dt)
 		else:
-			var v := Basis(Vector3.UP, head.x) * Vector3(stick_v.x, 0, stick_v.y) * (1.5 if third else 1.9); body.velocity = body.velocity.lerp(v, 1.0 - exp(-dt * 9.0)); body.velocity.y = 0; body.move_and_slide(); var fy := stage.floor_at(Vector2(body.position.x, body.position.z), body.position.y); hand.on = maxf(0.0, _storey(body.position.y)); body.position.y = lerpf(body.position.y, fy + 0.02, 1.0 - exp(-dt * 12.0)); e = body.position + Vector3.UP * 1.62; _doors(dt); var here := _room_of(body.position + Vector3.UP); if here and here != stage.room.id: stage.enter(here); house["at"] = here
+			var v := Basis(Vector3.UP, head.x) * Vector3(stick_v.x, 0, stick_v.y) * (1.5 if third else 1.9); body.velocity = body.velocity.lerp(v, 1.0 - exp(-dt * 9.0)); body.velocity.y = 0; var stood := body.position; body.move_and_slide(); var fy := stage.floor_at(Vector2(body.position.x, body.position.z), body.position.y)
+			if fy < stood.y - 1.5: body.position = stood; fy = stage.floor_at(Vector2(stood.x, stood.z), stood.y) # nobody walks out of a door upstairs into the air
+			hand.on = maxf(0.0, _storey(body.position.y)); body.position.y = lerpf(body.position.y, fy + 0.02, 1.0 - exp(-dt * 12.0)); e = body.position + Vector3.UP * 1.62; _doors(dt); var here := _room_of(body.position + Vector3.UP); if here and here != stage.room.id: stage.enter(here); house["at"] = here
 		if me: e = _follow(dt, e)
 		cam.position = e if third and back_off > 0.0 and cam.position.distance_to(e) < 0.4 else cam.position.lerp(e, 1.0 - exp(-dt * 14.0)); cam.basis = Basis.from_euler(Vector3(head.y, head.x, 0)); cam.fov = fov + 4; stage.sight(false, _room_of(cam.position)); return
 	if mode == "photo": want[1] = head.x; want[2] = head.y

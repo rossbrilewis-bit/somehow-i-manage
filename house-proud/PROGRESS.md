@@ -4,7 +4,7 @@ Hyper-realistic home design game for Android, played in landscape. The owner's f
 
 ## Stages
 
-See `PLAN.md`: nine stages, each a real download. Stages 1, 2, 3, 6, 5, 9, 4 and 8 are out (0.1.30, 27 Dec 2026), and the owner's list of fixes with them (0.1.33, same day; emulator 57 of 57). On the branch, not released: mirrors stay blank until their picture is finished (`Shell.polish`). Stage 7 (My Neighbourhood) waits until the owner asks for it.
+See `PLAN.md`: nine stages, each a real download. Stages 1, 2, 3, 6, 5, 9, 4 and 8 are out (0.1.30, 27 Dec 2026), and the owner's list of fixes with them (0.1.33, same day; emulator 57 of 57). After it, from the owner's pictures of a two-storey house: feet stay on the floor in doorways (`Stage.floor_at`), floors no longer block the body (`Shell.slabs`), the edge of the floor round the stairs faces the stairs, the deck belongs to no room, mirrors stay blank until finished (`Shell.polish`), window linings outside have the frame's colour, names on the map fit their rooms, glass fences have green edges. Test: `feet`. Stage 7 (My Neighbourhood) waits until the owner asks for it.
 
 ## Key decisions
 

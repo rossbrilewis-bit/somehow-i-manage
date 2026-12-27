@@ -264,6 +264,10 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **A new `ReflectionProbe` shows leftover memory until its picture is finished:** about 13 drawn pictures for each, one after the other. On the emulator House Proud's fridge had purple streaks for seconds. Keep its `intensity` at 0 until then (`polish` in `house-proud/src/shell.gd`). All 57 checks had passed; only looking at the picture showed it.
 
+**Walk through every door in a test, both ways, on every floor, and measure the feet.** In House Proud a doorway belonged to no room, so upstairs one began to fall to the garden and stuck half in the floor. The edge of the floor also kept people out of the garage. The owner found both; `feet` in `house-proud/test/play.gd` now does in a minute what no check had done. Floors are not walls: keep them out of what the body bumps into.
+
+**A "belongs to" value that is set and not reset is inherited by whatever is built next.** House Proud's deck and lawn took over the rooms of the stairs built just before, and vanished when the stairwell was out of sight. It needed a house with two storeys to show.
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.

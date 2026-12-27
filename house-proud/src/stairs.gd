@@ -55,9 +55,9 @@ static func build(sh: Shell, s: Dictionary, st: Dictionary, y: float, low: Strin
 		if by_wall.call(a, b): continue
 		var out := (m - r.get_center()).normalized() * 0.03; out = Vector2(0, signf(out.y) * 0.03) if across else Vector2(signf(out.x) * 0.03, 0); a += out; b += out; var n := maxi(1, roundi(a.distance_to(b) / 0.11)); beam.call(Vector3(a.x, R + 0.98, a.y), Vector3(b.x, R + 0.98, b.y), 0.045, 0.06, rail)
 		for k in n + 1: var q := a.lerp(b, float(k) / n); var g := 0.02 if k in [0, n] else 0.007; bars.box(t, Vector3(q.x - g, R - 0.02, q.y - g), Vector3(q.x + g, R + 0.96, q.y + g), "xXzZ", 0.5)
-	# the edge of the floor round the hole
+	# the edge of the floor round the hole, facing into it: the other way round one looked between the storeys into the garden
 	var lip := Buf.new(); var c := [Vector2(r.position.x, r.position.y), Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y), Vector2(r.position.x, r.end.y)]
-	for k in 4: var a: Vector2 = c[k]; var b: Vector2 = c[(k + 1) % 4]; var pa := t * Vector3(a.x, H, a.y); var pb := t * Vector3(b.x, H, b.y); lip.sheet(pb, (pa - pb).normalized(), Vector3.UP, Buf.lines(0, pa.distance_to(pb), [], 0.3), Buf.lines(0, House.SLAB, [], 0.15))
+	for k in 4: var a: Vector2 = c[k]; var b: Vector2 = c[(k + 1) % 4]; var pa := t * Vector3(a.x, H, a.y); var pb := t * Vector3(b.x, H, b.y); lip.sheet(pa, (pb - pa).normalized(), Vector3.UP, Buf.lines(0, pa.distance_to(pb), [], 0.3), Buf.lines(0, House.SLAB, [], 0.15))
 	var white := {"f": "satin", "c": s.get("side", "#f3f0e8")}; var metal := {"f": "satin", "c": s.get("metal", "#1f1f1f")}; var fin: Dictionary = s.get("fin", {"f": "v_walnut"}); sh.rooms = [low, up]
 	for q in [[tread, fin], [body, white], [rail, fin], [bars, metal], [lip, white]]: sh.put(q[0], q[1], "stairs:" + str(s.id))
 	# what a body bumps into: the sides all the way up, and under the top
