@@ -6,6 +6,8 @@ on:
     branches: [main, claude/eloquent-archimedes-lq2f5o]
     paths: ['house-proud/**', '.github/workflows/house-proud.yml', '!house-proud/**.md']
   workflow_dispatch:
+    inputs:
+      now: { description: "Publish as soon as the app is built. The tests still run, but afterwards", type: boolean, default: false }
 
 permissions:
   contents: write
@@ -122,8 +124,23 @@ jobs:
 
   release:
     # From main only: a pre-release of its own, so the Somehow I Manage "latest" page is left alone.
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.now
     needs: [test, android, emulator]
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: . } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: house-proud }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          gh release delete house-proud --cleanup-tag -y || true
+          gh release create house-proud --prerelease --target "${{ github.sha }}" --title "House Proud (version 0.1.${{ github.run_number }})" --notes "Download HouseProud.apk on your Android phone and open it. $(( $(stat -c %s HouseProud.apk) / 1000000 )) MB, so use Wi-Fi." HouseProud.apk
+
+  release-now:
+    # Only when the owner asks not to wait for the tests.
+    # From main only: a pre-release of its own, so the Somehow I Manage "latest" page is left alone.
+    if: github.ref == 'refs/heads/main' && inputs.now
+    needs: [android]
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: . } }
     steps:
