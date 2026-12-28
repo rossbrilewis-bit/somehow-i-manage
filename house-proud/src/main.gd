@@ -292,12 +292,24 @@ func add(key: String) -> void: # key may be a kind of something, such as y_plant
 		var c := cam.global_position - cam.global_basis.z * 3.0; var n := Blind.near(stage.shell, c, stage.room.id)
 		if n.is_empty(): hud.toast("This room has no window for it. Blinds and shutters go in a window."); return
 		Blind.fit(it, n); air.play("place"); edit(func(): house.items.append(it)); choose(stage.pieces[it.id]); stage.relight(true, 0.05); return
-	air.play("place"); var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top", "yard"] else 0.0; var g := put(p, s, {"in": stage.room.id})
+	air.play("place"); var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top", "yard"] else 0.0; var g := _new_spot(p, s)
 	if g.has("none"): _too_big(it); return
 	if g.has("s"): it["s"] = g.s
 	it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", stage.room.id if hand.place_of(p) != "yard" and not hand.outdoors else ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
 	if g.has("tight"): _narrow(p, g); p = stage.pieces[it.id]
 	_small(p, g); fit_in(p, true)
+## What is new goes where nothing stands yet, as near to this place on the glass as it can
+func _new_spot(p: Piece, s: Vector2) -> Dictionary:
+	var g := put(p, s, {"in": stage.room.id})
+	if g.has("none") or hand.outdoors or not hand.place_of(p) in ["floor", "top"] or not _taken(p, g): return g
+	var glass := get_viewport().get_visible_rect().size.y
+	for r in [0.08, 0.16, 0.26, 0.38]: for k in 8:
+		var t := put(p, s + Vector2.RIGHT.rotated(k * PI / 4) * r * glass, {"in": stage.room.id}); if not t.has("none") and not _taken(p, t): return t
+	return g
+func _taken(p: Piece, g: Dictionary) -> bool:
+	var b: AABB = (p.frame(g.rot, g.pos) * p.box).grow(-0.02)
+	for q: Piece in stage.pieces.values(): if q != p and q.home == stage.room.id and q.it.id != g.get("on", "") and hand.place_of(q) in ["floor", "top"] and (q.transform * q.box).intersects(b): return true
+	return false
 func _too_big(it: Dictionary) -> void: # it was just put in the house, and goes out again
 	drop(); house.items.erase(it); past.pop_back(); stage.sync(house); hud.refresh(); hud.toast("There is no room for it in the %s." % hud._room_name().to_lower())
 func _small(p: Piece, g: Dictionary, was := 1.0) -> void: if p.info.get("kind", "") == "rug" and g.has("s") and g.s < was - 0.005: hud.toast("Made smaller to lie flat here: %d%%." % roundi(g.s * 100))
@@ -991,7 +1003,7 @@ func _in_the_way() -> void:
 		if view == "corner" and mode == "design" and p != chosen: var b: AABB = p.transform * p.box; show_ = eye.distance_to(eye.clamp(b.position, b.end)) > 0.95
 		elif view == "free" and mode == "design" and p != chosen and p.box.size.y > 1.3: # the same for a cupboard right between the camera and the room
 			var b: AABB = p.transform * p.box; show_ = cam.position.distance_to(cam.position.clamp(b.position, b.end)) > 1.3 or not b.grow(0.1).intersects_segment(cam.position, target)
-		if p.visible != (show_ and p.near): p.visible = show_ and p.near
+		var on := show_ and p.near or trying; if p.visible != on: p.visible = on
 ## Puts the marker round the chosen piece, on the floor, the ceiling or the wall
 var marked := []
 func _mark() -> void:
@@ -1051,6 +1063,7 @@ func _room_of(p: Vector3) -> String:
 	for s in stage.shell.shape: if p.y > s.y - 0.05 and p.y < s.top + (0.27 if stage.shell.steps else -0.03) and Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), s.poly): return s.id
 	return ""
 ## Draws the person once, close by and as mirrors see them, while the loading screen is still up. Otherwise their shaders are built when Walk is pressed, and a phone freezes.
+var trying := false ## everything is shown, behind the loading screen
 func _rehearse() -> void:
 	if get_viewport().disable_3d: return
 	var d := -cam.global_basis.z; d.y = 0.0; d = d.normalized() if d.length() > 0.1 else Vector3.FORWARD; me.position = cam.position + d * 1.7; me.position.y = stage.room.get("y", 0.0); me.floor_y = me.position.y; me.rotation.y = atan2(-d.x, -d.z); me.visible = true; me.act(0.1, 0.0); me.feel(stage.rig, 1.0)
@@ -1058,8 +1071,10 @@ func _rehearse() -> void:
 	me.visible = false
 	var all := stage.pieces.values() # and what is moved, as a shadow of itself, also what stands behind the camera
 	var wide := func(p: Piece, on: bool) -> void: for c: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false): c.extra_cull_margin = 100.0 if on else 0.0
+	trying = true
 	for p in all: p.ghost(true); wide.call(p, true)
 	for i in 2: wake(); await get_tree().process_frame
+	trying = false
 	for p in all: if is_instance_valid(p): p.ghost(false); wide.call(p, false)
 func _measure() -> void:
 	for i in 4: await get_tree().process_frame

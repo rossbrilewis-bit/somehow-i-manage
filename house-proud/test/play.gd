@@ -925,7 +925,7 @@ func put_part() -> void:
 			main.carry_end(false, Vector2.ZERO)
 		say(n_ > 200 and out.is_empty(), "%s: %d places under the finger, all of them inside it %s (slowest %.1f ms)" % [id, n_, out.slice(0, 6), slow / 1000.0])
 	# a shadow until it is let go
-	main.go("living"); await rest(4); main._camera(9.0); await rest(2); var had: int = main.house.items.size(); main.add("chair_pod"); await rest(3); var id: String = main.chosen.it.id; var p: Piece = main.chosen; var mats := p.nodes.map(func(n): return n.material_override); say(main.house.items.size() == had + 1 and p.home == "living", "a tap puts it in this room")
+	main.go("living"); await rest(4); main._camera(9.0); await rest(2); var had: int = main.house.items.size(); main.add("chair_pod"); await rest(3); var id: String = main.chosen.it.id; var p: Piece = main.chosen; var mats := p.nodes.map(func(n): return n.material_override); say(not main._taken(p, {"pos": p.position, "rot": p.it.rot, "on": p.it.get("on", "")}), "and where nothing stands yet"); say(main.house.items.size() == had + 1 and p.home == "living", "a tap puts it in this room")
 	st.rig.set_process(true); await until(func(): return main.hand.pick(main.cam.project_ray_origin(where(p)), main.cam.project_ray_normal(where(p))).get("piece") == p, "a finger finds it", 40); st.rig.set_process(false); var a := where(p)
 	var z := p.position; finger(a, true); await rest(1); var last := a
 	for i in 12: var q := a + Vector2(-60.0 * (i + 1), -18.0 * (i + 1)); slide(last, q); last = q; await rest(1)
