@@ -98,7 +98,7 @@ func _hold(at_once: bool) -> void:
 	if cur.ip and (at_once or not link.sock): link.join(cur.ip, int(cur.port))
 func _joined(who: Dictionary) -> void:
 	given.clear()
-	said = ""
+	said = ""; at_was = ""
 	if on(): cur.pal.name = who.name if who.id == cur.pal.id else cur.pal.name; sync()
 	elif link.hosting: link.say({"t": "table", "minutes": table.get("minutes", 15), "job": table.get("job", "")})
 	page.changed()
@@ -203,7 +203,7 @@ func rematch() -> void:
 	var was: Dictionary = cur; cur = {}; link.info = {"duel": ""}; pal = {}; table = {}; choose(int(was.minutes)); page.lobby()
 
 # ---- walking through the houses, together when both are there
-var other: Person; var goal := []; var at_t := 0.0; var at_was := ""
+var other: Person; var goal := []; var at_t := 0.0; var at_was := ""; var at_old := 0.0
 func visit(whose: String) -> void:
 	var h: Dictionary = Store.mend(Store._read(path(whose + ".json"))); h["visit"] = true; h.id = "visit"
 	for k in ["brief", "duel"]: h.erase(k)
@@ -215,9 +215,10 @@ func out() -> void: # the walk is over
 	page.show()
 func _see(dt: float) -> void:
 	if main.busy or main.mode != "walk": return
-	at_t -= dt
+	at_t -= dt; at_old += dt
+	if at_old > 2.0: at_was = "" # said again now and then, also by somebody who stands still: the last word may have been lost with the WiFi
 	if at_t <= 0.0:
-		at_t = 0.15; var p: Vector3 = main.body.position; var m := {"t": "at", "in": visiting, "p": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)], "yaw": snappedf(main.head.x, 0.02), "who": Store.prefs.get("who", "ella")}; var s := JSON.stringify(m); if s != at_was and link.say(m): at_was = s
+		at_t = 0.15; var p: Vector3 = main.body.position; var m := {"t": "at", "in": visiting, "p": [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)], "yaw": snappedf(main.head.x, 0.02), "who": Store.prefs.get("who", "ella")}; var s := JSON.stringify(m); if s != at_was and link.say(m): at_was = s; at_old = 0.0
 	if not other or goal.is_empty(): return
 	var close: bool = other.position.distance_to(main.body.position) < 0.45; if other.visible == close: other.visible = not close; other.shade.visible = not close # nobody wants to look at the inside of a head
 	if not other.visible: return
