@@ -17,7 +17,7 @@ static func plan(house: Dictionary) -> Array:
 	var o := [house.exterior, house.get("site", {}), planted(house)]
 	for st in house.storeys:
 		o.append([st.height, st.corners, st.walls, st.openings, st.get("stairs", []), st.get("sky", [])])
-		for r in st.rooms: o.append([r.id, r.loop, r.get("slope", 0), r.finish.skirting, r.finish.cornice, r.finish.trim, r.finish.walls.keys().map(func(k): return [k, cut(r.finish.walls[k])])])
+		for r in st.rooms: o.append([r.id, r.loop, r.get("slope", 0), r.finish.skirting, r.finish.cornice, r.finish.trim, cut(r.finish.walls.all), r.finish.walls.keys().filter(func(k): return cut(r.finish.walls[k]) != cut(r.finish.walls.all)).map(func(k): return [k, cut(r.finish.walls[k])])]) # a colour of its own is no reason to build the house again
 	return o
 static func cut(w: Dictionary) -> Array: # the part of a wall's finish that needs building again when it changes
 	return [w.get("m", ""), w.low.get("m", "") if w.has("low") else null, w.get("at", 1.0) if w.has("low") else 0, w.get("rail", "flat") if w.has("low") else ""]

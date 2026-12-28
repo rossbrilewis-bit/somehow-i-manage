@@ -44,6 +44,9 @@ static func mend(h: Dictionary) -> Dictionary:
 	var ok := []; var seen := {}
 	for i in h.items: if i is Dictionary and i.has("key") and i.has("pos") and i.has("id") and not seen.has(i.id) and (Cat.items.has(i.key) or Craft.INFO.has(i.key)): seen[i.id] = true; ok.append(i)
 	h.items = ok; h.v = House.V
+	for st in h.storeys: # up to 0.1.36 a colour for one wall was kept under half the wall's name, and never shown
+		var names: Array = st.walls.map(func(w): return w.id)
+		for r in st.rooms: for k in r.finish.walls.keys(): if k != "all" and not k in names and names.any(func(n): return str(n).begins_with(k + ":")): r.finish.walls.erase(k)
 	if not World.TOD.has(h.time): h.time = "day"
 	if not Places.ALL.has(h.location): h.location = "queenstown"
 	if h.sky not in Places.skies(h.location): h.sky = ""

@@ -58,6 +58,7 @@ func run() -> void:
 	if parts[0] == "lit": await lit_part(); return done()
 	if parts[0] == "big": await big_part(); return done()
 	if parts[0] == "feet": await feet_part(); return done()
+	if parts[0] == "put": await put_part(); return done()
 	if parts[0] == "owner": await owner_part(); return done()
 	if "outlook" in parts: await outlook_part(); return done()
 	if "places" in parts: await places_part(); return done()
@@ -878,3 +879,54 @@ func _edges() -> bool:
 			var a: Array = m[0].mesh.surface_get_arrays(0); var box: AABB = m[0].mesh.get_aabb(); if absf(box.position.y - H) > 0.01 or absf(box.size.y - House.SLAB) > 0.01: continue
 			for i in a[Mesh.ARRAY_VERTEX].size(): var v: Vector3 = a[Mesh.ARRAY_VERTEX][i]; var d: Vector3 = a[Mesh.ARRAY_NORMAL][i]; n += 1; if Vector2(d.x, d.z).dot(c - Vector2(v.x, v.z)) < 0.1: return false
 	return n > 0
+
+## Where things may go: nothing leaves the room it is in, not even round the corners of a hall; it is a shadow until it is let go; a lock holds it; and one wall can be painted by itself.
+func put_part() -> void:
+	main.hud._make(Demo.whole(), "Put"); await until(func(): return main.mode == "design", "the house opens", 200); get_viewport().disable_3d = true; main.stage.rig.set_process(false); await rest(6); var st := main.stage; main.hud.open_tab(-1)
+	var look_at_wall := func(w: Dictionary) -> Vector3:
+		var c: Vector3 = w.a + w.u * w.len * 0.5 + Vector3.UP * 1.5; main.view = "free"; main.want = [c + w.n * 0.5, atan2(w.n.x, w.n.z), 0.05, 0.6]; main._camera(9.0); return c
+	# one wall, whatever hangs or stands in front of it
+	for id in ["living", "hall", "bath"]:
+		main.go(id); await rest(3); await press("WallsFloorAndCeiling"); await rest(3); await press("AllWalls"); await rest(2); var bad_ := []; var many := 0; RenderingServer.render_loop_enabled = false # not drawn meanwhile: twice as fast
+		for k: String in st.shell.walls.keys():
+			if k.get_slice(":", 1) != id or k.ends_with(":low"): continue
+			var c: Vector3 = look_at_wall.call(st.shell.walls[k]); await rest(2); await tap(main.cam.unproject_position(c)); await rest(2); var f: Dictionary = House.room(main.house, id).finish.walls; var was := f.duplicate(true); var w: String = st.shell.walls[k].wall; var paper := many % 2 == 1; many += 1
+			main.hud._finish({"f": "p_botanic"} if paper else {"f": "paint", "c": "#aa3322"}); await rest(1); var now: Dictionary = House.room(main.house, id).finish.walls; var others := now.keys().filter(func(q): return q != w and JSON.stringify(now[q]) != JSON.stringify(was.get(q)))
+			var want_: String = "p_botanic" if paper else "paint"; if not now.has(w) or now[w].f != want_ or not others.is_empty(): bad_.append([k, main.surface, others])
+			var m: Array = st.shell.made.filter(func(q): return q[0] and q[0].get_meta("key") == k); if m.is_empty() or m[0][0].material_override != Cat.surface(now.get(w, now.all)): bad_.append([k, "looks as before"])
+		RenderingServer.render_loop_enabled = true # but what is not drawn piles up in memory
+		say(many > 2 and bad_.is_empty(), "%s: each of its %d walls takes a paint or a paper of its own %s" % [id, many, bad_]); main.hud.open_tab(-1); await rest(2)
+	# rugs in the hall, which has six corners and more
+	main.go("hall"); await rest(4); var hall: Dictionary = st.room; var no := []; var small := []
+	for key in ["rug_ivory", "rug_persian", "rug_round", "rug_line"]:
+		for q: Vector2 in [Vector2(-0.4, 7.4), Vector2(-0.4, 5.5), Vector2(3.0, 3.65), Vector2(-4.4, 2.6)]:
+			main.house.items.append({"id": "rr", "key": key, "room": "", "pos": [0, -50, 0], "rot": 0.0}); st.sync(main.house); var p: Piece = st.pieces["rr"]; var g := main.hand.stand(p, q, 0.0, true, hall); if g.has("s"): p.resize(g.s); small.append(g.s)
+			var at := Vector2(g.pos.x, g.pos.z); if g.has("none") or not Hand.fits(hall, p.box, g.rot, at, 0.0) or not Geometry2D.is_point_in_polygon(q, Hand._corners(p.box, g.rot, at, -0.05)): no.append([key, q, g])
+			main.house.items.pop_back(); st.sync(main.house)
+	say(no.is_empty(), "a rug lies in every part of the hall, also at the front door (%d%% to %d%% of its size) %s" % [small.min() * 100, small.max() * 100, no])
+	# every kind of thing under a finger that goes all over the glass, and far past the walls
+	var glass := get_viewport().get_visible_rect().size
+	for id in ["living", "hall", "master"]:
+		main.go(id); await rest(4); main._camera(9.0); await rest(2); var out := []; var n_ := 0; var slow := 0
+		for key in ["sofa_curve", "chair_pod", "rug_ivory", "plant_palm", "art_dusk", "lamp_marble", "pend_drum", "j_robe", "k_base"]:
+			if not Cat.items.has(key) and not Craft.INFO.has(key): continue
+			for gx in 9: for gy in 7:
+				var t0 := Time.get_ticks_usec(); main.carry(key, glass * Vector2(gx / 8.0, gy / 6.0)); slow = maxi(slow, Time.get_ticks_usec() - t0) if gx + gy else slow; if main.carried == null or main.carried_g.has("none"): continue
+				n_ += 1; var p := main.carried; var g := main.carried_g; var foot_ := PackedVector2Array(); for q in [Vector2(p.box.position.x, p.box.position.z), Vector2(p.box.end.x, p.box.position.z), Vector2(p.box.end.x, p.box.end.z), Vector2(p.box.position.x, p.box.end.z)]: var v := p.transform * Vector3(q.x, 0, q.y); foot_.append(Vector2(v.x, v.z))
+				if Geometry2D.clip_polygons(foot_, Geometry2D.offset_polygon(st.room.poly, 0.035)[0]).any(func(q): return absf(Draft.signed(q)) > 0.0004) or g.get("room", id) != id and g.get("room", "") != "": out.append([key, gx, gy, p.position.snappedf(0.01)])
+			main.carry_end(false, Vector2.ZERO)
+		say(n_ > 200 and out.is_empty(), "%s: %d places under the finger, all of them inside it %s (slowest %.1f ms)" % [id, n_, out.slice(0, 6), slow / 1000.0])
+	# a shadow until it is let go
+	main.go("living"); await rest(4); main._camera(9.0); await rest(2); var had: int = main.house.items.size(); main.add("chair_pod"); await rest(3); var id: String = main.chosen.it.id; var p: Piece = main.chosen; var mats := p.nodes.map(func(n): return n.material_override); say(main.house.items.size() == had + 1 and p.home == "living", "a tap puts it in this room")
+	st.rig.set_process(true); await until(func(): return main.hand.pick(main.cam.project_ray_origin(where(p)), main.cam.project_ray_normal(where(p))).get("piece") == p, "a finger finds it", 40); st.rig.set_process(false); var a := where(p)
+	var z := p.position; finger(a, true); await rest(1); var last := a
+	for i in 12: var q := a + Vector2(-60.0 * (i + 1), -18.0 * (i + 1)); slide(last, q); last = q; await rest(1)
+	say(p.ghostly and p.nodes[0].material_override == Piece.shade and main.ring.visible, "while it is moved it is a shadow of itself"); finger(last, false); await rest(3); p = st.pieces[id]
+	say(not p.ghostly and range(mats.size()).all(func(i): return p.nodes[i].material_override == mats[i]), "and itself again when let go"); say(p.position.distance_to(z) > 0.3 and p.home == "living" and Hand.fits(st.room, p.box, p.it.rot, Vector2(p.position.x, p.position.z), 0.0), "pulled far past the wall, it stops at the wall")
+	# locked
+	main._camera(9.0); await rest(2); await press("Lock"); await rest(3); say(p.it.get("lock", false) and find("Resize") == null or not find("Resize").is_visible_in_tree(), "the lock takes the buttons for size and place away"); z = p.position; var keep := JSON.stringify(p.it); var c := where(p)
+	if get_viewport().get_visible_rect().has_point(c): await drag(c, c + Vector2(120, 30)); await rest(2)
+	main.turn(0.5); main.resize_to(p, {"s": 1.5}, p.it.rot); main.patch(p, {"s": 1.4}); await rest(2); say(JSON.stringify(st.pieces[id].it) == keep and st.pieces[id].position.distance_to(z) < 0.001 and absf(p.size - 1.0) < 0.001, "and it stays as it is")
+	main.save_now(); say(Store.load_house(main.house.id).items.any(func(i): return i.id == id and i.get("lock", false)), "also after the house is opened again"); await press("Unlock"); await rest(3); main.turn(0.5); await rest(2); say(JSON.stringify(st.pieces[id].it) != keep and not st.pieces[id].it.has("lock"), "unlocked, it turns again")
+	# out of storage into another room
+	main.choose(st.pieces[id]); main.remove(true); await rest(2); main.go("master"); await rest(4); main._camera(9.0); main.unstore(main.house.storage.size() - 1); await rest(3); say(st.pieces[id].home == "master" and Hand.fits(st.room, st.pieces[id].box, st.pieces[id].it.rot, Vector2(st.pieces[id].position.x, st.pieces[id].position.z), 0.035), "what comes out of storage goes to the room one is in")

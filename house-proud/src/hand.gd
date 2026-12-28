@@ -4,28 +4,37 @@ var stage: Stage; var outdoors := false # the camera is in the garden: walls, ro
 func _init(s: Stage) -> void: stage = s
 
 ## What is under the finger: {piece} or {key} with pos and normal. Looks through roofs, ceilings and the backs of walls.
-func pick(o: Vector3, d: Vector3, skip: Piece = null, want := "") -> Dictionary:
+## in_: only what belongs to this room counts. want "surface": walls, floor and ceiling, also behind what hangs on a wall or stands against it.
+func pick(o: Vector3, d: Vector3, skip: Piece = null, want := "", in_ := "") -> Dictionary:
 	var far := 200.0
-	for n in 14:
+	for n in 48: # a door with panes and handles in front of the camera is a dozen hits by itself
 		var h := stage.rig.g.ray(o, d, far, -1)
 		if h.is_empty(): return {}
 		var node: Node = stage.rig.things.get(h.inst); var go := false
 		if not node: go = true
 		elif node.has_meta("piece"):
 			var p: Piece = node.get_meta("piece")
-			if p.visible and p != skip and want == "" or p.visible and p != skip and want == "top" and h.normal.y > 0.7: h.piece = p; return h
+			if not outdoors and place_of(p) in ["wall", "drop"] and p.global_basis.z.dot(d) > 0.0: o = h.pos + d * 0.004; far -= h.t; continue # it hangs on a wall that is looked through from behind
+			if p.visible and p != skip and (in_ == "" or p.home == in_) and (want == "" or want == "top" and h.normal.y > 0.7 or want == "surface" and place_of(p) not in ["wall", "drop", "ceil"]): h.piece = p; return h
+			if want == "surface" and p.visible and place_of(p) in ["wall", "drop"]: var b := behind(p, h.pos, d); if b: h.key = b; return h
 			go = true
 		else:
 			h.key = node.get_meta("key"); var kind: String = h.key.get_slice(":", 0)
 			if outdoors and want == "" and skip == null: if kind in ["roof", "fascia", "soffit", "outside", "deck", "door", "window"]: return h
-			if kind == "wall" and stage.shell.walls.has(h.key): go = stage.shell.walls[h.key].n.dot(d) > 0
+			if in_ and kind in ["wall", "floor", "ceiling"] and h.key.get_slice(":", 1) != in_ or want in ["", "surface"] and not (node as Node3D).is_visible_in_tree(): go = true # what is taken away for the camera is not in the way of the finger either
+			elif kind == "wall" and stage.shell.walls.has(h.key): go = stage.shell.walls[h.key].n.dot(d) > 0
 			elif kind == "ceiling": go = d.y < 0
-			elif kind in ["roof", "fascia", "soffit", "outside", "ground", "deck", "trim", "sill", "door", "window", "mould", "dado", "handle"]: go = true
-			if not go and (want == "" or want == kind or want == "top" and kind == "floor"): return h
+			elif kind != "floor": go = true # frames, doors, archways, roofs: a finger goes through them
+			if not go and (want in ["", "surface"] or want == kind or want == "top" and kind == "floor"): return h
 			go = true
 		if go: o = h.pos + d * 0.004; far -= h.t
 	return {}
 
+func behind(p: Piece, o: Vector3, d: Vector3) -> String: # the wall it hangs on: too close behind it for a ray of its own
+	for w in stage.shell.walls.values():
+		if w.key.get_slice(":", 1) != p.home or w.n.dot(p.global_basis.z.normalized()) < 0.9 or w.n.dot(d) > -0.01: continue
+		var t: float = (w.a - o).dot(w.n) / d.dot(w.n); var q: Vector3 = o + d * t - w.a; if t > -0.05 and t < 1.5 and q.dot(w.u) > -0.02 and q.dot(w.u) < w.len + 0.02: return w.key
+	return ""
 func place_of(p: Piece) -> String: return p.info.place
 var on := -1.0 # the floor somebody walks on; below 0: the floor of the room being worked on
 func level() -> float: return on if on >= 0.0 else stage.room.get("y", 0.0)
@@ -62,20 +71,67 @@ func garden(p: Piece, q: Vector2, rot: float) -> Dictionary:
 		y = stage.outside(q, p, true)
 		for o: Piece in stage.pieces.values(): if o != p and o.it.key == "y_deck": var t: Vector3 = o.transform.affine_inverse() * Vector3(q.x, 0, q.y); if absf(t.x) < float(o.it.w) * 0.5 and absf(t.z) < float(o.it.d) * 0.5: on = o.it.id
 	return {"pos": Vector3(q.x, y, q.y), "rot": rot, "room": "", "on": on}
-## Keeps a piece on the floor inside the room; big pieces turn their back to a wall they come close to
-func stand(p: Piece, q: Vector2, rot: float, turn: bool) -> Dictionary:
+func shape_of(id: String) -> Dictionary:
+	for s in stage.shell.shape: if s.id == id: return s
+	return {}
+func home_of(p: Piece) -> Dictionary: var s := shape_of(p.home); return s if s else stage.room ## the room a piece stands in, or else the one being worked on
+static func inside(s: Dictionary, q: Vector2) -> Vector2: # the nearest place inside a room
+	if Geometry2D.is_point_in_polygon(q, s.poly): return q
+	var best := q; var bd := 1e9
+	for e in s.edges: var c := Geometry2D.get_closest_point_to_segment(q, e.a, e.b); if q.distance_to(c) < bd: bd = q.distance_to(c); best = c
+	return best
+static func _corners(box: AABB, rot: float, q: Vector2, less: float) -> PackedVector2Array:
+	var x := Vector2(cos(rot), -sin(rot)); var z := Vector2(sin(rot), cos(rot)); var a := Vector2(box.position.x + less, box.position.z + less); var b := Vector2(box.end.x - less, box.end.z - less)
+	return PackedVector2Array([q + x * a.x + z * a.y, q + x * b.x + z * a.y, q + x * b.x + z * b.y, q + x * a.x + z * b.y])
+static func fits(s: Dictionary, box: AABB, rot: float, q: Vector2, less := 0.004) -> bool: # is all of it inside the room, round every corner?
+	for part in Geometry2D.clip_polygons(_corners(box, rot, q, less), s.poly): if absf(Draft.signed(part)) > 0.0002: return false
+	return true
+## The nearest place to q where a piece turned like this is wholly inside a room of any shape: {} if there is none.
+static func spot(s: Dictionary, box: AABB, rot: float, q: Vector2, gap: float) -> Dictionary:
+	if fits(s, box, rot, q, 0.004 - gap): return {"at": q}
+	var lines := []; var n: int = s.edges.size() # where it would just touch a wall, or a corner that sticks out
+	for e in s.edges: var u: Vector2 = (e.b - e.a).normalized(); var m := Vector2(-u.y, u.x); lines.append([m, (e.a as Vector2).dot(m) + half(box, rot, m) + gap])
+	if absf(sin(2.0 * rot)) > 0.01 or s.edges.any(func(e): var u: Vector2 = (e.b - e.a).normalized(); return absf(u.x * u.y) > 0.01):
+		for m: Vector2 in [Vector2(cos(rot), -sin(rot)), Vector2(-cos(rot), sin(rot)), Vector2(sin(rot), cos(rot)), Vector2(-sin(rot), -cos(rot))]:
+			for i in n: var a: Vector2 = s.edges[i].a; var b: Vector2 = s.edges[i].b; var before: Vector2 = s.edges[(i + n - 1) % n].a; if (a - before).cross(b - a) < -0.0001: lines.append([m, a.dot(m) - half(box, rot, -m) - gap])
+	var at := []
+	for i in lines.size():
+		var m: Vector2 = lines[i][0]; var c: float = lines[i][1]; at.append(q + m * (c - q.dot(m)))
+		for k in range(i + 1, lines.size()): var v: Vector2 = lines[k][0]; var x := m.cross(v); if absf(x) > 0.02: var d: float = lines[k][1]; at.append(Vector2(c * v.y - d * m.y, d * m.x - c * v.x) / x)
+	at.sort_custom(func(a, b): return q.distance_squared_to(a) < q.distance_squared_to(b))
+	for a in at: if fits(s, box, rot, a, 0.004 - gap * 0.9): return {"at": a}
+	return {}
+## The same, less strict where it only just goes in
+static func room_in(s: Dictionary, box: AABB, rot: float, q: Vector2, gap: float) -> Dictionary:
+	q = inside(s, q); var r := spot(s, box, rot, q, gap); return r if r else spot(s, box, rot, q, -0.03)
+## A rug lies where the finger is. Where it is too big for that part of the room it turns, and then becomes smaller.
+func rug(p: Piece, s: Dictionary, q: Vector2, rot: float) -> Dictionary:
+	var own := float(p.it.get("s", 1.0)); q = inside(s, q); var k := 1.0
+	while own * k > 0.3:
+		var box := AABB(p.raw.position * own * k, p.raw.size * own * k)
+		for r: float in [rot, wrapf(rot + PI * 0.5, -PI, PI)]:
+			var g := spot(s, box, r, q, 0.01); if g.is_empty() or not Geometry2D.is_point_in_polygon(q, _corners(box, r, g.at, -0.03)): continue
+			return {"pos": Vector3(g.at.x, s.y + 0.002, g.at.y), "rot": r, "room": s.id, "s": own if k == 1.0 else floorf(own * k * 100.0) / 100.0}
+		k *= 0.93
+	return {"none": true, "pos": p.position, "rot": rot}
+## Keeps a piece on the floor inside its room (in_: another one); big pieces turn their back to a wall they come close to. "none" in the answer: there is no room for it.
+func stand(p: Piece, q: Vector2, rot: float, turn: bool, in_ := {}) -> Dictionary:
 	if p.info.place == "yard" or outdoors: return garden(p, q, rot)
-	var s := room_at(q); if s.is_empty(): return {"pos": Vector3(q.x, 0, q.y), "rot": rot}
-	var rug: bool = p.info.get("kind") == "rug"
+	var s: Dictionary = in_ if in_ else home_of(p); q = inside(s, q)
+	if p.info.get("kind") == "rug" and not Craft.INFO.has(p.it.key): return rug(p, s, q, rot)
+	var flat: bool = p.info.place == "rug"
 	if turn and p.info.get("kind") in ["sofa", "storage", "bed"] :
 		var bd := 0.42; var n0 := Vector2.ZERO
-		for e in s.edges: var u: Vector2 = (e.b - e.a).normalized(); var n := Vector2(-u.y, u.x); var d := (q - e.a as Vector2).dot(n) - p.box.size.z * 0.5; if d < bd and (q - e.a as Vector2).dot(u) > 0 and (q - e.a as Vector2).dot(u) < e.len: bd = d; n0 = n
+		for e in s.edges: var u: Vector2 = (e.b - e.a).normalized(); var n := Vector2(-u.y, u.x); var d := (q - e.a as Vector2).dot(n) - p.box.size.z * 0.5; if d < bd and d > -p.box.size.z * 0.5 - 0.01 and (q - e.a as Vector2).dot(u) > 0 and (q - e.a as Vector2).dot(u) < e.len: bd = d; n0 = n
 		if n0 != Vector2.ZERO: rot = atan2(n0.x, n0.y)
-	for k in 2:
-		for e in s.edges:
-			var u: Vector2 = (e.b - e.a).normalized(); var n := Vector2(-u.y, u.x); var need := half(p.box, rot, n) + (0.012 if not rug else 0.0); var d := (q - e.a as Vector2).dot(n)
-			if d < need or (d < need + 0.10 and not rug): q += n * (need - d)
-	return {"pos": Vector3(q.x, s.y + (0.002 if rug else 0.0), q.y), "rot": rot, "room": s.id}
+	var g := room_in(s, p.box, rot, q, 0.0 if flat else 0.012)
+	if g.is_empty(): rot = wrapf(rot + PI * 0.5, -PI, PI); g = room_in(s, p.box, rot, q, 0.0 if flat else 0.012)
+	if g.is_empty(): return {"none": true, "pos": p.position, "rot": wrapf(rot - PI * 0.5, -PI, PI)}
+	q = g.at
+	if not flat: for e in s.edges: # what comes close to a wall goes up against it
+		var u: Vector2 = (e.b - e.a).normalized(); var n := Vector2(-u.y, u.x); var d := (q - e.a as Vector2).dot(n) - half(p.box, rot, n) - 0.012; var x := (q - e.a as Vector2).dot(u)
+		if d > 0.0 and d < 0.10 and x > 0.0 and x < e.len and fits(s, p.box, rot, q - n * d): q -= n * d
+	return {"pos": Vector3(q.x, s.y + (0.002 if flat else 0.0), q.y), "rot": rot, "room": s.id}
 ## Kitchen runs click together: end to end on one wall, up against the run round the corner, and in line above the worktop
 func _meet(p: Piece, w: Dictionary, x: float, y: float) -> Vector2:
 	var half_w := Kitchen.total(p.it.get("units", p.info.set.units)) * 0.5; var tall: float = p.box.size.y; var lo := 0.0; var hi: float = w.len; var best := 0.16; var to := x

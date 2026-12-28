@@ -121,6 +121,16 @@ func _clear() -> float:
 			for b in bulbs: best = minf(best, ps[i].distance_to(Vector3(b.p[0], b.p[1], b.p[2])))
 			far.append(best)
 	far.sort(); clears[it.key] = far[far.size() * 35 / 100] * 0.9 if far else 0.0; return clears[it.key]
+## While it is moved it is a shadow of itself, in the place where it will stand
+static var shade: ShaderMaterial
+var ghostly := false
+func ghost(on: bool) -> void:
+	if on == ghostly: return
+	ghostly = on
+	if not shade: shade = ShaderMaterial.new(); shade.shader = load("res://src/fx/ghost.gdshader")
+	for c: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if on: c.set_meta("own_mat", c.material_override if c.material_override else 0); c.material_override = shade
+		elif c.has_meta("own_mat"): var m = c.get_meta("own_mat"); c.material_override = m if m is Material else null; c.remove_meta("own_mat")
 func pick(on: bool) -> void:
 	for n in nodes: n.set_instance_shader_parameter("picked", 1.0 if on else 0.0)
 func gone() -> void:

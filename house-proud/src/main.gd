@@ -292,8 +292,15 @@ func add(key: String) -> void: # key may be a kind of something, such as y_plant
 		var c := cam.global_position - cam.global_basis.z * 3.0; var n := Blind.near(stage.shell, c, stage.room.id)
 		if n.is_empty(): hud.toast("This room has no window for it. Blinds and shutters go in a window."); return
 		Blind.fit(it, n); air.play("place"); edit(func(): house.items.append(it)); choose(stage.pieces[it.id]); stage.relight(true, 0.05); return
-	air.play("place"); var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top", "yard"] else 0.0; var g := put(p, s, {}); it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
-	fit_in(p, true)
+	air.play("place"); var s := get_viewport().get_visible_rect().size * Vector2(0.40, 0.56); edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; it.rot = snappedf(want[1], PI / 4) if hand.place_of(p) in ["floor", "rug", "top", "yard"] else 0.0; var g := put(p, s, {"in": stage.room.id})
+	if g.has("none"): _too_big(it); return
+	if g.has("s"): it["s"] = g.s
+	it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", stage.room.id if hand.place_of(p) != "yard" and not hand.outdoors else ""); p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
+	if g.has("tight"): _narrow(p, g); p = stage.pieces[it.id]
+	_small(p, g); fit_in(p, true)
+func _too_big(it: Dictionary) -> void: # it was just put in the house, and goes out again
+	drop(); house.items.erase(it); past.pop_back(); stage.sync(house); hud.refresh(); hud.toast("There is no room for it in the %s." % hud._room_name().to_lower())
+func _small(p: Piece, g: Dictionary, was := 1.0) -> void: if p.info.get("kind", "") == "rug" and g.has("s") and g.s < was - 0.005: hud.toast("Made smaller to lie flat here: %d%%." % roundi(g.s * 100))
 ## A piece that comes out of the catalogue under a finger. It is in the room while it is carried, and in the history only once it is let go
 var carried: Piece; var carried_was := ""; var carried_g := {}
 func carry(key: String, at: Vector2) -> void:
@@ -304,17 +311,18 @@ func carry(key: String, at: Vector2) -> void:
 			var n := _window_at(at)
 			if n.is_empty(): return
 			Blind.fit(it, n)
-		house.items.append(it); stage.sync(house); carried = stage.pieces[it.id]; carried_g = {}
+		house.items.append(it); stage.sync(house); carried = stage.pieces[it.id]; carried_g = {}; carried.home = stage.room.id; carried.near = true # shown and lit as a thing of this room
 		if hand.place_of(carried) in ["floor", "rug", "top"]: carried.it.rot = snappedf(want[1], PI / 4)
 	var p := carried; wake()
 	if key in Blind.FITTED:
 		var n := _window_at(at); if n.is_empty() or absf(float(p.it.w) - n.rect.size.x) < 0.01 and absf(p.position.x - (n.wall.a + n.wall.u * n.rect.get_center().x).x) + absf(p.position.z - (n.wall.a + n.wall.u * n.rect.get_center().x).z) < 0.01: return
 		var id: String = p.it.id; Blind.fit(p.it, n); stage.sync(house); carried = stage.pieces[id]; carried_g = {"pos": carried.position, "rot": carried.it.rot}; return
-	p.visible = true; var g := put(p, at, {"turn": true}); p.resize(float(g.get("s", p.it.get("s", 1.0)))); p.transform = p.frame(g.rot, g.pos); p.it.rot = g.rot; carried_g = g
+	var g := put(p, at, {"turn": true, "in": stage.room.id}); p.visible = not g.has("none"); carried_g = g; if g.has("none"): return
+	p.ghost(true); p.resize(float(g.get("s", p.it.get("s", 1.0)))); p.transform = p.frame(g.rot, g.pos); _tight(p, g); p.it.rot = g.rot
 func _window_at(at: Vector2) -> Dictionary:
 	var o := cam.project_ray_origin(at); var d := cam.project_ray_normal(at); var best := {}; var bd := 1e9
 	for w in stage.shell.walls.values():
-		if w.n.dot(d) > -0.05: continue
+		if w.n.dot(d) > -0.05 or w.key.get_slice(":", 1) != stage.room.id: continue
 		var t: float = (w.a - o).dot(w.n) / d.dot(w.n); if t < 0.0: continue
 		var n := Blind.near(stage.shell, o + d * t, w.key.get_slice(":", 1), 1.2); if n and n.wall.key == w.key and t < bd: bd = t; best = n
 	return best
@@ -322,28 +330,42 @@ func carry_hide() -> void: if carried and is_instance_valid(carried): carried.vi
 func carry_end(out: bool, _at: Vector2) -> void:
 	if carried == null or not is_instance_valid(carried): carried = null; if out: hud.toast("Let go over a window: blinds and shutters sit in one.")
 	if carried == null: return
-	var it := carried.it; var g := carried_g; carried = null
+	var it := carried.it; var g := carried_g; carried.ghost(false); carried = null; if out and g.has("none"): hud.toast("There is no room for it in the %s." % hud._room_name().to_lower()); g = {}
 	if not out or g.is_empty(): house.items.erase(it); stage.sync(house); stage.relight(true, 0.05); return
 	it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); if g.has("room"): it.room = g.room
 	if g.has("s"): it["s"] = floorf(float(g.s) * 100) / 100
 	past.append(carried_was); future.clear(); if past.size() > 80: past.pop_front()
 	stage.sync(house); dirty = 0.8; hud.refresh(); air.play("place"); var p: Piece = stage.pieces[it.id]; choose(p); stage.relight(true, 0.05)
-	fit_in(p)
+	if g.has("tight"): _narrow(p, g); p = stage.pieces[it.id]
+	_small(p, g); fit_in(p)
 	if not g.has("bay") or not stage.pieces.has(it.id): return
 	if it.key in ["books", "books_set"]: _shelved(stage.pieces[it.id], g)
 	elif stage.pieces.has(g.on): _make_way(stage.pieces[it.id], stage.pieces[g.on])
 func patch(p: Piece, d: Dictionary) -> void:
+	if p.it.get("lock", false) and ["w", "h", "d", "s"].any(func(k): return d.has(k)): _is_locked(); return
 	var it := p.it; if d.get("hem", "") == "sill": var n := Blind.near(stage.shell, p.position + Vector3.UP * 1.2, "", 1.2); d["up"] = snappedf(clampf(n.rect.position.y - 0.1, 0.0, 1.6), 0.01) if n else 0.85
 	edit(func(): it.merge(d, true)); if stage.pieces.has(it.id) and (not is_instance_valid(p) or chosen != stage.pieces[it.id]): choose(stage.pieces[it.id])
 	if Craft.INFO.has(it.key) and stage.pieces.has(it.id): _tidy(stage.pieces[it.id])
 	if it.has("fill") and it.fill is Dictionary and ["w", "h", "d", "lay", "s"].any(func(k): return d.has(k)): _refill(it.id)
 func turn(by: float) -> void:
 	if not chosen: return
-	var p := chosen; var pl := hand.place_of(p)
+	var p := chosen; var pl := hand.place_of(p); if p.it.get("lock", false): _is_locked(); return
 	if pl in ["wall", "drop"]: return
 	var old := p.transform; var r := wrapf(float(p.it.rot) + by, -PI, PI); var g := {"pos": p.position, "rot": r}
 	if pl in ["floor", "rug"]: g = hand.stand(p, Vector2(p.position.x, p.position.z), r, false)
+	if g.has("none"): hud.toast("There is no room to turn it here."); return
 	edit(func(): _set_place(p, g, old))
+## A locked piece stays where it is, as it is
+func lock(on: bool) -> void:
+	if not chosen: return
+	var it := chosen.it; edit(func():
+		it.erase("lock")
+		if on:
+			it["lock"] = true
+			if it.get("fill") is bool: it.erase("fill"))
+	sizing = false; var p: Piece = stage.pieces.get(it.id); if chosen != p: choose(p)
+	hud.toast("Locked: it cannot be moved, turned or resized." if on else "Unlocked. You can move it again.")
+func _is_locked() -> void: hud.toast("This is locked. Tap the lock in the bar to move or resize it.")
 func _set_place(p: Piece, g: Dictionary, old: Transform3D, grown := 1.0) -> void: # and everything standing on it
 	p.it.erase("fill") if p.it.get("fill") is bool else null
 	if g.has("s") and absf(float(g.s) - float(p.it.get("s", 1.0))) > 0.001: p.it["s"] = floorf(float(g.s) * 100) / 100
@@ -370,19 +392,27 @@ func swap(key: String) -> void:
 func _tidy(p: Piece) -> void:
 	var g := {}; var pl := hand.place_of(p)
 	if pl in ["wall", "drop"]:
-		for w in stage.shell.walls.values(): if w.n.dot(p.transform.basis.z) > 0.9 and absf((p.position - w.a).dot(w.n)) < 0.25 and _along(w, p.position): g = hand.hang(p, w, p.position, pl == "drop")
+		for w in stage.shell.walls.values(): if w.n.dot(p.transform.basis.z) > 0.9 and absf((p.position - w.a).dot(w.n)) < 0.25 and _along(w, p.position) and w.key.get_slice(":", 1) == hand.home_of(p).id: g = hand.hang(p, w, p.position, pl == "drop")
 	elif pl == "floor": g = hand.stand(p, Vector2(p.position.x, p.position.z), p.it.rot, false)
-	elif pl == "ceil": var s := hand.room_at(Vector2(p.position.x, p.position.z)); g = {"pos": _under(p, s, p.position, p.it.rot), "rot": p.it.rot}
-	if g and g.pos.distance_to(p.position) > 0.001: p.it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.place(); p.was = p.it.duplicate(true); stage.relight(true, 0.05)
+	elif pl == "ceil": g = {"pos": _under(p, hand.home_of(p), p.position, p.it.rot), "rot": p.it.rot}
+	if g and not g.has("none") and g.pos.distance_to(p.position) > 0.001: p.it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.place(); p.was = p.it.duplicate(true); stage.relight(true, 0.05)
 ## Is a place in front of this wall, and not of the next one in line with it or of the one upstairs?
 func _along(w: Dictionary, q: Vector3) -> bool: var x: float = (q - w.a).dot(w.u); return x > -0.02 and x < w.len + 0.02 and q.y > w.a.y - 0.1 and q.y < w.a.y + w.h + 0.1
-func _under(p: Piece, s: Dictionary, q: Vector3, rot: float) -> Vector3: var o := Vector3(_within(q.x, s.lo.x + Hand.half(p.box, rot, Vector2(1, 0)), s.hi.x - Hand.half(p.box, rot, Vector2(-1, 0))), 0.0, _within(q.z, s.lo.y + Hand.half(p.box, rot, Vector2(0, 1)), s.hi.y - Hand.half(p.box, rot, Vector2(0, -1)))); o.y = stage.shell.over(s, Vector2(o.x, o.z)); return o
+func _under(p: Piece, s: Dictionary, q: Vector3, rot: float) -> Vector3:
+	var f := Hand.room_in(s, p.box, rot, Vector2(q.x, q.z), 0.05); if f: return Vector3(f.at.x, stage.shell.over(s, f.at), f.at.y)
+	var o := Vector3(_within(q.x, s.lo.x + Hand.half(p.box, rot, Vector2(1, 0)), s.hi.x - Hand.half(p.box, rot, Vector2(-1, 0))), 0.0, _within(q.z, s.lo.y + Hand.half(p.box, rot, Vector2(0, 1)), s.hi.y - Hand.half(p.box, rot, Vector2(0, -1)))); o.y = stage.shell.over(s, Vector2(o.x, o.z)); return o
 func copy() -> void:
 	if not chosen: return
-	var it := chosen.it.duplicate(true); it.id = "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000]; var side := chosen.transform.basis.x * (chosen.box.size.x + 0.08); var pl := hand.place_of(chosen); var q := chosen.position + side; edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; var g := {"pos": q, "rot": it.rot}
-	if pl in ["floor", "rug"]: g = hand.stand(p, Vector2(q.x, q.z), it.rot, false)
+	var it := chosen.it.duplicate(true); it.erase("lock"); var in_ := hand.home_of(chosen); it.id = "i%d_%d" % [int(Time.get_unix_time_from_system() * 1000) % 100000000, randi() % 1000]; var side := chosen.transform.basis.x * (chosen.box.size.x + 0.08); var pl := hand.place_of(chosen); var q := chosen.position + side; edit(func(): house.items.append(it)); var p: Piece = stage.pieces[it.id]; var g := {"pos": q, "rot": it.rot}
+	if pl in ["floor", "rug"]: g = hand.stand(p, Vector2(q.x, q.z), it.rot, false, in_)
+	elif pl == "ceil": g.pos = _under(p, in_, q, it.rot)
+	elif pl == "top":
+		var f := Hand.room_in(in_, p.box, it.rot, Vector2(q.x, q.z), 0.0)
+		if f and chosen.home and not hand.outdoors: g.pos = Vector3(f.at.x, q.y, f.at.y)
 	elif pl in ["wall", "drop"]:
-		for w in stage.shell.walls.values(): if w.n.dot(chosen.transform.basis.z) > 0.9 and absf((q - w.a).dot(w.n)) < 0.2 and _along(w, chosen.position): g = hand.hang(p, w, q, pl == "drop")
+		for w in stage.shell.walls.values(): if w.key.get_slice(":", 1) == in_.id and w.n.dot(chosen.transform.basis.z) > 0.9 and absf((q - w.a).dot(w.n)) < 0.2 and _along(w, chosen.position): g = hand.hang(p, w, q, pl == "drop")
+	if g.has("none"): _too_big(it); return
+	if g.has("s"): it["s"] = g.s
 	it.pos = [g.pos.x, g.pos.y, g.pos.z]; p.place(); p.was = it.duplicate(true); choose(p); stage.relight(true, 0.05)
 func remove(keep: bool) -> void:
 	if not chosen: return
@@ -391,9 +421,17 @@ func remove(keep: bool) -> void:
 		house.items.erase(it)
 		if keep: it.erase("on"); house.storage.append(it))
 	hud.toast("Put in storage" if keep else "Removed. Undo brings it back.")
-func unstore(n: int) -> void: var it: Dictionary = house.storage[n]; edit(func(): house.storage.remove_at(n); house.items.append(it)); choose(stage.pieces.get(it.id))
+func unstore(n: int) -> void:
+	var it: Dictionary = house.storage[n]; edit(func(): house.storage.remove_at(n); house.items.append(it)); var p: Piece = stage.pieces.get(it.id); var pl := hand.place_of(p) if p else "yard"
+	if pl != "yard" and not hand.outdoors and not it.key in Blind.FITTED and p.home != stage.room.id: # it came from another room, and is wanted here
+		var g := put(p, get_viewport().get_visible_rect().size * Vector2(0.40, 0.56), {"in": stage.room.id})
+		if g.has("none"): var room: String = hud._room_name().to_lower(); undo(); future.pop_back(); hud.refresh(); hud.toast("There is no room for it in the %s." % room); return
+		if g.has("s"): it["s"] = g.s
+		it.pos = [g.pos.x, g.pos.y, g.pos.z]; it.rot = g.rot; it["on"] = g.get("on", ""); it.room = g.get("room", stage.room.id); p.place(); p.was = it.duplicate(true); stage.relight(true, 0.05); choose(p); if g.has("tight"): _narrow(p, g); p = stage.pieces[it.id]
+		_small(p, g); fit_in(p, true); return
+	choose(p)
 func finish(key: String, fin: Dictionary, all := false) -> void:
-	var a := key.split(":"); var r := House.room(house, a[1]); if r.is_empty(): return
+	var a := key.split(":", true, 2); var r := House.room(house, a[1]); if r.is_empty(): return
 	edit(func():
 		if a[0] == "wall":
 			if all: r.finish.walls = {"all": fin}
@@ -407,7 +445,7 @@ func time(t: String) -> void: if t != house.time: edit(func(): house.time = t)
 func _within(x: float, a: float, b: float) -> float: return clampf(x, a + 0.05, b - 0.05) if a + 0.05 < b - 0.05 else (a + b) * 0.5
 ## Where a piece would go for a finger at this place on the glass
 func put(p: Piece, at: Vector2, g: Dictionary) -> Dictionary:
-	var o := cam.project_ray_origin(at); var d := cam.project_ray_normal(at); var pl := hand.place_of(p); var rot: float = p.it.rot
+	var o := cam.project_ray_origin(at); var d := cam.project_ray_normal(at); var pl := hand.place_of(p); var rot: float = p.it.rot; var s := hand.shape_of(g.get("in", "")); if s.is_empty(): s = hand.home_of(p) # never through a wall into the room next door
 	if pl == "yard" or hand.outdoors and pl in ["floor", "rug", "top"]: # where the finger meets the lawn, or the deck that lies higher
 		var into := _into(p, o, d) if pl == "top" else {}; if into: return into
 		if d.y > -0.03: return {"pos": p.position, "rot": rot}
@@ -417,27 +455,41 @@ func put(p: Piece, at: Vector2, g: Dictionary) -> Dictionary:
 		return hand.stand(p, Vector2(q1.x, q1.z), rot, false)
 	match pl:
 		"floor", "rug":
-			var y: float = g.get("y", 0.0); if absf(d.y) < 0.02: return {"pos": p.position, "rot": rot}
-			var t := (y - o.y) / d.y; if t < 0: return {"pos": p.position, "rot": rot}
-			var q: Vector3 = o + d * minf(t, 30.0) + g.get("off", Vector3.ZERO); return hand.stand(p, Vector2(q.x, q.z), rot, g.get("turn", true))
+			var y: float = g.get("y", s.y); var t := (y - o.y) / d.y if absf(d.y) > 0.02 else -1.0; if t < 0: t = 30.0 # above the horizon: as far as the room goes
+			var q: Vector3 = o + d * minf(t, 30.0) + g.get("off", Vector3.ZERO); return hand.stand(p, Vector2(q.x, q.z), rot, g.get("turn", true), s)
 		"wall", "drop":
-			var h := hand.pick(o, d, p, "wall"); var w: Dictionary = {}
+			var h := hand.pick(o, d, p, "wall", s.id); var w: Dictionary = {}; var least := _least(p)
 			if h: w = stage.shell.walls[h.key]
-			else:
-				for q in stage.shell.walls.values(): if q.n.dot(d) < -0.05 and (w.is_empty() or q.n.dot(d) < w.n.dot(d)): w = q
-			if w.is_empty(): return {"pos": p.position, "rot": rot}
-			var t: float = (w.a - o).dot(w.n) / d.dot(w.n); var place := hand.hang(p, w, o + d * t + g.get("off", Vector3.ZERO), pl == "drop"); return place
+			if w.is_empty() or w.len < least: # past the end of the walls, at a window, or at too short a wall: the one of this room that is nearest to the finger and can take it
+				var bd := 1e9; w = {}
+				for q in stage.shell.walls.values():
+					if q.key.get_slice(":", 1) != s.id or q.n.dot(d) > -0.05 or q.len < least: continue
+					var t1: float = (q.a - o).dot(q.n) / d.dot(q.n); if t1 < 0.0: continue
+					var v: Vector3 = o + d * t1 - q.a; var x1: float = v.dot(q.u); var far := maxf(0.0, maxf(-x1, x1 - q.len)) + maxf(0.0, maxf(-v.y, v.y - q.h)); if far < bd: bd = far; w = q
+			if w.is_empty(): return {"none": true, "pos": p.position, "rot": rot}
+			var t: float = (w.a - o).dot(w.n) / d.dot(w.n); var place := hand.hang(p, w, o + d * t + g.get("off", Vector3.ZERO), pl == "drop"); place["room"] = s.id
+			if p.box.size.x > w.len - 0.02: place["tight"] = (w.len - 0.03) / p.box.size.x; var m: Vector3 = w.a + w.u * (w.len * 0.5 - p.box.get_center().x * place.tight); place.pos = Vector3(m.x, place.pos.y, m.z) + w.n * (place.pos - w.a).dot(w.n)
+			return place
 		"ceil":
-			var s := hand.room_at(Vector2(target.x, target.z)); var y: float = g.get("y", s.y + 1.7); var t := (y - o.y) / (d.y if absf(d.y) > 0.02 else 0.02); if t < 0 or t > 25: t = 3.0
+			var y: float = g.get("y", s.y + 1.7); var t := (y - o.y) / (d.y if absf(d.y) > 0.02 else 0.02); if t < 0 or t > 25: t = 3.0
 			var q: Vector3 = o + d * t + g.get("off", Vector3.ZERO); return {"pos": _under(p, s, q, rot), "rot": rot, "room": s.id}
 		_:
-			var into := _into(p, o, d); if into: return into
-			var h := hand.pick(o, d, p, "top"); if h.is_empty(): return {"pos": p.position, "rot": rot}
-			return {"pos": h.pos, "rot": rot, "on": h.piece.it.id if h.has("piece") else ""}
+			var into := _into(p, o, d, s.id); if into: return into
+			var h := hand.pick(o, d, p, "top", s.id); var q: Vector3
+			if h: q = h.pos
+			else: # the finger is past the walls: the floor at their foot
+				var t: float = (s.y - o.y) / d.y if d.y < -0.02 else 30.0; q = o + d * minf(t, 30.0); q.y = s.y
+			var f := Hand.room_in(s, p.box, rot, Vector2(q.x, q.z), 0.0); if f: q.x = f.at.x; q.z = f.at.y
+			return {"pos": q, "rot": rot, "room": s.id, "on": h.piece.it.id if h.has("piece") else ""}
 
+## The shortest wall it can go on: what is made to measure can become narrower
+func _least(p: Piece) -> float:
+	if Kitchen.is_run(p.it.key) and p.it.has("units"): return Planner.least(p.it.units) + 0.03
+	return (float(p.info.lim.w[0]) if p.info.get("lim", {}).has("w") else p.box.size.x) + 0.02
+static func _tight(p: Piece, g: Dictionary) -> void: if g.has("tight"): p.transform.basis = p.transform.basis.scaled_local(Vector3(g.tight, 1, 1))
 ## Is the finger at the shelves of a bookcase? Then the piece goes on the board there, made smaller if it is too big.
-func _into(p: Piece, o: Vector3, d: Vector3) -> Dictionary:
-	var h := hand.pick(o, d, p); var u: Piece = h.get("piece"); if u and u.it.get("on", "") and stage.pieces.has(u.it.on): u = stage.pieces[u.it.on]
+func _into(p: Piece, o: Vector3, d: Vector3, in_ := "") -> Dictionary:
+	var h := hand.pick(o, d, p, "", in_); var u: Piece = h.get("piece"); if u and u.it.get("on", "") and stage.pieces.has(u.it.on): u = stage.pieces[u.it.on]
 	if u == null or u == p or not Shelf.holds(u) or p.info.get("kind", "") == "cushion": return {}
 	var i := Shelf.at(u, h.pos); if i < 0: return {}
 	var b: Dictionary = Shelf.places(u)[i]; var s := u.size; var q := u.transform.affine_inverse() * (h.pos as Vector3) / s; var g := {"on": u.it.id, "bay": i, "rot": p.it.rot if p.it.get("on", "") == u.it.id else u.it.rot, "room": u.it.get("room", "")}; var w: float; var z: float = (b.z0 + b.z1) * 0.5
@@ -459,7 +511,7 @@ func _gap(u: Piece, bay: int, p: Piece, x: float, h: float) -> float:
 ## What a quick fill put where the player now stands something of their own goes away
 func _make_way(p: Piece, u: Piece) -> void:
 	var ins := u.transform.affine_inverse(); var mine: AABB = ins * p.transform * p.box; var gone := []
-	for o: Piece in stage.pieces.values(): if o != p and o.it.has("fill") and o.it.get("on", "") == u.it.id and (ins * o.transform * o.box as AABB).grow(-0.002).intersects(mine): gone.append(o.it.id)
+	for o: Piece in stage.pieces.values(): if o != p and o.it.has("fill") and not o.it.get("lock", false) and o.it.get("on", "") == u.it.id and (ins * o.transform * o.box as AABB).grow(-0.002).intersects(mine): gone.append(o.it.id)
 	if gone.is_empty(): return
 	var n := past.size(); edit(func(): house.items = house.items.filter(func(i): return i.id not in gone)); while past.size() > n: past.pop_back()
 
@@ -499,15 +551,16 @@ func _down(e: InputEventScreenTouch) -> void:
 		from = e.position; held = 0.0; moved = false; drag = "look"
 		if chosen:
 			var h := hand.pick(cam.project_ray_origin(from), cam.project_ray_normal(from))
-			if h.get("piece") == chosen: drag = "piece"; var pl := hand.place_of(chosen); grab = {"y": h.pos.y, "off": chosen.position - h.pos, "old": chosen.transform, "turn": false}; if pl in ["wall"]: grab.off = chosen.position - h.pos
+			if h.get("piece") == chosen: drag = "piece"; var pl := hand.place_of(chosen); grab = {"y": h.pos.y, "off": chosen.position - h.pos, "old": chosen.transform, "turn": false, "in": hand.home_of(chosen).id}; if pl in ["wall"]: grab.off = chosen.position - h.pos
 			if drag == "piece" and hand.place_of(chosen) == "top": grab.off = Vector3.ZERO
+			if drag == "piece" and chosen.it.get("lock", false): drag = "look"; grab = {"locked": true}
 		elif opening:
 			var ray_o := cam.project_ray_origin(from); var q := opening_at(ray_o, cam.project_ray_normal(from)); var h := hand.pick(ray_o, cam.project_ray_normal(from))
 			if q.get("id") == opening and not (h.has("piece") and ray_o.distance_to(h.pos) < q.t): drag = "opening"; grab = {"from": q, "x": 0.0, "y": 0.0}
 	elif touches.size() == 2:
 		if drag in ["piece", "opening"] and moved: _let_go()
 		drag = "two"; moved = true; var a: Array = touches.values(); gap = a[0].distance_to(a[1]); mid = (a[0] + a[1]) * 0.5
-		if chosen and sizing and _held(a[0], a[1]): _take_hold(a[0], a[1])
+		if chosen and sizing and not chosen.it.get("lock", false) and _held(a[0], a[1]): _take_hold(a[0], a[1])
 func _move(i: int, at: Vector2, by: Vector2) -> void:
 	if mode != "design":
 		if i == stick: stick_v = (at - stick_from).limit_length(70) / 70.0; hud.stick_show(stick_from, stick_v)
@@ -524,9 +577,11 @@ func _move(i: int, at: Vector2, by: Vector2) -> void:
 	if not moved:
 		moved = true
 		if drag in ["piece", "opening"]: hud.quiet(true)
+		if drag == "look" and grab.has("locked"): grab = {}; _is_locked()
 	if drag == "piece" and chosen:
 		if not grab.get("turn"): grab.turn = at.distance_to(from) > 60
-		var g := put(chosen, at, grab); chosen.resize(float(g.get("s", chosen.it.get("s", 1.0)))); chosen.transform = chosen.frame(g.rot, g.pos); chosen.it.rot = g.rot; grab.last = g
+		var g := put(chosen, at, grab); if g.has("none"): return
+		_ghosts(true); chosen.resize(float(g.get("s", chosen.it.get("s", 1.0)))); chosen.transform = chosen.frame(g.rot, g.pos); _tight(chosen, g); chosen.it.rot = g.rot; grab.last = g
 		for q in house.items: if q.get("on", "") == chosen.it.id: var c: Piece = stage.pieces[q.id]; c.transform = chosen.transform * grab.old.affine_inverse() * Transform3D(Basis(Vector3.UP, q.rot), Vector3(q.pos[0], q.pos[1], q.pos[2]))
 	elif drag == "opening" and opening:
 		var q := opening_at(cam.project_ray_origin(at), cam.project_ray_normal(at), opening)
@@ -534,17 +589,29 @@ func _move(i: int, at: Vector2, by: Vector2) -> void:
 	elif drag == "look" and view == "top": _look_two(1.0, by)
 	elif drag == "look" and view == "corner": _look_two(1.0, by)
 	elif drag == "look": want[1] -= by.x * 0.0052; want[2] = clampf(want[2] - by.y * 0.0044, -1.45, 0.35 if view == "free" else -0.01)
+func _ghosts(on: bool) -> void: # the chosen piece, and what stands on it
+	if not chosen or not is_instance_valid(chosen): return
+	if on == chosen.ghostly: return
+	chosen.ghost(on); for q in house.items: if q.get("on", "") == chosen.it.id and stage.pieces.has(q.id): stage.pieces[q.id].ghost(on)
 func _let_go() -> void:
-	hud.quiet(false)
+	hud.quiet(false); _ghosts(false)
 	if drag == "opening" and opening and grab.has("from"):
 		var f := House.opening(house, opening); var g := grab; grab = {}
 		if f: var wl := House.wall(f[0], f[1].wall); var a := House.corner(f[0], wl.a); var u := (House.corner(f[0], wl.b) - a).normalized(); var way := 1.0 if Vector2(g.from.wall.u.x, g.from.wall.u.z).dot(u) > 0 else -1.0; refit(opening, {"at": f[1].at + g.x * way, "sill": maxf(0.1, snappedf(f[1].sill + g.y, 0.05)) if f[1].sill > 0.05 else 0.0})
 		return
 	if not chosen or not grab.has("last"): return
-	var p := chosen; var stood: String = p.it.get("on", ""); var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}; air.play("place"); var in_ := g.has("bay"); var id: String = p.it.id; if in_ and stage.pieces.has(id) and p.it.key in ["books", "books_set"]: _shelved(stage.pieces[id], g)
+	var p := chosen; var s0 := float(p.it.get("s", 1.0)); var stood: String = p.it.get("on", ""); var g: Dictionary = grab.last; var old: Transform3D = grab.old; p.it.rot = old.basis.get_euler().y; edit(func(): _set_place(p, g, old)); grab = {}; air.play("place"); var in_ := g.has("bay"); var id: String = p.it.id; if in_ and stage.pieces.has(id) and p.it.key in ["books", "books_set"]: _shelved(stage.pieces[id], g)
 	elif in_ and stage.pieces.has(id) and stage.pieces.has(g.on): _make_way(stage.pieces[id], stage.pieces[g.on])
 	if chosen and chosen.it.id == id and (in_ or stood): choose(stage.pieces.get(id)) # its buttons are others on a shelf
+	if stage.pieces.has(id) and g.has("tight"): _narrow(stage.pieces[id], g)
+	if stage.pieces.has(id): _small(stage.pieces[id], g, s0)
 ## Books were put on a shelf: they fill it. When the rest of the unit is empty they fill that as well.
+func _narrow(p: Piece, g: Dictionary) -> void: # it was put on a wall shorter than itself
+	var it := p.it; var w: float = p.box.size.x * g.tight; var d := {"w": floorf(w * 100.0) / 100.0}
+	if it.has("units"): d["units"] = Planner.squeeze(it.units, w); d.w = Kitchen.total(d.units)
+	var n := past.size(); edit(func(): it.merge(d, true)); while past.size() > n: past.pop_back()
+	if stage.pieces.has(it.id) and chosen != stage.pieces[it.id]: choose(stage.pieces[it.id])
+	hud.toast("Made to fit the wall: %.2f m wide." % d.w)
 func _shelved(p: Piece, g: Dictionary) -> void:
 	var u: Piece = stage.pieces.get(g.on); if not u: return
 	var id: String = p.it.id; var how := {"k": "books", "mix": p.it.get("mix", "mixed"), "tint": p.it.get("tint", ""), "seed": randi() % 9999 + 1}; var others: Array = house.items.filter(func(i): return i.get("on", "") == u.it.id and i.id != id); var here: bool = others.any(func(i): return Shelf.at(u, Vector3(i.pos[0], i.pos[1] + 0.03, i.pos[2])) == g.bay)
@@ -612,15 +679,20 @@ func _unhand() -> void:
 	if g.has("d") and (g.wide or g.round): resize_to(p, g.d if g.wide else {}, g.rot1, g.lean1); air.play("place")
 ## A new size and angle for a piece in one step. It keeps its feet on the floor and its back on the wall.
 func resize_to(p: Piece, d: Dictionary, rot: float, lean := NAN) -> void:
-	var it := p.it; var id: String = it.id; d = d.duplicate()
+	var it := p.it; var id: String = it.id; d = d.duplicate(); if it.get("lock", false): _is_locked(); p.place(); return
 	if it.has("units"):
 		if d.has("w") and absf(d.w - Kitchen.total(it.units)) > 0.01: units(p, Kitchen.stretch(it.units, d.w)); p = stage.pieces[id]; it = p.it
 		d = {}
 	var old := p.frame(it.rot, p.position, 0.0); var was := p.size; var pl := hand.place_of(p)
 	if d.has("s"): p.resize(d.s)
 	var grown := p.size / was; var g := {"pos": p.position, "rot": rot}
-	if pl in ["floor", "rug"]: g = hand.stand(p, Vector2(p.position.x, p.position.z), rot, false)
-	elif pl == "ceil": g.pos = _under(p, hand.room_at(Vector2(p.position.x, p.position.z)), p.position, rot)
+	if pl in ["floor", "rug"]:
+		if p.info.get("kind", "") == "rug" and d.has("s"): var s0 = it.get("s", 1.0); it["s"] = d.s; g = hand.stand(p, Vector2(p.position.x, p.position.z), rot, false); it["s"] = s0 # a rug knows itself how big it can be
+		else: g = hand.stand(p, Vector2(p.position.x, p.position.z), rot, false)
+		while g.has("none") and d.has("s") and d.s > 0.4: d.s = snappedf(d.s * 0.95, 0.01); p.resize(d.s); grown = p.size / was; g = hand.stand(p, Vector2(p.position.x, p.position.z), rot, false)
+		if g.has("none"): p.resize(was); p.place(); hud.toast("There is no room for that here."); hud.refresh(); return
+		if g.has("s") and d.has("s"): d.s = g.s; p.resize(d.s); grown = p.size / was
+	elif pl == "ceil": g.pos = _under(p, hand.home_of(p), p.position, rot)
 	elif pl in ["wall", "drop"]: var w := wall_of(p); if w: g = hand.hang(p, w, p.position, pl == "drop")
 	p.resize(was)
 	edit(func():
@@ -721,8 +793,11 @@ func _look_two(by: float, slide: Vector2) -> void:
 	if view == "top": var k := 2.0 * eye.y * tan(deg_to_rad(wide) * 0.5) / h; eye.x = clampf(eye.x - slide.x * k, -12, 12); eye.z = clampf(eye.z - slide.y * k, -12, 12)
 	else: want[1] -= slide.x * 0.0052 * wide / 64.0; want[2] = clampf(want[2] - slide.y * 0.0044 * wide / 64.0, -1.5, 0.6)
 func tap(at: Vector2) -> void:
-	var h := hand.pick(cam.project_ray_origin(at), cam.project_ray_normal(at))
+	var painting: bool = hud.tab == hud.T_WALLS and view != "out"; var h := hand.pick(cam.project_ray_origin(at), cam.project_ray_normal(at), null, "surface" if painting else "")
 	var q := opening_at(cam.project_ray_origin(at), cam.project_ray_normal(at))
+	if painting: # walls are being painted: a tap means the wall, also where a picture, a cupboard or a window is
+		if q and not (h.has("pos") and cam.position.distance_to(h.pos) < q.t): choose_surface(q.wall.key); return
+		if h.has("key"): choose_surface(h.key); return
 	if q and not (h.has("piece") and cam.position.distance_to(h.pos) < q.t):
 		if chosen or q.id == opening: drop()
 		else: choose_opening(q.id)
@@ -919,22 +994,23 @@ func _in_the_way() -> void:
 ## Puts the marker round the chosen piece, on the floor, the ceiling or the wall
 var marked := []
 func _mark() -> void:
-	var now := [chosen.get_instance_id() if chosen != null and is_instance_valid(chosen) else 0, chosen.transform if chosen != null and is_instance_valid(chosen) else Transform3D(), chosen.box if chosen != null and is_instance_valid(chosen) else AABB(), mode, opening, drag, str(grab) if drag else "", hud.pop_kind, hud.unit, past.size(), future.size()]
+	var who: Piece = carried if carried != null and is_instance_valid(carried) and carried.visible else chosen if chosen != null and is_instance_valid(chosen) else null
+	var now := [who.get_instance_id() if who else 0, who.transform if who else Transform3D(), who.ghostly if who else false, who.box if who else AABB(), chosen.get_instance_id() if chosen != null and is_instance_valid(chosen) else 0, chosen.transform if chosen != null and is_instance_valid(chosen) else Transform3D(), chosen.box if chosen != null and is_instance_valid(chosen) else AABB(), mode, opening, drag, str(grab) if drag else "", hud.pop_kind, hud.unit, past.size(), future.size()]
 	if now == marked: return
 	marked = now
-	var on := chosen != null and is_instance_valid(chosen) and mode == "design"; ring.visible = on; ring.material_override.set_shader_parameter("wash", 0.10)
+	var on := who != null and mode == "design"; ring.visible = on; ring.material_override.set_shader_parameter("wash", (0.06 if hand.place_of(who) in ["wall", "drop"] else 0.26) if on and who.ghostly else 0.10)
 	if opening and mode == "design":
 		var f := House.opening(house, opening); if f.is_empty(): return
 		for w in stage.shell.walls.values(): for h in w.holes: if h.o.id == opening:
 			var r: Rect2 = h.rect; var g := Vector2(grab.x, grab.y) if drag == "opening" and grab.has("from") else Vector2.ZERO; var z := Vector2(r.size.x + 0.16, r.size.y + 0.16); ring.visible = true; ring.material_override.set_shader_parameter("wash", 0.02 if h.o.get("model", "") == "gap" else 0.10); (ring.mesh as PlaneMesh).size = z; ring.material_override.set_shader_parameter("size", z); var m := r.get_center() + g; ring.global_transform = Transform3D(Basis(w.u, Vector3.UP, w.n), w.a + w.u * m.x + Vector3.UP * m.y + w.n * 0.03) * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO)
 		return
 	if not on: return
-	var b := chosen.box; var pl := hand.place_of(chosen); var flat := pl in ["wall", "drop"]; var m := 0.14 if not flat else 0.10; var s := Vector2(b.size.x + m, (b.size.y if flat else b.size.z) + m); var c := b.get_center()
+	var b := who.box; var pl := hand.place_of(who); var flat := pl in ["wall", "drop"]; var m := 0.14 if not flat else 0.10; var s := Vector2(b.size.x + m, (b.size.y if flat else b.size.z) + m); var c := b.get_center()
 	(ring.mesh as PlaneMesh).size = s; ring.material_override.set_shader_parameter("size", s)
-	if hud.pop_kind == "units" and chosen.it.has("units"): # round the one unit being changed
+	if hud.pop_kind == "units" and who == chosen and chosen.it.has("units"): # round the one unit being changed
 		var sp: Dictionary = Kitchen.spans(chosen.it)[clampi(hud.unit, 0, chosen.it.units.size() - 1)]; var hi: float = chosen.it.h; var z := Vector2(sp.x1 - sp.x0 + 0.05, hi + 0.05); (ring.mesh as PlaneMesh).size = z; ring.material_override.set_shader_parameter("size", z); ring.global_transform = chosen.global_transform * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3((sp.x0 + sp.x1) * 0.5, hi * 0.5, b.end.z + 0.02)); return
-	if flat: ring.global_transform = chosen.global_transform * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(c.x, c.y, b.position.z + 0.012))
-	else: ring.global_transform = chosen.global_transform * Transform3D(Basis.IDENTITY, Vector3(c.x, b.end.y - 0.02 if pl == "ceil" else b.end.y + 0.02 if pl == "rug" else b.position.y + 0.03, c.z))
+	if flat: ring.global_transform = who.global_transform * Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(c.x, c.y, b.position.z + 0.012))
+	else: ring.global_transform = who.global_transform * Transform3D(Basis.IDENTITY, Vector3(c.x, b.end.y - 0.02 if pl == "ceil" else b.end.y + 0.02 if pl == "rug" else b.position.y + 0.03, c.z))
 func _camera(dt: float) -> void:
 	if dt < 1.0: dt = minf(dt, 0.1)
 	var off: float = -aside * 0.5 * 2.0 * dist * tan(deg_to_rad(cam.fov) * 0.5) * get_viewport().get_visible_rect().size.aspect() if aside > 0.0 and mode == "design" else 0.0
@@ -960,7 +1036,9 @@ func _camera(dt: float) -> void:
 	stage.look_at = Vector3(target.x, stage.room.get("y", 0.0) + 1.3, target.z) if view != "top" else Vector3(eye.x, stage.room.get("y", 0.0) + 1.3, eye.z)
 	if view == "out": stage.sight(false, ""); return
 	if stage.room.is_empty(): return
-	if view == "free" and stage.shell.shape.size() > 1: for s in stage.shell.shape: if s.id != stage.room.id and absf(s.y - stage.room.y) < 0.1 and Geometry2D.is_point_in_polygon(Vector2(target.x, target.z), s.poly) and dt < 1.0: stage.enter(s.id); house["at"] = s.id; hud.refresh()
+	if view == "free" and stage.shell.shape.size() > 1: for s in stage.shell.shape: if s.id != stage.room.id and absf(s.y - stage.room.y) < 0.1 and Geometry2D.is_point_in_polygon(Vector2(target.x, target.z), s.poly) and dt < 1.0:
+		stage.enter(s.id); house["at"] = s.id; if surface and surface.get_slice(":", 1) != s.id: surface = ""; stage.shell.mark("")
+		hud.refresh()
 	stage.sight(_room_of(p) != stage.room.id, stage.room.id)
 var aside := 0.0 ## how much of the screen, from the left, is covered by the plan
 func storey_of(y: float) -> int: return clampi(roundi(y / (float(house.storeys[0].height) + House.SLAB)), 0, house.storeys.size() - 1)
