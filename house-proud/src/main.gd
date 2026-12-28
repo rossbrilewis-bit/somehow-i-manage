@@ -1072,7 +1072,7 @@ func _rehearse() -> void:
 	var all := stage.pieces.values() # and what is moved, as a shadow of itself, also what stands behind the camera
 	var wide := func(p: Piece, on: bool) -> void: for c: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false): c.extra_cull_margin = 100.0 if on else 0.0
 	trying = true
-	for p in all: p.ghost(true); wide.call(p, true)
+	for p in all: p.visible = true; p.ghost(true); wide.call(p, true)
 	for i in 2: wake(); await get_tree().process_frame
 	trying = false
 	for p in all: if is_instance_valid(p): p.ghost(false); wide.call(p, false)
