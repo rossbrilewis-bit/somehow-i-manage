@@ -131,6 +131,13 @@ func ghost(on: bool) -> void:
 	for c: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		if on: c.set_meta("own_mat", c.material_override if c.material_override else 0); c.material_override = shade
 		elif c.has_meta("own_mat"): var m = c.get_meta("own_mat"); c.material_override = m if m is Material else null; c.remove_meta("own_mat")
+## Two tiny triangles far below the ground, built like shop pieces (with colours) and like fitted ones (without). They are always there in the shadow's material, so its shader is ready whatever the graphics card is asked for later.
+static func seeds() -> Node3D:
+	var o := Node3D.new(); o.position.y = -900.0; if not shade: shade = ShaderMaterial.new(); shade.shader = load("res://src/fx/ghost.gdshader")
+	for tinted in [false, true]:
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3(0.01, 0, 0), Vector3(0, 0.01, 0)]); a[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK]); a[Mesh.ARRAY_TANGENT] = PackedFloat32Array([1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1]); a[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.DOWN]); a[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2]); if tinted: a[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE])
+		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var i := MeshInstance3D.new(); i.mesh = m; i.material_override = shade; o.add_child(i)
+	return o
 func pick(on: bool) -> void:
 	for n in nodes: n.set_instance_shader_parameter("picked", 1.0 if on else 0.0)
 func gone() -> void:

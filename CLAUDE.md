@@ -278,6 +278,8 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **What the camera looks through, a finger must go through too:** walls that are cut away, and what hangs on them, seen from behind. An archway frame took every tap in House Proud's living room.
 
+**Drawing something once behind the loading screen may not be enough in Godot.** Later the engine can ask for the same shader in another form. House Proud keeps two tiny triangles in the shadow's material far below the ground, one for each way its models are built, and so it is always ready (`Piece.seeds`).
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.
