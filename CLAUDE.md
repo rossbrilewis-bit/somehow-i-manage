@@ -272,6 +272,12 @@ Add to "Lessons" when a bug teaches something that would help the next game. Kee
 
 **Do not press Back twice in a hurry in a test.** On House Proud's first screen Back closes the app. The slow emulator had not yet said that the house was closed, so the script pressed again, and four checks failed with nothing wrong in the game. Wait for the answer first.
 
+**A wall ends somewhere.** House Proud pushed furniture away from every wall as if it went on for ever, so in an L-shaped hall every rug landed in one odd spot, half in the living room. Test placing in the oddest room of the house, with fingers all over the glass and far past the walls (`put` in `house-proud/test/play.gd`).
+
+**A quiet stand-in hides a broken feature.** Painting one wall never worked in House Proud: the wall's name was cut at its first colon, so the colour was kept under a name nobody read, and nothing complained. Tap the thing, then look at what is drawn, for every wall and not just one.
+
+**What the camera looks through, a finger must go through too:** walls that are cut away, and what hangs on them, seen from behind. An archway frame took every tap in House Proud's living room.
+
 ## Releasing
 
 - A game's workflow publishes its APK only from `main`.

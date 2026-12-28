@@ -711,6 +711,14 @@ func hitch_part() -> void:
 	main.tests = false
 	if not find("Furnished"): await press("New"); await rest(3)
 	await press("Furnished"); await until(func(): return main.mode == "design" and not main.busy, "the room opens", 300); await light(); get_viewport().disable_3d = false; await rest(4)
+	say(main.stage.pieces.values().all(func(p): return not p.ghostly), "nothing is left as a shadow")
+	var n0: int = built(); var most := 0; var which := []
+	for p: Piece in main.stage.pieces.values():
+		if not p.near: continue
+		var n1: int = built(); var k1: Array = built(true); p.ghost(true); most += 1; main.wake(); await get_tree().process_frame; main.wake(); await get_tree().process_frame
+		if built() != n1: which.append([p.it.key, k1, built(true)])
+	for p: Piece in main.stage.pieces.values(): p.ghost(false)
+	say(most > 3 and built() == n0, "no shader has to be built when something is moved for the first time (%d things, %d built %s)" % [most, built() - n0, which])
 	for one in ["first person", "third person"]:
 		var was: int = built(); var old: Array = built(true); var longest := 0; var t := Time.get_ticks_usec(); var usual := 0
 		for i in 3: await get_tree().process_frame; usual = maxi(usual, Time.get_ticks_usec() - t); t = Time.get_ticks_usec()

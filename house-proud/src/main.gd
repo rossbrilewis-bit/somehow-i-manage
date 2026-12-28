@@ -378,6 +378,7 @@ func _set_place(p: Piece, g: Dictionary, old: Transform3D, grown := 1.0) -> void
 func swap(key: String) -> void:
 	var whole := key; key = key.get_slice("~", 0)
 	if not chosen: return
+	if chosen.it.get("lock", false): _is_locked(); return
 	if chosen.it.get("keep", false): hud.toast("This has to stay. The client asked for it."); return
 	var old := chosen.it; var pl: String = chosen.info.place; var info: Dictionary = Cat.items.get(key, Craft.INFO.get(key, {}))
 	if info.is_empty() or info.place != pl: add(key); return
@@ -1055,6 +1056,11 @@ func _rehearse() -> void:
 	var d := -cam.global_basis.z; d.y = 0.0; d = d.normalized() if d.length() > 0.1 else Vector3.FORWARD; me.position = cam.position + d * 1.7; me.position.y = stage.room.get("y", 0.0); me.floor_y = me.position.y; me.rotation.y = atan2(-d.x, -d.z); me.visible = true; me.act(0.1, 0.0); me.feel(stage.rig, 1.0)
 	for own in [false, true]: me.unseen(own); for i in 2: wake(); await get_tree().process_frame
 	me.visible = false
+	var all := stage.pieces.values() # and what is moved, as a shadow of itself, also what stands behind the camera
+	var wide := func(p: Piece, on: bool) -> void: for c: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false): c.extra_cull_margin = 100.0 if on else 0.0
+	for p in all: p.ghost(true); wide.call(p, true)
+	for i in 2: wake(); await get_tree().process_frame
+	for p in all: if is_instance_valid(p): p.ghost(false); wide.call(p, false)
 func _measure() -> void:
 	for i in 4: await get_tree().process_frame
 	await cool.measure(); stage.rig.quality = 0 if cool.level < 1 else 1
